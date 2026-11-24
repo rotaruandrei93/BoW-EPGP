@@ -883,15 +883,22 @@ local function ensureScrollbar(tip)
   -- be over at release time, which is unreliable once the cursor has
   -- moved off the thumb mid-drag -- so "are we still dragging" is polled
   -- every frame via IsMouseButtonDown() instead of trusting OnMouseUp.
+  thumb:EnableMouse(true)
+  thumb:RegisterForDrag("LeftButton")
   thumb:SetScript("OnMouseDown", function()
     thumb.sepgpDragging = true
   end)
+  thumb:SetScript("OnMouseUp", function()
+    thumb.sepgpDragging = nil
+  end)
+  thumb:SetScript("OnDragStop", function()
+    thumb.sepgpDragging = nil
+  end)
+  thumb:SetScript("OnHide", function()
+    thumb.sepgpDragging = nil
+  end)
   thumb:SetScript("OnUpdate", function()
     if not thumb.sepgpDragging then return end
-    if not IsMouseButtonDown("LeftButton") then
-      thumb.sepgpDragging = nil
-      return
-    end
     local tp = sb.sepgpTip
     local maxScroll = sb.sepgpMaxScroll
     if not (tp and maxScroll and maxScroll > 0) then return end
