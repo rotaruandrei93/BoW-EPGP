@@ -1228,12 +1228,25 @@ function sepgp:addonComms(prefix,message,channel,sender)
         self:shareSettings()
       end
     elseif who == "SETTINGS" then
-      for progress,discount,decay,minep,alts,altspct in string.gfind(what, "([^:]+):([^:]+):([^:]+):([^:]+):([^:]+):([^:]+)") do
+      -- Only the Guild Master broadcasts settings (see shareSettings callers).
+      -- Ignore anyone else, otherwise any guild member could push e.g. a 0%
+      -- decay factor that wipes the roster on the next officer decay.
+      local s_idx = self:guildIndex(sender)
+      local s_name, s_rank, s_rankIndex
+      if s_idx then s_name, s_rank, s_rankIndex = GetGuildRosterInfo(s_idx) end
+      local s_ok = (s_rankIndex == 0)
+      for progress,discount,decay,minep,alts,altspct in string.gfind(s_ok and what or "", "([^:]+):([^:]+):([^:]+):([^:]+):([^:]+):([^:]+)") do
         discount = tonumber(discount)
         decay = tonumber(decay)
         minep = tonumber(minep)
         alts = (alts == "true") and true or false
         altspct = tonumber(altspct)
+        local validTier = { ["T1"]=true, ["T2"]=true, ["T2.5"]=true, ["T3"]=true }
+        if not validTier[progress] then progress = nil end
+        if discount and (discount < 0 or discount > 1) then discount = nil end
+        if decay and (decay < 0.5 or decay >= 1) then decay = nil end
+        if minep and (minep < 0 or minep > sepgp.VARS.max) then minep = nil end
+        if altspct and (altspct < 0 or altspct > 1) then altspct = nil end
         local settings_notice
         if progress and progress ~= sepgp_progress then
           sepgp_progress = progress
@@ -1370,13 +1383,13 @@ function sepgp:update_epgp_v3(ep,gp,guild_index,name,officernote,special_action)
   officernote = self:init_notes_v3(guild_index,name,officernote)
   local newnote
   if (ep) then
-    ep = math.max(0,ep)
+    ep = math.max(0,self:num_round(ep))
     newnote = string.gsub(officernote,"(.*{)(%d+)(:)(%d+)(}.*)",function(head,oldep,divider,oldgp,tail)
       return string.format("%s%s%s%s%s",head,ep,divider,oldgp,tail)
       end)
   end
   if (gp) then
-    gp =  math.max(sepgp.VARS.basegp,gp)
+    gp =  math.max(sepgp.VARS.basegp,self:num_round(gp))
     if (newnote) then
       newnote = string.gsub(newnote,"(.*{)(%d+)(:)(%d+)(}.*)",function(head,oldep,divider,oldgp,tail)
         return string.format("%s%s%s%s%s",head,oldep,divider,gp,tail)
@@ -1837,7 +1850,7 @@ function sepgp:buildRosterTable()
     local main, main_class, main_rank = self:parseAlt(member_name,officernote)
     local is_raid_level = tonumber(level) and level >= sepgp.VARS.minlevel
     if (main) then
-      if ((self._playerName) and (name == self._playerName)) then
+      if ((self._playerName) and (member_name == self._playerName)) then
         if (not sepgp_main) or (sepgp_main and sepgp_main ~= main) then
           sepgp_main = main
           self:defaultPrint(L["Your main has been set to %s"],sepgp_main)
@@ -2578,13 +2591,27 @@ end
 ----------------------------------------------
 -- Winner announcement (single player to /raid)
 ----------------------------------------------
+-- Name of the character whose officer note holds playerName's EPGP: the
+-- in-guild banker alt for an external main, then the main when alts share
+-- their main's pool. Same resolution order as givename_ep / givename_gp.
+function sepgp:epgpHolder(name)
+  local ext_alt = self:resolveExternalMain(name)
+  if ext_alt then name = ext_alt end
+  if (sepgp_altspool) then
+    local main = self:parseAlt(name)
+    if main then name = main end
+  end
+  return name
+end
+
 -- Phase 1 fix: itemDisplayName parameter replaces bid_item global lookup.
 -- gpCharged (optional): the GP just awarded/charged for this item; when given,
 -- it is shown in the raid announcement.
 function sepgp:announceWinner(playerName, specType, itemDisplayName, gpCharged)
   if not UnitInRaid("player") then return end
-  local ep = self:get_ep_v3(playerName) or 0
-  local gp = self:get_gp_v3(playerName) or sepgp.VARS.basegp
+  local holder = self:epgpHolder(playerName)
+  local ep = self:get_ep_v3(holder) or 0
+  local gp = self:get_gp_v3(holder) or sepgp.VARS.basegp
   local pr = ep / gp
   -- Use passed itemDisplayName (now expected to be the real |Hitem:..|h
   -- link, not the color-only extractItemName output), fall back to
