@@ -165,8 +165,9 @@ function strtrim(s) return (string.gsub(s or "", "^%s*(.-)%s*$", "%1")) end
 function hooksecurefunc() end
 -- Ace2 works out which addon is calling from the path in the stack trace
 function debugstack() return "[C]: ?\nInterface\\AddOns\\BoW-EPGP\\BoW-EPGP.lua:1: in main chunk\n" end
-function geterrorhandler() return function(e) error(e, 0) end end
-function seterrorhandler() end
+wow.errorhandler = function(e) error(e, 0) end
+function geterrorhandler() return wow.errorhandler end
+function seterrorhandler(f) wow.errorhandler = f end
 function IsAddOnLoaded() return nil end
 function LoadAddOn() return nil end
 function GetNumAddOns() return 0 end

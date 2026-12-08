@@ -1,0 +1,276 @@
+-- diag.lua
+-- Finding problems in the game:
+--   * Error catcher: Lua errors from BoW-EPGP's files are kept (the last 20,
+--     with where they happened) in sepgp_errors, so they can be copied out of
+--     the game (/bowepgp errors, or the minimap menu) instead of read off a
+--     screenshot. The usual error handler (Blizzard's, BugSack...) still runs.
+--   * Self-check (/bowepgp selfcheck): opens every tab and dialog of the
+--     window, then looks for errors, text that is cut off, buttons that run
+--     past their window's edge or sit on top of each other, and lists them.
+-- Loaded last (after ui.lua). WoW 1.12 / Lua 5.0 compatible.
+
+local D = {}
+sepgp_diag = D
+
+D.KEEP = 20
+local function say(msg) sepgp:defaultPrint(msg) end
+
+---------------------------------------------------------------------------
+-- Error catcher
+---------------------------------------------------------------------------
+local function store()
+  if type(sepgp_errors) ~= "table" then sepgp_errors = {} end
+  return sepgp_errors
+end
+
+-- an error from one of our files (or one we raised in the self-check)
+local function ours(msg, stack)
+  local s = tostring(msg or "") .. "\n" .. tostring(stack or "")
+  return string.find(s, "BoW%-EPGP") or string.find(s, "AddOns[\\/]BoW") ~= nil
+end
+
+function D:Record(msg, stack)
+  local l = store()
+  msg = tostring(msg or "?")
+  -- the same error again: count it
+  for _, e in ipairs(l) do
+    if e.msg == msg then
+      e.count = (e.count or 1) + 1
+      e.t = time()
+      return e
+    end
+  end
+  local e = { t = time(), msg = msg, stack = stack, count = 1, version = sepgp._versionString }
+  table.insert(l, e)
+  while table.getn(l) > self.KEEP do table.remove(l, 1) end
+  if not self.told then
+    self.told = true
+    say("|cffff8a6aBoW-EPGP hit an error.|r Type /bowepgp errors to copy it (and send it to whoever maintains the addon).")
+  end
+  if sepgp_ui and sepgp_ui.errorsFrame and sepgp_ui.errorsFrame:IsShown() then sepgp_ui.errorsFrame:Refresh() end
+  return e
+end
+
+function D:Count() return table.getn(store()) end
+function D:Clear() sepgp_errors = {} self.told = nil end
+
+function D:Text()
+  local l = store()
+  if table.getn(l) == 0 then return "No BoW-EPGP errors recorded." end
+  local out = {}
+  table.insert(out, string.format("BoW-EPGP %s errors (%d), newest last:", tostring(sepgp._versionString), table.getn(l)))
+  for i, e in ipairs(l) do
+    table.insert(out, "")
+    table.insert(out, string.format("%d. %s%s  (version %s)", i, date("%Y-%m-%d %H:%M", e.t),
+      (e.count or 1) > 1 and string.format(", %d times", e.count) or "", tostring(e.version)))
+    table.insert(out, e.msg)
+    if e.stack and e.stack ~= "" then table.insert(out, e.stack) end
+  end
+  -- "|" starts colour and link codes in the game: show it doubled
+  return (string.gsub(table.concat(out, "\n"), "|", "||"))
+end
+
+-- wrap whatever error handler is in place; again if another addon replaces it
+local installed
+function D:Install()
+  if not (geterrorhandler and seterrorhandler) then return end
+  local current = geterrorhandler()
+  if current == installed then return end
+  local inner = current
+  installed = function(msg)
+    local stack = debugstack and debugstack(2, 12, 0) or nil
+    if ours(msg, stack) then pcall(D.Record, D, msg, stack) end
+    if inner then return inner(msg) end
+  end
+  seterrorhandler(installed)
+end
+D:Install()
+local ev = CreateFrame("Frame")
+ev:RegisterEvent("PLAYER_ENTERING_WORLD")
+ev:SetScript("OnEvent", function() D:Install() end)
+
+-- runs fn; an error is recorded (not shown) and returned
+function D:Try(what, fn)
+  local okRun, err = pcall(fn)
+  if okRun then return nil end
+  self:Record(what .. ": " .. tostring(err), nil)
+  return tostring(err)
+end
+
+---------------------------------------------------------------------------
+-- Layout checks
+---------------------------------------------------------------------------
+local function rect(f)
+  local l, r, t, b = f:GetLeft(), f:GetRight(), f:GetTop(), f:GetBottom()
+  if not (l and r and t and b) then return nil end
+  if r - l < 1 or t - b < 1 then return nil end
+  return l, r, t, b
+end
+
+local function label(f)
+  if f.label and f.label.GetText and f.label:GetText() then return '"' .. f.label:GetText() .. '"' end
+  if f.GetText and f:GetObjectType() ~= "EditBox" and f:GetText() then return '"' .. string.sub(f:GetText(), 1, 40) .. '"' end
+  if f.GetName and f:GetName() then return f:GetName() end
+  return "a " .. string.lower(f:GetObjectType() or "frame")
+end
+
+local function shown(f)
+  if f.IsVisible then return f:IsVisible() end
+  return f:IsShown()
+end
+
+local function pack(...) return arg end
+
+-- every problem in `root` (a window): { "text", ... }
+-- what: the window's name for the report
+function D:Inspect(root, what, out)
+  out = out or {}
+  local rl, rr, rt, rb = rect(root)
+  local TOL = 2
+  local function add(s) table.insert(out, what .. ": " .. s) end
+  local function walk(f, inScroll)
+    -- text: cut off in a button, or more lines than its height holds
+    for _, r in ipairs(pack(f:GetRegions())) do
+      if r.GetObjectType and r:GetObjectType() == "FontString" and shown(r) and (r:GetText() or "") ~= "" then
+        local sw, w, h = r:GetStringWidth() or 0, r:GetWidth() or 0, r:GetHeight() or 0
+        local _, size = r:GetFont()
+        size = size or 12
+        if f:GetObjectType() == "Button" and f.label == r and sw > (f:GetWidth() or 0) - 4 then
+          add(string.format('the button text "%s" is wider than its button', string.sub(r:GetText(), 1, 40)))
+        elseif w > 0 and h > 0 and h < size * 3 and sw > w + TOL and math.ceil(sw / w) * size > h + TOL then
+          add(string.format('"%s" is cut off (%d px of text in %d px)', string.sub(r:GetText(), 1, 40), sw, w))
+        end
+        if rl and not inScroll then
+          local l, rr2 = r:GetLeft(), r:GetRight()
+          local x = (r:GetJustifyH() == "RIGHT") and rr2 or l
+          if l and rr2 and (l < rl - TOL or rr2 > rr + TOL) and sw > 0 then
+            add(string.format('"%s" runs past the window\'s edge', string.sub(r:GetText(), 1, 40)))
+          end
+        end
+      end
+    end
+    -- buttons: past the window's edge, or on top of one another
+    local kids = pack(f:GetChildren())
+    local buttons = {}
+    for _, c in ipairs(kids) do
+      if shown(c) then
+        local isScroll = inScroll or c:GetObjectType() == "ScrollFrame"
+        local cl, cr, ct, cb = rect(c)
+        if cl and rl and not isScroll and (cl < rl - TOL or cr > rr + TOL or ct > rt + TOL or cb < rb - TOL) then
+          add(label(c) .. " runs past the window's edge")
+        end
+        if cl and c:GetObjectType() == "Button" and not c.isListRow then table.insert(buttons, { c, cl, cr, ct, cb }) end
+        walk(c, isScroll)
+      end
+    end
+    for i = 1, table.getn(buttons) do
+      for j = i + 1, table.getn(buttons) do
+        local a, b = buttons[i], buttons[j]
+        local w = math.min(a[3], b[3]) - math.max(a[2], b[2])
+        local h = math.min(a[4], b[4]) - math.max(a[5], b[5])
+        if w > TOL and h > TOL then add(label(a[1]) .. " and " .. label(b[1]) .. " overlap") end
+      end
+    end
+  end
+  walk(root, false)
+  return out
+end
+
+---------------------------------------------------------------------------
+-- The self-check: every tab and dialog
+---------------------------------------------------------------------------
+local SAMPLE_ITEM = "|cffa335ee|Hitem:18814:0:0:0|h[Choker of the Firelord]|h|r"
+
+function D:SelfCheck()
+  local UI = sepgp_ui
+  local problems, errors = {}, {}
+  local function try(what, fn)
+    local err = self:Try(what, fn)
+    if err then table.insert(errors, what .. ": " .. err) end
+  end
+  local before = UI.current
+  local wasShown = UI.frame and UI.frame:IsShown()
+  local officer = sepgp._isAdmin()
+  local checked = 0
+  -- the tabs
+  try("open the window", function() UI:Open() end)
+  for _, key in ipairs({ "standings", "points", "log", "loot", "raidnight", "softres", "wishlist", "settings", "backups" }) do
+    local tab
+    for _, t in ipairs(UI.tabs or {}) do if t.key == key then tab = t end end
+    if officer or not (tab and tab.officer) then
+      try("the " .. key .. " tab", function()
+        UI:ShowTab(key)
+        if UI.current == key and UI.frame then
+          self:Inspect(UI.frame, "Tab " .. ((tab and tab.label) or key), problems)
+          checked = checked + 1
+        end
+      end)
+    end
+  end
+  -- the dialogs
+  local dialogs = {}
+  if officer then
+    table.insert(dialogs, { "Alts", function() return UI:OpenAlts() end })
+    table.insert(dialogs, { "Decay preview", function() return UI:DecayPreview() end })
+    table.insert(dialogs, { "Note space", function() return UI:NoteSpace() end })
+    table.insert(dialogs, { "Inactive players", function() return UI:Inactive() end })
+    table.insert(dialogs, { "Wanted tonight", function() return UI:WantedTonight() end })
+    table.insert(dialogs, { "Backup as text", function() return UI:BackupText() end })
+    table.insert(dialogs, { "Item price and priority", function() return UI:ItemDialog(18814) end })
+  end
+  table.insert(dialogs, { "Errors", function() return UI:Errors() end })
+  for _, d in ipairs(dialogs) do
+    try(d[1], function()
+      local f = d[2]()
+      if f then
+        self:Inspect(f, d[1], problems)
+        checked = checked + 1
+        f:Hide()
+      end
+    end)
+  end
+  -- the bid window, unless a real bid is on
+  if not (sepgp._runningBid or (sepgp.bid_item and sepgp.bid_item.linkFull)) then
+    try("the bid window", function()
+      sepgp:ShowBidPopup(SAMPLE_ITEM, "[Choker of the Firelord]", 50, sepgp._playerName or UnitName("player"))
+      self:Inspect(SepgpBidPopup, "Bid window", problems)
+      checked = checked + 1
+      sepgp:HideBidPopup()
+    end)
+  end
+  -- put the window back
+  try("close the window", function()
+    if before then UI:ShowTab(before) end
+    if not wasShown and UI.frame then UI.frame:Hide() end
+  end)
+  self.last = { problems = problems, errors = errors, checked = checked, t = time() }
+  return self.last
+end
+
+function D:SelfCheckCommand()
+  local r = self:SelfCheck()
+  say(string.format("Self-check: %d windows looked at, %d errors, %d layout problems.", r.checked,
+    table.getn(r.errors), table.getn(r.problems)))
+  for i, e in ipairs(r.errors) do if i <= 5 then say("|cffff8a6aError:|r " .. e) end end
+  for i, p in ipairs(r.problems) do if i <= 10 then say("|cffffd100" .. p .. "|r") end end
+  if table.getn(r.problems) > 10 then say(string.format("... and %d more: /bowepgp errors shows them all.", table.getn(r.problems) - 10)) end
+  if table.getn(r.errors) + table.getn(r.problems) > 0 then
+    say("/bowepgp errors shows everything as text to copy.")
+  else
+    say("|cff7bd88fNothing found.|r")
+  end
+  return r
+end
+
+-- the last self-check as text (for the Errors window)
+function D:SelfCheckText()
+  local r = self.last
+  if not r then return nil end
+  local out = { string.format("Self-check %s: %d windows, %d errors, %d layout problems.", date("%Y-%m-%d %H:%M", r.t),
+    r.checked, table.getn(r.errors), table.getn(r.problems)) }
+  for _, e in ipairs(r.errors) do table.insert(out, "  error: " .. e) end
+  for _, p in ipairs(r.problems) do table.insert(out, "  " .. p) end
+  return (string.gsub(table.concat(out, "\n"), "|", "||"))
+end
+
+-- GLOBALS: sepgp, sepgp_diag, sepgp_errors, sepgp_ui, SepgpBidPopup

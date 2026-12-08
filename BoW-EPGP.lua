@@ -320,6 +320,20 @@ local admincmd, membercmd = {type = "group", handler = sepgp, args = {
       usage = "<reserved name> [raider]",
       order = 34,
     },
+    selfcheck = {
+      type = "execute",
+      name = "Self-check",
+      desc = "Opens every tab and dialog of the window and lists errors and layout problems (cut-off text, buttons past the edge or on top of each other).",
+      func = function() sepgp_diag:SelfCheckCommand() end,
+      order = 90,
+    },
+    errors = {
+      type = "execute",
+      name = "Errors",
+      desc = "BoW-EPGP's last errors and the last self-check, as text to copy.",
+      func = function() sepgp_ui:Errors() end,
+      order = 91,
+    },
     rehearse = {
       type = "text",
       name = "Rehearse a bid",
@@ -459,6 +473,20 @@ local admincmd, membercmd = {type = "group", handler = sepgp, args = {
       set = function(v) sepgp_softresMod:MatchCommand(v) end,
       usage = "<reserved name> [raider]",
       order = 34,
+    },
+    selfcheck = {
+      type = "execute",
+      name = "Self-check",
+      desc = "Opens every tab and dialog of the window and lists errors and layout problems (cut-off text, buttons past the edge or on top of each other).",
+      func = function() sepgp_diag:SelfCheckCommand() end,
+      order = 90,
+    },
+    errors = {
+      type = "execute",
+      name = "Errors",
+      desc = "BoW-EPGP's last errors and the last self-check, as text to copy.",
+      func = function() sepgp_ui:Errors() end,
+      order = 91,
     },
     want = {
       type = "text",

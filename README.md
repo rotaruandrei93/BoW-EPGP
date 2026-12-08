@@ -47,8 +47,10 @@ filter and sort.
 
 Minimap icon: **hover** shows your EP, GP, PR, your place in the raid and your
 last change; **click** opens the window; **Shift+Click** opens the EP/GP Log;
-**right-click** is a short menu (each tab, bid window, pending trades, undo my
-last award, hide icon). `/bowepgp minimap` shows the icon again after hiding it.
+**right-click** is a menu. Officers get three submenus: **Tabs**, **Raid** (bid
+window, pending trades, undo my last award, addon check, wanted tonight) and
+**Tools** (rehearse, self-check, errors). Raiders get a short list: their tabs,
+the bid window and, after an error, **Errors**. `/bowepgp minimap` shows the icon again after hiding it.
 
 ## For raiders
 
@@ -229,6 +231,17 @@ kept by every client for 60 days.
 **Guild settings** (raid tier, decay %, offspec %, minimum EP, alts, alts EP %)
 are pushed to the whole guild when an officer changes them. Clients only accept
 them from officers, and only if they are newer than what they already have.
+
+## When something goes wrong
+
+- `/bowepgp errors` (or **Errors** in the minimap menu) – the last 20 Lua errors
+  from BoW-EPGP, with where they happened, as text you can select and copy
+  (Ctrl+C). Send that text instead of a screenshot. Errors are caught as they
+  happen; BugSack or the game's error window still show them as usual.
+- `/bowepgp selfcheck` – opens every tab and dialog of the window and the bid
+  window, then reports errors, text that is cut off, and buttons that run past
+  their window's edge or sit on top of each other. The result is also in the
+  Errors window, to copy.
 
 ## Development
 

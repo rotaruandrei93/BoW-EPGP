@@ -39,6 +39,7 @@ local TABS = {
   { key = "settings",  label = "Settings",        officer = true },
   { key = "backups",   label = "Decay & Backups", officer = true },
 }
+UI.tabs = TABS
 
 ---------------------------------------------------------------------------
 -- Small helpers
@@ -434,6 +435,7 @@ local function list(parent, columns, nrows, decorate)
     row:SetPoint("TOPLEFT", L, "TOPLEFT", 0, -18 - (r - 1) * ROW_H)
     row:SetPoint("RIGHT", L, "RIGHT", -14, 0)
     row:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+    row.isListRow = true
     local hl = row:CreateTexture(nil, "BACKGROUND")
     hl:SetAllPoints(row)
     hl:SetTexture(1, 1, 1, 0)
@@ -1447,6 +1449,84 @@ function UI.builders.wishlist(p)
 end
 
 ---------------------------------------------------------------------------
+-- Errors caught (diag.lua) and the last self-check, as text to copy
+---------------------------------------------------------------------------
+function UI:Errors()
+  local D = sepgp_diag
+  local f = self.errorsFrame
+  if not f then
+    f = CreateFrame("Frame", "BoWEPGPErrors", UIParent)
+    f:SetWidth(520) f:SetHeight(340)
+    f:SetPoint("CENTER", UIParent, "CENTER", 0, 0)
+    f:SetFrameStrata("DIALOG")
+    f:EnableMouse(true)
+    f:SetMovable(true)
+    f:RegisterForDrag("LeftButton")
+    f:SetScript("OnDragStart", function() this:StartMoving() end)
+    f:SetScript("OnDragStop", function() this:StopMovingOrSizing() end)
+    flat(f, 0.03, 0.03, 0.04, 0.97, 0.29, 0.29, 0.32)
+    table.insert(UISpecialFrames, "BoWEPGPErrors")
+    local t = text(f, "GameFontNormal")
+    t:SetPoint("TOPLEFT", f, "TOPLEFT", 12, -10)
+    t:SetText("Errors and self-check")
+    local close = closeButton(f)
+    close:SetPoint("TOPRIGHT", f, "TOPRIGHT", -8, -8)
+    local bg = card(f)
+    bg:SetPoint("TOPLEFT", f, "TOPLEFT", 10, -36)
+    bg:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -10, 44)
+    local sf = CreateFrame("ScrollFrame", uname("Scroll"), bg)
+    sf:SetPoint("TOPLEFT", bg, "TOPLEFT", 8, -8)
+    sf:SetPoint("BOTTOMRIGHT", bg, "BOTTOMRIGHT", -8, 8)
+    local box = CreateFrame("EditBox", uname("ErrorsBox"), sf)
+    box:SetMultiLine(true)
+    box:SetAutoFocus(false)
+    box:SetFontObject(GameFontHighlightSmall)
+    box:SetWidth(480) box:SetHeight(240)
+    box:SetMaxLetters(0)
+    box:SetScript("OnEscapePressed", function() this:ClearFocus() end)
+    box:SetScript("OnEditFocusGained", function() this:HighlightText() end)
+    -- read only: typing puts the text back
+    box:SetScript("OnTextChanged", function() if f.text and this:GetText() ~= f.text then this:SetText(f.text) end end)
+    sf:SetScrollChild(box)
+    sf:EnableMouseWheel(true)
+    sf:SetScript("OnMouseWheel", function()
+      local max = math.max(0, box:GetHeight() - this:GetHeight())
+      this:SetVerticalScroll(math.max(0, math.min(max, this:GetVerticalScroll() - (arg1 or 0) * 30)))
+    end)
+    bg:EnableMouse(true)
+    bg:SetScript("OnMouseUp", function() box:SetFocus() end)
+    local copy = button(f, "Select all", function() box:SetFocus() box:HighlightText() end)
+    copy:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 12, 12)
+    local hint = text(f, "GameFontDisableSmall", 0.66, 0.66, 0.66)
+    hint:SetPoint("LEFT", copy, "RIGHT", 8, 0)
+    hint:SetText("then Ctrl+C")
+    local clear = button(f, "Clear errors", function() D:Clear() f:Refresh() end, true)
+    clear:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -12, 12)
+    local run = button(f, "Run self-check", function()
+      D:SelfCheckCommand()
+      f:Show()
+      f:Refresh()
+    end)
+    run:SetPoint("RIGHT", clear, "LEFT", -6, 0)
+    f.box, f.copy, f.clear, f.run = box, copy, clear, run
+    function f:Refresh()
+      local parts = { D:Text() }
+      local sc = D:SelfCheckText()
+      if sc then table.insert(parts, 1, sc) table.insert(parts, 2, "") end
+      self.text = table.concat(parts, "\n")
+      self.box:SetText(self.text)
+      local lines = 1
+      for _ in string.gfind(self.text, "\n") do lines = lines + 1 end
+      self.box:SetHeight(math.max(240, lines * 14 + 20))
+    end
+    self.errorsFrame = f
+  end
+  f:Show()
+  f:Refresh()
+  return f
+end
+
+---------------------------------------------------------------------------
 -- An item's GP price and priority note, for the guild (iteminfo.lua)
 ---------------------------------------------------------------------------
 function UI:ItemDialog(id)
@@ -2401,37 +2481,50 @@ function sepgp:OnClick(button)
   if IsShiftKeyDown() then UI:Toggle("log") else UI:Toggle() end
 end
 
--- The right-click menu as data (also used by the tests).
+-- The right-click menu as data (also used by the tests). An entry with
+-- `sub` opens a submenu; UI:MenuFlat() lists every entry, submenus included.
 function UI:MenuItems()
   local officer = admin()
   local items = {}
-  local function add(label, fn) table.insert(items, { text = label, func = fn }) end
+  local function item(label, fn) return { text = label, func = fn } end
+  local function add(label, fn) table.insert(items, item(label, fn)) end
   local function sep() table.insert(items, { sep = true }) end
+  local errors = sepgp_diag and sepgp_diag:Count() or 0
   add("Open window", function() UI:Open() end)
   sep()
-  add("Standings", function() UI:Open("standings") end)
-  if officer then add("Points", function() UI:Open("points") end) end
   if officer then
-    add("EP/GP Log", function() UI:Open("log") end)
-    add("Loot", function() UI:Open("loot") end)
-    add("Settings", function() UI:Open("settings") end)
-    add("Decay & Backups", function() UI:Open("backups") end)
-    add("Raid night", function() UI:Open("raidnight") end)
-    add("Wishlist", function() UI:Open("wishlist") end)
+    table.insert(items, { text = "Tabs", sub = {
+      item("Standings", function() UI:Open("standings") end),
+      item("Points", function() UI:Open("points") end),
+      item("EP/GP Log", function() UI:Open("log") end),
+      item("Loot", function() UI:Open("loot") end),
+      item("Raid night", function() UI:Open("raidnight") end),
+      item("Soft-res", function() UI:Open("softres") end),
+      item("Wishlist", function() UI:Open("wishlist") end),
+      item("Settings", function() UI:Open("settings") end),
+      item("Decay & Backups", function() UI:Open("backups") end),
+    } })
+    table.insert(items, { text = "Raid", sub = {
+      item("Show bid window", function() sepgp:RequestBidPopup() end),
+      item(string.format("Pending trades (%d)", table.getn(sepgp._pendingTrades or {})), function() sepgp:listPendingTrades() end),
+      item("Undo my last award", function() sepgp:undoLast() end),
+      item("Raid addon check", function() UI:RaidCheck() end),
+      item("Wanted tonight", function() UI:WantedTonight() end),
+    } })
+    table.insert(items, { text = "Tools", sub = {
+      item("Rehearse a bid (no raid)", function() sepgp_rehearsal:Start() end),
+      item("Self-check", function() sepgp_diag:SelfCheckCommand() end),
+      item(errors > 0 and string.format("Errors (%d)", errors) or "Errors", function() UI:Errors() end),
+    } })
   else
+    add("Standings", function() UI:Open("standings") end)
     add("My EP/GP history", function() UI:OpenLog(UnitName("player")) end)
     add("My loot", function() UI:OpenLog(UnitName("player"), "LOOT") end)
     add("Wishlist", function() UI:Open("wishlist") end)
-  end
-  add("Soft-res", function() UI:Open("softres") end)
-  sep()
-  add("Show bid window", function() sepgp:RequestBidPopup() end)
-  if officer then
-    add(string.format("Pending trades (%d)", table.getn(sepgp._pendingTrades or {})), function() sepgp:listPendingTrades() end)
-    add("Undo my last award", function() sepgp:undoLast() end)
-    add("Raid addon check", function() UI:RaidCheck() end)
-    add("Wanted tonight", function() UI:WantedTonight() end)
-    add("Rehearse a bid (no raid)", function() sepgp_rehearsal:Start() end)
+    add("Soft-res", function() UI:Open("softres") end)
+    sep()
+    add("Show bid window", function() sepgp:RequestBidPopup() end)
+    if errors > 0 then add(string.format("Errors (%d)", errors), function() UI:Errors() end) end
   end
   sep()
   add("Hide minimap icon", function()
@@ -2442,11 +2535,29 @@ function UI:MenuItems()
   return items
 end
 
-function sepgp:OnMenuRequest(level)
-  if level and level ~= 1 then return end
-  for _, it in ipairs(UI:MenuItems()) do
+-- every entry, submenus included, in order
+function UI:MenuFlat()
+  local out = {}
+  for _, it in ipairs(self:MenuItems()) do
+    table.insert(out, it)
+    for _, s in ipairs(it.sub or {}) do table.insert(out, s) end
+  end
+  return out
+end
+
+function sepgp:OnMenuRequest(level, value)
+  local list = UI:MenuItems()
+  if level and level > 1 then
+    local found
+    for _, it in ipairs(list) do if it.sub and it.text == value then found = it.sub end end
+    if not found then return end
+    list = found
+  end
+  for _, it in ipairs(list) do
     if it.sep then
       D:AddLine()
+    elseif it.sub then
+      D:AddLine("text", it.text, "hasArrow", true, "value", it.text)
     else
       local fn = it.func
       local muted = it.text == "Close" or it.text == "Hide minimap icon"

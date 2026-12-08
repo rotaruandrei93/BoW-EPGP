@@ -218,7 +218,7 @@ test("minimap: click opens the window, Shift+Click the log, menu fits the role",
   UI.frame:Hide()
   local function texts()
     local t = {}
-    for _, it in ipairs(UI:MenuItems()) do if it.text then t[it.text] = true end end
+    for _, it in ipairs(UI:MenuFlat()) do if it.text then t[it.text] = true end end
     return t
   end
   local o = texts()

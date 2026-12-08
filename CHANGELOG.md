@@ -118,6 +118,14 @@ and 5.1 clients do not fully work together.
   move an item's GP to the player who really ended up with it.
   `/bowepgp undo` undoes your last award.
 
+**Finding problems**
+- `/bowepgp errors`: the last 20 BoW-EPGP Lua errors with where they happened,
+  in a window to copy them from (newly saved variable `sepgp_errors`).
+- `/bowepgp selfcheck`: opens every tab and dialog and reports errors, cut-off
+  text, and buttons past the window's edge or overlapping.
+- Minimap menu: officers get **Tabs**, **Raid** and **Tools** submenus;
+  raiders a short list.
+
 **Changes**
 - Officers (ranks that can edit officer notes) can change and push guild
   settings, not just the Guild Master; the newest change wins.

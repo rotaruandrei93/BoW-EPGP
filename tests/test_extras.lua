@@ -65,7 +65,7 @@ test("Loot only filter: a player's items and what they paid", function()
   eq(table.getn(data), 1, "only the item")
   ok(string.find(data[1].cells[4], "Thunderfury"), "the item")
   local items = {}
-  for _, it in ipairs(UI:MenuItems()) do if it.text then items[it.text] = true end end
+  for _, it in ipairs(UI:MenuFlat()) do if it.text then items[it.text] = true end end
   ok(items["Wishlist"] and items["Raid night"], "officer menu has Raid night and Wishlist")
 end)
 
