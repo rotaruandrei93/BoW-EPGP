@@ -4,9 +4,13 @@
 
 **Fixes**
 - Right-clicking the minimap icon could freeze the game and then close it
-  (seen with pfUI). The pfUI menu skin looks through the game's frames when the
-  menu opens; if the game ever listed a frame twice, that search never ended.
-  It now stops there, and the skin can no longer restart itself while running.
+  (seen with pfUI and Bagshui). The pfUI menu skin searched every frame in the
+  game, including the thousands other addons make, and the search had no end
+  if the game ever listed a frame twice. It now only looks at the menu's own
+  frames, and can no longer restart itself while running.
+- Master looters hovering a bind-on-equip item in their bags no longer change
+  how a bag addon's (e.g. Bagshui's) item buttons react to clicks; only the
+  game's own bag buttons are set up for Alt-click bidding.
 
 ## 5.1
 

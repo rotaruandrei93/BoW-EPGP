@@ -744,7 +744,11 @@ function sepgp:TipHook()
         ml_tip = is_master and bind == sepgp.VARS.boe
         if (ml_tip) then
           local frame = GetMouseFocus()
-          if (frame) and (frame.IsFrameType ~= nil) and (frame:IsFrameType("Button"))  then
+          -- only the game's own bag buttons: bag addons (Bagshui, ...) set up
+          -- their item buttons' clicks themselves
+          local fname = frame and frame.GetName and frame:GetName()
+          if (frame) and fname and string.find(fname, "^ContainerFrame%d+Item%d+$")
+            and (frame.IsFrameType ~= nil) and (frame:IsFrameType("Button")) then
             if not (frame._hasExtraClicks) then
               frame:RegisterForClicks("LeftButtonUp","RightButtonUp","MiddleButtonUp")
               frame._hasExtraClicks = true              

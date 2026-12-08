@@ -50,30 +50,51 @@ test("menu skin: a frame list that loops back on itself can't freeze the game", 
   bounded(function() wow.advance(1) end)
 end)
 
-test("menu skin: a menu level shown while the skin is working doesn't start it again", function()
-  EnumerateFrames = function() end
-  menuOpen = true
+-- a Dewdrop level (child of UIParent) with its backdrop child
+local function dewdropLevel()
   local level = CreateFrame("Frame")
   level.num, level.lastDirection = 1, "RIGHT"
   level.GetParent = function() return UIParent end
   level.GetFrameStrata = function() return "FULLSCREEN_DIALOG" end
   local bg = CreateFrame("Frame")
   bg.GetParent = function() return level end
-  local calls = 0
   bg.GetObjectType = function() return "Frame" end
-  local order = { bg }
-  EnumerateFrames = function(after)
-    if after == nil then return order[1] end
-  end
+  level.GetChildren = function() return bg end
+  return level, bg
+end
+
+test("menu skin: finds the menu under UIParent and never walks every frame", function()
+  local walked = 0
+  EnumerateFrames = function() walked = walked + 1 end
+  local level, bg = dewdropLevel()
+  local others = {}
+  for i = 1, 2000 do others[i] = CreateFrame("Frame") end  -- e.g. Bagshui's windows
+  table.insert(others, level)
+  UIParent.GetChildren = function() return unpack(others) end
+  local skinnedNow = {}
+  pfUI.api.CreateBackdrop = function(f) skinnedNow[f] = true end
+  menuOpen = true
+  bounded(function() wow.advance(2) end)
+  menuOpen = false
+  bounded(function() wow.advance(0.5) end)
+  ok(skinnedNow[bg], "the menu's backdrop was skinned")
+  eq(walked, 0, "EnumerateFrames calls")
+end)
+
+test("menu skin: a menu level shown while the skin is working doesn't start it again", function()
+  local level, bg = dewdropLevel()
+  UIParent.GetChildren = function() return level end
+  local calls = 0
   -- skinning the backdrop shows the level again, which runs its OnShow
   pfUI.api.CreateBackdrop = function(f)
     calls = calls + 1
     if level.__scripts.OnShow and calls < 100 then this = level level.__scripts.OnShow() end
   end
+  menuOpen = true
   bounded(function() wow.advance(2.5) end)
+  menuOpen = false
   ok(calls >= 1, "the menu was skinned")
   ok(calls < 5, "skinning didn't run again inside itself (" .. calls .. " calls)")
-  menuOpen = false
 end)
 
 runTests()
