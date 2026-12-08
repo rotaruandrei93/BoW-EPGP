@@ -79,6 +79,9 @@ test("layout checks: cut-off text, past the edge, overlapping buttons", function
   -- fine: fits, a hidden button outside, a scroll child taller than the window
   child(win, fake("Button", 10, 90, 100, 80, { name = "Fine" }))
   child(win, fake("Button", 500, 600, 100, 80, { name = "Hidden", hidden = true }))
+  -- pfUI's skin: a backdrop and a shadow a little bigger than the window
+  child(win, fake("Frame", -1, 401, 301, -1))
+  child(win, fake("Frame", -5, 405, 305, -5))
   local sf = child(win, fake("ScrollFrame", 10, 390, 60, 10))
   child(sf, fake("Frame", 10, 390, 60, -500))
   local out = D:Inspect(win, "Test")

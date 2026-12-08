@@ -142,6 +142,12 @@ and 5.1 clients do not fully work together.
 - Minimap menu: officers get **Tabs**, **Raid** and **Tools** submenus;
   raiders a short list.
 - The minimap menu showed **Close** twice.
+- **Inactive players** did not open (an error in the game's Lua 5.0 the
+  tests missed; the tests now behave like Lua 5.0 there).
+- Self-check fixes from the first in-game run: pfUI's border and shadow are
+  no longer reported as running past the window's edge; the Alts note wraps
+  inside its dialog; the bid window's icon no longer counts as a button under
+  the item's hover area.
 
 **Changes**
 - Officers (ranks that can edit officer notes) can change and push guild

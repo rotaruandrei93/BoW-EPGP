@@ -160,6 +160,14 @@ MAX_TRADABLE_ITEMS = 7
 -- Lua 5.0 kept an explicit table size (table.setn); 5.1 only raises an error.
 -- The size is always the array length here, so a no-op is equivalent.
 table.setn = function() end
+-- Lua 5.0's ipairs (WoW 1.12): ipairs(t, n) with a second value is one step
+-- of the loop, not its start, so `for _, x in ipairs(f())` breaks when f()
+-- returns more than one value. Fail loudly the same way.
+local ipairs51 = ipairs
+function ipairs(t, i)
+  if i ~= nil then error("ipairs called with a second value (WoW's Lua 5.0 does not start a loop then): " .. tostring(i), 2) end
+  return ipairs51(t)
+end
 function GetTime() return wow.now end
 function time() return wow.time end
 date = os.date

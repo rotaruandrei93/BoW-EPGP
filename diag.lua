@@ -156,7 +156,10 @@ function D:Inspect(root, what, out)
       if shown(c) then
         local isScroll = inScroll or c:GetObjectType() == "ScrollFrame"
         local cl, cr, ct, cb = rect(c)
-        if cl and rl and not isScroll and (cl < rl - TOL or cr > rr + TOL or ct > rt + TOL or cb < rb - TOL) then
+        -- a frame around the whole window is its border or shadow (pfUI's
+        -- skin adds two), not content running out
+        local wraps = cl and rl and f == root and cl <= rl and cr >= rr and ct >= rt and cb <= rb
+        if cl and rl and not isScroll and not wraps and (cl < rl - TOL or cr > rr + TOL or ct > rt + TOL or cb < rb - TOL) then
           add(label(c) .. " runs past the window's edge")
         end
         if cl and c:GetObjectType() == "Button" and not c.isListRow then table.insert(buttons, { c, cl, cr, ct, cb }) end

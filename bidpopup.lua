@@ -121,7 +121,8 @@ function sepgp:CreateBidPopup()
   f.timerFill = fill
 
   -- Item: icon framed in its quality colour, name and type
-  local iconFrame = CreateFrame("Button", "SepgpBidPopupItem", f)
+  -- a plain frame: the item button below (hover, Shift-click) covers it
+  local iconFrame = CreateFrame("Frame", "SepgpBidPopupItem", f)
   iconFrame:SetWidth(38) iconFrame:SetHeight(38)
   iconFrame:SetPoint("TOPLEFT", f, "TOPLEFT", PAD, -42)
   flat(iconFrame, 0, 0, 0, 1, 0.64, 0.21, 0.93)

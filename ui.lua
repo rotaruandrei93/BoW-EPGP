@@ -1816,9 +1816,10 @@ function UI:OpenAlts()
         row.unlink:SetPoint("RIGHT", row, "RIGHT", -2, 0)
       end)
     L:SetPoint("TOPLEFT", f, "TOPLEFT", 10, -152)
-    L:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -10, 28)
-    local note = text(f, "GameFontDisableSmall", 0.66, 0.66, 0.66)
+    L:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -10, 40)
+    local note = text(f, "GameFontDisableSmall", 0.66, 0.66, 0.66, "LEFT")
     note:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 12, 10)
+    note:SetWidth(380 - 24)
     note:SetText("Writes {Main} into the alt's note. A main in another guild: {X:Main}, the alt holds their points.")
     f.alt, f.main, f.link, f.list = alt, main, link, L
     function f:Refresh()
@@ -2003,7 +2004,7 @@ function UI:Inactive()
       { title = "GP", width = 50, justify = "RIGHT" }, { title = "Last raid", width = 90 }, { title = "", width = 120 } },
     buttons = { weeksBtn(4), weeksBtn(8), weeksBtn(12), { "Reset all listed", function()
       local names = {}
-      for _, r in ipairs(T:Inactive()) do table.insert(names, r.name) end
+      for _, r in ipairs((T:Inactive())) do table.insert(names, r.name) end
       if table.getn(names) == 0 then return end
       UI._resetNames = names
       StaticPopup_Show("BOWEPGP_RESET_INACTIVE", table.getn(names), sepgp.VARS.basegp)
@@ -2026,7 +2027,7 @@ function UI:Inactive()
     end,
     rows = function()
       local out = {}
-      for _, r in ipairs(T:Inactive()) do
+      for _, r in ipairs((T:Inactive())) do
         table.insert(out, { name = r.name, cells = { classText(r.name, r.class) .. (r.ext and (" |cffa8a8a8(" .. r.ext .. ")|r") or ""),
           tostring(r.ep), tostring(r.gp), r.last and ago(r.last) or "|cffa8a8a8not in the log|r", "" } })
       end
