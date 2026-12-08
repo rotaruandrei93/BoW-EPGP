@@ -246,7 +246,8 @@ the last 5 seconds.
   seconds in its bottom-right corner (they still go to chat).
 - **You won**: when the raid announcement says you won an item, a banner with
   the item slides in at the top of the screen, with a sound
-  (Settings tab: Loot coins by default, Jackpot, other coin sounds, or your
+  (Settings tab: Legendary by default, Loot drop, the game's coin sounds and
+  Jackpot, or your
   own `win.wav` in the addon's `Sounds` folder; `/bowepgp winsound off` mutes
   it). Click it to close it.
 - **Minimap icon glow**: the icon glows while something needs you (pending

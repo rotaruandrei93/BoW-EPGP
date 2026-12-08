@@ -208,11 +208,14 @@ ev:RegisterEvent("CHAT_MSG_RAID")
 ev:RegisterEvent("CHAT_MSG_RAID_LEADER")
 ev:SetScript("OnEvent", function() F:OnRaidMessage(arg1) end)
 
--- the sounds the banner can play: the game's coin sounds (kit = a
--- PlaySound name the game's own windows use), Jackpot (several of them in a
--- row), or a file the player puts in the addon's Sounds folder
-F.OWN_FILE = "Interface\\AddOns\\BoW-EPGP\\Sounds\\win.wav"
+-- the sounds the banner can play: BoW-EPGP's own (Sounds\), the game's
+-- coin sounds (kit = a PlaySound name the game's own windows use), Jackpot
+-- (several of them in a row), or a file the player puts in Sounds\win.wav
+local DIR = "Interface\\AddOns\\BoW-EPGP\\Sounds\\"
+F.OWN_FILE = DIR .. "win.wav"
 F.SOUNDS = {
+  { "legendary", "Legendary", file = DIR .. "win_legendary.wav" },
+  { "lootdrop", "Loot drop", file = DIR .. "win_lootdrop.wav" },
   { "coins", "Loot coins", kit = "LOOTWINDOWCOINSOUND" },
   { "jackpot", "Jackpot", seq = {
     { 0, "LOOTWINDOWCOINSOUND" }, { 0.12, "igBackPackCoinSelect" }, { 0.24, "LOOTWINDOWCOINSOUND" },

@@ -407,13 +407,19 @@ test("win sounds: a choice of sounds, picking one plays it", function()
   PlaySoundFile = function(f) table.insert(played, f) end
   PlaySound = function(k) table.insert(played, "kit:" .. k) end
   ok(table.getn(F.SOUNDS) >= 5, "several")
-  -- the default: the game's loot coins
+  -- the default: BoW-EPGP's own Legendary
   F:Won("|cffa335ee|Hitem:18814:0:0:0|h[Choker of the Firelord]|h|r", "MS")
-  eq(played[1], "kit:LOOTWINDOWCOINSOUND")
-  -- the game's sounds, or the player's own file in the addon's folder
+  eq(played[1], "Interface\\AddOns\\BoW-EPGP\\Sounds\\win_legendary.wav")
+  -- the addon's own files are in the addon (all but your own win.wav)
   for _, snd in ipairs(F.SOUNDS) do
-    ok(snd.kit or snd.seq or snd.file == "Interface\\AddOns\\BoW-EPGP\\Sounds\\win.wav", "sound " .. snd[2])
+    if snd.file and snd[1] ~= "own" then
+      local path = string.gsub(string.gsub(snd.file, "^Interface\\AddOns\\BoW%-EPGP\\", ""), "\\", "/")
+      ok(io.open((arg[1] or ".") .. "/" .. path, "rb"), "file " .. path)
+    end
   end
+  played = {}
+  F:SoundCommand("lootdrop")
+  eq(played[1], "Interface\\AddOns\\BoW-EPGP\\Sounds\\win_lootdrop.wav")
   ok(io.open((arg[1] or ".") .. "/Sounds/README.txt"), "the folder for your own file is there")
   -- Jackpot: coin sounds one after another
   played = {}

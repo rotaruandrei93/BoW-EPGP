@@ -1,8 +1,8 @@
-Your own "You won" sound
+BoW-EPGP's "You won" sounds
 
-Put a sound file named win.wav in this folder, then pick "Your own file"
-in BoW-EPGP's Settings tab (or type /bowepgp winsound own).
+win_legendary.wav and win_lootdrop.wav come with the addon.
 
-Use a sound you have the right to use. Keep it short (a second or two).
-The game reads it when it starts: restart the game after adding or
-changing the file (/reload is not enough for new files).
+Your own sound: put a file named win.wav in this folder, then pick
+"Your own file" in BoW-EPGP's Settings tab (or /bowepgp winsound own).
+Keep it short. Restart the game after adding or changing the file
+(/reload is not enough for new files).

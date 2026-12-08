@@ -41,7 +41,7 @@ A.DEFAULTS = {
   bidflash = true,      -- bid / roll window slides in, item colour flash
   urgent = true,        -- bid window pulses red in the last 5 seconds
   toasts = true, toastSeconds = 4,
-  banner = true, bannerSeconds = 6, sound = true, winSound = "coins",
+  banner = true, bannerSeconds = 6, sound = true, winSound = "legendary",
   glow = true,          -- minimap icon glows when something needs you
 }
 
