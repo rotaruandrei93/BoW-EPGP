@@ -2976,8 +2976,15 @@ function sepgp:UpdateBidPopupList()
   if not f then return end
 
   -- One entry per bidder: {name, pr, spec}. Each value gets its own cell.
+  -- Grouped by priority (MS, FLEX, OS, then TM); inside each group the
+  -- bidders are listed in winning order: highest PR first, with the same
+  -- Minimum EP rule the award uses (sepgp.bidSort). Sorted on a copy so the
+  -- live bid lists keep their order. TM has no PR and keeps its order.
   local rows = {}
-  local function addRows(list, spec, hasPR)
+  local function addRows(src, spec, hasPR)
+    local list = {}
+    for i = 1, table.getn(src) do table.insert(list, src[i]) end
+    if hasPR then table.sort(list, sepgp.bidSort) end
     for i = 1, table.getn(list) do
       local entry = list[i]
       local name, class = entry[1], entry[2]
