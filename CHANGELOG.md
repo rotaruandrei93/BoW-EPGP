@@ -141,6 +141,7 @@ and 5.1 clients do not fully work together.
   text, and buttons past the window's edge or overlapping.
 - Minimap menu: officers get **Tabs**, **Raid** and **Tools** submenus;
   raiders a short list.
+- The minimap menu showed **Close** twice.
 
 **Changes**
 - Officers (ranks that can edit officer notes) can change and push guild

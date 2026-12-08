@@ -132,7 +132,9 @@ test("minimap menu: officers get Tabs, Raid and Tools submenus", function()
     if it.text then table.insert(names, it.text) end
     if it.sub then subs[it.text] = it.sub end
   end
-  eq(table.concat(names, ","), "Open window,Tabs,Raid,Tools,Hide minimap icon,Close")
+  eq(table.concat(names, ","), "Open window,Tabs,Raid,Tools,Hide minimap icon")
+  -- FuBarPlugin adds the "Close" line itself: ours would show it twice
+  for _, it in ipairs(UI:MenuFlat()) do ok(it.text ~= "Close", "no Close of our own") end
   eq(table.getn(subs.Tabs), 10)
   local flat = {}
   for _, it in ipairs(UI:MenuFlat()) do if it.text then flat[it.text] = true end end
@@ -149,7 +151,7 @@ test("minimap menu: officers get Tabs, Raid and Tools submenus", function()
     ok(not it.sub, "no submenus for raiders")
     if it.text then table.insert(names, it.text) end
   end
-  eq(table.concat(names, ","), "Open window,Standings,My EP/GP history,My loot,Wishlist,Soft-res,Settings,Show bid window,Errors (1),Hide minimap icon,Close")
+  eq(table.concat(names, ","), "Open window,Standings,My EP/GP history,My loot,Wishlist,Soft-res,Settings,Show bid window,Errors (1),Hide minimap icon")
   wow.canEditOfficerNote = 1
 end)
 

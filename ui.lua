@@ -2836,7 +2836,7 @@ function UI:MenuItems()
     sepgp:Hide()
     say("Minimap icon hidden. Type /bowepgp minimap to show it again.")
   end)
-  add("Close", function() end)
+  -- no "Close": FuBarPlugin adds one at the bottom of every menu
   return items
 end
 
@@ -2865,7 +2865,7 @@ function sepgp:OnMenuRequest(level, value)
       D:AddLine("text", it.text, "hasArrow", true, "value", it.text)
     else
       local fn = it.func
-      local muted = it.text == "Close" or it.text == "Hide minimap icon"
+      local muted = it.text == "Hide minimap icon"
       D:AddLine("text", it.text, "func", function() D:Close() fn() end,
         "textR", muted and 0.66 or 1, "textG", muted and 0.66 or 1, "textB", muted and 0.66 or 1)
     end
