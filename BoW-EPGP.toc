@@ -39,6 +39,11 @@ tablet_pfui_skin.lua
 dewdrop_pfui_skin.lua
 localization.lua
 BoW-EPGP.lua
+bidpopup.lua
+testmode.lua
+bidsync.lua
+lootresolve.lua
+trade.lua
 migrations.lua
 prices.lua
 standings.lua

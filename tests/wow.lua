@@ -292,12 +292,20 @@ function GetZoneText() return GetRealZoneText() end
 function IsInInstance() return 1, "raid" end
 
 ------------------------------------------------------------------- loot / items
-function GetNumLootItems() return 0 end
-function GetLootSlotLink() end
-function GetLootSlotInfo() end
-function LootSlotIsItem() end
-function GetMasterLootCandidate() end
-function GiveMasterLoot() end
+-- wow.loot = { itemLink, ... } is the open corpse; master loot candidates are
+-- the raid members. wow.bagsFull[name] makes a give fail like full bags.
+wow.loot, wow.bagsFull, wow.given = {}, {}, {}
+function GetNumLootItems() return table.getn(wow.loot) end
+function GetLootSlotLink(i) return wow.loot[i] or nil end
+function GetLootSlotInfo(i) if wow.loot[i] then return "icon", "item", 1, 4 end end
+function LootSlotIsItem(i) return wow.loot[i] and true or nil end
+function GetMasterLootCandidate(i) local m = wow.raid[i] return m and m.name end
+function GiveMasterLoot(slot, cand)
+  local who = wow.raid[cand] and wow.raid[cand].name
+  if wow.bagsFull[who] then wow.fire("UI_ERROR_MESSAGE", "Inventory is full.") return end
+  table.insert(wow.given, { who, wow.loot[slot] })
+  wow.loot[slot] = false   -- slot emptied (stays numbered, like the client)
+end
 function GetItemInfo() end
 function GetContainerItemLink() end
 function GetLootRollItemLink() end

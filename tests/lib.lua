@@ -31,6 +31,8 @@ end
 function setup(members)
   wow.guild, wow.raid = {}, {}
   wow.delayNoteWrites, wow.pendingWrites = nil, {}
+  wow.loot, wow.bagsFull, wow.given = {}, {}, {}
+  sepgp_de_roster, sepgp_banker = {}, nil
   wow.raidLeader, wow.lootMethod, wow.lootMasterPartyID, wow.lootMasterRaidID = nil, nil, nil, nil
   wow.player.name = "Officer"
   wow.myRank = 1
@@ -51,6 +53,23 @@ function raid(list) -- { {name, level, online, zone, rank}, ... }
   for _, r in ipairs(list) do
     table.insert(wow.raid, { name = r[1], level = r[2], online = r[3], zone = r[4], rank = r[5] or 0 })
   end
+end
+
+-- bids as the master looter would have collected them
+function bids(ms, flex, os, tm)
+  sepgp.bids_main, sepgp.bids_flex, sepgp.bids_off, sepgp.bids_tm = ms or {}, flex or {}, os or {}, tm or {}
+  sepgp.tm_winner, sepgp.tm_winner2, sepgp.tm_roll_id = nil, nil, nil
+end
+
+-- loot-history record for an item, as processLoot builds it
+SWORD = "|cffa335ee|Hitem:19019:0:0:0|h[Thunderfury]|h|r"
+function lootData(link, price)
+  local d = {}
+  d[sepgp.loot_index.item] = link or SWORD
+  d[sepgp.loot_index.price] = price or 50
+  d[sepgp.loot_index.off_price] = math.floor((price or 50) * 0.25)
+  d[sepgp.loot_index.time] = "now"
+  return d
 end
 
 function note(name) local m = wow.find(name) return m and m.officernote end
