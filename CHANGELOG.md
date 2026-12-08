@@ -49,7 +49,8 @@ and 5.1 clients do not fully work together.
   who missed on-time EP).
 - **Standby** list on the Points tab: gets raid EP too (optional), or EP on its own.
 - **Alts** dialog: link an alt to its main without editing officer notes,
-  including alts in other guilds (listed in the main's or the banker's note).
+  or make a low-level guild alt hold the points of a main in another guild
+  (`{X:Main}`).
 - **Wishlist** tab: raiders list the items they want; the bid window and the
   master looter's bid list show it. `/bowepgp want <item>`.
 - The window's dropdowns and right-click menus are drawn in its own style

@@ -1812,16 +1812,9 @@ function sepgp:buildRosterTable()
       end
     end    
   end
-  -- an external alt in the raid brings its main's row in
-  local viaRaid = {}
-  for _, entry in pairs(sepgp.external_mains or {}) do
-    if entry.viaAlt and r[entry.viaAlt] then viaRaid[entry.ext_name] = true end
-  end
   for extname_lower, entry in pairs(sepgp.external_mains or {}) do
-    if entry.viaAlt then
-      -- listed under its main
-    elseif (sepgp_raidonly) and next(r) then
-      if r[entry.ext_name] or viaRaid[entry.ext_name] then
+    if (sepgp_raidonly) and next(r) then
+      if r[entry.ext_name] then
         table.insert(g,{["name"]=entry.ext_name,["class"]=entry.class})
       end
     else
@@ -1869,25 +1862,13 @@ end
 -- "Grimtooth" is the real character name of the person's main, which
 -- lives in a different guild. All EPGP for "Grimtooth" is then stored
 -- and read from this alt's officer note.
---
--- Alts of players who are not in the guild are listed in the note that holds
--- their main's EPGP: {X:Grimtooth,Grimalt} on the banker alt (an external
--- main's alt), or {A:Grimalt} on a guild main's own note (a guild main's alt
--- in another guild). Their EP/GP is the main's.
--- Returns the external main (or nil) and the list of such alts.
 function sepgp:parseExternalTag(officernote)
-  if not officernote then return nil, {} end
-  local alts = {}
-  local _,_,ext,rest = string.find(officernote,"{X:([%a]+)([^}]*)}")
+  if not officernote then return nil end
+  local _,_,ext = string.find(officernote,"{X:([%a][%a]*)}")
   if ext then
-    ext = self:camelCase(ext)
-    for a in string.gfind(rest or "", "([%a]+)") do table.insert(alts, (self:camelCase(a))) end
+    return self:camelCase(ext)
   end
-  local _,_,list = string.find(officernote,"{A:([^}]*)}")
-  if list then
-    for a in string.gfind(list, "([%a]+)") do table.insert(alts, (self:camelCase(a))) end
-  end
-  return ext, alts
+  return nil
 end
 
 function sepgp:buildExternalMainsTable()
@@ -1912,19 +1893,11 @@ function sepgp:buildExternalMainsTable()
   for i = 1, numGuildMembers do
     local name, _, _, _, class, _, _, officernote, _, _ = GetGuildRosterInfo(i)
     -- tag looks like {X:Name}: skip the pattern for notes that cannot hold one
-    if name and officernote and (string.find(officernote,"{X:",1,true) or string.find(officernote,"{A:",1,true)) then
-      local ext, alts = self:parseExternalTag(officernote)
+    if name and officernote and string.find(officernote,"{X:",1,true) then
+      local ext = self:parseExternalTag(officernote)
       if ext then
         sepgp.external_mains[string.lower(ext)] = {alt = name, class = class, officernote = officernote, ext_name = ext}
         sepgp.external_mains_reverse[name] = ext
-      end
-      -- alts outside the guild: their EPGP is this note's (a real main of
-      -- the same name, registered anywhere, wins)
-      for _, a in ipairs(alts) do
-        local key = string.lower(a)
-        if not sepgp.external_mains[key] then
-          sepgp.external_mains[key] = {alt = name, class = class, officernote = officernote, ext_name = ext or name, viaAlt = a}
-        end
       end
     end
   end
@@ -1964,14 +1937,10 @@ function sepgp:externalMainsList()
   local found = false
   self:defaultPrint("External mains linked to banker alts:")
   for extname, entry in pairs(sepgp.external_mains or {}) do
-    if entry.viaAlt then
-      self:defaultPrint(string.format("  %s -> alt of %s (EPGP on %s)", entry.viaAlt, entry.ext_name, entry.alt))
-    else
     found = true
     local ep = self:get_ep_v3(entry.alt, entry.officernote) or 0
     local gp = self:get_gp_v3(entry.alt, entry.officernote) or sepgp.VARS.basegp
     self:defaultPrint(string.format("  %s -> banker alt %s (EP %d, GP %d)", extname, entry.alt, ep, gp))
-    end
   end
   if not found then
     self:defaultPrint("  (none registered)")

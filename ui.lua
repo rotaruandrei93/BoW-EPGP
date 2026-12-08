@@ -1387,13 +1387,13 @@ function UI:OpenAlts()
     L:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -10, 28)
     local note = text(f, "GameFontDisableSmall", 0.66, 0.66, 0.66)
     note:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 12, 10)
-    note:SetText("Writes {Main} into the alt's officer note. An alt outside the guild is listed in its main's note (or the banker's).")
+    note:SetText("Writes {Main} into the alt's note. A main in another guild: {X:Main}, the alt holds their points.")
     f.alt, f.main, f.link, f.list = alt, main, link, L
     function f:Refresh()
       local data = {}
       for _, r in ipairs(sepgp:altLinks()) do
-        local altCell = r.external and (r.alt .. " |cffa8a8a8(other guild)|r") or classText(r.alt, r.altClass)
-        table.insert(data, { alt = r.alt, cells = { altCell, classText(r.main, r.mainClass), "" } })
+        local mainCell = r.external and (r.main .. " |cffa8a8a8(other guild)|r") or classText(r.main, r.mainClass)
+        table.insert(data, { alt = r.alt, cells = { classText(r.alt, r.altClass), mainCell, "" } })
       end
       self.list:SetData(data)
     end

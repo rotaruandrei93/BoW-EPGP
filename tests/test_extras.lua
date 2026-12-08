@@ -182,37 +182,28 @@ test("wishlist: search, add, the bid window and the master looter see it", funct
   ok(sepgp_wishMod:Has(55092), "/bowepgp want adds")
 end)
 
-test("alts outside the guild: listed in the main's note or the banker's", function()
+test("a guild alt holds the points of a main in another guild", function()
   guild()
-  wow.member("Bank", 4, "{100:20}{X:Grimtooth}")
+  wow.member("Bank", 4, "{100:20}")
+  wow.member("Bank2", 4, "")
   sepgp.external_mains = nil
-  -- an external main's alt: on the banker
-  ok(sepgp:linkAlt("grimalt", "Grimtooth"), "linked")
-  eq(note("Bank"), "{100:20}{X:Grimtooth,Grimalt}")
-  eq(sepgp:resolveExternalMain("Grimalt"), "Bank", "EPGP on the banker")
-  eq(sepgp:resolveExternalMain("Grimtooth"), "Bank", "the main still resolves")
-  -- a guild main's alt in another guild: on the main's note
-  ok(sepgp:linkAlt("Outalt", "Bob"))
-  eq(note("Bob"), "{100:20}{A:Outalt}")
-  eq(sepgp:resolveExternalMain("Outalt"), "Bob")
+  ok(sepgp:linkAlt("bank", "Grimtooth"), "linked")
+  eq(note("Bank"), "{100:20}{X:Grimtooth}", "EP:GP kept")
+  eq(sepgp:resolveExternalMain("Grimtooth"), "Bank", "points on Bank")
   local f = UI:OpenAlts()
-  local seen = {}
-  for _, d in ipairs(f.list.data) do seen[d.alt] = d.cells[1] end
-  ok(seen.Grimalt and string.find(seen.Grimalt, "other guild"), "listed")
-  ok(seen.Outalt, "listed")
-  -- one row per main in the standings
-  local rows = 0
-  for _, m in ipairs(sepgp:buildRosterTable()) do if m.name == "Grimtooth" or m.name == "Grimalt" then rows = rows + 1 end end
-  eq(rows, 1, "Grimtooth once, no Grimalt row")
-  -- an alt in the guild can't have an outside main
-  ok(not sepgp:linkAlt("Carl", "Grimtooth"), "refused")
-  eq(note("Carl"), "{50:20}")
-  -- unlink
-  ok(sepgp:unlinkAlt("Grimalt"))
+  local cell
+  for _, d in ipairs(f.list.data) do if d.alt == "Bank" then cell = d.cells[2] end end
+  ok(cell and string.find(cell, "Grimtooth.*other guild"), tostring(cell))
+  -- one holder per main, one main per holder
+  ok(not sepgp:linkAlt("Bank2", "Grimtooth"), "already on Bank")
+  eq(note("Bank2"), "")
+  ok(not sepgp:linkAlt("Bank", "Otherguy"), "Bank already holds someone")
+  ok(not sepgp:linkAlt("Bank", "Bob"), "unlink before making it a normal alt")
   eq(note("Bank"), "{100:20}{X:Grimtooth}")
-  eq(sepgp:resolveExternalMain("Grimalt"), nil)
-  ok(sepgp:unlinkAlt("Outalt"))
-  eq(note("Bob"), "{100:20}")
+  -- unlink: the points stay in the note
+  ok(sepgp:unlinkAlt("Bank"))
+  eq(note("Bank"), "{100:20}")
+  eq(sepgp:resolveExternalMain("Grimtooth"), nil)
 end)
 
 test("dropdowns: open, pick, click again to close", function()
