@@ -282,8 +282,10 @@ sh tests/run.sh
 GitHub Actions runs the same on every push and pull request.
 
 To release: bump `## Version` in `BoW-EPGP.toc`, add a section to
-`CHANGELOG.md`, then push a matching tag (e.g. `git tag v5.1 && git push
-origin v5.1`). The Release workflow runs the tests and publishes the zip. Lua 5.1 is used
+`CHANGELOG.md`, then merge to `main`. The Release workflow sees a version
+with no release yet, runs the tests, tags the commit (e.g. `v5.1`) and
+publishes the zip with that version's changelog section as the notes. Pushing
+a matching tag by hand still works too. Lua 5.1 is used
 because it still has the Lua 5.0 functions the 1.12 client provides
 (`table.getn`, `string.gfind`, ...); don't use Lua 5.1-only features such as
 `#`, `%`, `select` or `string.match` in the addon.
