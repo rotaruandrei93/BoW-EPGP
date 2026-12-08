@@ -224,7 +224,12 @@ function UnitRace() return "Human", "Human" end
 function UnitSex() return 2 end
 function UnitExists(u) return UnitName(u) ~= nil end
 function UnitIsUnit(a, b) return UnitName(a) == UnitName(b) end
-function UnitAffectingCombat() end
+-- wow.combat[unit] = true: in combat ("player", "target", "raid3", ...)
+wow.combat = {}
+function UnitAffectingCombat(u) return wow.combat[u] end
+-- wow.dead[name] = true: a raider who is dead
+wow.dead = {}
+function UnitIsDeadOrGhost(u) local n = UnitName(u) return n and wow.dead[n] end
 function UnitCanCooperate() return 1 end
 function UnitFactionGroup() return "Alliance", "Alliance" end
 function UnitInParty() end

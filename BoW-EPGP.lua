@@ -336,6 +336,27 @@ local admincmd, membercmd = {type = "group", handler = sepgp, args = {
       func = function() sepgp_ui:RaidCheck() end,
       order = 36,
     },
+    item = {
+      type = "text",
+      name = "Item price and priority",
+      desc = "An item's GP price and priority note, shared with the guild. Usage: /bowepgp item <item> opens it; /bowepgp item <item> <GP or -> [note] sets it.",
+      get = function() return "" end,
+      set = function(v) sepgp_itemInfo:Command(v) end,
+      usage = "<item> [GP or -] [note]",
+      order = 37,
+    },
+    changemain = {
+      type = "text",
+      name = "Change main",
+      desc = "A player's new main takes over their EP and GP; the old main becomes their alt. Usage: /bowepgp changemain <old main> <new main>",
+      get = function() return "" end,
+      set = function(v)
+        local _, _, a, b = string.find(v or "", "^%s*(%S+)%s+(%S+)")
+        if a then sepgp:changeMain(a, b) else sepgp:defaultPrint("Usage: /bowepgp changemain <old main> <new main>") end
+      end,
+      usage = "<old main> <new main>",
+      order = 38,
+    },
     want = {
       type = "text",
       name = "Wishlist",
@@ -1075,6 +1096,24 @@ function sepgp:addonComms(prefix,message,channel,sender)
   end
   if T and string.sub(message, 1, 5) == "VERA;" then
     if self:inRaid(sender) then T:OnAnswer(sender, string.sub(message, 6)) end
+    return
+  end
+  -- Wishlists for tonight's raid (wishlist.lua)
+  if sepgp_wishMod and string.sub(message, 1, 5) == "WISH;" then
+    if self:inRaid(sender) then sepgp_wishMod:ReceiveShare(sender, message) end
+    return
+  end
+  if sepgp_wishMod and string.sub(message, 1, 6) == "WISHQ;" then
+    if self:isBidSyncSender(sender) then sepgp_wishMod:Share(GetRealZoneText()) end
+    return
+  end
+  -- Item prices and priority notes (iteminfo.lua)
+  if sepgp_itemInfo and string.sub(message, 1, 6) == "IINFO;" then
+    sepgp_itemInfo:Receive(sender, message)
+    return
+  end
+  if sepgp_itemInfo and string.sub(message, 1, 7) == "IINFOQ;" then
+    sepgp_itemInfo:Answer(string.sub(message, 8))
     return
   end
   -- Officers comparing guild settings (tools.lua)

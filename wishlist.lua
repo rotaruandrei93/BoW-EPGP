@@ -119,4 +119,112 @@ function W:Receive(sender, id)
   if sepgp.UpdateBidPopupList then sepgp:UpdateBidPopupList() end
 end
 
+---------------------------------------------------------------------------
+-- Tonight: on entering a raid with a price list, each raider's client tells
+-- the raid which of their wishlist items drop there (WISH;<part>;id,id,...;
+-- part 1 starts the list), and tells the raider. Officers see it all in
+-- "Wanted tonight" (Raid night tab). WISHQ asks everyone to send it again.
+---------------------------------------------------------------------------
+W.raid = {}        -- [name] = { [id] = true }, from the raid
+W.CHUNK = 200
+
+-- my wishlist items that drop in `zone`: sorted ids
+function W:InZone(zone)
+  local set = sepgp_prices.ZoneItems and sepgp_prices:ZoneItems(zone)
+  local out = {}
+  if not set then return out end
+  for id in pairs(store()) do if set[id] then table.insert(out, id) end end
+  table.sort(out)
+  return out
+end
+
+function W:Share(zone)
+  if GetNumRaidMembers() == 0 then return end
+  local ids = self:InZone(zone)
+  local me = sepgp._playerName or UnitName("player")
+  self.raid[me] = {}
+  for _, id in ipairs(ids) do self.raid[me][id] = true end
+  -- in parts that fit an addon message
+  local part, buf = 1, ""
+  local function flush()
+    sepgp:addonMessage(string.format("WISH;%d;%s", part, buf), "RAID")
+    part, buf = part + 1, ""
+  end
+  for _, id in ipairs(ids) do
+    local add = (buf == "" and "" or ",") .. id
+    if string.len(buf) + string.len(add) > self.CHUNK then flush() add = tostring(id) end
+    buf = buf .. add
+  end
+  flush()
+  return ids
+end
+
+function W:ReceiveShare(sender, msg)
+  local _, _, part, list = string.find(msg, "^WISH;(%d+);(.*)$")
+  if not part then return end
+  if tonumber(part) == 1 or not self.raid[sender] then self.raid[sender] = {} end
+  for id in string.gfind(list or "", "(%d+)") do self.raid[sender][tonumber(id)] = true end
+  if sepgp_ui and sepgp_ui.reports and sepgp_ui.reports.wanted and sepgp_ui.reports.wanted:IsShown() then
+    sepgp_ui.reports.wanted:Refresh()
+  end
+end
+
+-- officers: ask the raid to send their lists again
+function W:Ask()
+  if GetNumRaidMembers() == 0 then return end
+  self.raid = {}
+  sepgp:addonMessage("WISHQ;0", "RAID")
+  self:Share(GetRealZoneText())
+end
+
+-- { {id=, name=, gp=, prio=, who={names}} } for the zone, most wanted first
+function W:Wanted(zone)
+  local set = sepgp_prices.ZoneItems and sepgp_prices:ZoneItems(zone) or {}
+  local inRaid = {}
+  for i = 1, GetNumRaidMembers() do
+    local n = GetRaidRosterInfo(i)
+    if n then inRaid[n] = true end
+  end
+  local by = {}
+  for name, ids in pairs(self.raid) do
+    if inRaid[name] then
+      for id in pairs(ids) do
+        if set[id] then
+          by[id] = by[id] or {}
+          table.insert(by[id], name)
+        end
+      end
+    end
+  end
+  local out = {}
+  for id, who in pairs(by) do
+    table.sort(who)
+    table.insert(out, { id = id, name = self:Name(id), gp = sepgp_prices:GetPrice(id, sepgp_progress),
+      prio = sepgp_itemInfo and sepgp_itemInfo:Note(id), who = who })
+  end
+  table.sort(out, function(a, b)
+    if table.getn(a.who) ~= table.getn(b.who) then return table.getn(a.who) > table.getn(b.who) end
+    return a.name < b.name
+  end)
+  return out
+end
+
+-- entering a raid zone: share, and tell the raider what they can hope for
+local zf = CreateFrame("Frame")
+zf:RegisterEvent("ZONE_CHANGED_NEW_AREA")
+zf:RegisterEvent("RAID_ROSTER_UPDATE")
+zf:SetScript("OnEvent", function()
+  local zone = GetRealZoneText and GetRealZoneText() or ""
+  if GetNumRaidMembers() == 0 then W.sharedZone = nil return end
+  if not (sepgp_prices.ZoneItems and sepgp_prices:ZoneItems(zone)) then return end
+  if W.sharedZone == zone then return end
+  W.sharedZone = zone
+  local ids = W:Share(zone)
+  if ids and table.getn(ids) > 0 then
+    local names = {}
+    for _, id in ipairs(ids) do table.insert(names, W:Name(id)) end
+    say(string.format("From your wishlist, %d can drop in %s: %s", table.getn(ids), zone, table.concat(names, ", ")))
+  end
+end)
+
 -- GLOBALS: sepgp, sepgp_wishlist, sepgp_wishMod, sepgp_prices, sepgp_ui

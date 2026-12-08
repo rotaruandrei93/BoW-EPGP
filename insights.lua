@@ -20,8 +20,15 @@ local function log() return H() and H():store() or {} end
 function I:NightKey(t) return date("%Y-%m-%d", (t or time()) - self.NIGHT_SHIFT) end
 function I:NightLabel(t) return date("%a %b %d", (t or time()) - self.NIGHT_SHIFT) end
 
+-- EP given to the standby list on its own (standby.lua)
+local function isStandby(e)
+  return e.kind == "EP" and e.reason and string.find(e.reason, "^Standby") and not e.undoOf and not e.undone
+end
+I.isStandby = isStandby
+
 local function isRaidEP(e)
   return e.kind == "EP" and not e.undoOf and not e.undone and table.getn(e.rows or {}) >= I.RAID_ROWS
+    and not isStandby(e) and (e.rows[1][2] or 0) > 0
 end
 I.isRaidEP = isRaidEP
 
@@ -50,16 +57,23 @@ function I:Nights(max)
 end
 
 -- name -> raid nights attended (of the last `n`), and how many nights that is.
-function I:Attendance(n)
+-- Standby EP on a raid night counts as attending it. since: only nights from
+-- then on (n is then ignored).
+function I:Attendance(n, since)
   n = n or self.ATT_NIGHTS
-  local nights = self:Nights(n)
+  local nights = self:Nights(not since and n or nil)
+  if since then
+    local keep = {}
+    for _, nt in ipairs(nights) do if nt.t >= since then table.insert(keep, nt) end end
+    nights = keep
+  end
   local want = {}
   for _, nt in ipairs(nights) do want[nt.key] = true end
   local att, done = {}, {}
   local l = log()
   for i = table.getn(l), 1, -1 do
     local e = l[i]
-    if isRaidEP(e) then
+    if isRaidEP(e) or isStandby(e) then
       local k = self:NightKey(e.t)
       if want[k] then
         for _, r in ipairs(e.rows) do
@@ -194,9 +208,17 @@ function I:Summary(key)
   for _, h in ipairs(sepgp_rollsMod and sepgp_rollsMod.history or {}) do
     if h.link and self:NightKey(h.t) == key then table.insert(rolled, h) end
   end
-  if table.getn(entries) == 0 and table.getn(rolled) == 0 then return { "Nothing in the EP/GP log for that night." } end
+  -- bosses, wipes and who left early (bosslog.lua)
+  local bosses = sepgp_bossLog and sepgp_bossLog:Lines(key)
+  if table.getn(entries) == 0 and table.getn(rolled) == 0 and not bosses then return { "Nothing in the EP/GP log for that night." } end
   local function add(s) table.insert(lines, s) end
-  add("BoW-EPGP raid night: " .. self:NightLabel((entries[1] or rolled[1]).t))
+  local first = entries[1] or rolled[1]
+  add("BoW-EPGP raid night: " .. (first and self:NightLabel(first.t) or key))
+  if bosses then
+    add("")
+    for _, b in ipairs(bosses) do add(b) end
+  end
+  if table.getn(entries) == 0 and table.getn(rolled) == 0 then return lines end
   if table.getn(rolled) > 0 then
     add("")
     add(string.format("Rolled loot (%d):", table.getn(rolled)))

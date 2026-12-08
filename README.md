@@ -36,11 +36,11 @@ window. Drag its title to move it; Esc closes it.
 | **Points** | officers | EP to the raid (reason presets for the bosses of the zone you are in), EP or GP to one player with a reason, boss-kill and on-time EP status, and the **Standby** list. |
 | **EP/GP Log** | everyone | Every EP/GP change. Filter by player, EP, GP or *Loot only* (items and what was paid). Officers get **Undo** and **Move** on each award. |
 | **Loot** | officers | The loot list: item, winner, bid and GP. Pending trades, clear list. |
-| **Raid night** | officers | A night's summary from the log: each EP award, each item and its GP, and who missed on-time EP. *Attendance report* (first in the night list): nights attended by everyone and who missed the last 3. **Select all**, Ctrl+C, paste into Discord. **Raid addon check**: who in the raid has BoW-EPGP and which version. |
+| **Raid night** | officers | A night's summary: bosses killed (when, how many wipes), who left early, each EP award, each item and its GP, and who missed on-time EP. At the top of the night list: *Attendance report* (nights attended, who missed the last 3) and *Loot report* (4 or 8 weeks: items, GP and nights per player, and dry spells). **Select all**, Ctrl+C, paste into Discord. **Wanted tonight**: this raid's items on raiders' wishlists, and who wants each. **Raid addon check**: who in the raid has BoW-EPGP and which version. |
 | **Soft-res** | everyone | Loot mode (auto / EPGP / soft-reserve), roll time, import soft-reserves from raidres.fly.dev, who reserved what (grey = not in the raid). Warns when the import is for another raid and lists raiders who reserved nothing; **Remind** whispers them. |
-| **Wishlist** | everyone | Find items by name and keep a list of what you want. When one is up for bids, your bid window says so and the master looter's bid list marks you. |
+| **Wishlist** | everyone | Find items by name and keep a list of what you want. When one is up for bids, your bid window says so and the master looter's bid list marks you. Entering a raid tells you which of your items can drop there. Officers: right-click an item to set its GP price and priority note for the guild (shown in gold). |
 | **Settings** | officers | Raid tier, offspec %, minimum EP, decay %, alts, alts EP %, online-only raid EP, bid timer, announce channel, boss/on-time auto. **Save and push to guild**. **Check officers**: which online officers have the same guild settings as you, and whose are newer. |
-| **Decay & Backups** | officers | Decay (shows when it last ran) and **Preview** (everyone's EP, GP and PR after it; who would fall below minimum EP), reset (Guild Master), the last 5 backups with **Restore**, **Back up now**, **Note space** (officer notes close to the 31-character limit). |
+| **Decay & Backups** | officers | Decay (shows when it last ran) and **Preview** (everyone's EP, GP and PR after it; who would fall below minimum EP), reset (Guild Master), **Inactive players** (points but no raid EP for 4/8/12 weeks: Reset or Make alt), the last 5 backups with **Restore**, **Back up now**, **Note space** (officer notes close to the 31-character limit), **As text** (copy everyone's EP/GP for Discord, or paste one back as a backup). |
 
 The window opens on the tab you used last and remembers the Standings class
 filter and sort.
@@ -67,8 +67,9 @@ last award, hide icon). `/bowepgp minimap` shows the icon again after hiding it.
   **Wishlist**.
 - In the bid window, `won 2` next to a bidder = items they won tonight, and
   *below min EP* = under the guild's minimum EP (they lose to everyone who
-  reaches it). Under the costs: who won the item last and how many the guild
-  has, and what you wear in that slot (hover it for its tooltip).
+  reaches it). Under the costs: the officers' priority note, who won the item
+  last and how many the guild has, what you wear in that slot (hover it for
+  its tooltip), and your PR now and if you win it.
 - `/bowepgp history` – every EP and GP change on your points: when, how much,
   for which boss or item, and which officer gave it. `/bowepgp history Name`
   for someone else.
@@ -136,6 +137,12 @@ An alt that wins on its main's points is announced as `Main(Alt)`.
 Both can be set from **Standings → Alts**: type the alt and the main. If the
 main is in the guild the alt gets `{Main}`; if not, the alt becomes the
 banker for that main and gets `{X:Main}`.
+
+**Change main** (same dialog, or `/bowepgp changemain <old> <new>`): when a
+player makes another character their main, the new main takes over the EP and
+GP, and the old main and its alts become alts of the new one. The new main
+must not have points of its own. A backup is saved first; the move is two log
+entries (EP and GP) that Undo takes back (the alt tags stay).
 
 ## For officers
 
@@ -209,6 +216,15 @@ Officers are ranks that can edit officer notes.
 - Practise in a raid: `/bowepgp test [gp]`, `/bowepgp testbid ms Name`,
   `/bowepgp testend`, `/bowepgp testitem <itemId>`.
 - `/bowepgp raidcheck` – who in the raid has BoW-EPGP, and which version.
+- **Item price and priority**: right-click an item on the Wishlist tab, or
+  `/bowepgp item <item>` (dialog), `/bowepgp item <item> <GP or -> [note]`.
+  The price replaces the price list's (it is not scaled by raid tier); `-`
+  goes back to the list. Shared with the guild's addon users; a client that
+  was offline gets what it missed from an online officer at login.
+
+**Attendance**: raid nights with raid EP. Standby EP on a raid night counts as
+being there. The boss log (kills, wipes, who was in the raid at each kill) is
+kept by every client for 60 days.
 
 **Guild settings** (raid tier, decay %, offspec %, minimum EP, alts, alts EP %)
 are pushed to the whole guild when an officer changes them. Clients only accept

@@ -31,7 +31,8 @@ and 5.1 clients do not fully work together.
   Searing Gorge); they used to miss out.
 - A long officer note no longer pushes the end of the {EP:GP} block past the
   31-character limit once EP reaches six digits.
-- The "·" in the on-time EP summary showed as a broken character.
+- The "·" in the on-time EP summary showed as a broken character. The tests
+  now check that every file is valid UTF-8.
 
 **New**
 - **Soft-reserve raids built in (replaces RollFor)**: soft-reserve mode by
@@ -78,6 +79,26 @@ and 5.1 clients do not fully work together.
 - Standby: **Add online** adds the online level 60 mains who aren't in the raid.
 - Settings: **Check officers** shows which officers' guild settings match yours.
 - The window remembers its last tab, the Standings class filter and sort.
+- **Item price and priority note** (officers: right-click an item on the
+  Wishlist tab, or `/bowepgp item <item>`): a GP price that replaces the price
+  list's, and a note like "Prio: tanks" shown in the bid window. Shared with
+  the guild; clients only take them from officers.
+- **Change main** (Standings → Alts, or `/bowepgp changemain <old> <new>`):
+  the new main takes over the EP and GP, the old main and its alts become
+  alts of the new one. Logged, so it can be undone.
+- **Loot report** (Raid night list, 4 or 8 weeks): items, GP and nights per
+  player, and dry spells (came to half the nights or more, won nothing).
+- **Inactive players** (Decay & Backups): points but no raid EP for 4, 8 or 12
+  weeks; **Reset** (0 EP / base GP, logged, backup first) or **Make alt**.
+- **Backup as text** (Decay & Backups): copy everyone's EP/GP into Discord,
+  paste it back later as a backup to restore.
+- **Wanted tonight** (Raid night tab): on entering a raid, raiders' clients
+  share which of their wishlist items drop there; officers see each item and
+  who wants it. Raiders are told what from their wishlist can drop.
+- **Boss log**: kill times and wipes per boss, and who left early, at the top
+  of the Raid night summary.
+- Standby EP on a raid night counts as attending it.
+- Bid window: your PR now and if you win (MS / FLEX and OS).
 - Soft-reserve import reads the export even with other text left in the box,
   and clicking the box selects its text so a paste replaces it.
 - Redesigned bid window in the main window's style: the item with its icon,

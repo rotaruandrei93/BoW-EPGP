@@ -15,6 +15,12 @@ for f in *.lua Libs/*/*.lua tests/*.lua; do
     echo "  FAIL $f"; sed '1s/^\xEF\xBB\xBF//' "$f" | $LUAC -p - ; status=1
   fi
 done
+# the client reads text as UTF-8: a stray Latin-1 byte shows as a broken character
+for f in *.lua; do
+  if ! iconv -f UTF-8 -t UTF-8 "$f" >/dev/null 2>&1; then
+    echo "  FAIL $f is not valid UTF-8"; status=1
+  fi
+done
 [ $status -eq 0 ] && echo "  ok   all files"
 
 for t in tests/test_*.lua; do

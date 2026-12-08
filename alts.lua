@@ -237,5 +237,76 @@ function sepgp:unlinkAlt(alt)
   return true
 end
 
+---------------------------------------------------------------------------
+-- Change main: a player's new main takes over their EP and GP. The old main
+-- becomes an alt of the new one ({New} in its note) and keeps {0:base};
+-- the old main's other alts follow to the new main. Logged as one EP and one
+-- GP entry (undo both to take the points back; the tags stay).
+---------------------------------------------------------------------------
+-- what would happen, or nil and why not: { ep=, gp=, alts={...} }
+function sepgp:changeMainPlan(old, new)
+  old, new = properName(old), properName(new)
+  if not (old and new) then return nil, "Type the old main and the new main." end
+  if old == new then return nil, "That is the same character." end
+  local oi, og = self:guildIndex(old)
+  local ni, ng = self:guildIndex(new)
+  if not (oi and og == old) then return nil, old .. " is not in the guild." end
+  if not (ni and ng == new) then return nil, new .. " is not in the guild." end
+  local oldNote = self:currentOfficerNote(oi) or ""
+  if self:parseAlt(old, oldNote) then return nil, old .. " is an alt, not a main." end
+  if bankerFor(old) then return nil, old .. " holds the points of a main in another guild." end
+  local ep, gp = self:parseEPGP(oldNote)
+  if not (ep and gp) then return nil, old .. " has no EP/GP to move." end
+  local newNote = self:currentOfficerNote(ni) or ""
+  local main = self:parseAlt(new, newNote)
+  if main and main ~= old then return nil, new .. " is an alt of " .. main .. ". Unlink it first." end
+  if bankerFor(new) then return nil, new .. " holds the points of a main in another guild." end
+  local nep, ngp = self:parseEPGP(newNote)
+  if nep and (nep > 0 or ngp > sepgp.VARS.basegp) then
+    return nil, string.format("%s has points of their own (%d EP, %d GP). Move or reset them first.", new, nep, ngp)
+  end
+  if string.len(new) > 12 then return nil, "That name is too long for a main tag." end
+  local alts = {}
+  for _, l in ipairs(self:altLinks()) do
+    if not l.external and l.main == old and l.alt ~= new then table.insert(alts, l.alt) end
+  end
+  return { old = old, new = new, ep = ep, gp = gp, alts = alts }
+end
+
+function sepgp:changeMain(old, new)
+  if not sepgp._isAdmin() then say("Changing mains is for officers.") return end
+  local plan, why = self:changeMainPlan(old, new)
+  if not plan then say(why) return end
+  old, new = plan.old, plan.new
+  self:backupNotes("before main change " .. old .. " > " .. new)
+  -- the new main is no alt any more
+  if self:parseAlt(new, self:currentOfficerNote((self:guildIndex(new))) or "") then writeTag(new, nil) end
+  local ni = self:guildIndex(new)
+  self:update_epgp_v3(plan.ep, plan.gp, ni, new, self:currentOfficerNote(ni))
+  local oi = self:guildIndex(old)
+  self:update_epgp_v3(0, sepgp.VARS.basegp, oi, old, self:currentOfficerNote(oi))
+  local reason = string.format("Main change: %s to %s", old, new)
+  if plan.ep ~= 0 then
+    self:historyBegin("EP", reason)
+    self:historyRow("EP", new, plan.ep)
+    self:historyRow("EP", old, -plan.ep)
+    self:historyEnd()
+  end
+  local dgp = plan.gp - sepgp.VARS.basegp
+  if dgp ~= 0 then
+    self:historyBegin("GP", reason)
+    self:historyRow("GP", new, dgp)
+    self:historyRow("GP", old, -dgp)
+    self:historyEnd()
+  end
+  writeTag(old, "{" .. new .. "}")
+  for _, a in ipairs(plan.alts) do writeTag(a, "{" .. new .. "}") end
+  self:adminSay(string.format("[EPGP-AUDIT] %s moved %s's %d EP / %d GP to the new main %s%s", UnitName("player"),
+    old, plan.ep, plan.gp, new, table.getn(plan.alts) > 0 and (" (alts moved too: " .. table.concat(plan.alts, ", ") .. ")") or ""))
+  say(string.format("%s is now the main with %d EP / %d GP. %s is an alt of %s.", new, plan.ep, plan.gp, old, new))
+  self:refreshPRTablets()
+  return true
+end
+
 -- GLOBALS: sepgp_saychannel,sepgp_groupbyclass,sepgp_groupbyarmor,sepgp_groupbyrole,sepgp_raidonly,sepgp_decay,sepgp_minep,sepgp_reservechannel,sepgp_main,sepgp_progress,sepgp_discount,sepgp_log,sepgp_dbver,sepgp_looted
 -- GLOBALS: sepgp,sepgp_prices,sepgp_standings,sepgp_bids,sepgp_loot,sepgp_reserves,sepgp_alts,sepgp_logs

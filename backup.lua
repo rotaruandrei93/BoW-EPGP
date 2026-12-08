@@ -98,6 +98,78 @@ function sepgp:restoreBackup(b)
   return changed
 end
 
+---------------------------------------------------------------------------
+-- Backup as text: copy it into Discord, paste it back on any character.
+-- BOWEPGP1#<guild>#<YYYY-MM-DD HH:MM>#Name:EP:GP,Name:EP:GP,...#<check>
+-- ("#", not "|": a "|" in an edit box can be read as a colour or link code)
+---------------------------------------------------------------------------
+local function checksum(s)
+  local a, b = 1, 0
+  for i = 1, string.len(s) do
+    a = math.mod(a + string.byte(s, i), 65521)
+    b = math.mod(b + a, 65521)
+  end
+  return string.format("%04x%04x", math.mod(b, 65536), math.mod(a, 65536))
+end
+sepgp._backupChecksum = checksum
+
+function sepgp:exportBackupText()
+  local parts = {}
+  for i = 1, GetNumGuildMembers(1) do
+    local name = GetGuildRosterInfo(i)
+    local ep, gp = self:parseEPGP(name and self:currentOfficerNote(i) or "")
+    if name and ep and gp then table.insert(parts, string.format("%s:%d:%d", name, ep, gp)) end
+  end
+  table.sort(parts)
+  local body = string.format("BOWEPGP1#%s#%s#%s", guildName(), date("%Y-%m-%d %H:%M"), table.concat(parts, ","))
+  return body .. "#" .. checksum(body), table.getn(parts)
+end
+
+-- reads the text back into a backup (not applied: Restore does that).
+-- Returns the backup, or nil and why.
+function sepgp:readBackupText(text)
+  text = string.gsub(text or "", "[\r\n]", "")
+  text = string.gsub(text, "%s+$", "")
+  local _, _, body, check = string.find(text, "(BOWEPGP1#.*)#(%x+)$")
+  if not body then return nil, "That isn't a BoW-EPGP backup text. Copy all of it, from BOWEPGP1 to the end." end
+  if checksum(body) ~= check then return nil, "The backup text is incomplete or was changed. Copy it again." end
+  local _, _, guild, when, list = string.find(body, "^BOWEPGP1#([^#]*)#([^#]*)#(.*)$")
+  if guild ~= guildName() then return nil, "That backup is from another guild (" .. tostring(guild) .. ")." end
+  local notes, n = {}, 0
+  for name, ep, gp in string.gfind(list or "", "([^:,]+):(%d+):(%d+)") do
+    notes[name] = { tonumber(ep), tonumber(gp) }
+    n = n + 1
+  end
+  if n == 0 then return nil, "That backup holds nobody." end
+  return { t = time(), date = string.sub(when, 1, 16), by = UnitName("player"), reason = "pasted text",
+    guild = guild, count = n, notes = notes }
+end
+
+-- how many members a backup would change
+function sepgp:backupDiff(b)
+  local changed = 0
+  for i = 1, GetNumGuildMembers(1) do
+    local name = GetGuildRosterInfo(i)
+    local saved = name and b.notes[name]
+    if saved then
+      local ep, gp = self:parseEPGP(self:currentOfficerNote(i) or "")
+      if ep ~= saved[1] or gp ~= saved[2] then changed = changed + 1 end
+    end
+  end
+  return changed
+end
+
+-- adds a pasted backup to the list (newest), to restore like any other
+function sepgp:importBackupText(text)
+  if not self._isAdmin() then return nil, "Only officers can import backups." end
+  local b, why = self:readBackupText(text)
+  if not b then return nil, why end
+  sepgp_backups = sepgp_backups or {}
+  table.insert(sepgp_backups, b)
+  while table.getn(sepgp_backups) > MAX_BACKUPS do table.remove(sepgp_backups, 1) end
+  return b
+end
+
 -- /bowepgp restore <n>: n as numbered by /bowepgp backups
 function sepgp:requestRestore(arg)
   if not self._isAdmin() then

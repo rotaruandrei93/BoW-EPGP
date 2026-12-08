@@ -247,5 +247,148 @@ function T:OnlineNotInRaid()
   return out
 end
 
+---------------------------------------------------------------------------
+-- Loot report: per player, over the last N weeks: items won, GP spent,
+-- nights attended, and "dry spells" (came often, won nothing)
+---------------------------------------------------------------------------
+local function plain(link) return sepgp_insights:PlainItem(link) end
+
+function T:LootReport(weeks)
+  local I = sepgp_insights
+  weeks = weeks or 4
+  local since = time() - weeks * 7 * 86400
+  local att, nights = I:Attendance(nil, since)
+  local people = {}
+  local function person(n)
+    if not people[n] then people[n] = { name = n, items = {}, gp = 0, att = 0 } end
+    return people[n]
+  end
+  for n, k in pairs(att) do person(n).att = k end
+  local l = sepgp_historyMod:store()
+  for i = 1, table.getn(l) do
+    local e = l[i]
+    if e.t >= since and e.kind == "GP" and e.item and e.item ~= "" and not e.undoOf and not e.undone then
+      for _, r in ipairs(e.rows) do
+        if (r[2] or 0) >= 0 then
+          local p = person(r[3] or r[1])
+          table.insert(p.items, plain(e.item))
+          p.gp = p.gp + (r[2] or 0)
+        end
+      end
+    end
+  end
+  local list = {}
+  for _, p in pairs(people) do table.insert(list, p) end
+  table.sort(list, function(a, b)
+    if table.getn(a.items) ~= table.getn(b.items) then return table.getn(a.items) > table.getn(b.items) end
+    if a.gp ~= b.gp then return a.gp > b.gp end
+    return a.name < b.name
+  end)
+  local lines = {}
+  local function add(x) table.insert(lines, x) end
+  add(string.format("BoW-EPGP loot report: last %d weeks (%s to %s), %d raid nights", weeks,
+    date("%b %d", since), date("%b %d", time()), nights))
+  if nights == 0 and table.getn(list) == 0 then add("") add("Nothing in the EP/GP log for those weeks.") return lines end
+  -- dry spells: half the nights or more, nothing won
+  local dry = {}
+  for _, p in ipairs(list) do
+    if table.getn(p.items) == 0 and nights > 0 and p.att * 2 >= nights then table.insert(dry, p) end
+  end
+  table.sort(dry, function(a, b) if a.att ~= b.att then return a.att > b.att end return a.name < b.name end)
+  add("")
+  add(string.format("Dry spells - came to half the nights or more, won nothing (%d):", table.getn(dry)))
+  for _, p in ipairs(dry) do add(string.format("  %s  %d/%d nights", p.name, p.att, nights)) end
+  if table.getn(dry) == 0 then add("  nobody") end
+  add("")
+  add("Items won:")
+  local any
+  for _, p in ipairs(list) do
+    local n = table.getn(p.items)
+    if n > 0 then
+      any = true
+      local shown = {}
+      for i = 1, math.min(n, 4) do table.insert(shown, p.items[i]) end
+      add(string.format("  %s  %d item%s, %d GP, %d/%d nights: %s%s", p.name, n, n == 1 and "" or "s", p.gp, p.att, nights,
+        table.concat(shown, ", "), n > 4 and string.format(" and %d more", n - 4) or ""))
+    end
+  end
+  if not any then add("  none") end
+  return lines
+end
+
+---------------------------------------------------------------------------
+-- Inactive players: points, but no raid EP for N weeks
+---------------------------------------------------------------------------
+T.inactiveWeeks = 4
+
+-- rows { {name=, class=, ep=, gp=, last=t or nil} }, and how far the log goes back
+function T:Inactive(weeks)
+  weeks = weeks or self.inactiveWeeks
+  local cutoff = time() - weeks * 7 * 86400
+  local seen = {}
+  local l = sepgp_historyMod:store()
+  local oldest = l[1] and l[1].t or time()
+  for i = 1, table.getn(l) do
+    local e = l[i]
+    if sepgp_insights.isRaidEP(e) or sepgp_insights.isStandby(e) then
+      for _, r in ipairs(e.rows) do
+        for _, n in ipairs({ r[1], r[3] }) do
+          if n and (not seen[n] or seen[n] < e.t) then seen[n] = e.t end
+        end
+      end
+    end
+  end
+  local rows = {}
+  local base = sepgp.VARS.basegp
+  for i = 1, GetNumGuildMembers(1) do
+    local name, _, _, _, class = GetGuildRosterInfo(i)
+    local ep, gp = sepgp:parseEPGP(sepgp:currentOfficerNote(i) or "")
+    if name and ep and (ep > 0 or gp > base) then
+      local ext = sepgp.external_mains_reverse and sepgp.external_mains_reverse[name]
+      local last = seen[name] or (ext and seen[ext])
+      if not last or last < cutoff then
+        table.insert(rows, { name = name, ext = ext, class = class, ep = ep, gp = gp, last = last })
+      end
+    end
+  end
+  table.sort(rows, function(a, b)
+    if (a.last or 0) ~= (b.last or 0) then return (a.last or 0) < (b.last or 0) end
+    return a.name < b.name
+  end)
+  return rows, oldest
+end
+
+-- 0 EP / base GP, logged (one EP and one GP entry), after a backup
+function T:ResetPlayers(names, reason)
+  if not sepgp._isAdmin() then return 0 end
+  if table.getn(names) == 0 then return 0 end
+  sepgp:backupNotes(reason or "inactive reset")
+  reason = reason or "Inactive: reset"
+  local base = sepgp.VARS.basegp
+  local n = 0
+  sepgp:historyBegin("EP", reason)
+  local gps = {}
+  for _, name in ipairs(names) do
+    local idx = sepgp:guildIndex(name)
+    local ep, gp = sepgp:parseEPGP(idx and sepgp:currentOfficerNote(idx) or "")
+    if ep and gp then
+      sepgp:update_epgp_v3(0, base, idx, name, sepgp:currentOfficerNote(idx))
+      if ep > 0 then sepgp:historyRow("EP", name, -ep) end
+      if gp > base then table.insert(gps, { name, base - gp }) end
+      n = n + 1
+    end
+  end
+  sepgp:historyEnd()
+  if table.getn(gps) > 0 then
+    sepgp:historyBegin("GP", reason)
+    for _, g in ipairs(gps) do sepgp:historyRow("GP", g[1], g[2]) end
+    sepgp:historyEnd()
+  end
+  sepgp:adminSay(string.format("[EPGP-AUDIT] %s reset %d inactive players to 0 EP / %d GP: %s", UnitName("player"), n, base,
+    table.concat(names, ", ")))
+  sepgp:refreshPRTablets()
+  return n
+end
+
 -- GLOBALS: sepgp, sepgp_toolsMod, sepgp_insights, sepgp_decay, sepgp_minep, sepgp_progress, sepgp_discount
 -- GLOBALS: sepgp_altspool, sepgp_altpercent, sepgp_settings_ts

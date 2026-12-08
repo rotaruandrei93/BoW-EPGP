@@ -173,6 +173,9 @@ function sepgp:CreateBidPopup()
   local history = text(f, "GameFontHighlightSmall", 0.66, 0.66, 0.66, "LEFT")
   history:SetWidth(INNER)
   f.historyText = history
+  local prio = text(f, "GameFontHighlightSmall", 1, 0.82, 0, "LEFT")
+  prio:SetWidth(INNER)
+  f.prioText = prio
   local equipped = CreateFrame("Button", nil, f)
   equipped:SetWidth(INNER) equipped:SetHeight(14)
   local eqText = text(equipped, "GameFontHighlightSmall", 0.66, 0.66, 0.66, "LEFT")
@@ -189,6 +192,9 @@ function sepgp:CreateBidPopup()
   end)
   equipped:SetScript("OnLeave", function() GameTooltip:Hide() end)
   f.equipped = equipped
+  local prText = text(f, "GameFontHighlightSmall", 0.66, 0.66, 0.66, "LEFT")
+  prText:SetWidth(INNER)
+  f.prText = prText
 
   -- Bid buttons, each with its cost under the keyword
   local buttonBar = CreateFrame("Frame", nil, f)
@@ -324,8 +330,10 @@ function sepgp:LayoutBidPopup()
   end
   -- info lines under the costs
   y = y - 2
+  if (f.prioText:GetText() or "") ~= "" then place(f.prioText, 12, 2) else f.prioText:Hide() end
   if (f.historyText:GetText() or "") ~= "" then place(f.historyText, 12, 2) else f.historyText:Hide() end
   if (f.equipped.text:GetText() or "") ~= "" then place(f.equipped, 12, 2) else f.equipped:Hide() end
+  if (f.prText:GetText() or "") ~= "" then place(f.prText, 12, 2) else f.prText:Hide() end
   y = y + 2
 
   local award = f.awardSection and f.awardSection:IsShown()
@@ -470,6 +478,19 @@ function sepgp:UpdateBidPopupList()
   self:LayoutBidPopup()
 end
 
+-- "Your PR 2.10 > MS/FLEX 1.62 · OS 1.95": what winning would do to your PR
+function sepgp:PRAfterText(gp, osgp)
+  if not gp then return nil end
+  local holder = self:epgpHolder(me())
+  local ep, have = self:get_ep_v3(holder), self:get_gp_v3(holder)
+  if not (ep and have) then return nil end
+  local base = sepgp.VARS.basegp
+  local function pr(g) return ep / math.max(g, base, 1) end
+  local s = string.format("Your PR %.2f |cffa8a8a8if you win:|r MS / FLEX %.2f", pr(have), pr(have + gp))
+  if osgp and osgp ~= gp then s = s .. string.format("  ·  OS %.2f", pr(have + osgp)) end
+  return s
+end
+
 function sepgp:ShowBidPopup(itemLink, itemName, gpCost, mlName)
   local f = self:CreateBidPopup()
   sepgp_bid_popup_ml = mlName
@@ -500,6 +521,8 @@ function sepgp:ShowBidPopup(itemLink, itemName, gpCost, mlName)
 
   -- the item's past, and your current item for that slot
   local I = sepgp_insights
+  local prio = sepgp_itemInfo and itemLink and sepgp_itemInfo:Note(itemLink)
+  f.prioText:SetText(prio and ("Priority: " .. prio) or "")
   local hist = I and itemLink and I:ItemHistory(itemLink)
   f.historyText:SetText(hist and hist.text or (itemLink and "|cffa8a8a8Never handed out before (in the EP/GP log)|r" or ""))
   local worn, equippable = {}, false
@@ -526,6 +549,7 @@ function sepgp:ShowBidPopup(itemLink, itemName, gpCost, mlName)
     f.bidButtons[2].cost:SetText("GP")
     f.bidButtons[3].cost:SetText("GP")
   end
+  f.prText:SetText(sepgp:PRAfterText(gp, osgp) or "")
   f.bidButtons[4].cost:SetText("0 GP")
   f.bidButtons[5].cost:SetText("withdraw")
 
