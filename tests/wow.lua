@@ -35,6 +35,8 @@ objMeta = {
       if k == "Hide" then self.__shown = false return end
       if k == "IsShown" or k == "IsVisible" then return self.__shown end
       if k == "SetAlpha" then self.__alpha = arg[1] return end
+      if k == "SetFrameStrata" then self.__strata = arg[1] return end
+      if k == "GetFrameStrata" then return self.__strata or "MEDIUM" end
       if k == "GetAlpha" then return self.__alpha or 1 end
       if k == "SetPoint" then
         self.__points = self.__points or {}

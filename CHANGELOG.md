@@ -148,6 +148,8 @@ and 5.1 clients do not fully work together.
   no longer reported as running past the window's edge; the Alts note wraps
   inside its dialog; the bid window's icon no longer counts as a button under
   the item's hover area.
+- The "You won" banner showed behind the window; a dropdown's text moved to
+  the middle after it was clicked.
 
 **Changes**
 - Officers (ranks that can edit officer notes) can change and push guild

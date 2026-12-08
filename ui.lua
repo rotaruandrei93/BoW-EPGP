@@ -113,13 +113,27 @@ function UI.SetBg(b, c)
   b:SetBackdropColor(c[1], c[2], c[3], 1)
 end
 
+-- moves the label's own anchors 1 px right and down, and back: a dropdown's
+-- left-aligned text stays left-aligned
 function UI.Press(b, down)
   if not b.label or (b.pressed and true or false) == (down and true or false) then return end
   if down and not A:On("press") then return end
+  local l = b.label
+  if down then
+    local pts = {}
+    for i = 1, (l.GetNumPoints and l:GetNumPoints() or 1) do
+      local p, rel, rp, x, y = l:GetPoint(i)
+      if p then table.insert(pts, { p, rel, rp, x or 0, y or 0 }) end
+    end
+    if table.getn(pts) == 0 then return end
+    b.labelPoints = pts
+  end
+  local pts = b.labelPoints
+  if not pts then return end
   b.pressed = down and true or nil
-  b.label:ClearAllPoints()
-  if down then b.label:SetPoint("CENTER", b, "CENTER", 1, -1)
-  else b.label:SetPoint("CENTER", b, "CENTER", 0, 0) end
+  local dx, dy = down and 1 or 0, down and -1 or 0
+  l:ClearAllPoints()
+  for _, pt in ipairs(pts) do l:SetPoint(pt[1], pt[2], pt[3], pt[4] + dx, pt[5] + dy) end
 end
 
 -- A gold button that is always wide enough for its text (no "..." labels).
