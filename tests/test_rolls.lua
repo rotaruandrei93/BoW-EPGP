@@ -105,6 +105,28 @@ test("import a raidres export: soft-reserves, SR+, hard-reserves, accents", func
   ok(SR:Import("leftover " .. EXPORT), "leftover text in front")
   ok(SR:Import(b64('{"metadata":{"id":"OLD"},"softreserves":[]}') .. EXPORT), "an old export in front")
   eq(SR:Info().raid, "ZG1234", "the newest paste is read")
+  -- pasted with the cursor inside an old export / failed paste, or behind it
+  local old = b64('{"metadata":{"id":"OLD"},"softreserves":[{"name":"x","items":[{"id":1}]}]}')
+  local cut = math.floor(string.len(old) / 2) + 1
+  -- the same export padded with spaces until its base64 has no "=" at the end
+  local json = '{"metadata":{"id":"ZG1234"},"softreserves":[{"name":"Alice","items":[{"id":19876}]}]}'
+  while math.mod(string.len(json), 3) ~= 0 do json = json .. " " end
+  local plain = b64(json)
+  ok(not string.find(plain, "="), "no padding")
+  for _, pasted in ipairs({
+    string.sub(old, 1, cut) .. plain .. string.sub(old, cut + 1),
+    plain .. "leftover text",
+    plain .. string.sub(old, 1, 30),
+    string.sub(old, 1, cut) .. EXPORT .. string.sub(old, cut + 1),
+    EXPORT .. "leftover text",
+    EXPORT .. string.sub(old, 1, 30),   -- a failed (cut-off) paste behind it
+    "That isn't" .. string.sub(EXPORT, 1, 20) .. EXPORT .. string.sub(EXPORT, 30),
+  }) do
+    SR:Clear()
+    ok(SR:Import(pasted), "import: " .. string.sub(pasted, 1, 30))
+    eq(SR:Info().raid, "ZG1234", "the new export is read")
+  end
+  ok(not SR:Import(string.sub(EXPORT, 1, 40)), "a cut-off export is refused")
   done()
 end)
 

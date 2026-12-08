@@ -137,11 +137,12 @@ local function utf8(cp)
   return string.char(224 + math.floor(cp / 4096), 128 + math.mod(math.floor(cp / 64), 64), 128 + math.mod(cp, 64))
 end
 
--- Returns the value, or nil and an error.
+-- Returns the value, or nil and an error. With `allowTrailing`, anything
+-- after the first complete value is ignored (text pasted after an export).
 -- Never raises a Lua error, not even a caught one: the importer tries several
 -- cuts of the pasted text and most of them fail, and some error-catching
 -- addons print every error() call, caught or not ("ERROR: JSON: ..." in chat).
-function SR.decodeJSON(s)
+function SR.decodeJSON(s, allowTrailing)
   local pos = 1
   local len = string.len(s)
   local failed
@@ -233,7 +234,7 @@ function SR.decodeJSON(s)
   -- parse failure never gets here as an error
   local okv, v = pcall(value)
   if not okv then return nil, "JSON: " .. tostring(v) end
-  if not failed then
+  if not failed and not allowTrailing then
     ws()
     if pos <= len then err("trailing characters") end
   end
@@ -254,20 +255,23 @@ local function properName(s)
   return string.upper(string.sub(s, 1, 1)) .. string.lower(string.sub(s, 2))
 end
 
--- Import a raidres.fly.dev export string. Returns true, or nil and why.
--- The export as data, or nil and why. The box may hold more than the export
--- (text left from an earlier paste), so each place a JSON object starts in
--- base64 ("eyJ" = '{"') is tried, last first, then the whole text.
+-- The export as data, or nil and why. The box may hold more than the export:
+-- text left from an earlier paste, in front, behind, or around the new paste
+-- when it went into the middle of the old text. An export starts with
+-- base64 "eyJ" ('{"'), so every such place is tried, the last (newest) first,
+-- reading one complete JSON object from there and ignoring what follows.
+-- Inner objects of an export also start with "eyJ" sometimes; they're not
+-- taken for one because they don't have its top-level keys.
 function SR.readExport(text)
   text = string.gsub(text or "", "[^%w%+/=]", "")
+  local why
   local function try(t)
     local raw = SR.decodeBase64(t)
-    if not raw or raw == "" then return nil, "not base64" end
-    local data, e = SR.decodeJSON(raw)
+    if not raw or raw == "" then why = why or "not base64" return nil end
+    local data, e = SR.decodeJSON(raw, true)
     if type(data) == "table" and (data.softreserves or data.hardreserves or data.metadata) then return data end
-    return nil, e or "not a soft-reserve export"
+    why = why or e or "not a soft-reserve export"
   end
-  -- the last export in the box wins (the newest paste)
   local starts = {}
   local from = 1
   while true do
@@ -280,16 +284,8 @@ function SR.readExport(text)
     local data = try(string.sub(text, starts[i]))
     if data then return data end
   end
-  local data, why = try(text)
+  local data = try(text)
   if data then return data end
-  -- an old export in front of the new one: cut after its "=" padding
-  local _, e2 = string.find(text, "=+")
-  if e2 and e2 < string.len(text) then
-    data = try(string.sub(text, e2 + 1))
-    if data then return data end
-    data = try(string.sub(text, 1, e2))
-    if data then return data end
-  end
   return nil, why
 end
 

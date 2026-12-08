@@ -14,6 +14,11 @@
 - Importing soft-reserves no longer fills chat with "ERROR: JSON: trailing
   characters at ..." lines when an error-catching addon is installed. The
   import worked all along; those were the importer's own discarded attempts.
+- Pasting a soft-reserve export into a box that still held text (without
+  clearing it first) could fail with "That isn't a whole raidres export", or
+  even import the older text instead. The newest export in the box is now
+  found wherever the paste landed, and after a failed import the box's text is
+  selected, so the next paste replaces it.
 
 ## 5.1
 

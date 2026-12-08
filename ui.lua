@@ -2234,6 +2234,9 @@ function UI.builders.softres(p)
       say(string.format("Soft-reserves imported: %d players.", i.players))
     else
       say(why)
+      -- select the text, so the next paste replaces it instead of going into it
+      box:SetFocus()
+      box:HighlightText()
     end
     p:Refresh()
   end)
