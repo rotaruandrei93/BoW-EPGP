@@ -288,7 +288,7 @@ local caughtUp = false
 local nextIdleWalk = 0
 local nextSafetyWalk = 0
 local wasOwner = false
-local scan
+local scan, scanBody
 
 local function onDewdropShow()
   if D then scan() end
@@ -343,16 +343,31 @@ local function safeNextFrame(after)
   return nil, true -- second value: the handle itself was bad
 end
 
+-- Hard ceiling on frames looked at in one go. A UI with every addon loaded
+-- has a few thousand frames; this is far above that, and only there so that
+-- a client whose EnumerateFrames() never returns nil can't lock the game up.
+local MAX_WALK = 50000
+
+-- Every frame the incremental walk has already looked at. EnumerateFrames()
+-- must never hand one back twice; if it does (seen on at least one client:
+-- right-clicking the minimap icon froze the game, then it closed), the walk
+-- treats that as the end of the list instead of going round forever.
+local walked = {}
+
 -- Looks at frames created since the last call, at most `budget` of them.
 -- Returns true once it has reached the end of the client's frame list.
 local function walk(budget)
+  if budget > MAX_WALK then budget = MAX_WALK end
   local frame, badHandle = safeNextFrame(lastFrame)
   if badHandle then
     lastFrame = nil
+    walked = {}
     return false
   end
   local n = 0
   while frame do
+    if walked[frame] then return true end
+    walked[frame] = true
     visit(frame)
     lastFrame = frame
     n = n + 1
@@ -361,6 +376,7 @@ local function walk(budget)
     nextFrame, badHandle = safeNextFrame(frame)
     if badHandle then
       lastFrame = nil
+      walked = {}
       return false
     end
     frame = nextFrame
@@ -369,8 +385,11 @@ local function walk(budget)
 end
 
 local function fullWalk()
+  local seen, n = {}, 0
   local frame = safeNextFrame(nil)
-  while frame do
+  while frame and not seen[frame] and n < MAX_WALK do
+    seen[frame] = true
+    n = n + 1
     visit(frame)
     local badHandle
     frame, badHandle = safeNextFrame(frame)
@@ -385,7 +404,26 @@ local function skinTargets()
   end
 end
 
+-- scan() runs from the menu frames' own OnShow too; skinning a frame must
+-- never start a second scan inside the first one.
+local scanning = false
+local lastScanError
+
 function scan()
+  if scanning then return end
+  scanning = true
+  local ok, err = pcall(scanBody)
+  scanning = false
+  -- record each distinct error once (this runs every frame)
+  if not ok and err ~= lastScanError then
+    lastScanError = err
+    if sepgp_diag and sepgp_diag.Record then
+      pcall(sepgp_diag.Record, sepgp_diag, "dewdrop skin: " .. tostring(err))
+    end
+  end
+end
+
+function scanBody()
   local opened = D:GetOpenedParent()
 
   if not isBoWOwner(opened) then

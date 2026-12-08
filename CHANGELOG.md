@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+**Fixes**
+- Right-clicking the minimap icon could freeze the game and then close it
+  (seen with pfUI). The pfUI menu skin looks through the game's frames when the
+  menu opens; if the game ever listed a frame twice, that search never ended.
+  It now stops there, and the skin can no longer restart itself while running.
+
 ## 5.1
 
 Everyone in the guild should update: settings sync and bid windows from 5.0
