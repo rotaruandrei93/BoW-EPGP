@@ -389,6 +389,15 @@ function sepgp:buildMenu()
         sepgp:SetRefresh(true)
       end,
     }
+    options.args["raid_ep_online_only"] = {
+      type = "toggle",
+      name = "Raid EP: online only",
+      desc = "When on, raid-wide and boss-kill EP skip raid members who are offline (they are listed in officer chat).",
+      order = 81,
+      hidden = function() return not (admin()) end,
+      get = function() return sepgp_raid_ep_online_only ~= false end,
+      set = function(v) sepgp_raid_ep_online_only = (sepgp_raid_ep_online_only == false) end,
+    }
     options.args["progress_tier_header"] = {
       type = "header",
       name = string.format(L["Progress Setting: %s"],sepgp_progress),
@@ -1393,6 +1402,55 @@ function sepgp:init_notes_v2(guild_index,note,officernote)
   end
 end
 
+---------------------------------------------------------------------------
+-- Notes we just wrote (read-your-own-writes)
+--
+-- EP/GP are read from this client's copy of the guild roster, which only
+-- shows a new officer note once the server sends the roster back. Two
+-- changes to the same player before that (two items charged back to back,
+-- an award right before decay) would both start from the old note, and the
+-- first change would be lost. So every note we write is remembered until the
+-- roster shows it, and reads use it in the meantime. If the roster shows
+-- anything else instead (another officer's edit), or after 30s, the roster
+-- wins again.
+---------------------------------------------------------------------------
+local pendingNotes = {}
+local PENDING_NOTE_TTL = 30
+
+function sepgp:clearPendingNotes()
+  pendingNotes = {}
+end
+
+-- Officer note of roster index idx as it stands after our own recent writes.
+function sepgp:currentOfficerNote(idx)
+  local name,_,_,_,_,_,_,rosterNote = GetGuildRosterInfo(idx)
+  if not name then return nil end
+  rosterNote = rosterNote or ""
+  local key = string.lower(name)
+  local p = pendingNotes[key]
+  if p then
+    if rosterNote == p.note or rosterNote ~= p.before or (GetTime() - p.t) > PENDING_NOTE_TTL then
+      pendingNotes[key] = nil   -- roster caught up, or someone else changed it
+    else
+      return p.note
+    end
+  end
+  return rosterNote
+end
+
+-- Write an officer note and remember it until the roster shows it.
+function sepgp:writeOfficerNote(idx, note)
+  local name,_,_,_,_,_,_,rosterNote = GetGuildRosterInfo(idx)
+  if name then
+    local key = string.lower(name)
+    local p = pendingNotes[key]
+    -- keep the original "before" while an earlier write is still pending
+    local before = (p and self:currentOfficerNote(idx) == p.note) and p.before or (rosterNote or "")
+    pendingNotes[key] = { note = note, before = before, t = GetTime() }
+  end
+  GuildRosterSetOfficerNote(idx, note, true)
+end
+
 function sepgp:init_notes_v3(guild_index,name,officernote)
   local ep,gp = self:get_ep_v3(name,officernote), self:get_gp_v3(name,officernote)
   if not (ep and gp) then
@@ -1403,7 +1461,7 @@ function sepgp:init_notes_v3(guild_index,name,officernote)
   else
     officernote = string.gsub(officernote,"(.*)({%d+:%d+})(.*)",sanitizeNote)
   end
-  GuildRosterSetOfficerNote(guild_index,officernote,true)
+  self:writeOfficerNote(guild_index,officernote)
   return officernote
 end
 
@@ -1429,7 +1487,7 @@ function sepgp:update_epgp_v3(ep,gp,guild_index,name,officernote,special_action)
     end
   end
   if (newnote) then
-    GuildRosterSetOfficerNote(guild_index,newnote,true)
+    self:writeOfficerNote(guild_index,newnote)
   end
 end
 
@@ -1446,7 +1504,7 @@ end
 function sepgp:update_ep_v3(getname,ep)
   local idx, g = self:guildIndex(getname)
   if idx and g == getname then
-    local _,_,_,_,_,_,_,officernote = GetGuildRosterInfo(idx)
+    local officernote = self:currentOfficerNote(idx)
     self:update_epgp_v3(ep,nil,idx,g,officernote)
   end
 end
@@ -1464,7 +1522,7 @@ end
 function sepgp:update_gp_v3(getname,gp)
   local idx, g = self:guildIndex(getname)
   if idx and g == getname then
-    local _,_,_,_,_,_,_,officernote = GetGuildRosterInfo(idx)
+    local officernote = self:currentOfficerNote(idx)
     self:update_epgp_v3(nil,gp,idx,g,officernote)
   end
 end
@@ -1562,7 +1620,7 @@ function sepgp:get_ep_v3(getname,officernote) -- gets ep by name or note
   end
   local idx, g = self:guildIndex(getname)
   if idx and g == getname then
-    local _,_,_,_,_,_,_,on = GetGuildRosterInfo(idx)
+    local on = self:currentOfficerNote(idx)
     if on then return (self:parseEPGP(on)) end
   end
   return
@@ -1587,7 +1645,7 @@ function sepgp:get_gp_v3(getname,officernote) -- gets gp by name or officernote
   end
   local idx, g = self:guildIndex(getname)
   if idx and g == getname then
-    local _,_,_,_,_,_,_,on = GetGuildRosterInfo(idx)
+    local on = self:currentOfficerNote(idx)
     if on then
       local _,gp = self:parseEPGP(on)
       return gp
@@ -1599,16 +1657,28 @@ end
 function sepgp:award_raid_ep(ep) -- awards ep to raid members in zone
   ep = self:num_round(tonumber(ep) or 0) -- notes hold whole numbers; announce what is saved
   if GetNumRaidMembers()>0 then
-    local awarded = {}
+    -- Offline raiders are skipped unless the "Raid EP: online only" option
+    -- is turned off (nil = on, the default).
+    local onlineOnly = (sepgp_raid_ep_online_only ~= false)
+    local awarded, skipped = {}, {}
     for i = 1, GetNumRaidMembers(true) do
       local name, rank, subgroup, level, class, fileName, zone, online, isDead = GetRaidRosterInfo(i)
       if name and (tonumber(level) or 0) >= sepgp.VARS.minlevel then
-        self:givename_ep(name,ep)
-        table.insert(awarded, name)
+        if online or not onlineOnly then
+          self:givename_ep(name,ep)
+          table.insert(awarded, name)
+        else
+          table.insert(skipped, name)
+        end
       end
     end
     self:simpleSay(string.format(L["Giving %d EP to all raidmembers"],ep))
     self:adminSay(string.format("[EPGP-AUDIT] %s awarded %d EP to %d raid members", UnitName("player"), ep, table.getn(awarded)))
+    if table.getn(skipped) > 0 then
+      local line = string.format("[EPGP-AUDIT] No EP (offline): %s", table.concat(skipped, ", "))
+      if string.len(line) > 230 then line = string.sub(line, 1, 227) .. "..." end
+      self:adminSay(line)
+    end
     self:addToLog(string.format(L["Giving %d EP to all raidmembers"],ep))
     local addonMsg = string.format("RAID;AWARD;%s",ep)
     self:addonMessage(addonMsg,"RAID")
@@ -1731,7 +1801,8 @@ end
 function sepgp:decay_epgp_v3()
   if not (admin()) then return end
   for i = 1, GetNumGuildMembers(1) do
-    local name,_,_,_,class,_,note,officernote,_,_ = GetGuildRosterInfo(i)
+    local name = GetGuildRosterInfo(i)
+    local officernote = self:currentOfficerNote(i)
     local ep,gp = self:get_ep_v3(name,officernote), self:get_gp_v3(name,officernote)
     if (ep and gp) then
       ep = self:num_round(ep*sepgp_decay)
@@ -1767,7 +1838,8 @@ end
 function sepgp:gp_reset_v3()
   if (IsGuildLeader()) then
     for i = 1, GetNumGuildMembers(1) do
-      local name,_,_,_,class,_,note,officernote,_,_ = GetGuildRosterInfo(i)
+      local name = GetGuildRosterInfo(i)
+      local officernote = self:currentOfficerNote(i)
       local ep,gp = self:get_ep_v3(name,officernote), self:get_gp_v3(name,officernote)
       if (ep and gp) then
         self:update_epgp_v3(0,sepgp.VARS.basegp,i,name,officernote)
