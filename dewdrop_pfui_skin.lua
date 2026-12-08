@@ -254,44 +254,35 @@ local function skinFrame(frame)
   end
 end
 
--- Finding the frames to skin, without a per-open (or per-tick) walk of
--- every frame in the client.
+-- Finding the frames to skin.
 --
--- Dewdrop creates each of its level / slider-popup / edit-box-popup
--- frames once, lazily, and reuses them forever. EnumerateFrames() hands
--- back frames in creation order and can RESUME from any frame you give
--- it, so instead of re-walking the whole client every time a menu opens
--- (what caused the FPS drop, and what made the first open after a
--- login/reload lag behind with the old look), this:
---   * ingests the client's existing frames once, a few hundred per tick,
---     shortly after login (nobody sees or feels it), and afterwards only
---     ever looks at frames created since the last look -- normally none,
---     which is one cheap call;
---   * keeps a short list of the Dewdrop frames it found (`targets`);
---     skinning on menu open / hover is just a loop over that handful;
---   * installs an OnShow on each of those pooled frames (only where the
---     frame has none of its own) so a re-shown level/popup is skinned in
---     the same call that shows it, before it can be drawn -- and a
---     brand-new frame is picked up on the very next tick;
---   * still runs one full walk every couple of seconds while our menu is
---     open, purely as a safety net in case this client doesn't list
---     frames in creation order.
-local CATCHUP_BUDGET = 300  -- frames examined per tick while catching up
-local IDLE_INTERVAL = 0.5   -- seconds between "anything new?" checks
-local SAFETY_INTERVAL = 2   -- seconds between safety full walks (menu open)
+-- Every Dewdrop level, and the slider / edit-box popup panels, are created
+-- with UIParent as their parent, and a level's backdrop is a direct child of
+-- the level. So they're found by looking at UIParent's own children (and
+-- each level's children) -- never by walking every frame in the client with
+-- EnumerateFrames(). That walk used to run here and could freeze the game
+-- and then close it when the menu was right-clicked open: it went through
+-- every frame other addons own (Bagshui alone makes thousands), and had no
+-- end if the client ever listed a frame twice.
+--
+-- The search only runs while BoW-EPGP's own menu is open: once when it
+-- opens, again whenever one of the known levels/popups is shown (their
+-- OnShow), and otherwise at most every RESCAN_INTERVAL seconds.
+local RESCAN_INTERVAL = 1
+local MAX_CHILDREN = 5000   -- more children than this: give up, no skin
 
 local targets = {}   -- ordered list of frames to skin
 local isTarget = {}  -- frame -> true
 local hooked = {}    -- frame -> true once we've tried to hook its OnShow
-local lastFrame      -- where the incremental EnumerateFrames() walk stopped
-local caughtUp = false
-local nextIdleWalk = 0
-local nextSafetyWalk = 0
+local nextRescan = 0
 local wasOwner = false
-local scan
+local scan, scanBody
 
 local function onDewdropShow()
-  if D then scan() end
+  if D then
+    nextRescan = 0
+    scan()
+  end
 end
 
 local function hookShow(frame)
@@ -312,69 +303,38 @@ local function addTarget(frame, shower)
   hookShow(shower)
 end
 
--- EnumerateFrames() can hand back objects that don't support the full
--- widget API on this client (e.g. an internal/engine object that isn't
--- a real Lua-side Frame) -- calling GetObjectType()/GetParent() on one
--- of those throws "attempt to call method '...' (a nil value)" even
--- though `frame` itself isn't nil. pcall guards against that and just
--- skips the object instead of tainting the whole walk() loop.
-local function visit(frame)
-  if isTarget[frame] then return end
-  pcall(function()
-    if frame:GetObjectType() ~= "Frame" then return end
-    local parent = frame:GetParent()
-    if parent and isDewdropLevel(parent) then
-      addTarget(frame, parent)   -- a level's backdrop child
-    elseif isDewdropPopupHost(frame) then
-      addTarget(frame, frame)    -- slider / edit-box popup panel
+-- the children of `frame` as a list (nil if there are absurdly many)
+local function childrenOf(frame)
+  local okc, list = pcall(function() return { frame:GetChildren() } end)
+  if not okc or type(list) ~= "table" or table.getn(list) > MAX_CHILDREN then return nil end
+  return list
+end
+
+local function isPlainFrame(f)
+  local okt, kind = pcall(function() return f:GetObjectType() end)
+  return okt and kind == "Frame"
+end
+
+local function findTargets()
+  local top = childrenOf(UIParent)
+  if not top then return end
+  for i = 1, table.getn(top) do
+    local f = top[i]
+    if type(f) == "table" and not isTarget[f] then
+      local okl, level = pcall(isDewdropLevel, f)
+      if okl and level then
+        local kids = childrenOf(f)
+        if kids then
+          for j = 1, table.getn(kids) do
+            local k = kids[j]
+            if not isTarget[k] and isPlainFrame(k) then addTarget(k, f) end
+          end
+        end
+      else
+        local okp, popup = pcall(isDewdropPopupHost, f)
+        if okp and popup and isPlainFrame(f) then addTarget(f, f) end
+      end
     end
-  end)
-end
-
--- EnumerateFrames(after) can hard-error on this client ("Couldn't find
--- 'this' in current object") instead of returning nil, when `after` is
--- a frame handle that's since been invalidated/destroyed. pcall guards
--- every call; on failure we return nil (treated the same as "no more
--- frames for now") and the caller resets its resume point so it starts
--- clean again instead of hitting the same bad handle every tick.
-local function safeNextFrame(after)
-  local ok, frame = pcall(EnumerateFrames, after)
-  if ok then return frame end
-  return nil, true -- second value: the handle itself was bad
-end
-
--- Looks at frames created since the last call, at most `budget` of them.
--- Returns true once it has reached the end of the client's frame list.
-local function walk(budget)
-  local frame, badHandle = safeNextFrame(lastFrame)
-  if badHandle then
-    lastFrame = nil
-    return false
-  end
-  local n = 0
-  while frame do
-    visit(frame)
-    lastFrame = frame
-    n = n + 1
-    if n >= budget then return false end
-    local nextFrame
-    nextFrame, badHandle = safeNextFrame(frame)
-    if badHandle then
-      lastFrame = nil
-      return false
-    end
-    frame = nextFrame
-  end
-  return true
-end
-
-local function fullWalk()
-  local frame = safeNextFrame(nil)
-  while frame do
-    visit(frame)
-    local badHandle
-    frame, badHandle = safeNextFrame(frame)
-    if badHandle then return end
   end
 end
 
@@ -385,7 +345,26 @@ local function skinTargets()
   end
 end
 
+-- scan() runs from the menu frames' own OnShow too; skinning a frame must
+-- never start a second scan inside the first one.
+local scanning = false
+local lastScanError
+
 function scan()
+  if scanning then return end
+  scanning = true
+  local ok, err = pcall(scanBody)
+  scanning = false
+  -- record each distinct error once (this runs every frame)
+  if not ok and err ~= lastScanError then
+    lastScanError = err
+    if sepgp_diag and sepgp_diag.Record then
+      pcall(sepgp_diag.Record, sepgp_diag, "dewdrop skin: " .. tostring(err))
+    end
+  end
+end
+
+function scanBody()
   local opened = D:GetOpenedParent()
 
   if not isBoWOwner(opened) then
@@ -396,37 +375,19 @@ function scan()
       restoreAll()
       wasOwner = false
     end
-    -- Idle: keep the target list current in the background -- a chunk
-    -- per tick while catching up after login, then just a cheap check
-    -- twice a second.
-    local now = GetTime()
-    if now >= nextIdleWalk then
-      nextIdleWalk = now + (caughtUp and IDLE_INTERVAL or 0)
-      caughtUp = walk(caughtUp and 1000000000 or CATCHUP_BUDGET)
-    end
     return
   end
 
   local now = GetTime()
   if not wasOwner then
     wasOwner = true
-    nextSafetyWalk = now + SAFETY_INTERVAL
+    nextRescan = 0
   end
-
-  -- Our menu is open: pick up anything created since the last look
-  -- (finishing the initial catch-up in one go if the player beat it),
-  -- then skin the handful of known frames. No throttle -- this is a
-  -- near-empty walk plus a short loop -- so a new submenu or popup is
-  -- skinned the tick it appears.
-  walk(1000000000)
-  caughtUp = true
+  if now >= nextRescan then
+    nextRescan = now + RESCAN_INTERVAL
+    findTargets()
+  end
   skinTargets()
-
-  if now >= nextSafetyWalk then
-    nextSafetyWalk = now + SAFETY_INTERVAL
-    fullWalk()
-    skinTargets()
-  end
 end
 
 local poller = CreateFrame("Frame")
@@ -466,7 +427,7 @@ function sepgp_pfui.DewdropDiag()
   if D then
     DEFAULT_CHAT_FRAME:AddMessage("|cff9664c8[pfUI theme]|r [dewdrop] opened parent: " .. tostring(D:GetOpenedParent()))
   end
-  DEFAULT_CHAT_FRAME:AddMessage("|cff9664c8[pfUI theme]|r [dewdrop] known dewdrop frame(s): " .. table.getn(targets) .. ", initial frame catch-up done: " .. tostring(caughtUp))
+  DEFAULT_CHAT_FRAME:AddMessage("|cff9664c8[pfUI theme]|r [dewdrop] known dewdrop frame(s): " .. table.getn(targets))
   local n = 0
   for _ in pairs(skinned) do n = n + 1 end
   DEFAULT_CHAT_FRAME:AddMessage("|cff9664c8[pfUI theme]|r [dewdrop] currently skinned frame(s): " .. n)

@@ -105,6 +105,46 @@ test("import a raidres export: soft-reserves, SR+, hard-reserves, accents", func
   ok(SR:Import("leftover " .. EXPORT), "leftover text in front")
   ok(SR:Import(b64('{"metadata":{"id":"OLD"},"softreserves":[]}') .. EXPORT), "an old export in front")
   eq(SR:Info().raid, "ZG1234", "the newest paste is read")
+  -- pasted with the cursor inside an old export / failed paste, or behind it
+  local old = b64('{"metadata":{"id":"OLD"},"softreserves":[{"name":"x","items":[{"id":1}]}]}')
+  local cut = math.floor(string.len(old) / 2) + 1
+  -- the same export padded with spaces until its base64 has no "=" at the end
+  local json = '{"metadata":{"id":"ZG1234"},"softreserves":[{"name":"Alice","items":[{"id":19876}]}]}'
+  while math.mod(string.len(json), 3) ~= 0 do json = json .. " " end
+  local plain = b64(json)
+  ok(not string.find(plain, "="), "no padding")
+  for _, pasted in ipairs({
+    string.sub(old, 1, cut) .. plain .. string.sub(old, cut + 1),
+    plain .. "leftover text",
+    plain .. string.sub(old, 1, 30),
+    string.sub(old, 1, cut) .. EXPORT .. string.sub(old, cut + 1),
+    EXPORT .. "leftover text",
+    EXPORT .. string.sub(old, 1, 30),   -- a failed (cut-off) paste behind it
+    "That isn't" .. string.sub(EXPORT, 1, 20) .. EXPORT .. string.sub(EXPORT, 30),
+  }) do
+    SR:Clear()
+    ok(SR:Import(pasted), "import: " .. string.sub(pasted, 1, 30))
+    eq(SR:Info().raid, "ZG1234", "the new export is read")
+  end
+  ok(not SR:Import(string.sub(EXPORT, 1, 40)), "a cut-off export is refused")
+  done()
+end)
+
+test("soft-reserve import never raises an error, even for the cuts it throws away", function()
+  zg()
+  -- some error-catching addons print every error() call, caught or not
+  local raised = {}
+  local realError = error
+  error = function(m, l) table.insert(raised, tostring(m)) return realError(m, l) end
+  local okImport = SR:Import(b64('{"metadata":{"id":"OLD"},"softreserves":[]}') .. "junk" .. EXPORT)
+  local okBad = SR:Import("not an export!")
+  error = realError
+  ok(okImport, "imported")
+  ok(not okBad, "bad text refused")
+  eq(table.getn(raised), 0, "error() calls (" .. table.concat(raised, " / ") .. ")")
+  local v, why = SR.decodeJSON('{"a":[1,2,{"b":"c"}]} x')
+  ok(v == nil and string.find(why, "trailing characters"), "still reports why: " .. tostring(why))
+  eq(SR.decodeJSON('{"a":[1,2,{"b":"\\u00eb"}]}').a[3].b, "\195\171")
   done()
 end)
 
@@ -413,6 +453,29 @@ test("the master looter tells the raid's addons about the roll", function()
   ok(sent("^ROLL;S;SR;8;1;%-;.*;Alice:10:1,Bob:0:1$"), "SR start")
   R:Cancel()
   ok(sent("^ROLL;C$"), "canceled")
+  done()
+end)
+
+test("roll popup: icon border in the item's quality colour", function()
+  zg()
+  table.insert(wow.raid, { name = "Lead", level = 60, rank = 2 })
+  local border
+  local function start(link)
+    addonMsg("ROLL;S;NORMAL;8;1;-;" .. link .. ";-", "Lead", "RAID")
+    P.frame.iconFrame.SetBackdropBorderColor = function(_, r, g, b) border = { r, g, b } end
+    P:Refresh()
+    return string.format("%.2f %.2f %.2f", border[1], border[2], border[3])
+  end
+  -- not in the item cache: the link's colour (rare = blue 0070dd)
+  local RARE = "|cff0070dd|Hitem:19900:0:0:0|h[Tuning Fork]|h|r"
+  eq(start(RARE), "0.00 0.44 0.87", "rare from the link")
+  eq(start(ITEM), "0.64 0.21 0.93", "epic from the link")
+  -- cached: the client's quality colour
+  wow.items[19900] = { "Tuning Fork", RARE, 3 }
+  ITEM_QUALITY_COLORS[3] = { r = 0, g = 0.44, b = 0.87 }
+  eq(start(RARE), "0.00 0.44 0.87", "rare from the cache")
+  wow.items[19900] = nil
+  ITEM_QUALITY_COLORS[3] = { r = 1, g = 1, b = 1 }
   done()
 end)
 

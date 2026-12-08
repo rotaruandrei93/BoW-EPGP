@@ -1,5 +1,27 @@
 # Changelog
 
+## 5.1.1
+
+**Fixes**
+- Right-clicking the minimap icon could freeze the game and then close it
+  (seen with pfUI and Bagshui). The pfUI menu skin searched every frame in the
+  game, including the thousands other addons make, and the search had no end
+  if the game ever listed a frame twice. It now only looks at the menu's own
+  frames, and can no longer restart itself while running.
+- Master looters hovering a bind-on-equip item in their bags no longer change
+  how a bag addon's (e.g. Bagshui's) item buttons react to clicks; only the
+  game's own bag buttons are set up for Alt-click bidding.
+- Importing soft-reserves no longer fills chat with "ERROR: JSON: trailing
+  characters at ..." lines when an error-catching addon is installed. The
+  import worked all along; those were the importer's own discarded attempts.
+- Pasting a soft-reserve export into a box that still held text (without
+  clearing it first) could fail with "That isn't a whole raidres export", or
+  even import the older text instead. The newest export in the box is now
+  found wherever the paste landed, and after a failed import the box's text is
+  selected, so the next paste replaces it.
+- The loot roll popup's item icon always had a purple (epic) border; it now
+  shows the item's own quality colour.
+
 ## 5.1
 
 Everyone in the guild should update: settings sync and bid windows from 5.0
