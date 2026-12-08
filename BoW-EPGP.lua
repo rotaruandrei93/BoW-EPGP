@@ -267,6 +267,29 @@ local admincmd, membercmd = {type = "group", handler = sepgp, args = {
       usage = "<number>",
       order = 18,
     },
+    history = {
+      type = "text",
+      name = "EP/GP History",
+      desc = "Print a player's EP/GP history: what they got, for what, and from whom. Usage: /bowepgp history [name]  (no name = you)",
+      get = function() return "" end,
+      set = function(v) sepgp:printHistory(v) end,
+      usage = "[name]",
+      order = 19,
+    },
+    log = {
+      type = "execute",
+      name = "EP/GP Log Window",
+      desc = "Open the EP/GP log: every award, with undo and move-GP on click.",
+      func = function() sepgp_logs:Toggle() end,
+      order = 20,
+    },
+    undo = {
+      type = "execute",
+      name = "Undo Last Award",
+      desc = "Undo the newest EP or GP award you made (asks first).",
+      func = function() sepgp:undoLast() end,
+      order = 21,
+    },
   }},
 {type = "group", handler = sepgp, args = {
     show = {
@@ -312,6 +335,15 @@ local admincmd, membercmd = {type = "group", handler = sepgp, args = {
       desc = "Bring back the bid window for the current item.",
       func = function() sepgp:RequestBidPopup() end,
       order = 5,
+    },
+    history = {
+      type = "text",
+      name = "EP/GP History",
+      desc = "Print a player's EP/GP history: what they got, for what, and from whom. Usage: /bowepgp history [name]  (no name = you)",
+      get = function() return "" end,
+      set = function(v) sepgp:printHistory(v) end,
+      usage = "[name]",
+      order = 6,
     },
   }}
   --[[{
@@ -1654,9 +1686,10 @@ function sepgp:get_gp_v3(getname,officernote) -- gets gp by name or officernote
   return
 end
 
-function sepgp:award_raid_ep(ep) -- awards ep to raid members in zone
+function sepgp:award_raid_ep(ep, reason) -- awards ep to raid members in zone
   ep = self:num_round(tonumber(ep) or 0) -- notes hold whole numbers; announce what is saved
   if GetNumRaidMembers()>0 then
+    if self.historyBegin then self:historyBegin("EP", reason or "Raid EP") end
     -- Offline raiders are skipped unless the "Raid EP: online only" option
     -- is turned off (nil = on, the default).
     local onlineOnly = (sepgp_raid_ep_online_only ~= false)
@@ -1672,6 +1705,7 @@ function sepgp:award_raid_ep(ep) -- awards ep to raid members in zone
         end
       end
     end
+    if self.historyEnd then self:historyEnd() end
     self:simpleSay(string.format(L["Giving %d EP to all raidmembers"],ep))
     self:adminSay(string.format("[EPGP-AUDIT] %s awarded %d EP to %d raid members", UnitName("player"), ep, table.getn(awarded)))
     if table.getn(skipped) > 0 then
@@ -1686,7 +1720,7 @@ function sepgp:award_raid_ep(ep) -- awards ep to raid members in zone
   else UIErrorsFrame:AddMessage(L["You aren't in a raid dummy"],1,0,0)end
 end
 
-function sepgp:givename_ep(getname,ep) -- awards ep to a single character
+function sepgp:givename_ep(getname,ep,reason) -- awards ep to a single character
   if not (admin()) then return end
   ep = self:num_round(tonumber(ep) or 0) -- notes hold whole numbers; messages show what is saved
   local postfix, alt = ""
@@ -1709,6 +1743,7 @@ function sepgp:givename_ep(getname,ep) -- awards ep to a single character
   local oldep = (self:get_ep_v3(getname) or 0)
   local newep = ep + oldep
   self:update_ep_v3(getname,newep)
+  if self.historyRow then self:historyRow("EP", getname, ep, alt or ext_orig, nil, nil, reason or "Manual") end
   self:debugPrint(string.format(L["Giving %d EP to %s%s."],ep,getname,postfix))
   if ep < 0 then -- inform admins and victim of penalties
     local msg = string.format(L["%s EP Penalty to %s%s."],ep,getname,postfix)
@@ -1746,6 +1781,11 @@ function sepgp:givename_gp(getname, gp, itemName, specType, routeInfo) -- assign
   local oldgp = (self:get_gp_v3(getname) or sepgp.VARS.basegp)
   local newgp = gp + oldgp
   self:update_gp_v3(getname,newgp)
+  if self.historyRow then
+    self:historyRow("GP", getname, gp, alt or ext_orig,
+      itemName or (sepgp.bid_item and sepgp.bid_item.name) or nil, specType,
+      routeInfo or ((not itemName) and "Manual") or nil)
+  end
   self:debugPrint(string.format(L["Giving %d GP to %s%s."],gp,getname,postfix))
   local msg = string.format(L["Awarding %d GP to %s%s. (Previous: %d, New: %d)"],gp,getname,postfix,oldgp,math.max(sepgp.VARS.basegp,newgp))
   -- Use passed itemName (from popup data), fall back to bid_item only as last resort
@@ -1794,6 +1834,7 @@ function sepgp:decay_epgp_v3()
   end
   self:adminSay(string.format("[EPGP-AUDIT] %s applied decay %s%%", UnitName("player"), (1-sepgp_decay)*100))
   self:noteDecay(UnitName("player"), (1-sepgp_decay)*100)
+  if self.historyNote then self:historyNote(string.format("Decay %s%%", (1-sepgp_decay)*100)) end
   local addonMsg = string.format("ALL;DECAY;%s",(1-(sepgp_decay or sepgp.VARS.decay))*100)
   self:addonMessage(addonMsg,"GUILD")
   self:addToLog(msg)
@@ -1815,6 +1856,7 @@ function sepgp:gp_reset_v3()
     self:debugPrint(string.format(msg,sepgp.VARS.basegp))
     self:adminSay(string.format("[EPGP-AUDIT] %s reset all EP/GP to 0/%d", UnitName("player"), sepgp.VARS.basegp))
     self:addToLog(string.format(msg,sepgp.VARS.basegp))
+    if self.historyNote then self:historyNote(string.format("Reset to 0/%d", sepgp.VARS.basegp)) end
   end
 end
 

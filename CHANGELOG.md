@@ -29,6 +29,14 @@ and 5.1 clients do not fully work together.
 - A long officer note no longer pushes the end of the {EP:GP} block past the
   31-character limit once EP reaches six digits.
 
+**New**
+- EP/GP log: every EP and GP change with who got it, how much, for what and by
+  which officer. `/bowepgp history [name]` for anyone, `/bowepgp log` window
+  for officers, shared between officers' clients (with catch-up on login).
+- Undo any EP/GP award from the log (raid EP is taken back from everyone), or
+  move an item's GP to the player who really ended up with it.
+  `/bowepgp undo` undoes your last award.
+
 **Changes**
 - Officers (ranks that can edit officer notes) can change and push guild
   settings, not just the Guild Master; the newest change wins.

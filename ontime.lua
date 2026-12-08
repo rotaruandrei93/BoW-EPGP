@@ -207,6 +207,7 @@ function OT:Award(p)
   end
 
   local given, skipped = 0, {}
+  sepgp:historyBegin("EP", "On time: " .. (p.title or "raid"))
   for i = 1, GetNumRaidMembers() do
     local name, rank, subgroup, level, class, fileName, zone, online = GetRaidRosterInfo(i)
     if name then
@@ -218,6 +219,7 @@ function OT:Award(p)
       end
     end
   end
+  sepgp:historyEnd()
 
   local line = string.format("On-time EP: %d EP to %d raiders in %s (%s).", p.ep, given, zoneText(p.cfg), p.title)
   sepgp:simpleSay(line)

@@ -107,7 +107,7 @@ function BA:Award(p)
     say(string.format("(test) would award %d EP to the raid for %s.", p.ep, p.name))
     return
   end
-  sepgp:award_raid_ep(p.ep)
+  sepgp:award_raid_ep(p.ep, "Boss kill: " .. p.name)
   say(string.format("Boss kill: %s - awarded %d EP to the raid.", p.name, p.ep))
 end
 

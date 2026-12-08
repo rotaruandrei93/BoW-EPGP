@@ -33,6 +33,9 @@ windows only work properly between up-to-date copies.
   words. The window lists bidders by priority (MS, FLEX, OS, TM) and, within
   each, highest PR first – that is the order the item is awarded in.
 - `/bowepgp bid` – bring the bid window back if you closed it.
+- `/bowepgp history` – every EP and GP change on your points: when, how much,
+  for which boss or item, and which officer gave it. `/bowepgp history Name`
+  for someone else.
 - Priority: **MS** (main spec, full GP) > **FLEX** (main spec but willing to
   pass, full GP) > **OS** (off spec, reduced GP) > **TM** (transmog only, 0 GP,
   random roll).
@@ -60,6 +63,23 @@ Officers are ranks that can edit officer notes.
   listed in officer chat). Turn off **Raid EP: online only** to include them.
 - Award amounts are whole numbers; decimals are rounded (1.5 → 2).
 - Every change is announced in officer chat as `[EPGP-AUDIT] ...`.
+
+**EP/GP log and undo**
+- Every EP and GP change is logged: who got it (alts and banker alts
+  included), how much, for what (boss, item and spec, on time, manual) and which
+  officer did it. Decay, reset, restore and import are logged too.
+- `/bowepgp log` (or Ctrl+Shift+Click the icon) opens the log window, newest
+  first. Right-click the title → **Find player...** to see one player only.
+- Click a row to **Undo** it (asks first; works for raid EP too, taking it
+  back from everyone who got it) or, for an item's GP, **Move GP to another
+  player...** when the winner gave the item to someone else: the winner is
+  refunded, the new owner is charged and the loot list is updated.
+- `/bowepgp undo` – undo the newest award you made.
+- Undo adds an opposite entry; nothing is deleted. If a decay ran in between,
+  the full amount is still taken back (the confirmation warns you).
+- The log is shared: each award is sent to the guild's addon users, and a
+  client that was offline catches up on the last 14 days from an online
+  officer when it logs in. Only entries from officers are accepted.
 
 **Decay, reset and backups**
 - Decay asks for confirmation and warns if it already ran in the last 3 days.

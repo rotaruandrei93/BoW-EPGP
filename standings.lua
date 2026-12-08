@@ -201,6 +201,7 @@ function sepgp_standings.import()
       end
     end
     sepgp:defaultPrint(string.format(L["Imported %d members."],count))
+    if sepgp.historyNote then sepgp:historyNote(string.format("Imported standings (%d members)", count)) end
     local report = string.format(L["Imported %d members.\n"],count)
     report = string.format(L["%s\nFailed to import:"],report)
     for name,epgp in pairs(t) do

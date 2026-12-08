@@ -93,6 +93,7 @@ function sepgp:restoreBackup(b)
     UnitName("player"), b.date, b.reason, changed)
   self:adminSay(msg)
   self:addToLog(msg)
+  if self.historyNote then self:historyNote(string.format("Restored backup from %s (%d notes)", b.date, changed)) end
   self:refreshPRTablets()
   return changed
 end
