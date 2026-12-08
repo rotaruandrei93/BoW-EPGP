@@ -1505,6 +1505,8 @@ function sepgp:update_epgp_v3(ep,gp,guild_index,name,officernote,special_action)
     end
   end
   if (newnote) then
+    -- the new numbers can be wider than the old ones: clip again to stay within 31
+    newnote = string.gsub(newnote,"(.*)({%d+:%d+})(.*)",sanitizeNote)
     self:writeOfficerNote(guild_index,newnote)
   end
 end
@@ -3431,9 +3433,10 @@ end
 sepgp._isAdmin = admin -- for the split-out files
 
 sanitizeNote = function(prefix,epgp,postfix)
-  -- reserve 12 chars for the epgp pattern {xxxxx:yyyy} max public/officernote = 31
+  -- officer notes hold at most 31 chars: keep the whole {EP:GP} block and
+  -- clip the rest of the note to whatever room is left
   local remainder = string.format("%s%s",prefix,postfix)
-  local clip = math.min(31-12,string.len(remainder))
+  local clip = math.max(0, math.min(31-string.len(epgp),string.len(remainder)))
   local prepend = string.sub(remainder,1,clip)
   return string.format("%s%s",prepend,epgp)
 end

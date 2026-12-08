@@ -26,6 +26,8 @@ and 5.1 clients do not fully work together.
   reports those names, and saves a backup before importing.
 - Players from other guilds ignore standings lists that look fake (unknown
   classes, impossible EP/GP) and keep their last saved list.
+- A long officer note no longer pushes the end of the {EP:GP} block past the
+  31-character limit once EP reaches six digits.
 
 **Changes**
 - Officers (ranks that can edit officer notes) can change and push guild
@@ -42,4 +44,6 @@ and 5.1 clients do not fully work together.
 **Behind the scenes**
 - Offline test suite (`sh tests/run.sh`) run by GitHub Actions on every push;
   tagged releases get a ready-to-install zip.
-- BoW-EPGP.lua split into smaller files; dead and duplicated code removed.
+- BoW-EPGP.lua split into smaller files; dead and duplicated code removed
+  (including the unused `reserves.lua`).
+- Boss-kill EP has tests: loot hand-out, duplicates, multi-boss and hard mode.

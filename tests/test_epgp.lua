@@ -30,6 +30,13 @@ test("a note without EPGP gets {0:base} first", function()
   eq(note("Alice"), "tank{5:10}")
 end)
 
+test("a long note is clipped so a wide {EP:GP} block still fits in 31 chars", function()
+  setup({ { "Alice", 3, "abcdefghijklmnopqrst{99999:99999}" } })
+  sepgp:givename_ep("Alice", 1)
+  eq(note("Alice"), "abcdefghijklmnopq{100000:99999}")
+  ok(string.len(note("Alice")) <= 31, "fits the note limit")
+end)
+
 test("GP below base GP in a hand-edited note reads as base GP (no PR = ep/0)", function()
   local ep, gp = sepgp:parseEPGP("{100:0}")
   eq(ep, 100, "ep")

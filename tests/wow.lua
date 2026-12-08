@@ -77,7 +77,7 @@ function wow.advance(seconds)
   for _ = 1, steps do
     wow.now = wow.now + 0.1
     for _, f in ipairs(allFrames) do
-      if f.__scripts.OnUpdate then
+      if f.__scripts.OnUpdate and f.__shown then -- the client only updates shown frames
         this, arg1 = f, 0.1
         f.__scripts.OnUpdate()
       end
@@ -208,7 +208,9 @@ function UnitName(unit)
   if unit == "player" then return wow.player.name end
   local _, _, i = string.find(unit or "", "^raid(%d+)$")
   if i then local m = wow.raid[tonumber(i)] return m and m.name end
+  if unit == "target" and wow.target then return wow.target.name end
 end
+function UnitIsDead(unit) return unit == "target" and wow.target and wow.target.dead or nil end
 function UnitClass(unit) return wow.player.class, string.upper(wow.player.class) end
 function UnitLevel() return 60 end
 function UnitRace() return "Human", "Human" end
@@ -326,6 +328,7 @@ function wow.said(pattern, channel)
 end
 function wow.reset()
   wow.chat, wow.addon, wow.notes_written = {}, {}, {}
+  wow.target, wow.lastPopup = nil, nil
 end
 
 function IsAddOnLoadOnDemand() end
