@@ -157,19 +157,14 @@ local function ensureTimer()
     local rem = timerEnd - GetTime()
     if rem < 0 then rem = 0 end
     f.timerFill:SetProgress(rem / timerTotal)
-    -- the colour blends from gold to orange to red as time runs out
-    local r, g, b = sepgp_ui.TimerColor(rem)
-    f.timerFill:SetColor(r, g, b)
-    f.timerText:SetTextColor(r, g, b)
     local sec = math.ceil(rem)
     if sec ~= timerLastSec then
       timerLastSec = sec
+      local r, g, b = 1, 0.82, 0
+      if sec <= 5 then r, g, b = 1, 0.3, 0.3 elseif sec <= 10 then r, g, b = 1, 0.54, 0.35 end
+      f.timerText:SetTextColor(r, g, b)
+      f.timerFill:SetColor(r, g, b)
       sepgp:SetBidPopupUrgent(sec <= 5 and sec > 0)
-      -- the last seconds: the number blinks as it changes
-      local A = sepgp_anim
-      if A and sec <= 5 and sec > 0 then
-        A:Tween(f.timerText, "blink", 0.25, 1, A:Dur("urgent", 0.45), function(t, v) t:SetAlpha(v) end)
-      end
       if sec >= 60 then
         local m = math.floor(sec / 60)
         f.timerText:SetText(string.format("%d:%02d", m, sec - m * 60))
@@ -190,7 +185,7 @@ function sepgp:StartBidTimer(seconds)
   timerLastSec = nil
   timerActive = true
   local f = sepgp:CreateBidPopup()
-  f.timerFill:Begin()
+  f.timerFill:Show()
 end
 
 -- text (optional): shown instead of the time, e.g. "Closed"; it also marks
@@ -201,9 +196,7 @@ function sepgp:StopBidTimer(text)
   local f = sepgp.CreateBidPopup and sepgp:CreateBidPopup()
   if not f then return end
   if sepgp.SetBidPopupUrgent then sepgp:SetBidPopupUrgent(false) end
-  f.timerFill:Finish()
-  if sepgp_anim then sepgp_anim:Stop(f.timerText, "blink") end
-  f.timerText:SetAlpha(1)
+  f.timerFill:Hide()
   f.timerText:SetTextColor(0.66, 0.66, 0.66)
   f.timerText:SetText(text and string.lower(text) or "")
   if text then sepgp:SetBidPopupClosed(true) end

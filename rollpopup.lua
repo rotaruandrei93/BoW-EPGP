@@ -232,8 +232,7 @@ function P:Frame()
     local left = cur.endsAt - GetTime()
     this.timerText:SetText(math.max(0, math.ceil(left)) .. " s")
     local frac = math.max(0, left) / cur.seconds
-    -- same colours as the bid timer: gold, orange from half time, red in the last quarter
-    this.timerFill:SetColor(U.TimerColor(frac * 20))
+    if frac <= 0.25 then this.timerFill:SetColor(1, 0.3, 0.3) else this.timerFill:SetColor(1, 0.82, 0) end
     this.timerFill:SetUrgent(frac <= 0.12)
     this.timerFill:SetProgress(frac)
     this.timerFill:Show()

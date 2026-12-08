@@ -239,9 +239,8 @@ The window and dialogs fade and slide in, the gold line under the tabs slides
 to the tab you pick, lists glide when you scroll, and buttons ease their
 highlight. On the Standings tab a row whose EP/GP just changed glows green (PR
 up) or red (PR down) while its numbers count to the new value. The bid window
-slides down with a flash of the item's colour; its timer bar starts full and
-drops, blending from gold to red as time runs out, and in the last 5 seconds glows, blinks the
-countdown and pulses the border red. When bidding closes the bar drains away.
+slides down with a flash of the item's colour, and its border pulses red in
+the last 5 seconds.
 
 - **Toasts**: while the window is open, BoW-EPGP's messages also show for a few
   seconds in its bottom-right corner (they still go to chat).

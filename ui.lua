@@ -228,125 +228,47 @@ local function glowBar(parent, height)
   spark:SetBlendMode("ADD")
   spark:SetWidth(18) spark:SetHeight((height or 8) * 3)
   spark:SetPoint("CENTER", fill, "RIGHT", 0, 0)
-  -- a soft glow above and below the bar: the last seconds
-  local haloT = bar:CreateTexture(nil, "BACKGROUND")
-  haloT:SetTexture(WHITE) haloT:SetBlendMode("ADD")
-  haloT:SetPoint("BOTTOMLEFT", fill, "TOPLEFT", 0, 0)
-  haloT:SetPoint("BOTTOMRIGHT", fill, "TOPRIGHT", 0, 0)
-  haloT:SetHeight(6)
-  local haloB = bar:CreateTexture(nil, "BACKGROUND")
-  haloB:SetTexture(WHITE) haloB:SetBlendMode("ADD")
-  haloB:SetPoint("TOPLEFT", fill, "BOTTOMLEFT", 0, 0)
-  haloB:SetPoint("TOPRIGHT", fill, "BOTTOMRIGHT", 0, 0)
-  haloB:SetHeight(6)
-  haloT:SetAlpha(0) haloB:SetAlpha(0)
   bar.fill, bar.gloss, bar.pulse, bar.spark, bar.sheenL, bar.sheenR = fill, gloss, pulse, spark, sheenL, sheenR
-  bar.haloT, bar.haloB = haloT, haloB
-  bar.progress, bar.display, bar.t, bar.halo = 1, 1, 0, 0
+  bar.progress, bar.t = 1, 0
 
-  -- the colour shown now (SetColor sets where it is heading)
-  local function paint(self, c)
-    local r, g, b = c[1], c[2], c[3]
-    self.cur = { r, g, b }
-    fill:SetGradient("HORIZONTAL", r * 0.35, g * 0.35, b * 0.35, r, g, b)
-    pulse:SetVertexColor(r, g, b)
-    haloT:SetGradientAlpha("VERTICAL", r, g, b, 0.55, r, g, b, 0)
-    haloB:SetGradientAlpha("VERTICAL", r, g, b, 0, r, g, b, 0.55)
-  end
   function bar:SetColor(r, g, b)
     self.color = { r, g, b }
-    if not self.cur or not A:On("shine") then paint(self, self.color) end
-  end
-  -- the width drawn: `display` eases towards `progress`
-  local function draw(self, p)
-    self.display = p
-    fill:SetWidth(math.max(1, (self:GetWidth() or 1) * p))
-    if p <= 0.001 then spark:Hide() else spark:Show() end
+    fill:SetGradient("HORIZONTAL", r * 0.35, g * 0.35, b * 0.35, r, g, b)
+    pulse:SetVertexColor(r, g, b)
   end
   function bar:SetProgress(p)
-    self.progress = math.max(0, math.min(1, p or 0))
-    if not A:On("shine") then draw(self, self.progress) end
+    p = math.max(0, math.min(1, p or 0))
+    self.progress = p
+    local w = math.max(1, (self:GetWidth() or 1) * p)
+    fill:SetWidth(w)
+    if p <= 0 then spark:Hide() else spark:Show() end
   end
-  function bar:SetUrgent(on) self.urgent = on and true or nil end
-  -- a new countdown: starts full and drops from the first moment
-  function bar:Begin()
-    A:Stop(self, "finish")
-    if self.animClosing or not self:IsShown() then A:Open(self, 0) end
-    self:SetAlpha(1)
-    self.urgent = nil
-    self.progress = 1
-    draw(self, 1)
-  end
-  -- the countdown is over: the bar drains, then fades out
-  function bar:Finish()
-    if not self:IsShown() then return end
-    self.urgent = nil
-    self:SetProgress(0)
-    A:Tween(self, "finish", 0, 1, A:Dur("shine", 0.35), function() end, function(b) A:Close(b) end)
-  end
-
   bar:SetScript("OnUpdate", function()
-    local dt = arg1 or 0.03
-    this.t = this.t + dt
-    local live = A:On("shine")
-    if not live then
-      if this.display ~= this.progress then draw(this, this.progress) end
-      if this.color and this.cur ~= this.color then paint(this, this.color) end
+    this.t = this.t + (arg1 or 0.03)
+    -- shine off: a still bar
+    if not A:On("shine") then
       pulse:SetAlpha(0) spark:SetAlpha(1) sheenL:Hide() sheenR:Hide()
-      haloT:SetAlpha(this.urgent and 0.6 or 0) haloB:SetAlpha(this.urgent and 0.6 or 0)
       return
     end
-    -- width: follows the time, catches up quickly after a jump
-    local d = this.display or this.progress
-    if math.abs(this.progress - d) > 0.001 then
-      d = d + (this.progress - d) * math.min(1, dt * 7 / (A:Pref("speed") or 1))
-      if math.abs(this.progress - d) <= 0.001 then d = this.progress end
-      draw(this, d)
-    end
-    -- colour: blends towards the new one
-    local c, to = this.cur, this.color
-    if c and to and (math.abs(c[1] - to[1]) + math.abs(c[2] - to[2]) + math.abs(c[3] - to[3]) > 0.005) then
-      local k = math.min(1, dt * 5)
-      paint(this, { c[1] + (to[1] - c[1]) * k, c[2] + (to[2] - c[2]) * k, c[3] + (to[3] - c[3]) * k })
-    end
-    local w = (this:GetWidth() or 1) * this.display
+    local w = (this:GetWidth() or 1) * this.progress
     -- pulse, faster near the end, fastest and brightest in the last seconds
-    local speed = this.urgent and 12 or ((this.display < 0.25) and 7 or 3.5)
-    local amp = this.urgent and 0.2 or 0.1
+    local speed = this.urgent and 14 or ((this.progress < 0.25) and 9 or 4)
+    local amp = this.urgent and 0.22 or 0.12
     pulse:SetAlpha(amp + amp * math.sin(this.t * speed))
-    spark:SetAlpha(0.75 + 0.25 * math.sin(this.t * speed))
-    -- the glow around it eases in and out with the last seconds
-    local haloTo = this.urgent and (0.55 + 0.45 * math.sin(this.t * 10)) or 0
-    this.halo = this.halo + (haloTo - this.halo) * math.min(1, dt * 8)
-    haloT:SetAlpha(this.halo) haloB:SetAlpha(this.halo)
-    -- sheen: runs left to right, fading in at the start and out at the edge
-    if w > 24 then
-      local x = math.mod(this.t * 110, w + 40) - 28
-      local k = math.max(0, math.min(1, (x + 14) / w))
-      local a = math.sin(k * 3.14159)
+    spark:SetAlpha(0.7 + 0.3 * math.sin(this.t * speed))
+    -- sheen runs left to right once a second and a half
+    local x = math.mod(this.t * 120, w + 60) - 28
+    if w > 30 and x > 0 and x + 28 < w then
       sheenL:ClearAllPoints()
-      sheenL:SetPoint("LEFT", this, "LEFT", math.max(0, math.min(w - 28, x)), 0)
-      sheenL:SetAlpha(a) sheenR:SetAlpha(a)
+      sheenL:SetPoint("LEFT", this, "LEFT", x, 0)
       sheenL:Show() sheenR:Show()
     else
       sheenL:Hide() sheenR:Hide()
     end
   end)
+  function bar:SetUrgent(on) self.urgent = on and true or nil end
   bar:SetColor(1, 0.82, 0)
   return bar
-end
-
--- the countdown colour for `rem` seconds left: gold, then orange from 10 s,
--- red at the end, blended
-function UI.TimerColor(rem)
-  local lerp = A.lerp
-  if rem >= 10 then return 1, 0.82, 0 end
-  if rem >= 5 then
-    local k = (10 - rem) / 5
-    return 1, lerp(0.82, 0.54, k), lerp(0, 0.3, k)
-  end
-  local k = math.max(0, (5 - rem) / 5)
-  return 1, lerp(0.54, 0.25, k), lerp(0.3, 0.25, k)
 end
 
 -- shared with the bid window (bidpopup.lua, awardwindow.lua)
