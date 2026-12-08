@@ -20,6 +20,9 @@
 -- window lists them with Roll / Raid roll buttons.
 -- Slash commands: /rf <item> [seconds], /rr <item> (raid roll), /fr (finish
 -- now), /cr (cancel) - only when the RollFor addon isn't loaded.
+-- Raiders see each roll in a popup (rollpopup.lua): the master looter sends
+-- the start, every roll that counts and the result on the addon channel
+-- (ROLL;S / ROLL;R / ROLL;W / ROLL;N / ROLL;C).
 -- WoW 1.12 / Lua 5.0 compatible.
 
 local R = {}
@@ -56,6 +59,34 @@ local function joinNames(list)
   return table.concat(list, ", ", 1, n - 1) .. " and " .. list[n]
 end
 R.joinNames = joinNames
+
+---------------------------------------------------------------------------
+-- Telling the raid's addons (the raiders' roll popup)
+---------------------------------------------------------------------------
+function R:Send(msg)
+  if GetNumRaidMembers() > 0 then sepgp:addonMessage("ROLL;" .. msg, "RAID") end
+  if sepgp_rollPopup then sepgp_rollPopup:Handle("ROLL;" .. msg, me()) end
+end
+
+-- S;kind;seconds;count;tieType;link;who  (who: "Alice:10:1,Bob:0:2" = name,
+-- SR+, rolls, for SR and tie rolls; "*" when too long to send - the popup then
+-- lets anyone roll)
+function R:SendStart(cur)
+  local who = "-"
+  if cur.kind ~= "NORMAL" and cur.kind ~= "RAID" then
+    local names = {}
+    for n, w in pairs(cur.allowed or {}) do
+      local left = 0
+      for _, k in pairs(w.left or {}) do left = left + k end
+      table.insert(names, string.format("%s:%d:%d", n, w.plus or 0, left))
+    end
+    table.sort(names)
+    who = table.concat(names, ",")
+  end
+  local msg = string.format("S;%s;%d;%d;%s;%s;", cur.kind, cur.seconds or 0, cur.count or 1, cur.tieType or "-", cur.link)
+  if string.len(msg) + string.len(who) > 240 then who = "*" end
+  self:Send(msg .. who)
+end
 
 function R:CanRun()
   if GetNumRaidMembers() == 0 then say("You are not in a raid.") return false end
@@ -125,6 +156,7 @@ function R:Start(item, count, seconds)
     self:Announce(string.format("Roll for %s%s: /roll (MS) or /roll 99 (OS) or /roll 98 (TMOG)%s", countStr, link, topStr), true)
   end
   self:Run(cur)
+  self:SendStart(cur)
 end
 
 -- start the timer
@@ -159,6 +191,7 @@ function R:RaidRoll(item, count)
   end
   if line ~= "" then self:Announce(line) end
   cur.rolling = true
+  self:SendStart(cur)
   for _ = 1, count do RandomRoll(1, table.getn(names)) end
   self:Refresh()
 end
@@ -224,6 +257,7 @@ function R:OnRoll(name, roll, lo, hi)
   who.left[rtype] = who.left[rtype] - 1
   local total = roll + ((rtype == "SR" and who.plus) or 0)
   table.insert(cur.rolls, { name = name, roll = total, raw = roll, plus = (rtype == "SR") and who.plus or nil, type = rtype })
+  self:Send(string.format("R;%s;%d;%s;%d", name, total, rtype, roll))
   self:Refresh()
   if self:AllRolled() then self:Finish() end
 end
@@ -280,6 +314,7 @@ function R:Finish()
   if table.getn(list) == 0 then
     if table.getn(winners) > 0 then self:Done(winners, cur.kind) return end
     self:Announce(string.format("No one rolled for %s.", cur.link))
+    self:Send("N")
     self.result = { link = cur.link, slot = cur.slot, count = cur.count, winners = {}, none = true }
     self.cur = nil
     self:Refresh()
@@ -307,6 +342,7 @@ function R:Finish()
     self.cur = { link = cur.link, slot = cur.slot, count = cur.count, kind = "TIE", tieType = tieType, allowed = allowed,
       rolls = {}, won = winners, seconds = cur.seconds, sr = (cut.type == "SR") }
     self:Run(self.cur)
+    self:SendStart(self.cur)
     return
   end
   for i = 1, left do if list[i] then table.insert(winners, list[i]) end end
@@ -325,6 +361,9 @@ function R:Done(winners, how)
   local cur = self.cur or {}
   self.result = { link = cur.link, slot = cur.slot, count = cur.count, winners = winners, how = how }
   table.insert(self.history, { t = time(), link = cur.link, winners = winners, how = how })
+  local w = {}
+  for _, x in ipairs(winners) do table.insert(w, string.format("%s:%s:%s", x.name, x.roll or 0, x.type or "SR")) end
+  self:Send("W;" .. (how or "") .. ";" .. (cur.link or "") .. ";" .. table.concat(w, ","))
   self.cur = nil
   self.timer:Hide()
   self:Refresh()
@@ -338,6 +377,7 @@ end
 function R:Cancel()
   if not (self.cur and self.cur.rolling) then say("Nothing is being rolled for.") return end
   self:Announce(string.format("Rolling for %s was canceled.", self.cur.link))
+  self:Send("C")
   self.cur = nil
   self.timer:Hide()
   self:Refresh()
@@ -390,11 +430,11 @@ end
 -- Loot window opened (master looter, soft-reserve mode)
 ---------------------------------------------------------------------------
 -- the items in the loot window worth handing out: { {link=, slot=, quality=, texture=} }
-function R:LootItems()
+function R:LootItems(skip)
   local out = {}
   local threshold = (GetLootThreshold and GetLootThreshold()) or 2
   for slot = 1, GetNumLootItems() do
-    if LootSlotIsItem(slot) then
+    if LootSlotIsItem(slot) and not (skip and skip[slot]) then
       local texture, _, _, quality = GetLootSlotInfo(slot)
       local link = GetLootSlotLink(slot)
       if link and ((quality or 0) >= threshold or table.getn(SR:For(link)) > 0) then
@@ -407,8 +447,11 @@ end
 
 R.announced = {}
 function R:OnLootOpened()
+  local A = sepgp_autolootMod
+  if A then A:OnLootOpened() end
   if not (sepgp:IsSoftResMode() and sepgp:lootMaster() and GetNumRaidMembers() > 0) then return end
-  local items = self:LootItems()
+  local given = A and A:Run() or {}
+  local items = self:LootItems(given)
   if table.getn(items) == 0 then return end
   -- announce once per loot (same items within 10 minutes = same corpse)
   local key = {}
@@ -694,4 +737,5 @@ function R:RegisterSlash()
 end
 if IsLoggedIn and IsLoggedIn() then R:RegisterSlash() end
 
+-- GLOBALS: sepgp_autolootMod, sepgp_rollPopup
 -- GLOBALS: sepgp, sepgp_rollsMod, sepgp_softresMod, sepgp_roll_seconds, sepgp_roll_announce, sepgp_ui

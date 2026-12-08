@@ -93,8 +93,24 @@ itself: no EPGP loot list, bids, GP prompts, trade tracking or boss-kill EP.
     everyone has rolled. A tie for the last copy is rolled again by the tied
     players. Nobody rolled: **Raid roll** picks a random raider.
   - **Award to Name** gives the item from the loot window.
+- **Raiders** get a roll popup for each roll: the item, whether they reserved
+  it, buttons for **MS** / **OS** / **TMOG** (or one **Roll** for
+  soft-reservers and tied players), a countdown, the rolls that count and the
+  winner. It needs BoW-EPGP on the raider's side; typing `/roll` still works.
+- **Misspelled names**: a reservation made as "Zoe" counts for the raider
+  "Zoë" when the names are close and the raider reserved nothing (matched by
+  itself; a weaker likeness is only suggested). Fix one by hand on the
+  Soft-res tab (*Reserved as* ... *counts for raider* ... **Match**, or
+  **Unmatch**) or with `/bowepgp srmatch <reserved name> <raider>`.
+- **Auto-loot** (master looter): items below the loot threshold that aren't
+  bind-on-pickup or quest items, and items on the zone's list, go to you
+  without asking. Reserved items never do. Hold Shift while opening a corpse
+  to skip it. `/rfal add <item>`, `/rfal remove <item>`, `/rfal` to list.
+- **Loot method** (raid leader): targeting a living boss turns master loot on;
+  once its corpse is empty it goes back to group loot.
+- Each of these can be turned off on the Soft-res tab.
 - Slash commands (as in RollFor): `/rf <item> [2x] [seconds]`, `/rr <item>`
-  (raid roll), `/fr` (finish now), `/cr` (cancel).
+  (raid roll), `/fr` (finish now), `/cr` (cancel), `/rfal`.
 - Rolled loot shows in the **Raid night** summary.
 
 ## Mains, alts and players from other guilds

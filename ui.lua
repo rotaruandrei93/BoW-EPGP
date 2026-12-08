@@ -1231,11 +1231,21 @@ function UI.builders.softres(p)
   local win = button(p, "Roll window", function() R:ShowWindow(GetNumLootItems() > 0 and R:LootItems() or nil) end)
   win:SetPoint("TOPRIGHT", p, "TOPRIGHT", 0, 0)
 
+  -- RollFor's automation (autoloot.lua) and the raiders' roll popup
+  local autoLoot = checkbox(p, "Auto-loot trash to me", function(_, v) sepgp_autoloot = v end)
+  autoLoot:SetPoint("TOPLEFT", p, "TOPLEFT", -4, -28)
+  local autoMaster = checkbox(p, "Master loot when I target a boss", function(_, v) sepgp_auto_master = v end)
+  autoMaster:SetPoint("LEFT", autoLoot.labelText, "RIGHT", 14, 0)
+  local autoGroup = checkbox(p, "Group loot once the boss is looted", function(_, v) sepgp_auto_group = v end)
+  autoGroup:SetPoint("LEFT", autoMaster.labelText, "RIGHT", 14, 0)
+  local popup = checkbox(p, "Roll popup", function(_, v) sepgp_roll_popup = v end)
+  popup:SetPoint("LEFT", autoGroup.labelText, "RIGHT", 14, 0)
+
   -- import
   local a = card(p)
-  a:SetPoint("TOPLEFT", p, "TOPLEFT", 0, -32)
+  a:SetPoint("TOPLEFT", p, "TOPLEFT", 0, -56)
   a:SetPoint("RIGHT", p, "RIGHT", 0, 0)
-  a:SetHeight(84)
+  a:SetHeight(128)
   local at = text(a, "GameFontNormal") at:SetPoint("TOPLEFT", a, "TOPLEFT", 12, -10) at:SetText("Soft-reserves")
   local box = CreateFrame("EditBox", uname("SRImport"), a)
   box:SetMultiLine(false)
@@ -1269,6 +1279,32 @@ function UI.builders.softres(p)
   hint:SetPoint("TOPRIGHT", a, "TOPRIGHT", -12, -12)
   hint:SetText("Paste the export from raidres.fly.dev (Ctrl+V), then Import")
 
+  -- misspelled names: a reservation counts for the raider it was meant for
+  local fixL = text(a, "GameFontDisableSmall", 0.66, 0.66, 0.66)
+  fixL:SetText("Reserved as")
+  fixL:SetPoint("TOPLEFT", a, "TOPLEFT", 12, -84)
+  local resName = editbox(a, 110)
+  resName:SetPoint("LEFT", fixL, "RIGHT", 6, 0)
+  local isL = text(a, "GameFontDisableSmall", 0.66, 0.66, 0.66)
+  isL:SetText("counts for raider")
+  isL:SetPoint("LEFT", resName, "RIGHT", 6, 0)
+  local raider = editbox(a, 110)
+  raider:SetPoint("LEFT", isL, "RIGHT", 6, 0)
+  local match = button(a, "Match", function()
+    local okM, why = SR:Match(resName:GetText(), raider:GetText())
+    if okM then resName:SetText("") raider:SetText("") else say(why) end
+    p:Refresh()
+  end)
+  match:SetPoint("LEFT", raider, "RIGHT", 6, 0)
+  local unmatch = button(a, "Unmatch", function()
+    if (resName:GetText() or "") ~= "" then SR:Unmatch(resName:GetText()) resName:SetText("") end
+    p:Refresh()
+  end, true)
+  unmatch:SetPoint("LEFT", match, "RIGHT", 6, 0)
+  local matched = text(a, "GameFontHighlightSmall", 0.66, 0.66, 0.66, "LEFT")
+  matched:SetPoint("TOPLEFT", a, "TOPLEFT", 12, -108)
+  matched:SetWidth(W - 28 - 24)
+
   local L = list(p, { { title = "Item", width = 240 }, { title = "Soft-reserved by", width = 460 } }, 14)
   L:SetPoint("TOPLEFT", a, "BOTTOMLEFT", 0, -10)
   L:SetPoint("BOTTOMRIGHT", p, "BOTTOMRIGHT", 0, 16)
@@ -1279,13 +1315,23 @@ function UI.builders.softres(p)
   end
   local note = text(p, "GameFontDisableSmall", 0.66, 0.66, 0.66)
   note:SetPoint("BOTTOMLEFT", p, "BOTTOMLEFT", 0, 0)
-  note:SetText("Grey = not in the raid. Master looter: open a corpse to list and roll its loot. /rf <item>, /rr <item>, /fr, /cr.")
+  note:SetText("Grey = not in the raid. Master looter: open a corpse to list and roll its loot. /rf, /rr, /fr, /cr, /rfal.")
   p.mode, p.box, p.import, p.clear, p.list, p.info, p.secs, p.announce = mode, box, imp, clr, L, info, secs, announce
+  p.autoLoot, p.autoMaster, p.autoGroup, p.popup = autoLoot, autoMaster, autoGroup, popup
+  p.resName, p.raider, p.match, p.unmatch, p.matched = resName, raider, match, unmatch, matched
 
   function p:Refresh()
     mode:SetLabel(SR:ModeText())
     secs:SetText(tostring(R:Seconds()))
     announce:SetChecked(sepgp_roll_announce ~= false)
+    autoLoot:SetChecked(sepgp_autoloot ~= false)
+    autoMaster:SetChecked(sepgp_auto_master ~= false)
+    autoGroup:SetChecked(sepgp_auto_group ~= false)
+    popup:SetChecked(sepgp_roll_popup ~= false)
+    local m, maybe = SR:MatchText()
+    local ms = (m ~= "") and ("Matched: " .. m) or "No names matched."
+    if maybe ~= "" then ms = ms .. "  |cffffd100Maybe: " .. maybe .. "|r" end
+    self.matched:SetText(ms)
     local data = {}
     for _, r in ipairs(SR:Rows()) do
       table.insert(data, { id = r.id, cells = { "|cffc08cff" .. r.name .. "|r", r.who } })

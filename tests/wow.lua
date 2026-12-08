@@ -306,7 +306,16 @@ function IsInInstance() return 1, "raid" end
 wow.loot, wow.bagsFull, wow.given = {}, {}, {}
 function GetNumLootItems() return table.getn(wow.loot) end
 function GetLootSlotLink(i) return wow.loot[i] or nil end
-function GetLootSlotInfo(i) if wow.loot[i] then return "icon", "item", 1, 4 end end
+-- wow.lootQuality[slot] overrides the quality (default epic)
+wow.lootQuality = {}
+function GetLootSlotInfo(i) if wow.loot[i] then return "icon", "item", 1, wow.lootQuality[i] or 4 end end
+function LootSlotIsCoin() end
+-- the raid leader changes the loot method (master: the leader loots)
+function SetLootMethod(method, who)
+  wow.lootMethod = method
+  wow.lootMasterPartyID = (method == "master") and 0 or nil
+  wow.lootSetTo = { method, who }
+end
 function LootSlotIsItem(i) return wow.loot[i] and true or nil end
 function GetMasterLootCandidate(i) local m = wow.raid[i] return m and m.name end
 function GiveMasterLoot(slot, cand)

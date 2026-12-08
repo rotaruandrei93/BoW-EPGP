@@ -37,6 +37,10 @@ and 5.1 clients do not fully work together.
   zone (ZG, AQ20, Lower Kara) turns EPGP loot handling off; raidres.fly.dev
   import; roll window for the master looter; SR / SR+ / free rolls (MS > OS >
   TMOG), ties, raid roll, award from the loot window; `/rf`, `/rr`, `/fr`, `/cr`.
+  Raiders get a roll popup with MS / OS / TMOG buttons, the rolls and the
+  winner. Misspelled reserve names are matched to raiders (auto, or by hand:
+  `/bowepgp srmatch`). Auto-loot of trash and listed items (`/rfal`), master
+  loot on targeting a boss, group loot once its corpse is empty.
 - Attendance on Standings: raid nights with raid EP, of the last 10 in the log.
 - EP/GP Log: *Loot only* filter; raiders get **My loot** in the minimap menu.
 - Bid window: `won N` next to bidders who already won items tonight, and the

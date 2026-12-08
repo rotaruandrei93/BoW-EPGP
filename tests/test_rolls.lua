@@ -34,10 +34,12 @@ local function zg()
   sepgp_lootmode, sepgp_softres, sepgp_roll_seconds, sepgp_roll_announce = nil, nil, nil, nil
   R.cur, R.result, R.awardIndex, R.announced, R.history = nil, nil, nil, {}, {}
   R.timer:Hide()
+  sepgp_autoloot, sepgp_auto_master, sepgp_auto_group, sepgp_roll_popup = nil, nil, nil, nil
   wow.loot, wow.given, wow.rolled = {}, {}, {}
   wow.reset()
 end
 local function done() wow.zone, wow.lootMethod, wow.lootMasterPartyID, wow.raidLeader = nil, nil, nil, nil end
+local function click(b) this = b b.__scripts.OnClick() end
 local function lastSaid() return wow.chat[table.getn(wow.chat)] and wow.chat[table.getn(wow.chat)][2] end
 
 test("loot mode: soft-reserve in ZG/AQ20/Lower Kara, EPGP elsewhere, can be forced", function()
@@ -210,6 +212,248 @@ test("two copies: the top two rolls win", function()
   R:FinishNow()
   eq(R.result.winners[1].name, "Bob")
   eq(R.result.winners[2].name, "Alice")
+  done()
+end)
+
+---------------------------------------------------------------------------
+-- Name matching, auto-loot, loot-method switching, the raiders' roll popup
+---------------------------------------------------------------------------
+local A, P = sepgp_autolootMod, sepgp_rollPopup
+
+test("names: Levenshtein and similarity", function()
+  eq(SR.levenshtein("kitten", "sitting"), 3)
+  eq(SR.levenshtein("Bob", "bobb"), 1, "capitals don't count")
+  eq(SR.levenshtein("", "abc"), 3)
+  eq(SR.levenshtein("flaw", "lawn"), 2)
+  ok(SR.similarity("Bob", "Bobb") > 0.8, "close")
+  ok(SR.similarity("Carl", "Zo\195\171") < 0.4, "nothing alike")
+  eq(SR.similarity("Alice", "alice"), 1)
+end)
+
+test("a misspelled soft-reserve is matched to the raider; by hand too", function()
+  zg()
+  table.insert(wow.raid, { name = "Zoe", level = 60, rank = 0 })
+  SR:Import(EXPORT)
+  local sr = SR:For(ITEM)
+  eq(sr[3] and sr[3].name, "Zoe", "Zo\195\171's reserve counts for Zoe")
+  eq(sr[3].reserved, "Zo\195\171")
+  eq(table.getn(SR:PresentFor(ITEM)), 3)
+  eq(table.getn(SR:Absent()), 0, "nobody missing")
+  local m = SR:MatchText()
+  ok(string.find(m, "Zoe as Zo\195\171 %(auto%)"), m)
+  -- the roll lets Zoe roll on it
+  R:Start(ITEM)
+  ok(string.find(lastSaid(), "SR by Alice %(%+10%), Bob, Zoe$"), lastSaid())
+  wow.roll("Zoe", 99)
+  eq(R.cur.rolls[1] and R.cur.rolls[1].name, "Zoe", "counted")
+  R:Cancel()
+  -- undo it; it isn't made again
+  SR:Unmatch("Zo\195\171")
+  eq(table.getn(SR:PresentFor(ITEM)), 2)
+  eq(SR:Absent()[1], "Zo\195\171")
+  -- by hand
+  ok(SR:Match("zo\195\171", "zoe"))
+  eq(table.getn(SR:PresentFor(ITEM)), 3, "matched by hand")
+  ok(string.find(SR:MatchText(), "^Zoe as Zo\195\171$"), SR:MatchText())
+  local okBad = SR:Match("Nobody", "Carl")
+  ok(not okBad, "only names that reserved something")
+  -- a new import keeps the match
+  SR:Import(EXPORT)
+  eq(table.getn(SR:PresentFor(ITEM)), 3, "kept after a re-import")
+  done()
+end)
+
+test("a weak likeness is only suggested", function()
+  zg()
+  table.insert(wow.raid, { name = "Zoeh", level = 60, rank = 0 })
+  SR:Import(EXPORT)
+  eq(SR.similarity("Zoeh", "Zo\195\171"), 0.5)
+  local _, maybe = SR:MatchText()
+  ok(not SR:Matches()["Zo\195\171"], "not matched")
+  eq(maybe, "Zoeh as Zo\195\171?")
+  eq(SR:Absent()[1], "Zo\195\171", "still missing")
+  done()
+end)
+
+local TRASH = "|cff9d9d9d|Hitem:12345:0:0:0|h[Broken Tooth]|h|r"
+local QUEST = "|cffffffff|Hitem:19802:0:0:0|h[Heart of Hakkar]|h|r"
+local LISTED = "|cff1eff00|Hitem:19708:0:0:0|h[Blue Hakkari Bijou]|h|r"
+local GREEN = "|cff1eff00|Hitem:19920:0:0:0|h[Primalist's Band]|h|r"
+
+local function corpse()
+  wow.loot = { TRASH, QUEST, LISTED, ITEM, GREEN }
+  wow.lootQuality = { 0, 1, 2, 4, 1 }
+  local real = A.bindText
+  A.bindText = function(slot) if slot == 2 then return "QUEST" end end
+  return function() A.bindText = real wow.lootQuality = {} end
+end
+
+test("auto-loot: trash and listed items go to the master looter, reserved and quest items don't", function()
+  zg()
+  sepgp_autoloot_items = nil
+  SR:Import(EXPORT)          -- GREEN (19920) is soft-reserved by Bob
+  A:Command("add " .. LISTED)
+  ok(A:OnList(LISTED), "on Zul'Gurub's list")
+  ok(not A:OnList(LISTED, "Molten Core"), "per zone")
+  local undo = corpse()
+  R:OnLootOpened()
+  local got = {}
+  for _, g in ipairs(wow.given) do got[g[2]] = g[1] end
+  eq(got[TRASH], "Officer", "grey trash")
+  eq(got[LISTED], "Officer", "on the list")
+  eq(got[QUEST], nil, "quest item")
+  eq(got[ITEM], nil, "epic")
+  eq(got[GREEN], nil, "soft-reserved")
+  ok(not wow.said("Bijou", "RAID") and not wow.said("Bijou", "RAID_WARNING"), "not listed in raid chat")
+  ok(wow.said("Auto%-looted .*Broken Tooth"), "told the looter")
+  -- Shift skips it; off skips it
+  wow.reset() wow.given = {} R.announced = {}
+  undo() undo = corpse()
+  wow.shift = true
+  R:OnLootOpened()
+  wow.shift = nil
+  eq(table.getn(wow.given), 0, "Shift held")
+  sepgp_autoloot = false
+  R:OnLootOpened()
+  eq(table.getn(wow.given), 0, "turned off")
+  sepgp_autoloot = nil
+  -- not in EPGP raids
+  wow.zone = "Molten Core"
+  R:OnLootOpened()
+  eq(table.getn(wow.given), 0, "EPGP mode")
+  wow.zone = "Zul'Gurub"
+  A:Command("remove " .. LISTED)
+  ok(not A:OnList(LISTED), "removed")
+  undo()
+  done()
+end)
+
+test("master loot when the leader targets a boss, group loot once it is looted", function()
+  zg()
+  wow.lootMethod, wow.lootMasterPartyID = "group", nil
+  wow.target = { name = "Hakkar" }
+  wow.fire("PLAYER_TARGET_CHANGED", 1)       -- set by the game: ignored
+  eq(wow.lootMethod, "group")
+  wow.fire("PLAYER_TARGET_CHANGED")
+  eq(wow.lootMethod, "master", "master loot")
+  eq(wow.lootSetTo[2], "Officer", "the leader loots")
+  -- not for trash, a dead boss, or in EPGP raids
+  wow.lootMethod = "group"
+  wow.target = { name = "Gurubashi Berserker" } wow.fire("PLAYER_TARGET_CHANGED")
+  wow.target = { name = "Hakkar", dead = 1 } wow.fire("PLAYER_TARGET_CHANGED")
+  wow.zone = "Molten Core"
+  wow.target = { name = "Hakkar" } wow.fire("PLAYER_TARGET_CHANGED")
+  eq(wow.lootMethod, "group", "left alone")
+  wow.zone = "Zul'Gurub"
+  sepgp_auto_master = false
+  wow.fire("PLAYER_TARGET_CHANGED")
+  eq(wow.lootMethod, "group", "turned off")
+  sepgp_auto_master = nil
+  -- the boss dies; its corpse is looted
+  wow.lootMethod, wow.lootMasterPartyID = "master", 0
+  wow.target = { name = "Hakkar", dead = 1 }
+  wow.loot = { ITEM, OTHER }
+  wow.fire("LOOT_OPENED")
+  R:Award("Alice", ITEM)
+  wow.fire("LOOT_SLOT_CLEARED", 1)
+  eq(wow.lootMethod, "master", "one item still on the corpse")
+  R:Award("Bob", OTHER)
+  wow.fire("LOOT_SLOT_CLEARED", 2)
+  eq(wow.lootMethod, "group", "group loot")
+  ok(wow.said("Hakkar looted: group loot on"), "said so")
+  -- a trash corpse doesn't switch it
+  wow.lootMethod, wow.lootMasterPartyID = "master", 0
+  wow.target = { name = "Gurubashi Berserker", dead = 1 }
+  wow.loot = { OTHER }
+  wow.fire("LOOT_OPENED")
+  wow.fire("LOOT_SLOT_CLEARED", 1)
+  eq(wow.lootMethod, "master", "trash")
+  done()
+end)
+
+test("the master looter tells the raid's addons about the roll", function()
+  zg()
+  R:Start(ITEM)
+  local function sent(pat)
+    for _, m in ipairs(wow.addon) do if m[3] == "RAID" and string.find(m[2], pat) then return m[2] end end
+  end
+  ok(sent("^ROLL;S;NORMAL;8;1;%-;.*Soul Corrupter.*;%-$"), "start")
+  wow.roll("Bob", 40)
+  ok(sent("^ROLL;R;Bob;40;MS;40$"), "a roll that counts")
+  wow.roll("Stranger", 99)
+  R:FinishNow()
+  ok(sent("^ROLL;W;NORMAL;.*Soul Corrupter.*;Bob:40:MS$"), "the winner")
+  -- the master looter's own popup followed along
+  ok(P.frame and P.frame:IsShown(), "popup shown")
+  ok(string.find(P.frame.result:GetText(), "Bob wins with 40"), P.frame.result:GetText())
+  -- SR roll: who may roll, with SR+ and rolls
+  SR:Import(EXPORT)
+  R:Start(ITEM)
+  ok(sent("^ROLL;S;SR;8;1;%-;.*;Alice:10:1,Bob:0:1$"), "SR start")
+  R:Cancel()
+  ok(sent("^ROLL;C$"), "canceled")
+  done()
+end)
+
+test("raider popup: free roll buttons, live rolls, the winner", function()
+  zg()
+  table.insert(wow.raid, { name = "Lead", level = 60, rank = 2 })
+  local S = "ROLL;S;NORMAL;8;1;-;" .. ITEM .. ";-"
+  addonMsg(S, "Carl", "RAID")                 -- not the leader / looter
+  ok(not (P.cur and P.cur.from == "Carl"), "ignored from a plain raider")
+  addonMsg(S, "Lead", "RAID")
+  local f = P.frame
+  ok(f:IsShown(), "shown")
+  ok(string.find(f.itemName:GetText(), "Soul Corrupter"), "item")
+  ok(string.find(f.itemSub:GetText(), "^Free roll"), f.itemSub:GetText())
+  eq(f.buttons[1].label:GetText(), "MS") eq(f.buttons[2].label:GetText(), "OS") eq(f.buttons[3].label:GetText(), "TMOG")
+  click(f.buttons[2])
+  eq(wow.rolled[1][2], 99, "/roll 99")
+  eq(f.buttons[2].enabledState, false, "one OS roll")
+  addonMsg("ROLL;R;Alice;55;MS;55", "Lead", "RAID")
+  addonMsg("ROLL;R;Officer;80;OS;80", "Lead", "RAID")
+  ok(string.find(f.lines[1]:GetText(), "Alice.*55.*MS"), f.lines[1]:GetText())
+  ok(string.find(f.lines[2]:GetText(), "Officer.*80.*OS"), "MS first")
+  wow.advance(3)
+  ok(string.find(f.timerText:GetText(), "^5 s$"), f.timerText:GetText())
+  addonMsg("ROLL;W;NORMAL;" .. ITEM .. ";Alice:55:MS", "Lead", "RAID")
+  eq(f.result:GetText(), "Alice wins with 55")
+  eq(f.buttons[1]:IsShown(), false, "no buttons after")
+  wow.advance(11)
+  ok(not f:IsShown(), "closes by itself")
+  -- turned off
+  sepgp_roll_popup = false
+  addonMsg(S, "Lead", "RAID")
+  ok(not f:IsShown(), "off")
+  sepgp_roll_popup = nil
+  done()
+end)
+
+test("raider popup: soft-reserve rolls and ties", function()
+  zg()
+  table.insert(wow.raid, { name = "Lead", level = 60, rank = 2 })
+  addonMsg("ROLL;S;SR;8;1;-;" .. ITEM .. ";Alice:10:1,Bob:0:1", "Lead", "RAID")
+  local f = P.frame
+  eq(f.buttons[1]:IsShown(), false, "Officer didn't reserve it")
+  ok(string.find(f.note:GetText(), "Only soft%-reservers"), f.note:GetText())
+  ok(string.find(f.itemSub:GetText(), "Alice and Bob"), f.itemSub:GetText())
+  addonMsg("ROLL;S;SR;8;1;-;" .. ITEM .. ";Alice:10:1,Officer:5:2", "Lead", "RAID")
+  ok(string.find(f.itemSub:GetText(), "You soft%-reserved this.*%(%+5%)"), f.itemSub:GetText())
+  eq(f.buttons[1].label:GetText(), "Roll (SR)")
+  click(f.buttons[1])
+  eq(wow.rolled[1][2], 100)
+  eq(f.buttons[1].enabledState, true, "two reserves: two rolls")
+  addonMsg("ROLL;R;Officer;47;SR;42", "Lead", "RAID")
+  ok(string.find(f.lines[1]:GetText(), "42%+5=47"), f.lines[1]:GetText())
+  click(f.buttons[1])
+  eq(f.buttons[1].enabledState, false, "last roll used")
+  -- a tie on OS
+  addonMsg("ROLL;S;TIE;8;1;OS;" .. ITEM .. ";Alice:0:1,Officer:0:1", "Lead", "RAID")
+  eq(f.buttons[1].label:GetText(), "Roll 99")
+  click(f.buttons[1])
+  eq(wow.rolled[3][2], 99, "tie on OS is /roll 99")
+  addonMsg("ROLL;N", "Lead", "RAID")
+  eq(f.result:GetText(), "|cffa8a8a8No one rolled.|r")
   done()
 end)
 

@@ -311,6 +311,15 @@ local admincmd, membercmd = {type = "group", handler = sepgp, args = {
       func = function() sepgp_ui:Open("softres") end,
       order = 33,
     },
+    srmatch = {
+      type = "text",
+      name = "Match a soft-reserve name",
+      desc = "A soft-reserve made under a misspelled name counts for the raider it was meant for. Usage: /bowepgp srmatch <reserved name> <raider>; /bowepgp srmatch <reserved name> undoes it.",
+      get = function() return "" end,
+      set = function(v) sepgp_softresMod:MatchCommand(v) end,
+      usage = "<reserved name> [raider]",
+      order = 34,
+    },
     want = {
       type = "text",
       name = "Wishlist",
@@ -404,6 +413,15 @@ local admincmd, membercmd = {type = "group", handler = sepgp, args = {
       desc = "Open the Soft-res tab: import soft-reserves, see who reserved what, loot mode.",
       func = function() sepgp_ui:Open("softres") end,
       order = 33,
+    },
+    srmatch = {
+      type = "text",
+      name = "Match a soft-reserve name",
+      desc = "A soft-reserve made under a misspelled name counts for the raider it was meant for. Usage: /bowepgp srmatch <reserved name> <raider>; /bowepgp srmatch <reserved name> undoes it.",
+      get = function() return "" end,
+      set = function(v) sepgp_softresMod:MatchCommand(v) end,
+      usage = "<reserved name> [raider]",
+      order = 34,
     },
     want = {
       type = "text",
@@ -1054,6 +1072,12 @@ function sepgp:addonComms(prefix,message,channel,sender)
     if self:isBidSyncSender(sender) then
       self:handleBidSync(message, sender, channel)
     end
+    return
+  end
+
+  -- Soft-reserve rolls run by the master looter (rolls.lua -> rollpopup.lua)
+  if string.sub(message, 1, 5) == "ROLL;" then
+    if self:isBidSyncSender(sender) and sepgp_rollPopup then sepgp_rollPopup:Handle(message, sender) end
     return
   end
 
