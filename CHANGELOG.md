@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 5.1.2
 
 **Fixes**
 - Bid window: a line that wraps (e.g. "PR ... if you win: MS/FLEX ... · OS
