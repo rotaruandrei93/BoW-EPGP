@@ -49,8 +49,12 @@ last award, hide icon). `/bowepgp minimap` shows the icon again after hiding it.
 - `/bowepgp show` – the Standings tab. Your own row is highlighted.
 - When the master looter opens bids, a **bid window** appears: click
   **MS / FLEX / OS / TM / PASS**, or whisper the master looter one of those
-  words. The window lists bidders by priority (MS, FLEX, OS, TM) and, within
-  each, highest PR first – that is the order the item is awarded in.
+  words. Each button shows what it costs. The window lists bidders by
+  priority (MS, FLEX, OS, TM) and, within each, highest PR first – that is
+  the order the item is awarded in. Once you bid, the buttons fold into
+  "Your bid" with your place in line and a **Change** button. When bidding
+  closes, the master looter gets the winner, the GP and who is next in line,
+  with **Award**, **Reopen** and **Cancel**, in the same window.
 - `/bowepgp bid` – bring the bid window back if you closed it.
 - `/bowepgp history` – every EP and GP change on your points: when, how much,
   for which boss or item, and which officer gave it. `/bowepgp history Name`

@@ -1,74 +1,161 @@
 -- bidpopup.lua
 -- Raider bid window: shown to every raider while the master looter runs a bid.
+-- Same flat dark/gold look as the main window (ui.lua):
+--   header (title, countdown, close) and a countdown bar
+--   the item (icon framed in its quality colour, name, type)
+--   the costs (MS / FLEX, OS, TM)
+--   five bid buttons with their cost; once you bid they fold into a
+--   "Your bid: MS - 2nd in line" box with a Change button
+--   the master looter's award box (awardwindow.lua) once bidding closes
+--   everyone's bids, grouped MS / FLEX / OS / TM in winning order
 -- Split out of BoW-EPGP.lua; loaded right after it (see BoW-EPGP.toc).
+-- The style helpers come from ui.lua (loaded last); the window is only built
+-- the first time it is shown, when every file is loaded.
 
-local C = AceLibrary("Crayon-2.0")
 local BC = AceLibrary("Babble-Class-2.2")
-local G = AceLibrary("Gratuity-2.0")
-local DF = AceLibrary("Deformat-2.0")
-local L = AceLibrary("AceLocale-2.2"):new("shootyepgp")
-local function admin() return sepgp._isAdmin() end
 
-----------------------------------------------
--- Raider Bid Popup (shown to all raiders when ML opens bids)
-----------------------------------------------
 local sepgp_bid_popup = nil
 local sepgp_bid_popup_ml = nil -- master looter name for whispers
 
+local W = 300          -- window width
+local PAD = 10         -- inner padding
+local INNER = W - 2 * PAD
+local ROW_H = 16
+local GROUP_H = 18
+
+-- colours per bid type (same as the buttons and the mockup)
+local SPEC = {
+  MS   = { r = 1.0,  g = 0.35, b = 0.35, hex = "ff5a5a" },
+  FLEX = { r = 1.0,  g = 0.67, b = 0.2,  hex = "ffaa33" },
+  OS   = { r = 0.27, g = 0.8,  b = 0.4,  hex = "44cc66" },
+  TM   = { r = 0.2,  g = 0.87, b = 0.87, hex = "33dddd" },
+  PASS = { r = 0.66, g = 0.66, b = 0.66, hex = "a8a8a8" },
+}
+sepgp.BID_SPEC_COLORS = SPEC
+
+local function S() return sepgp_ui end
+
+local function classHex(class)
+  local hex = class and BC:GetHexColor(class)
+  return hex or "ffffff"
+end
+
+local function ordinal(n)
+  local m100 = math.mod(n, 100)
+  local m10 = math.mod(n, 10)
+  local suf = "th"
+  if m100 < 11 or m100 > 13 then
+    if m10 == 1 then suf = "st" elseif m10 == 2 then suf = "nd" elseif m10 == 3 then suf = "rd" end
+  end
+  return n .. suf
+end
+sepgp.ordinal = ordinal
+
+local function me() return sepgp._playerName or UnitName("player") end
+
+-- "50" -> MS/FLEX 50, OS 12 (the guild's OS discount), TM 0
+local function costs(gpCost)
+  local gp = tonumber(gpCost)
+  if not gp then return nil end
+  return gp, math.floor(gp * (sepgp_discount or 0.5))
+end
+
+----------------------------------------------
+-- Building the window
+----------------------------------------------
 function sepgp:CreateBidPopup()
   if sepgp_bid_popup then return sepgp_bid_popup end
-
-  -- Layout constants (also used by LayoutBidPopup/UpdateBidPopupList below)
-  sepgp.BID_POPUP_HEADER_H = 82   -- f TOP down to bottom of statusText
-  sepgp.BID_POPUP_GAP = 6
-  sepgp.BID_POPUP_BUTTONBAR_H = 30
-  sepgp.BID_POPUP_DIVIDER_H = 2
-  sepgp.BID_POPUP_ROW_H = 14
-  sepgp.BID_POPUP_BOTTOM_PAD = 10
-  sepgp.BID_POPUP_MIN_H_EXPANDED = 152
-  sepgp.BID_POPUP_MIN_H_COLLAPSED = 102
+  local text, flat, button = S().text, S().flat, S().button
 
   local f = CreateFrame("Frame", "SepgpBidPopup", UIParent)
-  f:SetWidth(280)
-  f:SetHeight(sepgp.BID_POPUP_MIN_H_EXPANDED)
-  -- Moved down from -120 so it clears Blizzard's RaidWarningFrame /
-  -- countdown text near the top-center of the screen.
+  f:SetWidth(W)
+  f:SetHeight(200)
+  -- Below Blizzard's RaidWarningFrame / countdown text near the top-center.
   f:SetPoint("TOP", UIParent, "TOP", 0, -260)
-  f:SetBackdrop({
-    bgFile = "Interface\\Tooltips\\UI-Tooltip-Background",
-    edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
-    tile = true, tileSize = 16, edgeSize = 12,
-    insets = { left = 3, right = 3, top = 3, bottom = 3 }
-  })
-  f:SetBackdropColor(0.1, 0.05, 0.15, 0.92)
-  f:SetBackdropBorderColor(0.6, 0.4, 0.8, 0.8)
+  flat(f, 0.03, 0.03, 0.04, 0.95, 0.29, 0.29, 0.32)
   f:SetMovable(true)
   f:EnableMouse(true)
+  if f.SetClampedToScreen then f:SetClampedToScreen(true) end
   f:RegisterForDrag("LeftButton")
   f:SetScript("OnDragStart", function() this:StartMoving() end)
   f:SetScript("OnDragStop", function() this:StopMovingOrSizing() end)
   f:SetFrameStrata("FULLSCREEN_DIALOG")
   f:Hide()
 
-  -- Title
-  local title = f:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-  title:SetPoint("TOP", f, "TOP", 0, -8)
-  title:SetText("|cffFFCC00[EPGP] Bid on Loot|r")
+  -- Header: title, countdown, close
+  local title = text(f, "GameFontNormal")
+  title:SetPoint("TOPLEFT", f, "TOPLEFT", PAD, -9)
+  title:SetText("|cffffd100BoW-|r|cff2f8cffEPGP|r")
   f.title = title
+  local sub = text(f, "GameFontHighlightSmall", 0.66, 0.66, 0.66)
+  sub:SetPoint("LEFT", title, "RIGHT", 6, 0)
+  sub:SetText("Loot bid")
 
-  -- Item text (clickable)
-  local itemBtn = CreateFrame("Button", "SepgpBidPopupItem", f)
-  itemBtn:SetPoint("TOP", title, "BOTTOM", 0, -18)   -- room for the timer line
-  itemBtn:SetWidth(260)
-  itemBtn:SetHeight(20)
-  local itemText = itemBtn:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-  itemText:SetAllPoints()
-  itemText:SetText("")
-  itemBtn.text = itemText
+  local close = CreateFrame("Button", nil, f)
+  close:SetWidth(18) close:SetHeight(18)
+  close:SetPoint("TOPRIGHT", f, "TOPRIGHT", -6, -6)
+  flat(close, 0.16, 0.07, 0.07, 1, 0.35, 0.16, 0.16)
+  local cx = text(close, "GameFontNormalSmall", 1, 0.44, 0.44)
+  cx:SetPoint("CENTER", close, "CENTER", 0, 0)
+  cx:SetText("X")
+  close:SetScript("OnClick", function() f:Hide() end)
+  close:SetScript("OnEnter", function() this:SetBackdropColor(0.3, 0.1, 0.1, 1) end)
+  close:SetScript("OnLeave", function() this:SetBackdropColor(0.16, 0.07, 0.07, 1) end)
+  f.closeBtn = close
+
+  local timerText = text(f, "GameFontNormalSmall", 1, 0.82, 0, "RIGHT")
+  timerText:SetPoint("RIGHT", close, "LEFT", -8, 0)
+  timerText:SetText("")
+  f.timerText = timerText
+
+  local line = f:CreateTexture(nil, "ARTWORK")
+  line:SetTexture(0.15, 0.15, 0.17, 1)
+  line:SetHeight(1)
+  line:SetPoint("TOPLEFT", f, "TOPLEFT", 1, -29)
+  line:SetPoint("TOPRIGHT", f, "TOPRIGHT", -1, -29)
+  local track = f:CreateTexture(nil, "ARTWORK")
+  track:SetTexture(0.11, 0.11, 0.13, 1)
+  track:SetHeight(3)
+  track:SetPoint("TOPLEFT", f, "TOPLEFT", 1, -30)
+  track:SetPoint("TOPRIGHT", f, "TOPRIGHT", -1, -30)
+  local fill = f:CreateTexture(nil, "OVERLAY")
+  fill:SetTexture(1, 0.82, 0, 1)
+  fill:SetHeight(3)
+  fill:SetWidth(W - 2)
+  fill:SetPoint("TOPLEFT", f, "TOPLEFT", 1, -30)
+  fill:Hide()
+  f.timerFill = fill
+
+  -- Item: icon framed in its quality colour, name and type
+  local iconFrame = CreateFrame("Button", "SepgpBidPopupItem", f)
+  iconFrame:SetWidth(38) iconFrame:SetHeight(38)
+  iconFrame:SetPoint("TOPLEFT", f, "TOPLEFT", PAD, -42)
+  flat(iconFrame, 0, 0, 0, 1, 0.64, 0.21, 0.93)
+  local icon = iconFrame:CreateTexture(nil, "ARTWORK")
+  icon:SetPoint("TOPLEFT", iconFrame, "TOPLEFT", 2, -2)
+  icon:SetPoint("BOTTOMRIGHT", iconFrame, "BOTTOMRIGHT", -2, 2)
+  icon:SetTexture("Interface\\Icons\\INV_Misc_QuestionMark")
+  f.icon = icon
+  f.iconFrame = iconFrame
+
+  local itemName = text(f, "GameFontNormal", 0.75, 0.55, 1, "LEFT")
+  itemName:SetPoint("TOPLEFT", f, "TOPLEFT", PAD + 46, -42)
+  itemName:SetWidth(INNER - 46)
+  itemName:SetHeight(28)
+  if itemName.SetJustifyV then itemName:SetJustifyV("TOP") end
+  f.itemName = itemName
+  local itemSub = text(f, "GameFontHighlightSmall", 0.66, 0.66, 0.66, "LEFT")
+  itemSub:SetPoint("TOPLEFT", f, "TOPLEFT", PAD + 46, -70)
+  itemSub:SetWidth(INNER - 46)
+  f.itemSub = itemSub
+
+  -- The whole item area shows the tooltip; Shift-click links it in chat.
+  local itemBtn = CreateFrame("Button", nil, f)
+  itemBtn:SetPoint("TOPLEFT", f, "TOPLEFT", PAD, -42)
+  itemBtn:SetWidth(INNER) itemBtn:SetHeight(38)
   itemBtn:SetScript("OnEnter", function()
     if f.itemLink then
-      -- Extract bare link ref (item:ID:0:0:0) from full hyperlink.
-      -- Native SetHyperlink rejects the full |c..|H..|h format ("unknown link type").
+      -- Native SetHyperlink wants the bare "item:ID:0:0:0", not the full |c..|H..|h link.
       local _, _, linkRef = string.find(f.itemLink, "|H([^|]+)|h")
       GameTooltip:SetOwner(this, "ANCHOR_BOTTOM")
       GameTooltip:SetHyperlink(linkRef or f.itemLink)
@@ -77,124 +164,79 @@ function sepgp:CreateBidPopup()
   end)
   itemBtn:SetScript("OnLeave", function() GameTooltip:Hide() end)
   itemBtn:SetScript("OnClick", function()
-    if f.itemLink then
-      if IsShiftKeyDown() and ChatFrameEditBox:IsVisible() then
-        ChatFrameEditBox:Insert(f.itemLink)
-      end
+    if f.itemLink and IsShiftKeyDown() and ChatFrameEditBox:IsVisible() then
+      ChatFrameEditBox:Insert(f.itemLink)
     end
   end)
   f.itemBtn = itemBtn
 
-  -- GP cost line
-  local gpText = f:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-  gpText:SetPoint("TOP", itemBtn, "BOTTOM", 0, -2)
-  gpText:SetText("")
-  gpText:SetTextColor(0.6, 0.8, 0.6)
+  local gpText = text(f, "GameFontHighlightSmall", 0.81, 0.81, 0.81, "LEFT")
+  gpText:SetPoint("TOPLEFT", f, "TOPLEFT", PAD, -88)
+  gpText:SetWidth(INNER)
   f.gpText = gpText
 
-  -- Status text (shows your current bid). Wrapped in a button so, once the
-  -- bid buttons are collapsed, clicking it brings them back to change your
-  -- bid instead of having to close/reopen the whole popup.
-  local statusBtn = CreateFrame("Button", nil, f)
-  statusBtn:SetPoint("TOP", gpText, "BOTTOM", 0, -4)
-  statusBtn:SetWidth(260)
-  statusBtn:SetHeight(14)
-  local statusText = statusBtn:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-  statusText:SetAllPoints()
-  statusText:SetText("")
-  statusText:SetTextColor(0.7, 0.7, 0.7)
-  statusBtn.text = statusText
-  statusBtn:SetScript("OnClick", function()
-    if f.buttonBar and not f.buttonBar:IsShown() and not sepgp._bidsLocked then
-      f.buttonBar:Show()
-      sepgp:LayoutBidPopup()
-    end
-  end)
-  f.statusBtn = statusBtn
-  f.statusText = statusText -- kept for backwards compatibility with existing callers
-
-  -- Bid buttons, grouped in a single bar so they can be shown/hidden as one
-  -- unit once the player has made a choice.
+  -- Bid buttons, each with its cost under the keyword
   local buttonBar = CreateFrame("Frame", nil, f)
-  buttonBar:SetWidth(270)
-  buttonBar:SetHeight(sepgp.BID_POPUP_BUTTONBAR_H)
-  buttonBar:SetPoint("TOP", statusBtn, "BOTTOM", 0, -sepgp.BID_POPUP_GAP)
+  buttonBar:SetWidth(INNER) buttonBar:SetHeight(34)
   f.buttonBar = buttonBar
-
-  local btnWidth = 46
-  local btnHeight = 22
-  local buttons = {
-    {label = "|cffFF3333MS|r", keyword = "MS", xoff = -108},
-    {label = "|cffFFAA00FLEX|r", keyword = "FLEX", xoff = -54},
-    {label = "|cff00CC00OS|r", keyword = "OS", xoff = 0},
-    {label = "|cff00FFFFTM|r", keyword = "TM", xoff = 54},
-    {label = "|cff999999PASS|r", keyword = "PASS", xoff = 108},
-  }
-  local bidButtons = {}
-
-  for _, bdata in ipairs(buttons) do
-    local btn = CreateFrame("Button", nil, buttonBar, "UIPanelButtonTemplate")
-    btn:SetWidth(btnWidth)
-    btn:SetHeight(btnHeight)
-    btn:SetPoint("TOP", buttonBar, "TOP", bdata.xoff, 0)
-    btn:SetText(bdata.keyword)
-    btn.keyword = bdata.keyword
-    btn:SetScript("OnClick", function()
-      if sepgp_bid_popup_ml then
-        -- If changing bid (not passing), auto-send PASS first to clear blacklist
-        if this.keyword ~= "PASS" and f.currentBid and f.currentBid ~= this.keyword then
-          SendChatMessage("PASS", "WHISPER", nil, sepgp_bid_popup_ml)
-        end
-        SendChatMessage(this.keyword, "WHISPER", nil, sepgp_bid_popup_ml)
-        if this.keyword == "PASS" then
-          f.statusText:SetText("|cff999999You withdrew your bid|r  |cff66aaff(click to change)|r")
-          f.currentBid = nil
-          -- PASS also closes the bid window
-          f:Hide()
-          return
-        else
-          f.statusText:SetText("Your bid: |cffFFCC00" .. this.keyword .. "|r  |cff66aaff(click to change)|r")
-          f.currentBid = this.keyword
-        end
-        -- Collapse the button row once a choice is made. The people who
-        -- aren't interested can just close the window now; everyone else
-        -- can keep watching who else bids, below, in the same window.
-        f.buttonBar:Hide()
-        sepgp:LayoutBidPopup()
-      end
-    end)
-    table.insert(bidButtons, btn)
+  local BW, GAP = 52, 5
+  f.bidButtons = {}
+  local keys = { "MS", "FLEX", "OS", "TM", "PASS" }
+  for i = 1, 5 do
+    local k = keys[i]
+    local c = SPEC[k]
+    local b = CreateFrame("Button", nil, buttonBar)
+    b:SetWidth(BW) b:SetHeight(34)
+    b:SetPoint("TOPLEFT", buttonBar, "TOPLEFT", (i - 1) * (BW + GAP), 0)
+    flat(b, 0.06, 0.06, 0.07, 1, c.r, c.g, c.b)
+    local l = text(b, "GameFontNormal", c.r, c.g, c.b)
+    l:SetPoint("TOP", b, "TOP", 0, -4)
+    l:SetText(k)
+    local cost = text(b, "GameFontHighlightSmall", 0.81, 0.81, 0.81)
+    cost:SetPoint("BOTTOM", b, "BOTTOM", 0, 4)
+    b.label, b.cost, b.keyword = l, cost, k
+    b:SetScript("OnEnter", function() this:SetBackdropColor(0.13, 0.13, 0.15, 1) end)
+    b:SetScript("OnLeave", function() this:SetBackdropColor(0.06, 0.06, 0.07, 1) end)
+    b:SetScript("OnClick", function() sepgp:PlaceBid(this.keyword) end)
+    f.bidButtons[i] = b
   end
 
-  -- Divider between the buttons and the live "who bid what" list. Only
-  -- shown while the button bar is shown, matching the mockup.
-  local divider = f:CreateTexture(nil, "ARTWORK")
-  divider:SetHeight(sepgp.BID_POPUP_DIVIDER_H)
-  divider:SetWidth(260)
-  -- Dark gray (same gray as the column separators in the list below).
-  divider:SetTexture(0.15, 0.15, 0.15, 1)
-  f.divider = divider
+  -- "Your bid" box (replaces the buttons once you bid)
+  local yours = CreateFrame("Frame", nil, f)
+  yours:SetWidth(INNER) yours:SetHeight(40)
+  flat(yours, 0.11, 0.09, 0.04, 1, 0.42, 0.35, 0.12)
+  local yb = text(yours, "GameFontHighlightSmall", 0.93, 0.93, 0.93, "LEFT")
+  yb:SetPoint("TOPLEFT", yours, "TOPLEFT", 10, -7)
+  local yp = text(yours, "GameFontHighlightSmall", 0.66, 0.66, 0.66, "LEFT")
+  yp:SetPoint("TOPLEFT", yours, "TOPLEFT", 10, -22)
+  yp:SetWidth(INNER - 80)
+  local change = button(yours, "Change", function()
+    if f.closed then return end
+    f.changing = true
+    sepgp:LayoutBidPopup()
+  end)
+  change:SetPoint("RIGHT", yours, "RIGHT", -8, 0)
+  yours.bid, yours.place, yours.change = yb, yp, change
+  yours:Hide()
+  f.yourBid = yours
 
-  -- Live list of who has bid what so far, pulled from the same
-  -- sepgp.bids_main/flex/off/tm tables the officer bid window uses.
+  -- Separator above the bid list, the list itself, and a hint line
+  local sep = f:CreateTexture(nil, "ARTWORK")
+  sep:SetTexture(0.15, 0.15, 0.17, 1)
+  sep:SetHeight(1)
+  sep:SetWidth(W - 2)
+  f.listSep = sep
   f.listRows = {}
   f.listRowCount = 0
+  f.lines = {}
 
-  -- Close button
-  local closeBtn = CreateFrame("Button", nil, f, "UIPanelCloseButton")
-  closeBtn:SetPoint("TOPRIGHT", f, "TOPRIGHT", 2, 2)
-  closeBtn:SetWidth(20)
-  closeBtn:SetHeight(20)
+  local hint = text(f, "GameFontHighlightSmall", 0.66, 0.66, 0.66, "LEFT")
+  hint:SetWidth(INNER)
+  f.statusText = hint
 
-  -- Re-skin with pfUI's border/buttons when pfUI is detected as enabled,
-  -- instead of the default Blizzard tooltip look set up above.
   if sepgp_pfui and sepgp_pfui.Register then
     sepgp_pfui.Register(f, function()
       sepgp_pfui.SkinFrame(f)
-      sepgp_pfui.SkinCloseButton(closeBtn, f, -2, -2)
-      for _, btn in ipairs(bidButtons) do
-        sepgp_pfui.SkinButton(btn)
-      end
     end)
   end
 
@@ -202,144 +244,201 @@ function sepgp:CreateBidPopup()
   return f
 end
 
--- Repositions the divider/button bar/list rows and resizes the window based
--- on whether the button bar is currently shown and how many bidders are
--- listed. Call after any change to f.buttonBar's visibility or to the row
--- list (UpdateBidPopupList calls this for you).
+-- Whisper the keyword to the master looter. Changing a bid sends PASS first
+-- (the master looter only keeps one bid per player).
+function sepgp:PlaceBid(keyword)
+  local f = sepgp_bid_popup
+  if not (f and sepgp_bid_popup_ml) or f.closed then return end
+  if keyword ~= "PASS" and f.currentBid and f.currentBid ~= keyword then
+    SendChatMessage("PASS", "WHISPER", nil, sepgp_bid_popup_ml)
+  end
+  SendChatMessage(keyword, "WHISPER", nil, sepgp_bid_popup_ml)
+  f.changing = nil
+  if keyword == "PASS" then
+    f.currentBid = nil
+    f:Hide()   -- PASS also closes the bid window
+    return
+  end
+  f.currentBid = keyword
+  self:UpdateBidPopupList()
+end
+
+-- one list line: a group header ("MS · 3" and a rule) or a bidder
+local function listRow(f, i)
+  local row = f.listRows[i]
+  if row then return row end
+  local text = S().text
+  row = CreateFrame("Frame", nil, f)
+  row:SetWidth(INNER) row:SetHeight(ROW_H)
+  local bg = row:CreateTexture(nil, "BACKGROUND")
+  bg:SetAllPoints(row)
+  bg:SetTexture(0.16, 0.14, 0.06, 1)
+  bg:Hide()
+  row.bg = bg
+  row.num = text(row, "GameFontHighlightSmall", 0.66, 0.66, 0.66, "LEFT")
+  row.num:SetPoint("LEFT", row, "LEFT", 4, 0)
+  row.num:SetWidth(18)
+  row.name = text(row, "GameFontHighlightSmall", 1, 1, 1, "LEFT")
+  row.name:SetPoint("LEFT", row, "LEFT", 24, 0)
+  row.tag = text(row, "GameFontHighlightSmall", 1, 0.82, 0, "LEFT")
+  row.tag:SetPoint("LEFT", row.name, "RIGHT", 6, 0)
+  row.pr = text(row, "GameFontNormalSmall", 1, 0.82, 0, "RIGHT")
+  row.pr:SetPoint("RIGHT", row, "RIGHT", -6, 0)
+  row.head = text(row, "GameFontNormalSmall", 1, 1, 1, "LEFT")
+  row.head:SetPoint("LEFT", row, "LEFT", 0, -2)
+  row.rule = row:CreateTexture(nil, "ARTWORK")
+  row.rule:SetTexture(0.15, 0.15, 0.17, 1)
+  row.rule:SetHeight(1)
+  row.rule:SetPoint("LEFT", row.head, "RIGHT", 6, 0)
+  row.rule:SetPoint("RIGHT", row, "RIGHT", 0, -2)
+  f.listRows[i] = row
+  return row
+end
+
+-- Puts every part in place from the top down and sizes the window.
+-- Call after anything that shows/hides a part (UpdateBidPopupList does).
 function sepgp:LayoutBidPopup()
   local f = sepgp_bid_popup
   if not f then return end
+  local y = 104
+  local function place(frame, h, gap)
+    frame:ClearAllPoints()
+    frame:SetPoint("TOPLEFT", f, "TOPLEFT", PAD, -y)
+    frame:Show()
+    y = y + h + (gap or 8)
+  end
 
-  local GAP = sepgp.BID_POPUP_GAP
-  local ROW_H = sepgp.BID_POPUP_ROW_H
-  local rowCount = f.listRowCount or 0
-  local buttonsShown = f.buttonBar and f.buttonBar:IsShown()
-  local listAnchorFrame, listAnchorOffset, listTopOffset
+  local award = f.awardSection and f.awardSection:IsShown()
+  local showButtons = (not award) and (not f.closed) and (f.changing or not f.currentBid)
+  local showYours = (not award) and f.currentBid and not showButtons
 
-  -- The divider now stays visible in both states (previously it was hidden
-  -- once the button bar collapsed after a bid) -- it just re-anchors to
-  -- whatever is currently the bottom-most header element.
-  if buttonsShown then
-    f.divider:ClearAllPoints()
-    f.divider:SetPoint("TOP", f.buttonBar, "BOTTOM", 0, -GAP)
-    f.divider:Show()
-    listAnchorFrame = f.divider
-    listAnchorOffset = -GAP
-    listTopOffset = sepgp.BID_POPUP_HEADER_H + GAP + sepgp.BID_POPUP_BUTTONBAR_H
-      + GAP + sepgp.BID_POPUP_DIVIDER_H + GAP
+  if showButtons then place(f.buttonBar, 34) else f.buttonBar:Hide() end
+  if showYours then
+    if f.closed then f.yourBid.change:Hide() else f.yourBid.change:Show() end
+    place(f.yourBid, 40)
   else
-    f.divider:ClearAllPoints()
-    f.divider:SetPoint("TOP", f.statusBtn, "BOTTOM", 0, -GAP)
-    f.divider:Show()
-    listAnchorFrame = f.divider
-    listAnchorOffset = -GAP
-    listTopOffset = sepgp.BID_POPUP_HEADER_H + GAP + sepgp.BID_POPUP_DIVIDER_H + GAP
+    f.yourBid:Hide()
   end
+  if award then place(f.awardSection, f.awardSection:GetHeight()) end
 
-  local y = 0
-  for i = 1, rowCount do
-    local fs = f.listRows[i]
-    fs:ClearAllPoints()
-    -- Each row is a fixed-width container centered under the anchor, so the
-    -- whole table stays centered in the popup.
-    if i == 1 then
-      fs:SetPoint("TOP", listAnchorFrame, "BOTTOM", 0, listAnchorOffset)
-    else
-      fs:SetPoint("TOP", f.listRows[i-1], "BOTTOM", 0, -2)
-    end
-    fs:Show()
+  f.listSep:ClearAllPoints()
+  f.listSep:SetPoint("TOPLEFT", f, "TOPLEFT", 1, -y)
+  y = y + 4
+  local n = f.listRowCount or 0
+  for i = 1, n do
+    local row = f.listRows[i]
+    local h = row.isHead and GROUP_H or ROW_H
+    row:SetHeight(h)
+    place(row, h, 1)
   end
-  for i = rowCount + 1, table.getn(f.listRows) do
-    f.listRows[i]:Hide()
-  end
+  for i = n + 1, table.getn(f.listRows) do f.listRows[i]:Hide() end
 
-  local minH = buttonsShown and sepgp.BID_POPUP_MIN_H_EXPANDED or sepgp.BID_POPUP_MIN_H_COLLAPSED
-  local awardH = 0
-  if f.awardSection and f.awardSection:IsShown() then awardH = f.awardSection:GetHeight() + 8 end
-  local totalHeight = listTopOffset + (rowCount * ROW_H) + sepgp.BID_POPUP_BOTTOM_PAD + awardH
-  if totalHeight < minH then totalHeight = minH end
-  f:SetHeight(totalHeight)
+  y = y + 4
+  f.statusText:ClearAllPoints()
+  f.statusText:SetPoint("TOPLEFT", f, "TOPLEFT", PAD, -y)
+  y = y + 12 + PAD
+  f:SetHeight(y)
 end
 
--- Rebuilds the "who bid what" list inside the raider bid popup from the
--- current sepgp.bids_main/flex/off/tm tables. Safe to call any time these
--- tables change; it's a no-op if the popup hasn't been created yet.
+-- Rebuilds the bid list from sepgp.bids_main/flex/off/tm, plus your place in
+-- line. Safe to call any time those tables change; a no-op until the window
+-- has been built.
 function sepgp:UpdateBidPopupList()
   local f = sepgp_bid_popup
   if not f then return end
+  local myName = me()
+  local copies = f.copies or 1
+  local lines = {}
+  local place, placeSpec, ahead = nil, nil, nil
+  local n = 0
+  local last = nil
 
-  -- One entry per bidder: {name, pr, spec}. Each value gets its own cell.
-  -- Grouped by priority (MS, FLEX, OS, then TM); inside each group the
-  -- bidders are listed in winning order: highest PR first, with the same
-  -- Minimum EP rule the award uses (sepgp.bidSort). Sorted on a copy so the
-  -- live bid lists keep their order. TM has no PR and keeps its order.
-  local rows = {}
-  local function addRows(src, spec, hasPR)
+  -- Grouped MS, FLEX, OS, then TM; inside a group in winning order (highest
+  -- PR first, with the Minimum EP rule, sepgp.bidSort). Sorted on a copy so
+  -- the live bid lists keep their order. TM has no PR and rolls.
+  local function group(src, spec, hasPR)
     local list = {}
-    for i = 1, table.getn(src) do table.insert(list, src[i]) end
+    for i = 1, table.getn(src or {}) do table.insert(list, src[i]) end
+    if table.getn(list) == 0 then return end
     if hasPR then table.sort(list, sepgp.bidSort) end
+    table.insert(lines, { head = spec, count = table.getn(list) })
     for i = 1, table.getn(list) do
-      local entry = list[i]
-      local name, class = entry[1], entry[2]
-      local coloredName = C:Colorize(BC:GetHexColor(class), name)
-      local prText = ""
+      local e = list[i]
+      local mine = (e[1] == myName)
+      local row = { name = e[1], class = e[2], mine = mine }
       if hasPR then
-        prText = string.format("PR %.2f", entry[5] or 0)
+        n = n + 1
+        row.num = n
+        row.pr = string.format("PR %.2f", e[5] or 0)
+        if n <= copies then row.tag = "leading" end
+        if mine then place, placeSpec, ahead = n, spec, last end
+        last = e[1]
+      else
+        row.pr = "roll"
+        if mine then place, placeSpec = 0, spec end
       end
-      table.insert(rows, {coloredName, prText, "|cffFFCC00" .. spec .. "|r"})
+      table.insert(lines, row)
     end
   end
-  addRows(sepgp.bids_main or {}, "MS", true)
-  addRows(sepgp.bids_flex or {}, "FLEX", true)
-  addRows(sepgp.bids_off or {}, "OS", true)
-  addRows(sepgp.bids_tm or {}, "TM", false)
+  group(sepgp.bids_main, "MS", true)
+  group(sepgp.bids_flex, "FLEX", true)
+  group(sepgp.bids_off, "OS", true)
+  group(sepgp.bids_tm, "TM", false)
 
-  -- Column widths (cells are centered inside their column). Total = 240.
-  -- Must be EQUAL widths -- unequal columns (previously 110/80/50, then
-  -- 100/80/60) keep the whole block off-center even though each cell's
-  -- own text is centered inside it, because the column separators end up
-  -- unevenly spaced around the window's true center line.
-  local COL_NAME_W, COL_PR_W, COL_SPEC_W = 80, 80, 80
-
-  local rowCount = table.getn(rows)
-  for i = 1, rowCount do
-    local row = f.listRows[i]
-    if not row then
-      row = CreateFrame("Frame", nil, f)
-      row:SetWidth(COL_NAME_W + COL_PR_W + COL_SPEC_W)
-      row:SetHeight(12)
-      local function makeCell(xoff, width)
-        local cell = row:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-        cell:SetWidth(width)
-        cell:SetHeight(12)
-        cell:SetJustifyH("CENTER")
-        cell:SetPoint("LEFT", row, "LEFT", xoff, 0)
-        return cell
-      end
-      row.nameCell = makeCell(0, COL_NAME_W)
-      row.prCell = makeCell(COL_NAME_W, COL_PR_W)
-      row.specCell = makeCell(COL_NAME_W + COL_PR_W, COL_SPEC_W)
-
-      -- Thin vertical separators between the Name/PR and PR/Spec columns,
-      -- same dark gray as the header divider.
-      local function makeColSep(xoff)
-        local sep = row:CreateTexture(nil, "ARTWORK")
-        sep:SetWidth(1)
-        sep:SetHeight(12)
-        sep:SetPoint("LEFT", row, "LEFT", xoff, 0)
-        sep:SetTexture(0.15, 0.15, 0.15, 1)
-        return sep
-      end
-      row.colSep1 = makeColSep(COL_NAME_W)
-      row.colSep2 = makeColSep(COL_NAME_W + COL_PR_W)
-
-      f.listRows[i] = row
+  for i = 1, table.getn(lines) do
+    local l = lines[i]
+    local row = listRow(f, i)
+    row.isHead = l.head and true or false
+    if l.head then
+      local c = SPEC[l.head]
+      row.head:SetText(string.format("|cff%s%s  %d|r", c.hex, l.head, l.count))
+      row.head:Show() row.rule:Show()
+      row.num:Hide() row.name:Hide() row.tag:Hide() row.pr:Hide() row.bg:Hide()
+    else
+      row.head:Hide() row.rule:Hide()
+      row.num:SetText(l.num and tostring(l.num) or "")
+      row.name:SetText("|cff" .. classHex(l.class) .. l.name .. "|r" .. (l.mine and " |cffa8a8a8(you)|r" or ""))
+      row.tag:SetText(l.tag or "")
+      row.pr:SetText(l.pr)
+      row.num:Show() row.name:Show() row.tag:Show() row.pr:Show()
+      if l.mine then row.bg:Show() else row.bg:Hide() end
     end
-    row.nameCell:SetText(rows[i][1])
-    row.prCell:SetText(rows[i][2])
-    row.specCell:SetText(rows[i][3])
   end
-  f.listRowCount = rowCount
+  f.listRowCount = table.getn(lines)
+  if f.listRowCount == 0 then f.listSep:Hide() else f.listSep:Show() end
+
+  -- Your bid and your place in line (the bid list comes from the master
+  -- looter, so it shows once your whisper has been counted).
+  if f.currentBid then
+    local c = SPEC[f.currentBid] or SPEC.PASS
+    f.yourBid.bid:SetText(string.format("Your bid: |cff%s%s|r", c.hex, f.currentBid))
+    local txt
+    if place == 0 then
+      txt = "TM bids roll at the end, 0 GP"
+    elseif place then
+      if place <= copies then
+        txt = (copies > 1) and string.format("%s in line: you win a copy now", ordinal(place)) or "1st in line: you win now"
+      elseif ahead then
+        txt = string.format("%s in line, behind %s", ordinal(place), ahead)
+      else
+        txt = ordinal(place) .. " in line"
+      end
+    else
+      txt = "Waiting for the master looter to count it"
+    end
+    f.yourBid.place:SetText(txt)
+  end
+
+  -- hint line at the bottom
+  if f.awardSection and f.awardSection:IsShown() then
+    f.statusText:SetText("Award gives the item and charges GP once the game confirms it.")
+  elseif f.closed then
+    f.statusText:SetText("Bidding closed.")
+  elseif f.listRowCount == 0 then
+    f.statusText:SetText("No bids yet. Whispering MS, FLEX, OS, TM or PASS also works.")
+  else
+    f.statusText:SetText("MS, then FLEX, then OS, highest PR first. TM rolls.")
+  end
 
   self:LayoutBidPopup()
 end
@@ -349,30 +448,56 @@ function sepgp:ShowBidPopup(itemLink, itemName, gpCost, mlName)
   sepgp_bid_popup_ml = mlName
   f.itemLink = itemLink
 
-  -- Set item text
-  if itemName and itemName ~= "" then
-    f.itemBtn.text:SetText(itemName)
-  else
-    f.itemBtn.text:SetText("|cffFF00FFUnknown Item|r")
+  -- name, and the number of copies from a trailing " x2"
+  local shown = (itemName and itemName ~= "") and itemName or "|cffff00ffUnknown Item|r"
+  local _, _, cp = string.find(shown, " x(%d+)$")
+  f.copies = tonumber(cp) or 1
+  f.itemName:SetText(shown)
+
+  -- icon, quality colour and type from the client's item cache
+  local _, _, ref = string.find(itemLink or "", "(item:[%-%d:]+)")
+  local quality, iType, iSub, tex
+  if ref then
+    local _n, _l, _m, _s, _e
+    _n, _l, quality, _m, iType, iSub, _s, _e, tex = GetItemInfo(ref)
   end
+  f.icon:SetTexture(tex or "Interface\\Icons\\INV_Misc_QuestionMark")
+  local qc = quality and ITEM_QUALITY_COLORS and ITEM_QUALITY_COLORS[quality]
+  if qc then f.iconFrame:SetBackdropBorderColor(qc.r, qc.g, qc.b, 1)
+  else f.iconFrame:SetBackdropBorderColor(0.64, 0.21, 0.93, 1) end
+  local typeText = iSub or iType or "Loot"
+  if f.copies > 1 then typeText = typeText .. string.format("  ·  %d copies", f.copies) end
+  f.itemSub:SetText(typeText)
 
-  -- Set GP cost
-  if gpCost and gpCost ~= "" and gpCost ~= "?" then
-    f.gpText:SetText("GP Cost: |cff50CD32" .. tostring(gpCost) .. "|r")
+  -- costs
+  local gp, osgp = costs(gpCost)
+  if gp then
+    f.gpText:SetText(string.format("MS / FLEX |cffffd100%d GP|r     OS |cffffd100%d GP|r     TM |cffffd1000 GP|r", gp, osgp))
+    f.bidButtons[1].cost:SetText(gp .. " GP")
+    f.bidButtons[2].cost:SetText(gp .. " GP")
+    f.bidButtons[3].cost:SetText(osgp .. " GP")
   else
-    f.gpText:SetText("")
+    f.gpText:SetText("TM |cffffd1000 GP|r")
+    f.bidButtons[1].cost:SetText("GP")
+    f.bidButtons[2].cost:SetText("GP")
+    f.bidButtons[3].cost:SetText("GP")
   end
+  f.bidButtons[4].cost:SetText("0 GP")
+  f.bidButtons[5].cost:SetText("withdraw")
 
-  -- Reset status
-  f.statusText:SetText("Whisper " .. (mlName or "ML") .. " or click a button")
-  f.currentBid = nil
-
-  -- A new item: re-show the button bar (in case it was collapsed for the
-  -- previous item) and rebuild the who-bid-what list from scratch.
-  f.buttonBar:Show()
+  -- a new item: fresh state
+  f.currentBid, f.changing, f.closed = nil, nil, nil
   self:UpdateBidPopupList()
-
   f:Show()
+end
+
+-- Bidding closed (countdown end, or the master looter's CLOSED message).
+function sepgp:SetBidPopupClosed(closed)
+  local f = sepgp_bid_popup
+  if not f then return end
+  f.closed = closed and true or nil
+  if closed then f.changing = nil end
+  self:UpdateBidPopupList()
 end
 
 -- /bowepgp bid: bring the bid window back. The master looter just re-shows

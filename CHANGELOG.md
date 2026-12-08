@@ -33,6 +33,10 @@ and 5.1 clients do not fully work together.
   31-character limit once EP reaches six digits.
 
 **New**
+- Redesigned bid window in the main window's style: the item with its icon,
+  the costs on each bid button, a countdown bar, bidders grouped MS / FLEX /
+  OS / TM with your row highlighted and your place in line, and for the
+  master looter an award box naming the winner, the GP and who is next.
 - The BoW-EPGP window: one window with tabs (Standings, Points, EP/GP Log,
   Loot, Settings, Decay & Backups) instead of the long minimap drop-down and
   the separate list windows. Raiders see Standings and the EP/GP Log.

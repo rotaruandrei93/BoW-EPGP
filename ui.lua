@@ -115,6 +115,9 @@ local function button(parent, label, onClick, danger)
   return b
 end
 
+-- shared with the bid window (bidpopup.lua, awardwindow.lua)
+UI.text, UI.flat, UI.button = text, flat, button
+
 local function editbox(parent, width, onChange, onEnter)
   local e = CreateFrame("EditBox", uname("Edit"), parent)
   e:SetWidth(width) e:SetHeight(22)
