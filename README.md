@@ -25,9 +25,28 @@ windows only work properly between up-to-date copies.
   Your rank must be able to *view* officer notes to see standings, and must be
   able to *edit* them to award points (officer).
 
+## The window
+
+Click the **minimap icon** (or type `/bowepgp window`) to open the BoW-EPGP
+window. Drag its title to move it; Esc closes it.
+
+| Tab | Who | What |
+|---|---|---|
+| **Standings** | everyone | Everyone's EP, GP and PR, highest first. Search, *In raid only*, class filter, *Group by class*. Your row is highlighted. Right-click a name for their history (officers: Give EP / Give GP). |
+| **Points** | officers | EP to the raid (reason presets for the bosses of the zone you are in), EP or GP to one player with a reason, boss-kill and on-time EP status. |
+| **EP/GP Log** | everyone | Every EP/GP change. Filter by player or EP/GP. Officers get **Undo** and **Move** on each award. |
+| **Loot** | officers | The loot list: item, winner, bid and GP. Pending trades, clear list. |
+| **Settings** | officers | Raid tier, offspec %, minimum EP, decay %, alts, alts EP %, online-only raid EP, bid timer, announce channel, boss/on-time auto. **Save and push to guild**. |
+| **Decay & Backups** | officers | Decay (shows when it last ran), reset (Guild Master), the last 5 backups with **Restore**, **Back up now**. |
+
+Minimap icon: **hover** shows your EP, GP, PR, your place in the raid and your
+last change; **click** opens the window; **Shift+Click** opens the EP/GP Log;
+**right-click** is a short menu (each tab, bid window, pending trades, undo my
+last award, hide icon). `/bowepgp minimap` shows the icon again after hiding it.
+
 ## For raiders
 
-- `/bowepgp show` – standings window. Your own line is marked `(*)`.
+- `/bowepgp show` – the Standings tab. Your own row is highlighted.
 - When the master looter opens bids, a **bid window** appears: click
   **MS / FLEX / OS / TM / PASS**, or whisper the master looter one of those
   words. The window lists bidders by priority (MS, FLEX, OS, TM) and, within
@@ -58,7 +77,9 @@ An alt that wins on its main's points is announced as `Main(Alt)`.
 Officers are ranks that can edit officer notes.
 
 **Awarding**
-- `/bowepgp` → menu: EP/GP to a single member, EP to the whole raid, decay, settings.
+- The window's **Points** tab: EP to the whole raid, EP/GP to one player.
+  Settings, decay and backups have their own tabs. (`/bowepgp` lists the
+  slash commands, which all still work.)
 - Raid-wide and boss-kill EP skip **offline** raid members by default (they are
   listed in officer chat). Turn off **Raid EP: online only** to include them.
 - Award amounts are whole numbers; decimals are rounded (1.5 → 2).
@@ -68,12 +89,13 @@ Officers are ranks that can edit officer notes.
 - Every EP and GP change is logged: who got it (alts and banker alts
   included), how much, for what (boss, item and spec, on time, manual) and which
   officer did it. Decay, reset, restore and import are logged too.
-- `/bowepgp log` (or Ctrl+Shift+Click the icon) opens the log window, newest
-  first. Right-click the title → **Find player...** to see one player only.
-- Click a row to **Undo** it (asks first; works for raid EP too, taking it
-  back from everyone who got it) or, for an item's GP, **Move GP to another
-  player...** when the winner gave the item to someone else: the winner is
-  refunded, the new owner is charged and the loot list is updated.
+- The **EP/GP Log** tab (`/bowepgp log`, or Shift+Click the icon), newest
+  first. Type a name in **Player** to see one player only; hover a row for the
+  item or the list of players.
+- **Undo** on a row takes it back (asks first; works for raid EP too, taking it
+  back from everyone who got it). **Move** on an item's GP is for when the
+  winner gave the item to someone else: the winner is refunded, the new owner
+  is charged and the loot list is updated.
 - `/bowepgp undo` – undo the newest award you made.
 - Undo adds an opposite entry; nothing is deleted. If a decay ran in between,
   the full amount is still taken back (the confirmation warns you).

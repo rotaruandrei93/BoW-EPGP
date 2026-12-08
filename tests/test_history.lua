@@ -151,25 +151,4 @@ test("an officer answers a login catch-up request", function()
   ok(string.find(sent()[1] or "", "^H;"), "entry re-sent")
 end)
 
-test("the log window shows the history, filtered by player", function()
-  fresh({ { "Bob", 3, "{100:20}" } })
-  raid({ { "Officer", 60, 1 }, { "Bob", 60, 1 } })
-  sepgp:award_raid_ep(5)
-  sepgp:givename_gp("Bob", 50, SWORD, "MS")
-  sepgp:historyNote("Decay 10%")
-  local renders, orig = 0, sepgp_logs.HistoryUpdate
-  sepgp_logs.HistoryUpdate = function(s) renders = renders + 1 return orig(s) end
-  sepgp_logs:Toggle()
-  sepgp_logs.filter = "Bob"
-  sepgp_logs:Refresh()
-  sepgp_logs.HistoryUpdate = orig
-  ok(renders >= 2, "rendered")
-  sepgp:confirmMove(H:lastMine())
-  eq(wow.lastPopup, "SEPGP_HISTORY_MOVE")
-  sepgp:undoLast()
-  eq(wow.lastPopup, "SEPGP_HISTORY_UNDO")
-  sepgp_logs.filter = nil
-  sepgp_logs:Toggle()
-end)
-
 runTests()

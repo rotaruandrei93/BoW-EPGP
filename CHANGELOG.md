@@ -30,6 +30,12 @@ and 5.1 clients do not fully work together.
   31-character limit once EP reaches six digits.
 
 **New**
+- The BoW-EPGP window: one window with tabs (Standings, Points, EP/GP Log,
+  Loot, Settings, Decay & Backups) instead of the long minimap drop-down and
+  the separate list windows. Raiders see Standings and the EP/GP Log.
+- Minimap icon: click opens the window, Shift+Click the EP/GP Log, right-click
+  a short menu; the tooltip shows your EP, GP, PR and place in the raid.
+  `/bowepgp window`, `/bowepgp minimap`.
 - EP/GP log: every EP and GP change with who got it, how much, for what and by
   which officer. `/bowepgp history [name]` for anyone, `/bowepgp log` window
   for officers, shared between officers' clients (with catch-up on login).

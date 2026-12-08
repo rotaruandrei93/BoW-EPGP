@@ -32,7 +32,6 @@ sepgp.VARS = {
 sepgp._playerName = (UnitName("player"))
 local out = "|cff9664c8BoW-EPGP:|r %s"
 local raidStatus,lastRaidStatus
-local needInit,needRefresh = true
 local admin,sanitizeNote
 local shooty_debugchat
 -- (bid round state lives in sepgp._runningBid / sepgp._bidsBlacklist: shared with bidpopup.lua, testmode.lua)
@@ -46,7 +45,6 @@ local bidlink = {
   ["tm"]="|cff00FFFF|Hshootybid:4:$ML|h[TM]|h|r",
   ["pass"]="|cff999999|Hshootybid:5:$ML|h[PASS]|h|r"
 }
-local options
 do
   for i=1,40 do
     raidUnit[i] = "raid"..i
@@ -73,7 +71,7 @@ local admincmd, membercmd = {type = "group", handler = sepgp, args = {
       name = L["Standings"],
       desc = L["Show Standings Table."],
       func = function()
-        sepgp_standings:Toggle()
+        sepgp_ui:Open("standings")
       end,
       order = 2,
     },    
@@ -280,8 +278,22 @@ local admincmd, membercmd = {type = "group", handler = sepgp, args = {
       type = "execute",
       name = "EP/GP Log Window",
       desc = "Open the EP/GP log: every award, with undo and move-GP on click.",
-      func = function() sepgp_logs:Toggle() end,
+      func = function() sepgp_ui:Open("log") end,
       order = 20,
+    },
+    window = {
+      type = "execute",
+      name = "Open Window",
+      desc = "Open the BoW-EPGP window (same as clicking the minimap icon).",
+      func = function() sepgp_ui:Open() end,
+      order = 22,
+    },
+    minimap = {
+      type = "execute",
+      name = "Minimap Icon",
+      desc = "Show or hide the minimap icon.",
+      func = function() sepgp_ui:ToggleMinimap() end,
+      order = 23,
     },
     undo = {
       type = "execute",
@@ -297,7 +309,7 @@ local admincmd, membercmd = {type = "group", handler = sepgp, args = {
       name = L["Standings"],
       desc = L["Show Standings Table."],
       func = function()
-        sepgp_standings:Toggle()
+        sepgp_ui:Open("standings")
       end,
       order = 1,
     },
@@ -336,6 +348,20 @@ local admincmd, membercmd = {type = "group", handler = sepgp, args = {
       func = function() sepgp:RequestBidPopup() end,
       order = 5,
     },
+    window = {
+      type = "execute",
+      name = "Open Window",
+      desc = "Open the BoW-EPGP window (same as clicking the minimap icon).",
+      func = function() sepgp_ui:Open() end,
+      order = 7,
+    },
+    minimap = {
+      type = "execute",
+      name = "Minimap Icon",
+      desc = "Show or hide the minimap icon.",
+      func = function() sepgp_ui:ToggleMinimap() end,
+      order = 8,
+    },
     history = {
       type = "text",
       name = "EP/GP History",
@@ -363,269 +389,6 @@ sepgp.cmdtable = function()
 end
 sepgp.bids_main,sepgp.bids_flex,sepgp.bids_off,sepgp.bids_tm,sepgp.bid_item = {},{},{},{},{}
 sepgp.alts = {}
-
-function sepgp:buildMenu()
-  if not (options) then
-    options = {
-    type = "group",
-    desc = string.format("BoW-EPGP v%s", sepgp._versionString or "?"),
-    handler = self,
-    args = { }
-    }
-    options.args["version"] = {
-      type = "execute",
-      name = "Version",
-      desc = "Show addon version",
-      order = 1,
-      func = function() sepgp:defaultPrint(string.format("BoW-EPGP v%s", sepgp._versionString or "?")) end,
-    }
-    options.args["ep"] = {
-      type = "group",
-      name = L["+EPs to Member"],
-      desc = L["Account EPs for member."],
-      order = 10,
-      hidden = function() return not (admin()) end,
-    }
-    options.args["ep_raid"] = {
-      type = "text",
-      name = L["+EPs to Raid"],
-      desc = L["Award EPs to all raid members."],
-      order = 20,
-      get = "suggestedAwardEP",
-      set = function(v) sepgp:award_raid_ep(tonumber(v)) end,
-      usage = "<EP>",
-      hidden = function() return not (admin()) end,
-      validate = function(v)
-        local n = tonumber(v)
-        return n and n >= 0 and n < sepgp.VARS.max
-      end
-    }
-    options.args["gp"] = {
-      type = "group",
-      name = L["+GPs to Member"],
-      desc = L["Account GPs for member."],
-      order = 30,
-      hidden = function() return not (admin()) end,
-    }
-    options.args["alts"] = {
-      type = "toggle",
-      name = L["Enable Alts"],
-      desc = L["Allow Alts to use Main\'s EPGP."],
-      order = 63,
-      hidden = function() return not (admin()) end,
-      disabled = function() return not (admin()) end,
-      get = function() return not not sepgp_altspool end,
-      set = function(v) 
-        sepgp_altspool = not sepgp_altspool
-        sepgp:settingsChanged()
-      end,
-    }
-    options.args["alts_percent"] = {
-      type = "range",
-      name = L["Alts EP %"],
-      desc = L["Set the % EP Alts can earn."],
-      order = 66,
-      hidden = function() return (not sepgp_altspool) or (not admin()) end,
-      get = function() return sepgp_altpercent end,
-      set = function(v) 
-        sepgp_altpercent = v
-        sepgp:settingsChanged()
-      end,
-      min = 0.5,
-      max = 1,
-      step = 0.05,
-      isPercent = true
-    }
-    options.args["raid_only"] = {
-      type = "toggle",
-      name = L["Raid Only"],
-      desc = L["Only show members in raid."],
-      order = 80,
-      get = function() return not not sepgp_raidonly end,
-      set = function(v) 
-        sepgp_raidonly = not sepgp_raidonly
-        sepgp:SetRefresh(true)
-      end,
-    }
-    options.args["raid_ep_online_only"] = {
-      type = "toggle",
-      name = "Raid EP: online only",
-      desc = "When on, raid-wide and boss-kill EP skip raid members who are offline (they are listed in officer chat).",
-      order = 81,
-      hidden = function() return not (admin()) end,
-      get = function() return sepgp_raid_ep_online_only ~= false end,
-      set = function(v) sepgp_raid_ep_online_only = (sepgp_raid_ep_online_only == false) end,
-    }
-    options.args["progress_tier_header"] = {
-      type = "header",
-      name = string.format(L["Progress Setting: %s"],sepgp_progress),
-      order = 85,
-      hidden = function() return admin() end,
-    }
-    options.args["progress_tier"] = {
-      type = "text",
-      name = L["Raid Progress"],
-      desc = L["Highest Tier the Guild is raiding.\nUsed to adjust GP Prices.\nUsed for suggested EP awards."],
-      order = 90,
-      hidden = function() return not (admin()) end,
-      get = function() return sepgp_progress end,
-      set = function(v) 
-        sepgp_progress = v 
-        sepgp:refreshPRTablets()
-        sepgp:settingsChanged()
-      end,
-      validate = { ["T3"]=L["4.Naxxramas"], ["T2.5"]=L["3.Temple of Ahn\'Qiraj"], ["T2"]=L["2.Blackwing Lair"], ["T1"]=L["1.Molten Core"]},
-    }
-    options.args["report_channel"] = {
-      type = "text",
-      name = L["Reporting channel"],
-      desc = L["Channel used by reporting functions."],
-      order = 95,
-      hidden = function() return not (admin()) end,
-      get = function() return sepgp_saychannel end,
-      set = function(v) sepgp_saychannel = v end,
-      validate = { "PARTY", "RAID", "GUILD", "OFFICER" },
-    }    
-    options.args["decay"] = {
-      type = "execute",
-      name = L["Decay EPGP"],
-      desc = string.format(L["Decays all EPGP by %s%%"],(1-(sepgp_decay or sepgp.VARS.decay))*100),
-      order = 100,
-      hidden = function() return not (admin()) end,
-      func = function() sepgp:requestDecay() end 
-    }    
-    options.args["set_decay"] = {
-      type = "range",
-      name = L["Set Decay %"],
-      desc = L["Set Decay percentage (Admin only)."],
-      order = 110,
-      usage = "<Decay>",
-      get = function() return (1.0-sepgp_decay) end,
-      set = function(v) 
-        sepgp_decay = (1 - v)
-        options.args["decay"].desc = string.format(L["Decays all EPGP by %s%%"],(1-sepgp_decay)*100)
-        sepgp:settingsChanged()
-      end,
-      min = 0.01,
-      max = 0.5,
-      step = 0.01,
-      bigStep = 0.05,
-      isPercent = true,
-      hidden = function() return not (admin()) end,    
-    }
-    options.args["set_discount_header"] = {
-      type = "header",
-      name = string.format(L["Offspec Price: %s%%"],sepgp_discount*100),
-      order = 111,
-      hidden = function() return admin() end,
-    }
-    options.args["set_discount"] = {
-      type = "range",
-      name = L["Offspec Price %"],
-      desc = L["Set Offspec Items GP Percent."],
-      order = 115,
-      hidden = function() return not (admin()) end,
-      get = function() return sepgp_discount end,
-      set = function(v) 
-        sepgp_discount = v
-        sepgp:settingsChanged()
-      end,
-      min = 0,
-      max = 1,
-      step = 0.05,
-      isPercent = true
-    }
-    options.args["set_min_ep_header"] = {
-      type = "header",
-      name = string.format(L["Minimum EP: %s"],sepgp_minep),
-      order = 117,
-      hidden = function() return admin() end,
-    }
-    options.args["set_min_ep"] = {
-      type = "text",
-      name = L["Minimum EP"],
-      desc = L["Set Minimum EP"],
-      usage = "<minep>",
-      order = 118,
-      get = function() return sepgp_minep end,
-      set = function(v) 
-        sepgp_minep = tonumber(v)
-        sepgp:refreshPRTablets()
-        sepgp:settingsChanged()        
-      end,
-      validate = function(v) 
-        local n = tonumber(v)
-        return n and n >= 0 and n <= sepgp.VARS.max
-      end,
-      hidden = function() return not admin() end,
-    }
-    options.args["set_bid_timer"] = {
-      type = "range",
-      name = "Bid Timer (seconds)",
-      desc = "How many seconds the bid countdown runs before auto-resolving.",
-      order = 119,
-      get = function() return sepgp_bidtimer or sepgp.VARS.bidtimer end,
-      set = function(v) sepgp_bidtimer = v end,
-      min = 3,
-      max = 30,
-      step = 1,
-      hidden = function() return not admin() end,
-    }
-    options.args["ontime_now"] = {
-      type = "execute",
-      name = "On-Time EP: award now",
-      desc = "Opens the on-time EP popup for the matching RaidCalendar raid (same as /bowepgpontime now). Needs the RaidCalendar addon.",
-      order = 119.2,
-      hidden = function() return not admin() end,
-      func = function()
-        if sepgp_ontime and sepgp_ontime.Command then sepgp_ontime.Command("now") end
-      end,
-    }
-    options.args["ontime_auto"] = {
-      type = "toggle",
-      name = "On-Time EP: auto-award",
-      desc = "When on, the master looter pays on-time EP at the raid start time with no popup (default amount, only raiders in the raid's zones).",
-      order = 119.1,
-      get = function() return not not sepgp_ontime_auto end,
-      set = function(v) sepgp_ontime_auto = not sepgp_ontime_auto end,
-      hidden = function() return not admin() end,
-    }
-    options.args["ontime_status"] = {
-      type = "execute",
-      name = "On-Time EP: status",
-      desc = "Lists upcoming RaidCalendar raids and whether on-time EP is pending (same as /bowepgpontime status).",
-      order = 119.4,
-      hidden = function() return not admin() end,
-      func = function()
-        if sepgp_ontime and sepgp_ontime.Command then sepgp_ontime.Command("status") end
-      end,
-    }
-    options.args["reset"] = {
-     type = "execute",
-     name = L["Reset EPGP"],
-     desc = string.format(L["Resets everyone\'s EPGP to 0/%d (Admin only)."],sepgp.VARS.basegp),
-     order = 120,
-     hidden = function() return not (IsGuildLeader()) end,
-     func = function() StaticPopup_Show("SHOOTY_EPGP_CONFIRM_RESET") end
-    }
-  end
-  if (needInit) or (needRefresh) then
-    -- The per-member EP/GP submenus are admin-only, so regular members skip
-    -- building them (hundreds of menu entries on every right-click).
-    if (admin()) then
-      local members = sepgp:buildRosterTable()
-      self:debugPrint(string.format(L["Scanning %d members for EP/GP data. (%s)"],table.getn(members),(sepgp_raidonly and "Raid" or "Full")))
-      options.args["ep"].args = sepgp:buildClassMemberTable(members,"ep")
-      options.args["gp"].args = sepgp:buildClassMemberTable(members,"gp")
-    else
-      options.args["ep"].args = {}
-      options.args["gp"].args = {}
-    end
-    if (needInit) then needInit = false end
-    if (needRefresh) then needRefresh = false end
-  end
-  return options
-end
 
 function sepgp:OnInitialize() -- ADDON_LOADED (1) unless LoD
   if sepgp_saychannel == nil then sepgp_saychannel = "GUILD" end
@@ -787,17 +550,6 @@ function sepgp:AceEvent_FullyInitialized() -- SYNTHETIC EVENT, later than PLAYER
   self._hasInitFull = true
 end
 
-sepgp._lastRosterRequest = false
-function sepgp:OnMenuRequest()
-  local now = GetTime()
-  if not self._lastRosterRequest or (now - self._lastRosterRequest > 2) then
-    self._lastRosterRequest = now
-    self:SetRefresh(true)
-    GuildRoster()
-  end
-  self._options = self:buildMenu()
-  D:FeedAceOptionsTable(self._options)
-end
 
 function sepgp:TipHook()
   self:SecureHook(GameTooltip, "SetHyperlink", function(this, itemstring)
@@ -882,8 +634,7 @@ function sepgp:delayedInit()
       sepgp_dbver = major_ver
     end
   end
-  -- init options and comms
-  self._options = self:buildMenu()
+  -- init comms
   self:RegisterChatCommand({"/bowepgp"},self.cmdtable())
   self:RegisterEvent("CHAT_MSG_ADDON","addonComms")  
   -- broadcast our version
@@ -1363,9 +1114,7 @@ function sepgp:addonComms(prefix,message,channel,sender)
           local sender_rank = string.format("%s(%s)",C:Colorize(BC:GetHexColor(class),sender),rank)
           settings_notice = settings_notice..string.format(L[" settings accepted from %s"],sender_rank)
           self:defaultPrint(settings_notice)
-          self._options.args["progress_tier_header"].name = string.format(L["Progress Setting: %s"],sepgp_progress)
-          self._options.args["set_discount_header"].name = string.format(L["Offspec Price: %s%%"],sepgp_discount*100)
-          self._options.args["set_min_ep_header"].name = string.format(L["Minimum EP: %s"],sepgp_minep)
+          if sepgp_ui then sepgp_ui:Refresh(nil, true) end
         end
       end
     end
@@ -1792,7 +1541,7 @@ function sepgp:givename_gp(getname, gp, itemName, specType, routeInfo) -- assign
   local itemInfo = ""
   if itemName and itemName ~= "" then
     itemInfo = " for " .. itemName
-  elseif sepgp.bid_item and sepgp.bid_item.name and sepgp.bid_item.name ~= "" then
+  elseif itemName == nil and sepgp.bid_item and sepgp.bid_item.name and sepgp.bid_item.name ~= "" then
     itemInfo = " for " .. sepgp.bid_item.name
   end
   local specInfo = ""
@@ -1912,32 +1661,9 @@ sepgp.defaultPosition = "RIGHT"
 sepgp.cannotDetachTooltip = true
 sepgp.tooltipHiddenWhenEmpty = false
 sepgp.independentProfile = true
-
-function sepgp:OnTooltipUpdate()
-  local hint = L["|cffffff00Click|r to toggle Standings.%s \n|cffffff00Right-Click|r for Options."]
-  if (admin()) then
-    hint = string.format(hint,L[" \n|cffffff00Shift+Click|r to toggle Loot. \n|cffffff00Ctrl+Alt+Click|r to toggle Alts. \n|cffffff00Ctrl+Shift+Click|r to toggle Logs."])
-  else
-    hint = string.format(hint,"")
-  end
-  T:SetHint(hint)
-end
-
-function sepgp:OnClick()
-  local is_admin = admin()
-  if (IsControlKeyDown() and IsShiftKeyDown() and is_admin) then
-    sepgp_logs:Toggle()
-  elseif (IsControlKeyDown() and IsAltKeyDown() and is_admin) then
-    sepgp_alts:Toggle()
-  elseif (IsShiftKeyDown() and is_admin) then
-    sepgp_loot:Toggle()      
-  else
-    sepgp_standings:Toggle()
-  end
-end
+-- OnTooltipUpdate / OnClick / OnMenuRequest (the minimap icon) are in ui.lua.
 
 function sepgp:SetRefresh(flag, soon)
-  needRefresh = flag
   if (flag) then
     if (soon) then
       self:refreshPRTabletsSoon()
@@ -1995,45 +1721,6 @@ function sepgp:buildRosterTable()
     end
   end
   return g
-end
-
-function sepgp:buildClassMemberTable(roster,epgp)
-  local desc,usage
-  if epgp == "ep" then
-    desc = L["Account EPs to %s."]
-    usage = "<EP>"
-  elseif epgp == "gp" then
-    desc = L["Account GPs to %s."]
-    usage = "<GP>"
-  end
-  local c = { }
-  for i,member in ipairs(roster) do
-    local class,name = member.class, member.name
-    if (class) and (c[class] == nil) then
-      c[class] = { }
-      c[class].type = "group"
-      c[class].name = C:Colorize(BC:GetHexColor(class),class)
-      c[class].desc = class .. " members"
-      c[class].hidden = function() return not (admin()) end
-      c[class].args = { }
-    end
-    if (name) and (c[class].args[name] == nil) then
-      c[class].args[name] = { }
-      c[class].args[name].type = "text"
-      c[class].args[name].name = name
-      c[class].args[name].desc = string.format(desc,name)
-      c[class].args[name].usage = usage
-      if epgp == "ep" then
-        c[class].args[name].get = "suggestedAwardEP"
-        c[class].args[name].set = function(v) sepgp:givename_ep(name, tonumber(v)) sepgp:refreshPRTablets() end
-      elseif epgp == "gp" then
-        c[class].args[name].get = false
-        c[class].args[name].set = function(v) sepgp:givename_gp(name, tonumber(v)) sepgp:refreshPRTablets() end
-      end
-      c[class].args[name].validate = function(v) return (type(v) == "number" or tonumber(v)) and tonumber(v) < sepgp.VARS.max end
-    end
-  end
-  return c
 end
 
 ---------------

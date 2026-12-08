@@ -438,4 +438,28 @@ SlashCmdList["SEPGPONTIME"] = function(msg)
   end
 end
 
-OT.Command = SlashCmdList["SEPGPONTIME"]  -- used by the minimap menu
+OT.Command = SlashCmdList["SEPGPONTIME"]  -- used by the window's Points tab
+
+-- One line for the window: the nearest RaidCalendar raid and its on-time EP state.
+function OT:Summary()
+  local events = calendarEvents()
+  if not events then return nil end
+  local now, best, bestId, bestCfg = time(), nil, nil, nil
+  for id, e in pairs(events) do
+    local st = tonumber(e.startTime)
+    local cfg = st and matchRaid(e.title)
+    if cfg and (st - now) > -86400 and (st - now) < 7 * 86400 then
+      if not best or math.abs(st - now) < math.abs(tonumber(best.startTime) - now) then
+        best, bestId, bestCfg = e, id, cfg
+      end
+    end
+  end
+  if not best then return "No raid on the calendar in the next 7 days" end
+  local st = tonumber(best.startTime)
+  local state
+  if isDone(bestId) then state = "|cff7bd88fhandled|r"
+  elseif (st - now) < -GRACE then state = "expired"
+  elseif st > now then state = "in " .. fmtDiff(st - now)
+  else state = "|cffffd100pending|r" end
+  return string.format("%s %s · %s EP · %s", best.title or bestCfg.zone, date("%H:%M", st), tostring(epFor(bestCfg) or "?"), state)
+end

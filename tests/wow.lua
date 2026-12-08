@@ -36,6 +36,8 @@ objMeta = {
       if k == "IsShown" or k == "IsVisible" then return self.__shown end
       if k == "SetText" then self.__text = arg[1] return end
       if k == "GetText" then return self.__text end
+      if k == "SetChecked" then self.__checked = arg[1] and 1 or nil return end
+      if k == "GetChecked" then return self.__checked end
       if k == "GetName" then return self.__name end
       if k == "CreateFontString" or k == "CreateTexture" then return newObject(k) end
       if k == "GetWidth" or k == "GetHeight" or k == "GetStringWidth"
@@ -94,6 +96,8 @@ UIErrorsFrame = newObject("Frame", "UIErrorsFrame")
 GameFontNormal = newObject("Font", "GameFontNormal")
 GameFontNormalSmall = newObject("Font", "GameFontNormalSmall")
 GameTooltipText = newObject("Font", "GameTooltipText")
+DropDownList1 = newObject("Frame", "DropDownList1")
+DropDownList2 = newObject("Frame", "DropDownList2")
 GameTooltipHeaderText = newObject("Font", "GameTooltipHeaderText")
 GameFontHighlightSmall = newObject("Font", "GameFontHighlightSmall")
 GameFontHighlightSmall = newObject("Font", "GameFontHighlightSmall")
@@ -170,7 +174,7 @@ function GetAddOnInfo() return nil end
 wow.meta = {}   -- "## Field: value" lines of the .toc, filled by wow.loadAddon
 function GetAddOnMetadata(addon, field) return wow.meta[field] end
 function InCombatLockdown() return nil end
-function IsShiftKeyDown() end
+function IsShiftKeyDown() return wow.shift end
 function IsControlKeyDown() end
 function IsAltKeyDown() end
 function PlaySound() end
