@@ -158,9 +158,17 @@ function D:Inspect(root, what, out)
         local cl, cr, ct, cb = rect(c)
         -- a frame around the whole window is its border or shadow (pfUI's
         -- skin adds two), not content running out
-        local wraps = cl and rl and f == root and cl <= rl and cr >= rr and ct >= rt and cb <= rb
+        -- a frame around the whole window, at any depth, is a border or a
+        -- shadow (pfUI's skin adds both, the shadow inside the border)
+        local wraps = cl and rl and cl <= rl and cr >= rr and ct >= rt and cb <= rb
         if cl and rl and not isScroll and not wraps and (cl < rl - TOL or cr > rr + TOL or ct > rt + TOL or cb < rb - TOL) then
-          add(label(c) .. " runs past the window's edge")
+          -- which edges, by how much, and how big it is: enough to find it
+          local past = {}
+          if cl < rl - TOL then table.insert(past, string.format("left by %d", rl - cl)) end
+          if cr > rr + TOL then table.insert(past, string.format("right by %d", cr - rr)) end
+          if ct > rt + TOL then table.insert(past, string.format("top by %d", ct - rt)) end
+          if cb < rb - TOL then table.insert(past, string.format("bottom by %d", rb - cb)) end
+          add(string.format("%s runs past the window's edge (%s px; %dx%d)", label(c), table.concat(past, ", "), cr - cl, ct - cb))
         end
         if cl and c:GetObjectType() == "Button" and not c.isListRow then table.insert(buttons, { c, cl, cr, ct, cb }) end
         walk(c, isScroll)

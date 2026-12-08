@@ -144,8 +144,9 @@ and 5.1 clients do not fully work together.
 - The minimap menu showed **Close** twice.
 - **Inactive players** did not open (an error in the game's Lua 5.0 the
   tests missed; the tests now behave like Lua 5.0 there).
-- Self-check fixes from the first in-game run: pfUI's border and shadow are
-  no longer reported as running past the window's edge; the Alts note wraps
+- Self-check fixes from the first in-game runs: pfUI's border and shadow
+  (also the shadow inside the border) are no longer reported as running past
+  the window's edge, and a real one now says which edge and by how much; the Alts note wraps
   inside its dialog; the bid window's icon no longer counts as a button under
   the item's hover area.
 - The "You won" banner showed behind the window; a dropdown's text moved to
