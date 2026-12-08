@@ -266,6 +266,13 @@ function sepgp:CreateBidPopup()
   if sepgp_pfui and sepgp_pfui.Register then
     sepgp_pfui.Register(f, function()
       sepgp_pfui.SkinFrame(f)
+      -- solid: pfUI's own panel transparency lets the world behind show
+      -- through the text
+      pcall(function()
+        local bd = f.backdrop or f
+        local r, g, b = bd:GetBackdropColor()
+        if r then bd:SetBackdropColor(r, g, b, 1) end
+      end)
     end)
   end
 
@@ -336,12 +343,17 @@ function sepgp:LayoutBidPopup()
     frame:Show()
     y = y + h + (gap or 8)
   end
-  -- info lines under the costs
+  -- info lines under the costs; a line that wraps takes the room it needs
+  local function lineH(fs)
+    local h = fs.GetHeight and fs:GetHeight() or 0
+    if not h or h < 12 then h = 12 end
+    return h
+  end
   y = y - 2
-  if (f.prioText:GetText() or "") ~= "" then place(f.prioText, 12, 2) else f.prioText:Hide() end
-  if (f.historyText:GetText() or "") ~= "" then place(f.historyText, 12, 2) else f.historyText:Hide() end
+  if (f.prioText:GetText() or "") ~= "" then place(f.prioText, lineH(f.prioText), 2) else f.prioText:Hide() end
+  if (f.historyText:GetText() or "") ~= "" then place(f.historyText, lineH(f.historyText), 2) else f.historyText:Hide() end
   if (f.equipped.text:GetText() or "") ~= "" then place(f.equipped, 12, 2) else f.equipped:Hide() end
-  if (f.prText:GetText() or "") ~= "" then place(f.prText, 12, 2) else f.prText:Hide() end
+  if (f.prText:GetText() or "") ~= "" then place(f.prText, lineH(f.prText), 2) else f.prText:Hide() end
   y = y + 2
 
   local award = f.awardSection and f.awardSection:IsShown()
@@ -351,7 +363,9 @@ function sepgp:LayoutBidPopup()
   if showButtons then place(f.buttonBar, 34) else f.buttonBar:Hide() end
   if showYours then
     if f.closed then f.yourBid.change:Hide() else f.yourBid.change:Show() end
-    place(f.yourBid, 40)
+    local yh = math.max(40, 22 + lineH(f.yourBid.place) + 7)
+    f.yourBid:SetHeight(yh)
+    place(f.yourBid, yh)
   else
     f.yourBid:Hide()
   end
@@ -467,7 +481,7 @@ function sepgp:UpdateBidPopupList()
         txt = ordinal(place) .. " in line"
       end
     else
-      txt = "Waiting for the master looter to count it"
+      txt = "Waiting for the master looter"
     end
     f.yourBid.place:SetText(txt)
   end
@@ -494,8 +508,8 @@ function sepgp:PRAfterText(gp, osgp)
   if not (ep and have) then return nil end
   local base = sepgp.VARS.basegp
   local function pr(g) return ep / math.max(g, base, 1) end
-  local s = string.format("Your PR %.2f |cffa8a8a8if you win:|r MS / FLEX %.2f", pr(have), pr(have + gp))
-  if osgp and osgp ~= gp then s = s .. string.format("  ·  OS %.2f", pr(have + osgp)) end
+  local s = string.format("PR %.2f |cffa8a8a8if you win:|r MS/FLEX %.2f", pr(have), pr(have + gp))
+  if osgp and osgp ~= gp then s = s .. string.format(" · OS %.2f", pr(have + osgp)) end
   return s
 end
 

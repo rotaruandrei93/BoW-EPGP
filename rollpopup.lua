@@ -80,7 +80,9 @@ function P:Handle(msg, sender)
     local winners = {}
     for _, part in ipairs(split(f[4] or "", ",")) do
       local p = split(part, ":")
-      if p[1] and p[1] ~= "" then table.insert(winners, { name = p[1], roll = tonumber(p[2]), type = p[3] }) end
+      if p[1] and p[1] ~= "" then
+        table.insert(winners, { name = p[1], roll = tonumber(p[2]), type = p[3], tm = (p[4] ~= "" and p[4]) or nil })
+      end
     end
     self.result = { winners = winners, how = f[2] }
     cur.done = true
@@ -395,6 +397,11 @@ function P:Refresh()
         local how = (wnr.type == "RAID" and " (raid-roll)") or ((wnr.roll or 0) > 0 and string.format(" with %d%s", wnr.roll,
           (wnr.type and wnr.type ~= "MS") and (" " .. (KIND_TEXT[wnr.type] or wnr.type)) or "")) or ""
         table.insert(parts, ((wnr.name == name) and "|cffffd100You win|r" or (wnr.name .. " wins")) .. how)
+        if wnr.tm then
+          table.insert(parts, "|cffa8a8a8" .. ((wnr.tm == name) and "You get" or (wnr.tm .. " gets"))
+            .. " it first (TMOG), then trade" .. ((wnr.tm == name) and "" or "s") .. " it to "
+            .. ((wnr.name == name) and "you" or wnr.name) .. "|r")
+        end
       end
       s = table.concat(parts, "\n")
     end
@@ -402,7 +409,9 @@ function P:Refresh()
     f.result:ClearAllPoints()
     f.result:SetPoint("TOPLEFT", f, "TOPLEFT", PAD, -(y + 4))
     f.result:Show()
-    y = y + 4 + 16 * math.max(1, table.getn(res.winners or {}))
+    local nLines = 0
+    for _, wnr in ipairs(res.winners or {}) do nLines = nLines + (wnr.tm and 2 or 1) end
+    y = y + 4 + 16 * math.max(1, nLines)
   else
     f.result:Hide()
   end

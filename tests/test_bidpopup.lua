@@ -62,7 +62,25 @@ test("bidding whispers the master looter and folds the buttons into Your bid", f
   ok(not f.buttonBar:IsShown(), "buttons folded")
   ok(f.yourBid:IsShown(), "Your bid shown")
   ok(string.find(f.yourBid.bid:GetText(), "MS"), "says MS")
-  eq(f.yourBid.place:GetText(), "Waiting for the master looter to count it")
+  eq(f.yourBid.place:GetText(), "Waiting for the master looter")
+end)
+
+test("a wrapped info line pushes the rest down instead of running into it", function()
+  local f = open()
+  click(f.bidButtons[1])
+  local function top(frame) local _, _, _, _, y = frame:GetPoint(1) return -y end
+  f.prText:SetText("PR 15.09 if you win: MS/FLEX 5.89 · OS 10.98")
+  f.prText.GetHeight = function() return 12 end
+  sepgp:LayoutBidPopup()
+  local oneLine = top(f.yourBid)
+  f.prText.GetHeight = function() return 24 end   -- wraps onto a second line
+  sepgp:LayoutBidPopup()
+  eq(top(f.yourBid) - oneLine, 12, "Your bid box moved down by the extra line")
+  local boxH
+  f.yourBid.SetHeight = function(_, h) boxH = h end
+  f.yourBid.place.GetHeight = function() return 24 end
+  sepgp:LayoutBidPopup()
+  ok(boxH and boxH >= 22 + 24, "Your bid box grows with a two-line status (" .. tostring(boxH) .. ")")
 end)
 
 test("the list is grouped in winning order and shows your place in line", function()

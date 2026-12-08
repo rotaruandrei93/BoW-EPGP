@@ -8,7 +8,10 @@
 --     is one roll, and an SR+ bonus is added to the roll
 --   * hard-reserved: nothing is rolled
 --   * otherwise everyone may /roll (MS), /roll 99 (OS) or /roll 98 (TMOG);
---     MS beats OS beats TMOG, then the highest roll
+--     MS beats OS beats TMOG, then the highest roll. When an item is won
+--     with MS / OS / SR and someone else rolled TMOG, the best TMOG roller
+--     gets it first (for the appearance) and trades it to the winner; with
+--     several copies, the TMOG rollers are matched to the winners in order.
 -- Rolls end after the timer (default 8 s, "Stopping rolls in 3, 2, 1") or
 -- when everyone who can roll has. A tie for the last copy is rolled again by
 -- the tied players only. No rolls: the item can be raid-rolled (a random
@@ -304,6 +307,25 @@ local function rollText(r)
   return tostring(r.roll)
 end
 
+-- Transmog first: each winner who didn't win with a TMOG roll gets the best
+-- remaining TMOG roller (who isn't a winner) as w.tm / w.tmRoll. That player
+-- is given the item first, and trades it to the winner after the appearance.
+function R.assignTmog(winners, rolls)
+  local isWinner = {}
+  for _, w in ipairs(winners) do isWinner[w.name] = true end
+  local tmog = {}
+  for _, r in ipairs(ranked(rolls or {})) do
+    if r.type == "TM" and not isWinner[r.name] then table.insert(tmog, r) end
+  end
+  local n = 0
+  for _, w in ipairs(winners) do
+    if w.type ~= "TM" and w.type ~= "RAID" and tmog[n + 1] then
+      n = n + 1
+      w.tm, w.tmRoll = tmog[n].name, tmog[n].roll
+    end
+  end
+end
+
 function R:Finish()
   local cur = self.cur
   if not (cur and cur.rolling) then return end
@@ -340,17 +362,21 @@ function R:Finish()
     self:Announce(string.format("%s tied with a %s. %s /roll %sfor %s%s now.", joinNames(names), rollText(cut),
       joinNames(names), (tieType == "OS" and "99 ") or (tieType == "TM" and "98 ") or "", remaining > 1 and (remaining .. "x ") or "", cur.link))
     self.cur = { link = cur.link, slot = cur.slot, count = cur.count, kind = "TIE", tieType = tieType, allowed = allowed,
-      rolls = {}, won = winners, seconds = cur.seconds, sr = (cut.type == "SR") }
+      rolls = {}, won = winners, seconds = cur.seconds, sr = (cut.type == "SR"), tmogRolls = cur.tmogRolls or list }
     self:Run(self.cur)
     self:SendStart(self.cur)
     return
   end
   for i = 1, left do if list[i] then table.insert(winners, list[i]) end end
   if self.cur.sr then for _, w in ipairs(winners) do if w.type == "MS" then w.type = "SR" end end end
+  R.assignTmog(winners, cur.tmogRolls or list)
   for _, w in ipairs(winners) do
     if w.roll then
       local t = (w.type == "MS") and "" or string.format(" (%s)", TYPE_TEXT[w.type] or w.type)
       self:Announce(string.format("%s wins %s with a %s%s.", w.name, cur.link, rollText(w), t))
+    end
+    if w.tm then
+      self:Announce(string.format("%s (TMOG %d) gets it first for the appearance, then trades it to %s.", w.tm, w.tmRoll or 0, w.name))
     end
   end
   self:Done(winners, cur.kind, true)
@@ -362,7 +388,10 @@ function R:Done(winners, how)
   self.result = { link = cur.link, slot = cur.slot, count = cur.count, winners = winners, how = how }
   table.insert(self.history, { t = time(), link = cur.link, winners = winners, how = how })
   local w = {}
-  for _, x in ipairs(winners) do table.insert(w, string.format("%s:%s:%s", x.name, x.roll or 0, x.type or "SR")) end
+  for _, x in ipairs(winners) do
+    -- name:roll:type[:tmog holder] (older popups read the first three)
+    table.insert(w, string.format("%s:%s:%s", x.name, x.roll or 0, x.type or "SR") .. (x.tm and (":" .. x.tm) or ""))
+  end
   self:Send("W;" .. (how or "") .. ";" .. (cur.link or "") .. ";" .. table.concat(w, ","))
   self.cur = nil
   self.timer:Hide()
@@ -552,7 +581,10 @@ function R:Window()
   f.cancel = button(f, "Cancel", function() R:Cancel() end, true)
   f.award = button(f, "Award", function()
     local w = R.result and R.result.winners[R.awardIndex or 1]
-    if w and R:Award(w.name) then
+    if w and R:Award(w.tm or w.name) then
+      if w.tm then
+        R:Announce(string.format("%s: transmog %s, then trade it to %s.", w.tm, R.result.link or "it", w.name))
+      end
       R.awardIndex = (R.awardIndex or 1) + 1
       if R.awardIndex > table.getn(R.result.winners) then R.result = nil R.awardIndex = nil end
       R:Refresh()
@@ -634,11 +666,12 @@ function R:Refresh()
       for i, w in ipairs(res.winners) do
         local how = w.roll and string.format(" |cffffd100%s|r %s", rollText(w), TYPE_TEXT[w.type] or w.type) or (w.type == "SR" and " soft-ressed" or "")
         local mark = (i < (self.awardIndex or 1)) and " |cff7bd88f(given)|r" or ""
-        table.insert(lines, string.format("%d. %s%s%s", i, w.name, how, mark))
+        local tm = w.tm and string.format("  |cffa8a8a8%s TMOG first|r", w.tm) or ""
+        table.insert(lines, string.format("%d. %s%s%s%s", i, w.name, how, tm, mark))
       end
       local nextW = res.winners[self.awardIndex or 1]
       if nextW then
-        f.award:SetLabel("Award to " .. nextW.name)
+        f.award:SetLabel(nextW.tm and ("Award to " .. nextW.tm .. " (TMOG)") or ("Award to " .. nextW.name))
         f.award:Show()
       end
     end
