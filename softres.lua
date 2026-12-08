@@ -138,15 +138,21 @@ local function utf8(cp)
 end
 
 -- Returns the value, or nil and an error.
+-- Never raises a Lua error, not even a caught one: the importer tries several
+-- cuts of the pasted text and most of them fail, and some error-catching
+-- addons print every error() call, caught or not ("ERROR: JSON: ..." in chat).
 function SR.decodeJSON(s)
   local pos = 1
   local len = string.len(s)
+  local failed
   local value
   local function ws()
     local _, e = string.find(s, "^[ \n\r\t]*", pos)
     pos = e + 1
   end
-  local function err(what) error("JSON: " .. what .. " at " .. pos, 0) end
+  local function err(what)
+    if not failed then failed = "JSON: " .. what .. " at " .. pos end
+  end
   local function str()
     pos = pos + 1   -- opening quote
     local parts = {}
@@ -155,12 +161,12 @@ function SR.decodeJSON(s)
       if a then table.insert(parts, string.sub(s, a, b)) pos = b + 1 end
       local c = string.sub(s, pos, pos)
       if c == '"' then pos = pos + 1 break end
-      if c ~= "\\" then err("unterminated string") end
+      if c ~= "\\" then err("unterminated string") return end
       local e = string.sub(s, pos + 1, pos + 1)
       if e == "u" then
         local hex = string.sub(s, pos + 2, pos + 5)
         local cp = tonumber(hex, 16)
-        if not cp then err("bad \\u") end
+        if not cp then err("bad \\u") return end
         table.insert(parts, utf8(cp))
         pos = pos + 6
       else
@@ -181,17 +187,20 @@ function SR.decodeJSON(s)
       if string.sub(s, pos, pos) == "}" then pos = pos + 1 return t end
       while true do
         ws()
-        if string.sub(s, pos, pos) ~= '"' then err("expected key") end
+        if string.sub(s, pos, pos) ~= '"' then err("expected key") return end
         local k = str()
+        if failed then return end
         ws()
-        if string.sub(s, pos, pos) ~= ":" then err("expected :") end
+        if string.sub(s, pos, pos) ~= ":" then err("expected :") return end
         pos = pos + 1
-        t[k] = value()
+        local v = value()
+        if failed then return end
+        t[k] = v
         ws()
         local d = string.sub(s, pos, pos)
         pos = pos + 1
         if d == "}" then return t end
-        if d ~= "," then err("expected , or }") end
+        if d ~= "," then err("expected , or }") return end
       end
     elseif c == "[" then
       pos = pos + 1
@@ -199,12 +208,14 @@ function SR.decodeJSON(s)
       ws()
       if string.sub(s, pos, pos) == "]" then pos = pos + 1 return t end
       while true do
-        table.insert(t, value())
+        local v = value()
+        if failed then return end
+        table.insert(t, v)
         ws()
         local d = string.sub(s, pos, pos)
         pos = pos + 1
         if d == "]" then return t end
-        if d ~= "," then err("expected , or ]") end
+        if d ~= "," then err("expected , or ]") return end
       end
     elseif c == '"' then
       return str()
@@ -213,19 +224,21 @@ function SR.decodeJSON(s)
     elseif string.sub(s, pos, pos + 3) == "null" then pos = pos + 4 return nil
     else
       local a, b = string.find(s, "^%-?%d+%.?%d*[eE]?[%+%-]?%d*", pos)
-      if not a then err("unexpected character") end
+      if not a then err("unexpected character") return end
       pos = b + 1
       return tonumber(string.sub(s, a, b))
     end
   end
-  local okRun, res = pcall(function()
-    local v = value()
+  -- pcall only for the unexpected (e.g. absurdly deep nesting); a plain
+  -- parse failure never gets here as an error
+  local okv, v = pcall(value)
+  if not okv then return nil, "JSON: " .. tostring(v) end
+  if not failed then
     ws()
     if pos <= len then err("trailing characters") end
-    return v
-  end)
-  if okRun then return res end
-  return nil, res
+  end
+  if failed then return nil, failed end
+  return v
 end
 
 ---------------------------------------------------------------------------

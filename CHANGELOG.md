@@ -11,6 +11,9 @@
 - Master looters hovering a bind-on-equip item in their bags no longer change
   how a bag addon's (e.g. Bagshui's) item buttons react to clicks; only the
   game's own bag buttons are set up for Alt-click bidding.
+- Importing soft-reserves no longer fills chat with "ERROR: JSON: trailing
+  characters at ..." lines when an error-catching addon is installed. The
+  import worked all along; those were the importer's own discarded attempts.
 
 ## 5.1
 

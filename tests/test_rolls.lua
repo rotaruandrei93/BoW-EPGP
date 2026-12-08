@@ -108,6 +108,24 @@ test("import a raidres export: soft-reserves, SR+, hard-reserves, accents", func
   done()
 end)
 
+test("soft-reserve import never raises an error, even for the cuts it throws away", function()
+  zg()
+  -- some error-catching addons print every error() call, caught or not
+  local raised = {}
+  local realError = error
+  error = function(m, l) table.insert(raised, tostring(m)) return realError(m, l) end
+  local okImport = SR:Import(b64('{"metadata":{"id":"OLD"},"softreserves":[]}') .. "junk" .. EXPORT)
+  local okBad = SR:Import("not an export!")
+  error = realError
+  ok(okImport, "imported")
+  ok(not okBad, "bad text refused")
+  eq(table.getn(raised), 0, "error() calls (" .. table.concat(raised, " / ") .. ")")
+  local v, why = SR.decodeJSON('{"a":[1,2,{"b":"c"}]} x')
+  ok(v == nil and string.find(why, "trailing characters"), "still reports why: " .. tostring(why))
+  eq(SR.decodeJSON('{"a":[1,2,{"b":"\\u00eb"}]}').a[3].b, "\195\171")
+  done()
+end)
+
 test("free roll: MS beats OS beats TMOG; rolls from outside the raid don't count", function()
   zg()
   R:Start(ITEM)
