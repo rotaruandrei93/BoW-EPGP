@@ -159,10 +159,9 @@ and 5.1 clients do not fully work together.
   the others half-way (a window could stay see-through); the self-check now
   also reports cut-off one-line text.
 - "You won" sound to choose from in Settings (picking one plays it, **Play**
-  plays it again), all the game's own: Quest complete (default), Battleground
-  ready, Level up, Raid warning, Ready check, Loot coins, Auction house, Quest
-  accepted, City bell, Shay's bell, Whisper, Map ping.
-  `/bowepgp winsound <name>` too.
+  plays it again): the game's Loot coins (default), Jackpot (coin sounds one
+  after another), Coin purse, Coins counted, Money window, or your own
+  `Sounds\win.wav`. `/bowepgp winsound <name>` too.
 
 **Changes**
 - Officers (ranks that can edit officer notes) can change and push guild

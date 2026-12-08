@@ -208,21 +208,19 @@ ev:RegisterEvent("CHAT_MSG_RAID")
 ev:RegisterEvent("CHAT_MSG_RAID_LEADER")
 ev:SetScript("OnEvent", function() F:OnRaidMessage(arg1) end)
 
--- the sounds the banner can play: the game's own (kit = a PlaySound name
--- the game's interface uses, file = a sound file in the game's data)
+-- the sounds the banner can play: the game's coin sounds (kit = a
+-- PlaySound name the game's own windows use), Jackpot (several of them in a
+-- row), or a file the player puts in the addon's Sounds folder
+F.OWN_FILE = "Interface\\AddOns\\BoW-EPGP\\Sounds\\win.wav"
 F.SOUNDS = {
-  { "quest", "Quest complete", kit = "igQuestListComplete" },
-  { "bgready", "Battleground ready", kit = "PVPTHROUGHQUEUE" },
-  { "levelup", "Level up", file = "Sound\\Interface\\LevelUp.wav" },
-  { "raidwarning", "Raid warning", kit = "RaidWarning" },
-  { "readycheck", "Ready check", kit = "ReadyCheck" },
   { "coins", "Loot coins", kit = "LOOTWINDOWCOINSOUND" },
-  { "auction", "Auction house", kit = "AuctionWindowOpen" },
-  { "questadded", "Quest accepted", kit = "QUESTADDED" },
-  { "bell", "City bell", file = "Sound\\Doodad\\BellTollAlliance.wav" },
-  { "shaysbell", "Shay's bell", file = "Sound\\Spells\\ShaysBell.wav" },
-  { "whisper", "Whisper", kit = "TellMessage" },
-  { "mapping", "Map ping", kit = "MapPing" },
+  { "jackpot", "Jackpot", seq = {
+    { 0, "LOOTWINDOWCOINSOUND" }, { 0.12, "igBackPackCoinSelect" }, { 0.24, "LOOTWINDOWCOINSOUND" },
+    { 0.38, "igBackPackCoinOK" }, { 0.55, "LOOTWINDOWCOINSOUND" }, { 0.75, "MONEYFRAMEOPEN" } } },
+  { "purse", "Coin purse", kit = "igBackPackCoinSelect" },
+  { "counted", "Coins counted", kit = "igBackPackCoinOK" },
+  { "money", "Money window", kit = "MONEYFRAMEOPEN" },
+  { "own", "Your own file", file = F.OWN_FILE },
 }
 
 function F:Sound(key)
@@ -230,10 +228,32 @@ function F:Sound(key)
   return self.SOUNDS[1]
 end
 
+-- plays a sequence's later sounds on time (on its own: not an animation)
+local queue = CreateFrame("Frame")
+queue:Hide()
+queue:SetScript("OnUpdate", function()
+  local now, left = GetTime(), false
+  for i = table.getn(F.queued or {}), 1, -1 do
+    local q = F.queued[i]
+    if now >= q[1] then PlaySound(q[2]) table.remove(F.queued, i) else left = true end
+  end
+  if not left then this:Hide() end
+end)
+
 -- key: which one (default: the chosen one)
 function F:PlayWinSound(key)
   local s = self:Sound(key or A:Pref("winSound"))
-  if s.kit then PlaySound(s.kit) else PlaySoundFile(s.file) end
+  if s.seq then
+    self.queued = {}
+    for _, step in ipairs(s.seq) do
+      if step[1] <= 0 then PlaySound(step[2]) else table.insert(self.queued, { GetTime() + step[1], step[2] }) end
+    end
+    if table.getn(self.queued) > 0 then queue:Show() end
+  elseif s.kit then
+    PlaySound(s.kit)
+  else
+    PlaySoundFile(s.file)
+  end
   return s
 end
 

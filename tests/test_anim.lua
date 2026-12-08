@@ -449,34 +449,41 @@ test("win sounds: a choice of sounds, picking one plays it", function()
   local psf, ps = PlaySoundFile, PlaySound
   PlaySoundFile = function(f) table.insert(played, f) end
   PlaySound = function(k) table.insert(played, "kit:" .. k) end
-  ok(table.getn(F.SOUNDS) >= 8, "several")
-  -- the default: the game's quest-complete sound; only the game's sounds
+  ok(table.getn(F.SOUNDS) >= 5, "several")
+  -- the default: the game's loot coins
   F:Won("|cffa335ee|Hitem:18814:0:0:0|h[Choker of the Firelord]|h|r", "MS")
-  eq(played[1], "kit:igQuestListComplete")
+  eq(played[1], "kit:LOOTWINDOWCOINSOUND")
+  -- the game's sounds, or the player's own file in the addon's folder
   for _, snd in ipairs(F.SOUNDS) do
-    ok(snd.kit or (snd.file and string.find(snd.file, "^Sound\\")), "a game sound: " .. snd[2])
+    ok(snd.kit or snd.seq or snd.file == "Interface\\AddOns\\BoW-EPGP\\Sounds\\win.wav", "sound " .. snd[2])
   end
+  ok(io.open((arg[1] or ".") .. "/Sounds/README.txt"), "the folder for your own file is there")
+  -- Jackpot: coin sounds one after another
+  played = {}
+  F:PlayWinSound("jackpot")
+  eq(table.getn(played), 1, "the first at once")
+  wow.advance(1)
+  eq(table.getn(played), 6, "the rest on time")
+  eq(played[6], "kit:MONEYFRAMEOPEN")
   -- the Settings tab: pick one, it plays
   UI:Open("prefs")
   local p = UI.pages.prefs
   this = p.soundPick p.soundPick.__scripts.OnClick()
-  local menu = BoWEPGPMenu
-  ok(menu, "menu")
+  ok(BoWEPGPMenu, "menu")
   played = {}
-  -- pick "Battleground ready" as the menu would
-  A:SetPref("winSound", "bgready") F:PlayWinSound("bgready")
-  eq(played[1], "kit:PVPTHROUGHQUEUE")
+  A:SetPref("winSound", "purse") F:PlayWinSound("purse")
+  eq(played[1], "kit:igBackPackCoinSelect")
   p:Refresh()
-  eq(p.soundPick.label:GetText(), "Battleground ready")
+  eq(p.soundPick.label:GetText(), "Coin purse")
   played = {}
   this = p.play p.play.__scripts.OnClick()
-  eq(played[1], "kit:PVPTHROUGHQUEUE", "Play button")
-  -- slash command by name
+  eq(played[1], "kit:igBackPackCoinSelect", "Play button")
+  -- slash command by name; your own file
   played = {}
-  F:SoundCommand("levelup")
-  eq(A:Pref("winSound"), "levelup")
-  eq(played[1], "Sound\\Interface\\LevelUp.wav")
-  ok(wow.said("Win sound: Level up"))
+  F:SoundCommand("own")
+  eq(A:Pref("winSound"), "own")
+  eq(played[1], "Interface\\AddOns\\BoW-EPGP\\Sounds\\win.wav")
+  ok(wow.said("Win sound: Your own file"))
   F:SoundCommand("off")
   played = {}
   F:Won("x", "MS")
