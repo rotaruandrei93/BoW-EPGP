@@ -295,6 +295,24 @@ local admincmd, membercmd = {type = "group", handler = sepgp, args = {
       func = function() sepgp_ui:ToggleMinimap() end,
       order = 23,
     },
+    want = {
+      type = "text",
+      name = "Wishlist",
+      desc = "Add an item to your wishlist (or remove it if it is there). Usage: /bowepgp want <shift-click an item>  (nothing = list it)",
+      get = function() return "" end,
+      set = function(v) sepgp_wishMod:Command(v) end,
+      usage = "[item]",
+      order = 30,
+    },
+    standby = {
+      type = "text",
+      name = "Standby",
+      desc = "Put a player on standby (or take them off). They get raid EP while not in the raid. Usage: /bowepgp standby <name>  (nothing = list)",
+      get = function() return "" end,
+      set = function(v) sepgp:standbyCommand(v) end,
+      usage = "[name]",
+      order = 31,
+    },
     undo = {
       type = "execute",
       name = "Undo Last Award",
@@ -354,6 +372,15 @@ local admincmd, membercmd = {type = "group", handler = sepgp, args = {
       desc = "Open the BoW-EPGP window (same as clicking the minimap icon).",
       func = function() sepgp_ui:Open() end,
       order = 7,
+    },
+    want = {
+      type = "text",
+      name = "Wishlist",
+      desc = "Add an item to your wishlist (or remove it if it is there). Usage: /bowepgp want <shift-click an item>  (nothing = list it)",
+      get = function() return "" end,
+      set = function(v) sepgp_wishMod:Command(v) end,
+      usage = "[item]",
+      order = 30,
     },
     minimap = {
       type = "execute",
@@ -987,6 +1014,11 @@ function sepgp:addonComms(prefix,message,channel,sender)
       end
       return
     end
+    -- A raider has the item on their wishlist (wishlist.lua)
+    if string.sub(message, 1, 9) == "BID;WANT;" then
+      if self:inRaid(sender) and sepgp_wishMod then sepgp_wishMod:Receive(sender, string.sub(message, 10)) end
+      return
+    end
     if self:isBidSyncSender(sender) then
       self:handleBidSync(message, sender, channel)
     end
@@ -1454,8 +1486,21 @@ function sepgp:award_raid_ep(ep, reason) -- awards ep to raid members in zone
         end
       end
     end
+    -- the standby list gets the same EP (standby.lua)
+    local standby = {}
+    if sepgp_standbyMod and sepgp_standbyMod:IncludeInRaidEP() then
+      for _, n in ipairs(sepgp_standbyMod:NotInRaid()) do
+        self:givename_ep(n, ep)
+        table.insert(standby, n)
+      end
+    end
     if self.historyEnd then self:historyEnd() end
     self:simpleSay(string.format(L["Giving %d EP to all raidmembers"],ep))
+    if table.getn(standby) > 0 then
+      local line = string.format("Standby also gets %d EP: %s", ep, table.concat(standby, ", "))
+      if string.len(line) > 230 then line = string.sub(line, 1, 227) .. "..." end
+      self:simpleSay(line)
+    end
     self:adminSay(string.format("[EPGP-AUDIT] %s awarded %d EP to %d raid members", UnitName("player"), ep, table.getn(awarded)))
     if table.getn(skipped) > 0 then
       local line = string.format("[EPGP-AUDIT] No EP (offline): %s", table.concat(skipped, ", "))

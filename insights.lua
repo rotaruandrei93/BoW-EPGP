@@ -1,0 +1,198 @@
+-- insights.lua
+-- Read-only views worked out from the EP/GP log (history.lua):
+--   * raid nights: days with at least one raid-wide EP award
+--   * attendance: of the last N raid nights, how many a player got raid EP on
+--   * wins: items a player was charged GP for (my loot, "won 2 tonight")
+--   * the raid-night summary text (EP awards, loot, who missed on-time EP)
+-- Nothing here changes points. Loaded after history.lua. WoW 1.12 / Lua 5.0.
+
+local I = {}
+sepgp_insights = I
+
+I.RAID_ROWS = 5          -- an EP award to this many players counts as raid-wide
+I.NIGHT_SHIFT = 6 * 3600 -- a raid that runs past midnight stays one night
+I.RECENT = 12 * 3600     -- "won tonight" looks this far back
+I.ATT_NIGHTS = 10        -- attendance is out of the last 10 raid nights
+
+local function H() return sepgp_historyMod end
+local function log() return H() and H():store() or {} end
+
+function I:NightKey(t) return date("%Y-%m-%d", (t or time()) - self.NIGHT_SHIFT) end
+function I:NightLabel(t) return date("%a %b %d", (t or time()) - self.NIGHT_SHIFT) end
+
+local function isRaidEP(e)
+  return e.kind == "EP" and not e.undoOf and not e.undone and table.getn(e.rows or {}) >= I.RAID_ROWS
+end
+I.isRaidEP = isRaidEP
+
+-- names a row stands for: the note holder and the character it was for
+local function rowNames(r)
+  if r[3] and r[3] ~= r[1] then return r[1], r[3] end
+  return r[1]
+end
+
+-- Raid nights, newest first: { {key=, label=, t=}, ... }
+function I:Nights(max)
+  local out, seen = {}, {}
+  local l = log()
+  for i = table.getn(l), 1, -1 do
+    local e = l[i]
+    if isRaidEP(e) then
+      local k = self:NightKey(e.t)
+      if not seen[k] then
+        seen[k] = true
+        table.insert(out, { key = k, label = self:NightLabel(e.t), t = e.t })
+        if max and table.getn(out) >= max then break end
+      end
+    end
+  end
+  return out
+end
+
+-- name -> raid nights attended (of the last `n`), and how many nights that is.
+function I:Attendance(n)
+  n = n or self.ATT_NIGHTS
+  local nights = self:Nights(n)
+  local want = {}
+  for _, nt in ipairs(nights) do want[nt.key] = true end
+  local att, done = {}, {}
+  local l = log()
+  for i = table.getn(l), 1, -1 do
+    local e = l[i]
+    if isRaidEP(e) then
+      local k = self:NightKey(e.t)
+      if want[k] then
+        for _, r in ipairs(e.rows) do
+          local a, b = rowNames(r)
+          for _, who in ipairs({ a, b }) do
+            local key = k .. "|" .. who
+            if not done[key] then
+              done[key] = true
+              att[who] = (att[who] or 0) + 1
+            end
+          end
+        end
+      end
+    end
+  end
+  return att, table.getn(nights)
+end
+
+-- Items `name` was charged for since `since` (nil = all), newest first:
+-- { {e=, item=, spec=, gp=, t=}, ... }. Undone charges are left out.
+function I:Wins(name, since)
+  local out = {}
+  if not name then return out end
+  local l = log()
+  for i = table.getn(l), 1, -1 do
+    local e = l[i]
+    if since and e.t < since then break end
+    if e.kind == "GP" and e.item and e.item ~= "" and not e.undoOf and not e.undone then
+      for _, r in ipairs(e.rows) do
+        if (r[1] == name or r[3] == name) and (r[2] or 0) >= 0 then
+          table.insert(out, { e = e, item = e.item, spec = e.spec, gp = r[2], t = e.t })
+          break
+        end
+      end
+    end
+  end
+  return out
+end
+
+function I:RecentWins(name)
+  return table.getn(self:Wins(name, time() - self.RECENT))
+end
+
+-- "[Ashkandi]" from a full item link (chat/Discord friendly)
+function I:PlainItem(s)
+  if not s then return "" end
+  s = string.gsub(s, "|c%x%x%x%x%x%x%x%x", "")
+  s = string.gsub(s, "|r", "")
+  s = string.gsub(s, "|H.-|h", "")
+  s = string.gsub(s, "|h", "")
+  return s
+end
+
+-- The summary of one raid night as plain text lines (paste into Discord).
+function I:Summary(key)
+  local lines = {}
+  local l = log()
+  local entries = {}
+  for i = 1, table.getn(l) do
+    local e = l[i]
+    if e.kind ~= "NOTE" and not e.undoOf and self:NightKey(e.t) == key then table.insert(entries, e) end
+  end
+  if table.getn(entries) == 0 then return { "Nothing in the EP/GP log for that night." } end
+  local function add(s) table.insert(lines, s) end
+  add("BoW-EPGP raid night: " .. self:NightLabel(entries[1].t))
+
+  -- EP
+  local raidEP, perRaider, singles, onTime = {}, 0, {}, nil
+  local gotRaidEP = {}
+  for _, e in ipairs(entries) do
+    if e.kind == "EP" then
+      if table.getn(e.rows) >= self.RAID_ROWS then
+        table.insert(raidEP, e)
+        if not e.undone then
+          perRaider = perRaider + (e.rows[1][2] or 0)
+          for _, r in ipairs(e.rows) do gotRaidEP[r[3] or r[1]] = true end
+          if e.reason and string.find(e.reason, "^On time") then
+            onTime = onTime or {}
+            for _, r in ipairs(e.rows) do onTime[r[3] or r[1]] = true end
+          end
+        end
+      else
+        table.insert(singles, e)
+      end
+    end
+  end
+  add("")
+  add(string.format("EP awards (%d), up to %d EP per raider:", table.getn(raidEP), perRaider))
+  for _, e in ipairs(raidEP) do
+    add(string.format("  %s  %+d EP  %s (%d raiders)%s", date("%H:%M", e.t), e.rows[1][2] or 0,
+      e.reason or "Raid EP", table.getn(e.rows), e.undone and "  [undone]" or ""))
+  end
+  if table.getn(raidEP) == 0 then add("  none") end
+  for _, e in ipairs(singles) do
+    for _, r in ipairs(e.rows) do
+      add(string.format("  %s  %+d EP  %s: %s%s", date("%H:%M", e.t), r[2] or 0, r[3] or r[1],
+        e.reason or "Manual", e.undone and "  [undone]" or ""))
+    end
+  end
+
+  -- Loot and other GP
+  local loot = {}
+  for _, e in ipairs(entries) do
+    if e.kind == "GP" then table.insert(loot, e) end
+  end
+  add("")
+  add(string.format("Loot and GP (%d):", table.getn(loot)))
+  for _, e in ipairs(loot) do
+    for _, r in ipairs(e.rows) do
+      local what = (e.item and e.item ~= "") and self:PlainItem(e.item) or (e.reason or "Manual")
+      local extra = ""
+      if e.reason and e.item and e.item ~= "" then extra = " (" .. e.reason .. ")" end
+      add(string.format("  %s  %s  %s%s  %d GP%s%s", date("%H:%M", e.t), r[3] or r[1], what,
+        e.spec and ("  " .. e.spec) or "", r[2] or 0, extra, e.undone and "  [undone]" or ""))
+    end
+  end
+  if table.getn(loot) == 0 then add("  none") end
+
+  -- Missed on-time EP: got raid EP that night but not the on-time award
+  if onTime then
+    local missed = {}
+    for who in pairs(gotRaidEP) do
+      if not onTime[who] then table.insert(missed, who) end
+    end
+    table.sort(missed)
+    add("")
+    if table.getn(missed) > 0 then
+      add(string.format("Missed on-time EP (%d): %s", table.getn(missed), table.concat(missed, ", ")))
+    else
+      add("Missed on-time EP: nobody")
+    end
+  end
+  return lines
+end
+
+-- GLOBALS: sepgp, sepgp_historyMod, sepgp_insights

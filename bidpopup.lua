@@ -365,7 +365,9 @@ function sepgp:UpdateBidPopupList()
     for i = 1, table.getn(list) do
       local e = list[i]
       local mine = (e[1] == myName)
-      local row = { name = e[1], class = e[2], mine = mine }
+      local row = { name = e[1], class = e[2], mine = mine,
+        wins = sepgp_insights and sepgp_insights:RecentWins(e[1]) or 0,
+        wants = sepgp.bid_wants and sepgp.bid_wants[e[1]] }
       if hasPR then
         n = n + 1
         row.num = n
@@ -398,8 +400,11 @@ function sepgp:UpdateBidPopupList()
       row.head:Hide() row.rule:Hide()
       row.num:SetText(l.num and tostring(l.num) or "")
       row.name:SetText("|cff" .. classHex(l.class) .. l.name .. "|r" .. (l.mine and " |cffa8a8a8(you)|r" or ""))
-      row.tag:SetText(l.tag or "")
-      row.pr:SetText(l.pr)
+      local tags = {}
+      if l.tag then table.insert(tags, l.tag) end
+      if l.wants then table.insert(tags, "|cff7bd88fwishlist|r") end
+      row.tag:SetText(table.concat(tags, "  "))
+      row.pr:SetText((l.wins > 0 and string.format("|cffa8a8a8won %d|r   ", l.wins) or "") .. l.pr)
       row.num:Show() row.name:Show() row.tag:Show() row.pr:Show()
       if l.mine then row.bg:Show() else row.bg:Hide() end
     end
@@ -437,7 +442,7 @@ function sepgp:UpdateBidPopupList()
   elseif f.listRowCount == 0 then
     f.statusText:SetText("No bids yet. Whispering MS, FLEX, OS, TM or PASS also works.")
   else
-    f.statusText:SetText("MS, then FLEX, then OS, highest PR first. TM rolls.")
+    f.statusText:SetText("MS, then FLEX, then OS, highest PR first. TM rolls. \"won\" = items won tonight.")
   end
 
   self:LayoutBidPopup()
@@ -467,6 +472,8 @@ function sepgp:ShowBidPopup(itemLink, itemName, gpCost, mlName)
   else f.iconFrame:SetBackdropBorderColor(0.64, 0.21, 0.93, 1) end
   local typeText = iSub or iType or "Loot"
   if f.copies > 1 then typeText = typeText .. string.format("  ·  %d copies", f.copies) end
+  f.wanted = sepgp_wishMod and sepgp_wishMod:OnBidItem(itemLink) or nil
+  if f.wanted then typeText = typeText .. "  ·  |cff7bd88fon your wishlist|r" end
   f.itemSub:SetText(typeText)
 
   -- costs

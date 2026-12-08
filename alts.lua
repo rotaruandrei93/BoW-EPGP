@@ -115,5 +115,86 @@ function sepgp_alts:OnTooltipUpdate()
   end
 end
 
+---------------------------------------------------------------------------
+-- Linking alts from the window (Standings > Alts): writes {Main} into the
+-- alt's officer note, keeping its other tags ({EP:GP}, {X:Name}).
+---------------------------------------------------------------------------
+local function say(msg) sepgp:defaultPrint(msg) end
+
+local function properName(s)
+  s = string.gsub(s or "", "%s", "")
+  if s == "" then return nil end
+  return string.upper(string.sub(s, 1, 1)) .. string.lower(string.sub(s, 2))
+end
+
+local MAIN_TAG = "{%a%a%a*}"   -- same shape parseAlt reads
+
+-- every alt link in the guild: { {alt=, altClass=, main=, mainClass=}, ... }
+function sepgp:altLinks()
+  local out = {}
+  for i = 1, GetNumGuildMembers(1) do
+    local name, _, _, _, class, _, _, officernote = GetGuildRosterInfo(i)
+    if name then
+      local main, mainClass = self:parseAlt(name, officernote)
+      if main then table.insert(out, { alt = name, altClass = class, main = main, mainClass = mainClass }) end
+    end
+  end
+  table.sort(out, function(a, b) if a.main ~= b.main then return a.main < b.main end return a.alt < b.alt end)
+  return out
+end
+
+local function writeTag(alt, tag)
+  local idx, g = sepgp:guildIndex(alt)
+  local note = sepgp:currentOfficerNote(idx) or ""
+  note = string.gsub(note, MAIN_TAG, "")
+  local new = note .. (tag or "")
+  if string.len(new) > 31 then
+    -- keep only the tags, drop free text
+    local tags = ""
+    for t in string.gfind(note, "{[^}]*}") do tags = tags .. t end
+    new = tags .. (tag or "")
+  end
+  if string.len(new) > 31 then return false end
+  sepgp:writeOfficerNote(idx, new)
+  if GuildRoster then GuildRoster() end
+  return true
+end
+
+-- returns true when linked
+function sepgp:linkAlt(alt, main)
+  if not sepgp._isAdmin() then say("Linking alts is for officers.") return end
+  alt, main = properName(alt), properName(main)
+  if not (alt and main) then say("Type the alt's name and the main's name.") return end
+  local ai, ag = self:guildIndex(alt)
+  local mi, mg = self:guildIndex(main)
+  if not (ai and ag == alt) then say(alt .. " is not in the guild.") return end
+  if not (mi and mg == main) then say(main .. " is not in the guild.") return end
+  if alt == main then say("An alt can't be its own main.") return end
+  local _, _, _, _, _, _, _, mainNote = GetGuildRosterInfo(mi)
+  if self:parseAlt(main, self:currentOfficerNote(mi) or mainNote) then
+    say(main .. " is an alt itself. Link to their main instead.")
+    return
+  end
+  if string.len(main) > 12 then say("That name is too long for a main tag.") return end
+  if not writeTag(alt, "{" .. main .. "}") then
+    say(alt .. "'s officer note is too full to add {" .. main .. "}.")
+    return
+  end
+  if self.historyNote then self:historyNote(string.format("%s linked as an alt of %s", alt, main)) end
+  say(string.format("%s is now an alt of %s.", alt, main))
+  return true
+end
+
+function sepgp:unlinkAlt(alt)
+  if not sepgp._isAdmin() then say("Linking alts is for officers.") return end
+  alt = properName(alt)
+  local ai, ag = self:guildIndex(alt or "")
+  if not (ai and ag == alt) then say((alt or "?") .. " is not in the guild.") return end
+  writeTag(alt, nil)
+  if self.historyNote then self:historyNote(string.format("%s is no longer an alt", alt)) end
+  say(alt .. " is no longer linked as an alt.")
+  return true
+end
+
 -- GLOBALS: sepgp_saychannel,sepgp_groupbyclass,sepgp_groupbyarmor,sepgp_groupbyrole,sepgp_raidonly,sepgp_decay,sepgp_minep,sepgp_reservechannel,sepgp_main,sepgp_progress,sepgp_discount,sepgp_log,sepgp_dbver,sepgp_looted
 -- GLOBALS: sepgp,sepgp_prices,sepgp_standings,sepgp_bids,sepgp_loot,sepgp_reserves,sepgp_alts,sepgp_logs

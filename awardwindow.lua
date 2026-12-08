@@ -97,6 +97,10 @@ local function buildLines(copies, rows, nextUp)
       else
         table.insert(lines, string.format("%s%s  ·  %s  ·  PR %.2f", pre, colorName(w.name, w.class), w.spec, w.pr))
         table.insert(lines, string.format("%sAward charges|r |cffffd100%d GP|r", grey, w.gp))
+        local won = sepgp_insights and sepgp_insights:RecentWins(w.name) or 0
+        if won > 0 then
+          table.insert(lines, string.format("%s%s has won %d item%s tonight|r", grey, w.name, won, won == 1 and "" or "s"))
+        end
       end
       if r.mule then table.insert(lines, string.format("|cff33ddddvia TM: %s|r", r.mule)) end
     elseif r.mule then
@@ -114,6 +118,12 @@ local function buildLines(copies, rows, nextUp)
         table.insert(lines, grey .. none .. "Nobody bid: set /banker or /deadd|r")
       end
     end
+  end
+  local wants = {}
+  for name in pairs(sepgp.bid_wants or {}) do table.insert(wants, name) end
+  if table.getn(wants) > 0 then
+    table.sort(wants)
+    table.insert(lines, "|cff7bd88fOn wishlists: " .. table.concat(wants, ", ") .. "|r")
   end
   if nextUp and copies == 1 and rows[1] and rows[1].winner then
     table.insert(lines, string.format("%sNext in line: %s (%s, PR %.2f)|r", grey, nextUp.name, nextUp.spec, nextUp.pr))

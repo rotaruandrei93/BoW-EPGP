@@ -32,10 +32,12 @@ window. Drag its title to move it; Esc closes it.
 
 | Tab | Who | What |
 |---|---|---|
-| **Standings** | everyone | Everyone's EP, GP and PR, highest first. Search, *In raid only*, class filter, *Group by class*. Your row is highlighted. Right-click a name for their history (officers: Give EP / Give GP). |
-| **Points** | officers | EP to the raid (reason presets for the bosses of the zone you are in), EP or GP to one player with a reason, boss-kill and on-time EP status. |
-| **EP/GP Log** | everyone | Every EP/GP change. Filter by player or EP/GP. Officers get **Undo** and **Move** on each award. |
+| **Standings** | everyone | Everyone's EP, GP and PR, highest first, and **Att.**: raid nights with raid EP out of the last 10 in the log. Search, *In raid only*, class filter, *Group by class*. Your row is highlighted. Right-click a name for their history or loot (officers: Give EP / Give GP). Officers: **Alts** links an alt to its main. |
+| **Points** | officers | EP to the raid (reason presets for the bosses of the zone you are in), EP or GP to one player with a reason, boss-kill and on-time EP status, and the **Standby** list. |
+| **EP/GP Log** | everyone | Every EP/GP change. Filter by player, EP, GP or *Loot only* (items and what was paid). Officers get **Undo** and **Move** on each award. |
 | **Loot** | officers | The loot list: item, winner, bid and GP. Pending trades, clear list. |
+| **Raid night** | officers | A night's summary from the log: each EP award, each item and its GP, and who missed on-time EP. **Select all**, Ctrl+C, paste into Discord. |
+| **Wishlist** | everyone | Find items by name and keep a list of what you want. When one is up for bids, your bid window says so and the master looter's bid list marks you. |
 | **Settings** | officers | Raid tier, offspec %, minimum EP, decay %, alts, alts EP %, online-only raid EP, bid timer, announce channel, boss/on-time auto. **Save and push to guild**. |
 | **Decay & Backups** | officers | Decay (shows when it last ran), reset (Guild Master), the last 5 backups with **Restore**, **Back up now**. |
 
@@ -56,6 +58,10 @@ last award, hide icon). `/bowepgp minimap` shows the icon again after hiding it.
   closes, the master looter gets the winner, the GP and who is next in line,
   with **Award**, **Reopen** and **Cancel**, in the same window.
 - `/bowepgp bid` – bring the bid window back if you closed it.
+- `/bowepgp want <shift-click an item>` – add it to your wishlist (again to
+  remove it; no item lists it). The minimap menu has **My loot** and
+  **Wishlist**.
+- In the bid window, `won 2` next to a bidder = items they won tonight.
 - `/bowepgp history` – every EP and GP change on your points: when, how much,
   for which boss or item, and which officer gave it. `/bowepgp history Name`
   for someone else.
@@ -88,6 +94,12 @@ Officers are ranks that can edit officer notes.
   listed in officer chat). Turn off **Raid EP: online only** to include them.
 - Award amounts are whole numbers; decimals are rounded (1.5 → 2).
 - Every change is announced in officer chat as `[EPGP-AUDIT] ...`.
+- **Standby**: add players who are ready to come but not in the raid (Points
+  tab, or `/bowepgp standby Name`). With *Gets raid EP* on, every raid-wide
+  EP award (boss kills included, on-time EP not) also goes to them; **Give EP
+  to standby** pays them alone.
+- **Alts** (Standings tab): type the alt and the main, **Link**; it writes
+  `{Main}` into the alt's officer note. **Unlink** takes it out.
 
 **EP/GP log and undo**
 - Every EP and GP change is logged: who got it (alts and banker alts

@@ -33,6 +33,16 @@ and 5.1 clients do not fully work together.
   31-character limit once EP reaches six digits.
 
 **New**
+- Attendance on Standings: raid nights with raid EP, of the last 10 in the log.
+- EP/GP Log: *Loot only* filter; raiders get **My loot** in the minimap menu.
+- Bid window: `won N` next to bidders who already won items tonight, and the
+  award box says so.
+- **Raid night** tab: a copyable summary of a night (EP awards, loot and GP,
+  who missed on-time EP).
+- **Standby** list on the Points tab: gets raid EP too (optional), or EP on its own.
+- **Alts** dialog: link an alt to its main without editing officer notes.
+- **Wishlist** tab: raiders list the items they want; the bid window and the
+  master looter's bid list show it. `/bowepgp want <item>`.
 - Redesigned bid window in the main window's style: the item with its icon,
   the costs on each bid button, a countdown bar, bidders grouped MS / FLEX /
   OS / TM with your row highlighted and your place in line, and for the

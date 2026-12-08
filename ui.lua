@@ -33,6 +33,8 @@ local TABS = {
   { key = "points",    label = "Points",          officer = true },
   { key = "log",       label = "EP/GP Log" },
   { key = "loot",      label = "Loot",            officer = true },
+  { key = "raidnight", label = "Raid night",      officer = true },
+  { key = "wishlist",  label = "Wishlist" },
   { key = "settings",  label = "Settings",        officer = true },
   { key = "backups",   label = "Decay & Backups", officer = true },
 }
@@ -516,6 +518,13 @@ local function lastItems()
   return out
 end
 
+local function attText(n, of)
+  if of == 0 then return "|cffa8a8a8-|r" end
+  local r = n / of
+  local c = (r >= 0.75 and "7bd88f") or (r >= 0.5 and "ffd100") or "ff8a6a"
+  return string.format("|cff%s%d/%d|r", c, n, of)
+end
+
 function UI.builders.standings(p)
   local find = editbox(p, 150, function() p:Refresh() end)
   local findL = text(p, "GameFontDisableSmall", 0.66, 0.66, 0.66)
@@ -545,13 +554,14 @@ function UI.builders.standings(p)
   export:SetPoint("TOPRIGHT", p, "TOPRIGHT", 0, 0)
   local import = button(p, "Import", function() sepgp_standings:Import() end)
   import:SetPoint("RIGHT", export, "LEFT", -6, 0)
-  local alts = button(p, "Alts", function() sepgp_alts:Toggle() end)
+  local alts = button(p, "Alts", function() UI:OpenAlts() end)
   alts:SetPoint("RIGHT", import, "LEFT", -6, 0)
 
   local L = list(p, {
-    { title = "Name", width = 170 }, { title = "Class", width = 80 },
-    { title = "EP", width = 60, justify = "RIGHT" }, { title = "GP", width = 60, justify = "RIGHT" },
-    { title = "PR", width = 60, justify = "RIGHT" }, { title = "Last item", width = 250 },
+    { title = "Name", width = 160 }, { title = "Class", width = 70 },
+    { title = "EP", width = 55, justify = "RIGHT" }, { title = "GP", width = 55, justify = "RIGHT" },
+    { title = "PR", width = 55, justify = "RIGHT" }, { title = "Att.", width = 50, justify = "RIGHT" },
+    { title = "Last item", width = 210 },
   }, 18)
   L:SetPoint("TOPLEFT", p, "TOPLEFT", 0, -32)
   L:SetPoint("BOTTOMRIGHT", p, "BOTTOMRIGHT", 0, 18)
@@ -568,6 +578,7 @@ function UI.builders.standings(p)
         D:AddLine("text", "Give GP", "func", function() D:Close() UI:Open("points") UI.pages.points:Prefill(item.name, "GP") end)
       end
       D:AddLine("text", "EP/GP history", "func", function() D:Close() UI:OpenLog(item.name) end)
+      D:AddLine("text", "Loot history", "func", function() D:Close() UI:OpenLog(item.name, "LOOT") end)
     end, "cursorX", true, "cursorY", true)
   end
 
@@ -578,6 +589,8 @@ function UI.builders.standings(p)
     if admin() then import:Show() alts:Show() else import:Hide() alts:Hide() end
     local rows = sepgp_standings:BuildStandingsTable()
     local items = lastItems()
+    local att, nights = {}, 0
+    if sepgp_insights then att, nights = sepgp_insights:Attendance() end
     local filter = string.lower(self.find:GetText() or "")
     local me, main = UnitName("player"), sepgp_main
     local data = {}
@@ -591,12 +604,13 @@ function UI.builders.standings(p)
         if ext then label = label .. " |cffa8a8a8(" .. name .. ")|r" end
         local mine = (name == me) or (main and name == main) or (ext == me)
         table.insert(data, { name = ext or name, cells = { label, "|cffa8a8a8" .. (class or "") .. "|r",
-          tostring(ep), tostring(gp), "|cffffd100" .. string.format("%.2f", pr or 0) .. "|r", items[ext or name] or items[name] or "" },
+          tostring(ep), tostring(gp), "|cffffd100" .. string.format("%.2f", pr or 0) .. "|r",
+          attText(att[ext or name] or att[name] or 0, nights), items[ext or name] or items[name] or "" },
           bg = mine and { 1, 0.82, 0, 0.12 } or nil, link = items[ext or name] or items[name] })
       end
     end
     self.list:SetData(data)
-    self.note:SetText(string.format("%d players. Your row is highlighted.%s", table.getn(data),
+    self.note:SetText(string.format("%d players. Your row is highlighted. Att. = raid nights with raid EP, of the last %d in the log.%s", table.getn(data), nights,
       admin() and " Right-click a name: Give EP, Give GP, history." or " Right-click a name for their history."))
   end
   L.onEnter = function(row, item)
@@ -749,6 +763,46 @@ function UI.builders.points(p)
   now:SetPoint("RIGHT", o, "RIGHT", -12, 0)
   p.onSub = os
 
+  -- Standby / bench (standby.lua)
+  local SB = sepgp_standbyMod
+  local sb = card(p)
+  sb:SetPoint("TOPLEFT", c, "BOTTOMLEFT", 0, -14)
+  sb:SetWidth(W - 28) sb:SetHeight(76)
+  local st = text(sb, "GameFontNormal") st:SetPoint("TOPLEFT", sb, "TOPLEFT", 12, -12) st:SetText("Standby")
+  local names = text(sb, "GameFontHighlightSmall", 0.81, 0.81, 0.81, "LEFT")
+  names:SetPoint("TOPLEFT", st, "BOTTOMLEFT", 0, -6)
+  names:SetWidth(330) names:SetHeight(36)
+  if names.SetJustifyV then names:SetJustifyV("TOP") end
+  local sbName = editbox(sb, 110)
+  sbName:SetPoint("TOPLEFT", sb, "TOPLEFT", 360, -10)
+  local sbAdd = button(sb, "Add", function()
+    if SB:Add(sbName:GetText()) then sbName:SetText("") end
+    p:Refresh()
+  end)
+  sbAdd:SetPoint("LEFT", sbName, "RIGHT", 6, 0)
+  local sbRemove = button(sb, "Remove", function()
+    local n = properName(sbName:GetText())
+    if n then SB:Remove(n) sbName:SetText("") end
+    p:Refresh()
+  end)
+  sbRemove:SetPoint("LEFT", sbAdd, "RIGHT", 6, 0)
+  local sbClear = button(sb, "Clear", function() SB:Clear() p:Refresh() end, true)
+  sbClear:SetPoint("LEFT", sbRemove, "RIGHT", 6, 0)
+  local sbInclude = checkbox(sb, "Gets raid EP", function(_, v)
+    sepgp_standby_raid_ep = v
+    p:Refresh()
+  end)
+  sbInclude:SetPoint("TOPLEFT", sb, "TOPLEFT", 356, -42)
+  local sbGive = button(sb, "Give EP to standby", function()
+    local n = tonumber(amount:GetText() or "")
+    if not n or n <= 0 or n ~= math.floor(n) then say("Enter the EP amount in the EP to the raid box.") return end
+    local got = sepgp:award_standby_ep(n, "Standby EP")
+    if got == 0 then say("Nobody on standby (outside the raid).") else say(string.format("%d EP to %d on standby.", n, got)) end
+    p:Refresh()
+  end)
+  sbGive:SetPoint("TOPRIGHT", sb, "TOPRIGHT", -12, -44)
+  p.sbName, p.sbAdd, p.sbRemove, p.sbClear, p.sbInclude, p.sbGive, p.sbNames = sbName, sbAdd, sbRemove, sbClear, sbInclude, sbGive, names
+
   function p:Prefill(name, kind)
     self.player:SetText(name or "")
     self.kind = kind or "EP"
@@ -764,7 +818,12 @@ function UI.builders.points(p)
     local count = raidCount(onlineOnly)
     local off = raidCount(false) - raidCount(true)
     self.online.labelText:SetText(onlineOnly and off > 0 and string.format("Online raiders only (%d offline skipped)", off) or "Online raiders only")
-    self.award:SetLabel(inRaid and string.format("Award %d EP to %d raiders", n, count) or "Award EP (not in a raid)")
+    local standby = (sepgp_standbyMod and sepgp_standbyMod:IncludeInRaidEP()) and table.getn(sepgp_standbyMod:NotInRaid()) or 0
+    local extra = standby > 0 and string.format(" + %d standby", standby) or ""
+    self.award:SetLabel(inRaid and string.format("Award %d EP to %d raiders%s", n, count, extra) or "Award EP (not in a raid)")
+    local sbn = table.getn(sepgp_standbyMod:NotInRaid())
+    self.sbGive:SetLabel(string.format("Give %d EP to %d on standby", n, sbn))
+    self.sbGive:SetEnabledState(n > 0 and sbn > 0)
     self.award:SetEnabledState(inRaid and n > 0)
     self.epBox:SetChecked(self.kind == "EP")
     self.gpBox:SetChecked(self.kind == "GP")
@@ -784,6 +843,10 @@ function UI.builders.points(p)
       or "Asks after the last item is handed out")
     local s = sepgp_ontime and sepgp_ontime.Summary and sepgp_ontime:Summary()
     self.onSub:SetText(s or "Needs the RaidCalendar addon")
+    local sbNames = sepgp_standbyMod:Names()
+    self.sbNames:SetText(table.getn(sbNames) > 0 and ("On standby: " .. table.concat(sbNames, ", "))
+      or "Nobody on standby. Add players who are ready to come but not in the raid.")
+    self.sbInclude:SetChecked(sepgp_standbyMod:IncludeInRaidEP())
     self:UpdateLabels()
   end
 end
@@ -791,10 +854,11 @@ end
 ---------------------------------------------------------------------------
 -- EP/GP Log
 ---------------------------------------------------------------------------
-function UI:OpenLog(name)
+-- kind: nil (all), "EP", "GP" or "LOOT" (items only)
+function UI:OpenLog(name, kind)
   self:Open("log")
   local p = self.pages.log
-  if p then p.filter:SetText(name or "") p:Refresh() end
+  if p then p.filter:SetText(name or "") p.kindFilter = kind p:Refresh() end
 end
 
 function UI.builders.log(p)
@@ -808,7 +872,8 @@ function UI.builders.log(p)
   local kinds = dropdown(p, 100, function()
     return { { text = "EP and GP", value = false, checked = not p.kindFilter },
              { text = "EP only", value = "EP", checked = p.kindFilter == "EP" },
-             { text = "GP only", value = "GP", checked = p.kindFilter == "GP" } }
+             { text = "GP only", value = "GP", checked = p.kindFilter == "GP" },
+             { text = "Loot only", value = "LOOT", checked = p.kindFilter == "LOOT" } }
   end, function(v) p.kindFilter = v or nil p:Refresh() end)
   kinds:SetPoint("LEFT", filter, "RIGHT", 10, 0)
   local count = text(p, "GameFontDisableSmall", 0.66, 0.66, 0.66, "RIGHT")
@@ -876,6 +941,7 @@ function UI.builders.log(p)
       local e = l[i]
       local rows = name and H:rowsFor(e, name) or e.rows
       local kindOk = (not self.kindFilter) or e.kind == self.kindFilter
+        or (self.kindFilter == "LOOT" and e.kind == "GP" and e.item and e.item ~= "")
       if kindOk and ((e.kind == "NOTE" and not name) or table.getn(rows) > 0) then
         local change = H:changeText(e, rows)
         if e.undone then change = "|cff808080" .. change .. "|r"
@@ -892,6 +958,8 @@ function UI.builders.log(p)
     end
     self.list:SetData(data)
     count:SetText(string.format("%d entries · shared with the guild", table.getn(data)))
+    local labels = { EP = "EP only", GP = "GP only", LOOT = "Loot only" }
+    kinds:SetLabel(labels[self.kindFilter or ""] or "EP and GP")
   end
 end
 
@@ -949,6 +1017,189 @@ function UI.builders.loot(p)
     head:SetText(string.format("%d items stored", table.getn(data)))
     trades:SetLabel(string.format("Pending trades (%d)", table.getn(sepgp._pendingTrades or {})))
   end
+end
+
+---------------------------------------------------------------------------
+-- Raid night: a summary of one night from the EP/GP log, ready to copy
+---------------------------------------------------------------------------
+function UI.builders.raidnight(p)
+  local I = sepgp_insights
+  local nl = text(p, "GameFontDisableSmall", 0.66, 0.66, 0.66)
+  nl:SetText("Night")
+  nl:SetPoint("TOPLEFT", p, "TOPLEFT", 0, -4)
+  p.night = nil
+  local pick = dropdown(p, 150, function()
+    local out = {}
+    for _, n in ipairs(I:Nights(20)) do
+      table.insert(out, { text = n.label, value = n.key, checked = p.night == n.key })
+    end
+    if table.getn(out) == 0 then table.insert(out, { text = "No raid nights in the log yet", value = false }) end
+    return out
+  end, function(v) if v then p.night = v p:Refresh() end end)
+  pick:SetPoint("LEFT", nl, "RIGHT", 6, 0)
+  local hint = text(p, "GameFontDisableSmall", 0.66, 0.66, 0.66)
+  local sel = button(p, "Select all", function()
+    p.box:SetFocus()
+    p.box:HighlightText()
+  end)
+  sel:SetPoint("LEFT", pick, "RIGHT", 10, 0)
+  hint:SetPoint("LEFT", sel, "RIGHT", 8, 0)
+  hint:SetText("then Ctrl+C to copy (for Discord)")
+
+  local bg = card(p)
+  bg:SetPoint("TOPLEFT", p, "TOPLEFT", 0, -32)
+  bg:SetPoint("BOTTOMRIGHT", p, "BOTTOMRIGHT", 0, 0)
+  local sf = CreateFrame("ScrollFrame", uname("Scroll"), bg)
+  sf:SetPoint("TOPLEFT", bg, "TOPLEFT", 10, -10)
+  sf:SetPoint("BOTTOMRIGHT", bg, "BOTTOMRIGHT", -10, 10)
+  local box = CreateFrame("EditBox", uname("Summary"), sf)
+  box:SetMultiLine(true)
+  box:SetAutoFocus(false)
+  box:SetFontObject(GameFontHighlightSmall)
+  box:SetWidth(W - 28 - 24)
+  box:SetHeight(300)
+  box:SetScript("OnEscapePressed", function() this:ClearFocus() end)
+  -- read only: typing puts the summary back
+  box:SetScript("OnTextChanged", function()
+    if p.text and this:GetText() ~= p.text then this:SetText(p.text) end
+  end)
+  sf:SetScrollChild(box)
+  sf:EnableMouseWheel(true)
+  sf:SetScript("OnMouseWheel", function()
+    local max = math.max(0, box:GetHeight() - this:GetHeight())
+    local v = math.max(0, math.min(max, this:GetVerticalScroll() - (arg1 or 0) * 30))
+    this:SetVerticalScroll(v)
+  end)
+  bg:EnableMouse(true)
+  bg:SetScript("OnMouseUp", function() box:SetFocus() end)
+  p.box, p.pick = box, pick
+
+  function p:Refresh()
+    if not self.night then
+      local n = I:Nights(1)[1]
+      self.night = n and n.key or I:NightKey(time())
+    end
+    local label = self.night
+    for _, n in ipairs(I:Nights(20)) do if n.key == self.night then label = n.label end end
+    pick:SetLabel(label)
+    local lines = I:Summary(self.night)
+    self.text = table.concat(lines, "\n")
+    self.box:SetText(self.text)
+    self.box:SetHeight(math.max(300, table.getn(lines) * 14 + 20))
+  end
+end
+
+---------------------------------------------------------------------------
+-- Wishlist: items you want; the bid window and the master looter see it
+---------------------------------------------------------------------------
+function UI.builders.wishlist(p)
+  local WL = sepgp_wishMod
+  local cw = (W - 28 - 14) / 2
+  local function itemTip(row, item)
+    GameTooltip:SetOwner(row, "ANCHOR_CURSOR")
+    GameTooltip:SetHyperlink("item:" .. item.id .. ":0:0:0")
+    GameTooltip:Show()
+  end
+
+  local a = card(p, "Find an item")
+  a:SetPoint("TOPLEFT", p, "TOPLEFT", 0, 0)
+  a:SetPoint("BOTTOM", p, "BOTTOM", 0, 18)
+  a:SetWidth(cw)
+  local find = editbox(a, cw - 24, function() p:Refresh() end)
+  find:SetPoint("TOPLEFT", a, "TOPLEFT", 12, -32)
+  local found = list(a, { { title = "Item", width = cw - 120 }, { title = "GP", width = 50, justify = "RIGHT" } }, 14)
+  found:SetPoint("TOPLEFT", a, "TOPLEFT", 8, -62)
+  found:SetPoint("BOTTOMRIGHT", a, "BOTTOMRIGHT", -8, 8)
+  found.onClick = function(row, item) WL:Add(item.id) p:Refresh() end
+  found.onEnter = itemTip
+
+  local b = card(p, "My wishlist")
+  b:SetPoint("TOPLEFT", a, "TOPRIGHT", 14, 0)
+  b:SetPoint("BOTTOM", p, "BOTTOM", 0, 18)
+  b:SetWidth(cw)
+  local mine = list(b, { { title = "Item", width = cw - 120 }, { title = "GP", width = 50, justify = "RIGHT" } }, 16)
+  mine:SetPoint("TOPLEFT", b, "TOPLEFT", 8, -32)
+  mine:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", -8, 8)
+  mine.onClick = function(row, item) WL:Remove(item.id) p:Refresh() end
+  mine.onEnter = itemTip
+
+  local note = text(p, "GameFontDisableSmall", 0.66, 0.66, 0.66)
+  note:SetPoint("BOTTOMLEFT", p, "BOTTOMLEFT", 0, 0)
+  note:SetText("Type part of a name, click to add; click your item to remove. /bowepgp want <shift-click an item> works too. The master looter sees it when that item is up for bids.")
+  p.find, p.found, p.mine = find, found, mine
+
+  local function cells(it, on)
+    return { (on and "|cff7bd88f" or "|cffc08cff") .. it.name .. "|r", it.gp and tostring(it.gp) or "-" }
+  end
+  function p:Refresh()
+    local data = {}
+    for _, it in ipairs(sepgp_prices:Search(self.find:GetText() or "", 60)) do
+      local on = WL:Has(it.id)
+      table.insert(data, { id = it.id, cells = cells(it, on), alpha = on and 0.6 or 1 })
+    end
+    self.found:SetData(data)
+    local my = {}
+    for _, it in ipairs(WL:Items()) do table.insert(my, { id = it.id, cells = cells(it, true) }) end
+    self.mine:SetData(my)
+  end
+end
+
+---------------------------------------------------------------------------
+-- Alts: link an alt to its main ({Main} in the alt's officer note)
+---------------------------------------------------------------------------
+function UI:OpenAlts()
+  if not admin() then say("Linking alts is for officers.") return end
+  local f = self.altsFrame
+  if not f then
+    f = CreateFrame("Frame", "BoWEPGPAltsFrame", UIParent)
+    f:SetWidth(380) f:SetHeight(360)
+    f:SetPoint("CENTER", UIParent, "CENTER", 0, 0)
+    f:SetFrameStrata("DIALOG")
+    f:EnableMouse(true)
+    f:SetMovable(true)
+    f:RegisterForDrag("LeftButton")
+    f:SetScript("OnDragStart", function() this:StartMoving() end)
+    f:SetScript("OnDragStop", function() this:StopMovingOrSizing() end)
+    flat(f, 0.03, 0.03, 0.04, 0.97, 0.29, 0.29, 0.32)
+    table.insert(UISpecialFrames, "BoWEPGPAltsFrame")
+    local t = text(f, "GameFontNormal")
+    t:SetPoint("TOPLEFT", f, "TOPLEFT", 12, -10)
+    t:SetText("Alts")
+    local close = button(f, "Close", function() f:Hide() end)
+    close:SetPoint("TOPRIGHT", f, "TOPRIGHT", -8, -6)
+    local alt = editbox(f, 120)
+    labelled(f, "Alt", alt, 12, -34)
+    local main = editbox(f, 120)
+    labelled(f, "Main", main, 142, -34)
+    local link = button(f, "Link", function()
+      if sepgp:linkAlt(alt:GetText(), main:GetText()) then alt:SetText("") main:SetText("") end
+      f:Refresh()
+    end)
+    link:SetPoint("TOPLEFT", f, "TOPLEFT", 272, -48)
+    local L = list(f, { { title = "Alt", width = 110 }, { title = "Main", width = 110 }, { title = "", width = 90, justify = "RIGHT" } },
+      12, function(row)
+        row.unlink = button(row, "Unlink", function() sepgp:unlinkAlt(row.item.alt) f:Refresh() end, true)
+        row.unlink:SetHeight(16)
+        row.unlink:SetPoint("RIGHT", row, "RIGHT", -2, 0)
+      end)
+    L:SetPoint("TOPLEFT", f, "TOPLEFT", 10, -84)
+    L:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -10, 28)
+    local note = text(f, "GameFontDisableSmall", 0.66, 0.66, 0.66)
+    note:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 12, 10)
+    note:SetText("Writes {Main} into the alt's officer note.")
+    f.alt, f.main, f.link, f.list = alt, main, link, L
+    function f:Refresh()
+      local data = {}
+      for _, r in ipairs(sepgp:altLinks()) do
+        table.insert(data, { alt = r.alt, cells = { classText(r.alt, r.altClass), classText(r.main, r.mainClass), "" } })
+      end
+      self.list:SetData(data)
+    end
+    self.altsFrame = f
+  end
+  f:Show()
+  f:Refresh()
+  return f
 end
 
 ---------------------------------------------------------------------------
@@ -1255,8 +1506,12 @@ function UI:MenuItems()
     add("Loot", function() UI:Open("loot") end)
     add("Settings", function() UI:Open("settings") end)
     add("Decay & Backups", function() UI:Open("backups") end)
+    add("Raid night", function() UI:Open("raidnight") end)
+    add("Wishlist", function() UI:Open("wishlist") end)
   else
     add("My EP/GP history", function() UI:OpenLog(UnitName("player")) end)
+    add("My loot", function() UI:OpenLog(UnitName("player"), "LOOT") end)
+    add("Wishlist", function() UI:Open("wishlist") end)
   end
   sep()
   add("Show bid window", function() sepgp:RequestBidPopup() end)
