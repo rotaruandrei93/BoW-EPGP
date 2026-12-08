@@ -457,7 +457,8 @@ function sepgp_standings:BuildStandingsTable()
     for i = 1, table.getn(remote) do
       local rw = remote[i]
       if (not sepgp_raidonly) or (not next(r)) or r[rw[1]] then
-        table.insert(t,{rw[1],rw[2],self:getArmorClass(rw[2]),rw[3],rw[4],rw[3]/rw[4],rw[5]})
+        local rgp = math.max(tonumber(rw[4]) or 0, sepgp.VARS.basegp, 1)
+        table.insert(t,{rw[1],rw[2],self:getArmorClass(rw[2]),rw[3],rgp,rw[3]/rgp,rw[5]})
       end
     end
   end

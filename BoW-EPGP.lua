@@ -1133,7 +1133,11 @@ end
 -- leader, assistant, or the current master looter.
 function sepgp:isBidSyncSender(sender)
   if not sender or sender == "" then return false end
-  if self:verifyGuildMember(sender,true) then return true end
+  -- Bid windows are only run by the raid leader / master looter (test bids
+  -- by officers). Any other guild member used to be accepted, which let
+  -- anyone open, close or fill other raiders' bid windows.
+  if not self:inRaid(sender) then return false end
+  if self:isOfficerSender(sender) then return true end
   for i=1,GetNumRaidMembers() do
     local name, rank = GetRaidRosterInfo(i)
     if name == sender then
@@ -1545,7 +1549,11 @@ end
 function sepgp:parseEPGP(officernote)
   if (not officernote) or (not string.find(officernote,"{",1,true)) then return nil, nil end
   local _,_,ep,gp = string.find(officernote,".*{(%d+):(%d+)}.*")
-  return tonumber(ep), tonumber(gp)
+  ep, gp = tonumber(ep), tonumber(gp)
+  -- GP is never below base GP (update_epgp_v3 enforces it); a hand-edited
+  -- note with less would otherwise make PR = ep/0.
+  if gp then gp = math.max(gp, sepgp.VARS.basegp, 1) end
+  return ep, gp
 end
 
 function sepgp:get_ep_v3(getname,officernote) -- gets ep by name or note
@@ -1593,7 +1601,7 @@ function sepgp:award_raid_ep(ep) -- awards ep to raid members in zone
     local awarded = {}
     for i = 1, GetNumRaidMembers(true) do
       local name, rank, subgroup, level, class, fileName, zone, online, isDead = GetRaidRosterInfo(i)
-      if level >= sepgp.VARS.minlevel then
+      if name and (tonumber(level) or 0) >= sepgp.VARS.minlevel then
         self:givename_ep(name,ep)
         table.insert(awarded, name)
       end
@@ -2472,6 +2480,22 @@ function sepgp:printBidStatus()
   end
 end
 
+-- Order of bids within one spec (entries are {name, class, ep, gp, pr, ...}).
+-- Same rule as the standings window: when a Minimum EP is set, bidders who
+-- reach it always rank above those who don't; then highest PR; then name,
+-- so ties are resolved the same way on every client.
+function sepgp.bidSort(a, b)
+  local minep = tonumber(sepgp_minep) or 0
+  if minep > 0 then
+    local a_over = (tonumber(a[3]) or 0) >= minep
+    local b_over = (tonumber(b[3]) or 0) >= minep
+    if a_over ~= b_over then return a_over end
+  end
+  local pa, pb = tonumber(a[5]) or 0, tonumber(b[5]) or 0
+  if pa ~= pb then return pa > pb end
+  return tostring(a[1]) < tostring(b[1])
+end
+
 ---------------------------------
 -- Feature 2: Bid Results Announce
 ---------------------------------
@@ -2483,9 +2507,7 @@ function sepgp:announceBidResults()
   if (not has_ms) and (not has_flex) and (not has_os) and (not has_tm) then return end
 
   -- Sort bids by PR descending before announcing
-  local pr_sort = function(a, b)
-    return tonumber(a[5]) > tonumber(b[5])
-  end
+  local pr_sort = sepgp.bidSort
 
   if has_ms then
     table.sort(sepgp.bids_main, pr_sort)
@@ -3955,11 +3977,7 @@ function sepgp:analyzeLootResolution(data)
   for i = 1, table.getn(self.bids_tm) do table.insert(plan.bidsTm, self.bids_tm[i]) end
 
   -- Sort by PR (index 5) descending
-  local pr_sort = function(a, b)
-    local pa, pb = (a[5] or 0), (b[5] or 0)
-    if pa ~= pb then return pa > pb end
-    return tostring(a[1]) < tostring(b[1])
-  end
+  local pr_sort = sepgp.bidSort
   table.sort(plan.bidsMs, pr_sort)
   table.sort(plan.bidsFlex, pr_sort)
   table.sort(plan.bidsOs, pr_sort)
@@ -5093,7 +5111,7 @@ local sepgp_auto_gp_menu = {
       -- If MS bids exist, charge the top MS bidder (not the looter/TM holder)
       local actual_name
       if table.getn(sepgp.bids_main) > 0 then
-        table.sort(sepgp.bids_main, function(a,b) return a[5] > b[5] end)
+        table.sort(sepgp.bids_main, sepgp.bidSort)
         actual_name = sepgp.bids_main[1][1]
       else
         local player = data[sepgp.loot_index.player]
@@ -5141,10 +5159,10 @@ local sepgp_auto_gp_menu = {
       -- If OS bids exist, charge the top OS bidder (not the looter/TM holder)
       local actual_name
       if table.getn(sepgp.bids_off) > 0 then
-        table.sort(sepgp.bids_off, function(a,b) return a[5] > b[5] end)
+        table.sort(sepgp.bids_off, sepgp.bidSort)
         actual_name = sepgp.bids_off[1][1]
       elseif table.getn(sepgp.bids_flex) > 0 then
-        table.sort(sepgp.bids_flex, function(a,b) return a[5] > b[5] end)
+        table.sort(sepgp.bids_flex, sepgp.bidSort)
         actual_name = sepgp.bids_flex[1][1]
       else
         local player = data[sepgp.loot_index.player]
@@ -5199,17 +5217,17 @@ local sepgp_auto_gp_menu = {
       local spec_type = nil
       local gp_cost = 0
       if table.getn(sepgp.bids_main) > 0 then
-        table.sort(sepgp.bids_main, function(a,b) return a[5] > b[5] end)
+        table.sort(sepgp.bids_main, sepgp.bidSort)
         real_winner = sepgp.bids_main[1][1]
         spec_type = "Main Spec"
         gp_cost = data[sepgp.loot_index.price] or 0
       elseif table.getn(sepgp.bids_flex) > 0 then
-        table.sort(sepgp.bids_flex, function(a,b) return a[5] > b[5] end)
+        table.sort(sepgp.bids_flex, sepgp.bidSort)
         real_winner = sepgp.bids_flex[1][1]
         spec_type = "Flex"
         gp_cost = data[sepgp.loot_index.price] or 0
       elseif table.getn(sepgp.bids_off) > 0 then
-        table.sort(sepgp.bids_off, function(a,b) return a[5] > b[5] end)
+        table.sort(sepgp.bids_off, sepgp.bidSort)
         real_winner = sepgp.bids_off[1][1]
         spec_type = "Off Spec"
         gp_cost = data[sepgp.loot_index.off_price] or 0
