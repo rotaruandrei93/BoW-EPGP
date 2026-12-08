@@ -1597,6 +1597,7 @@ function sepgp:get_gp_v3(getname,officernote) -- gets gp by name or officernote
 end
 
 function sepgp:award_raid_ep(ep) -- awards ep to raid members in zone
+  ep = self:num_round(tonumber(ep) or 0) -- notes hold whole numbers; announce what is saved
   if GetNumRaidMembers()>0 then
     local awarded = {}
     for i = 1, GetNumRaidMembers(true) do
@@ -1617,6 +1618,7 @@ end
 
 function sepgp:givename_ep(getname,ep) -- awards ep to a single character
   if not (admin()) then return end
+  ep = self:num_round(tonumber(ep) or 0) -- notes hold whole numbers; messages show what is saved
   local postfix, alt = ""
   local ext_orig
   local ext_alt = self:resolveExternalMain(getname)
@@ -1654,6 +1656,7 @@ end
 -- routeInfo is an optional string like "TM: Fieldwalker - Route: Fieldwalker(TM) -> Morow(MS)"
 function sepgp:givename_gp(getname, gp, itemName, specType, routeInfo) -- assigns gp to a single character
   if not (admin()) then return end
+  gp = self:num_round(tonumber(gp) or 0) -- notes hold whole numbers; messages show what is saved
   local postfix, alt = ""
   local ext_orig
   local ext_alt = self:resolveExternalMain(getname)
