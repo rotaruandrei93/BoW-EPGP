@@ -188,6 +188,7 @@ function sepgp_standings.import()
   end
   if (found) then
     local count = 0
+    sepgp:backupNotes("before import")
     shooty_export.edit:SetText("")
     for i=1,GetNumGuildMembers(1) do
       local name, _, _, _, class, _, note, officernote, _, _ = GetGuildRosterInfo(i)
@@ -203,7 +204,7 @@ function sepgp_standings.import()
     local report = string.format(L["Imported %d members.\n"],count)
     report = string.format(L["%s\nFailed to import:"],report)
     for name,epgp in pairs(t) do
-      report = string.format("%s%s {%s:%s}\n",report,name,t[1],t[2])
+      report = string.format("%s%s {%s:%s}\n",report,name,epgp[1],epgp[2])
     end
     shooty_export.AddSelectText(report)
   end
@@ -447,7 +448,7 @@ function sepgp_standings:BuildStandingsTable()
   if (sepgp_raidonly) and GetNumRaidMembers() > 0 then
     for i = 1, GetNumRaidMembers(true) do
       local name, rank, subgroup, level, class, fileName, zone, online, isDead = GetRaidRosterInfo(i) 
-      r[name] = true
+      if name then r[name] = true end
     end
   end
   sepgp.alts = {}

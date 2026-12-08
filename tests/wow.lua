@@ -195,8 +195,9 @@ function UnitPopup_HideButtons() end
 function SetItemRef() end
 function LootFrameItem_OnClick() end
 function ContainerFrameItemButton_OnClick() end
-function GetChannelName() return 0 end
-function JoinChannelByName() end
+wow.channels = {}
+function GetChannelName(name) return wow.channels[name] or 0 end
+function JoinChannelByName(name) wow.channels[name] = 5 end
 function ListChannels() end
 function RegisterCVar() end
 SlashCmdList = {}
@@ -228,7 +229,8 @@ function IsPartyLeader() end
 wow.guild, wow.rankFlags, wow.myRank = {}, {}, 0
 wow.rankNames = { "Guild Master", "Officer", "Squire", "Member" }
 function IsInGuild() return 1 end
-function GetGuildInfo(unit) return "Blades of Wrynn", wow.rankNames[wow.myRank + 1], wow.myRank end
+wow.guildName = "Blades of Wrynn"
+function GetGuildInfo(unit) return wow.guildName, wow.rankNames[wow.myRank + 1], wow.myRank end
 function GetNumGuildMembers() return table.getn(wow.guild) end
 function GetGuildRosterInfo(i)
   local m = wow.guild[i]

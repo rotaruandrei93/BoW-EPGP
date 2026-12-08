@@ -20,7 +20,7 @@ local prices = {
   [55090] = {30,"T3.5"};  -- Scaleshield of Azure Flight
   [55091] = {30,"T3.5"};  -- Loop of Infused Renewal
   [41403] = {0,"T3.5"};   -- Enchanted Amethyst
-  [55092] = {0,"T3.5"};   -- Draconic Focus
+  -- [55092] = {0,"T3.5"};   -- Draconic Focus  (TODO: wrong ID - 55092 is used by Manahide Slippers below; this line never applied)
   [55092] = {30,"T3.5"};  -- Manahide Slippers
   [55095] = {38,"T3.5"};  -- Cloak of the Bloody Ravager
   [55096] = {56,"T3.5"};  -- Phase Shifting Crossbow
@@ -64,8 +64,6 @@ local prices = {
   [55117] = {38,"T3.5"};  -- Girdle of the Faded Primals
   [55118] = {38,"T3.5"};  -- Kum'ischa's Tattered Drape
   [55119] = {38,"T3.5"};  -- Forgotten Hide Helm
-  [55485] = {38,"T3.5"};  -- Shifting Mantle of Conquest
-  [55486] = {38,"T3.5"};  -- Shifting Mantle of Ascendancy
   [55127] = {56,"T3.5"};  -- Shar'tateth, the Shattered Edge
   [55129] = {37,"T3.5"};  -- Desecration
   [55128] = {37,"T3.5"};  -- Comet Signaller
@@ -73,10 +71,8 @@ local prices = {
   [55131] = {30,"T3.5"};  -- Shieldrender Talisman
   [55125] = {30,"T3.5"};  -- Pendant of Purified Demon's Blood
   [55126] = {38,"T3.5"};  -- Worldbreaker Girdle
-  [55510] = {30,"T3.5"};  -- Fragments of Aldrach
+  -- [55510] = {30,"T3.5"};  -- Fragments of Aldrach  (TODO: listed again below at 56 GP, which is the price in use)
   [55511] = {30,"T3.5"};  -- Hellflame
-  [55489] = {38,"T3.5"};  -- Brutal Leggings of Conquest
-  [55490] = {38,"T3.5"};  -- Brutal Leggings of Ascendancy
   [55120] = {37,"T3.5"};  -- Al'Kazeth, Claw of Ruptured Elements
   [55121] = {56,"T3.5"};  -- Bulwark of Enduring Earth
   [55122] = {38,"T3.5"};  -- Earthquake Leggings
@@ -84,8 +80,6 @@ local prices = {
   [55124] = {30,"T3.5"};  -- Pure Jewel of Draenor
   [55134] = {30,"T3.5"};  -- Handwraps of Dead Winds
   [55135] = {38,"T3.5"};  -- Mantle of the Drifting Stars
-  [55487] = {38,"T3.5"};  -- Fractured Crown of Conquest
-  [55488] = {38,"T3.5"};  -- Fractured Crown of Ascendancy
   [55351] = {38,"T3.5"};  -- Turalyon’s Hope
   [55353] = {30,"T3.5"};  -- Mephistroth’s Cunning
   [55356] = {38,"T3.5"};  -- Netherwrought Bracers
@@ -102,8 +96,6 @@ local prices = {
   [55355] = {30,"T3.5"};  -- Memory of the Last Guardian
   [55579] = {30,"T3.5"};  -- Hearth of Mephistroth
   [92082] = {0,"T3.5"};   -- Felforged Dreadhound
-  [55491] = {38,"T3.5"};  -- Nathrezim Armor of Treachery
-  [55492] = {38,"T3.5"};  -- Nathrezim Armor of Deceit
   [41447] = {0,"T3.5"};   -- Soul of the Dreadlord
   [41485] = {0,"T3.5"};   -- Pristine Ley Crystal
   [55482] = {30,"T3.5"};  -- Ephemeral Pendant
@@ -510,7 +502,7 @@ local prices = {
 [16956] = {10,"T2"}; -- "Judgement Armor, Gloves"
 [16952] = {10,"T2"}; -- "Judgement Armor, Belt"
 [16957] = {10,"T2"}; -- "Judgement Armor, Boots"
-[19349] = {14,"T2"}; -- "Legguards of the Fallen Crusader"
+[19402] = {14,"T2"}; -- "Legguards of the Fallen Crusader"
 [19341] = {14,"T2"}; -- "Lifegiving Gem"
 [19360] = {19,"T2"}; -- "Lok'amir il Romathis"
 [19405] = {12,"T2"}; -- "Malfurion's Blessed Bulwark"
@@ -838,10 +830,11 @@ sepgp.gp_prices = prices
   ["T3"] = 9
 }]]
 local progress_scaling = {
-  ["T3"] =   {["T3"]=1,  ["T2.5"]=1,  ["T2"]=1,  ["T1.5"]=1,["T1"]=1},
-  ["T2.5"] = {["T3"]=1.5,["T2.5"]=1.5,["T2"]=2,  ["T1.5"]=2,["T1"]=2},
-  ["T2"] =   {["T3"]=2,  ["T2.5"]=2,  ["T2"]=3,  ["T1.5"]=3,["T1"]=3},
-  ["T1"] =   {["T3"]=4.5,["T2.5"]=4.5,["T2"]=4.5,["T1.5"]=6,["T1"]=9}
+  -- T3.5 (Upper Karazhan) items scale like T3 items
+  ["T3"] =   {["T3.5"]=1,  ["T3"]=1,  ["T2.5"]=1,  ["T2"]=1,  ["T1.5"]=1,["T1"]=1},
+  ["T2.5"] = {["T3.5"]=1.5,["T3"]=1.5,["T2.5"]=1.5,["T2"]=2,  ["T1.5"]=2,["T1"]=2},
+  ["T2"] =   {["T3.5"]=2,  ["T3"]=2,  ["T2.5"]=2,  ["T2"]=3,  ["T1.5"]=3,["T1"]=3},
+  ["T1"] =   {["T3.5"]=4.5,["T3"]=4.5,["T2.5"]=4.5,["T2"]=4.5,["T1.5"]=6,["T1"]=9}
 }
 local function get_adjusted_price(price,tier,progress)
   if not progress_scaling[progress] then return price end

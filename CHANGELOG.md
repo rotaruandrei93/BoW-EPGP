@@ -19,6 +19,13 @@ and 5.1 clients do not fully work together.
 - Your main is detected from your officer note in all menus.
 - On-time EP: an officer who joins the raid later and becomes master looter no
   longer gets offered the same raid's on-time EP again.
+- Legguards of the Fallen Crusader had the wrong item ID in the price list
+  (the Bulwark's), so they had no GP price. Duplicate price entries removed.
+- Upper Karazhan (T3.5) prices now follow the raid progress setting like T3.
+- Standings import crashed when a pasted name was not in the guild; it now
+  reports those names, and saves a backup before importing.
+- Players from other guilds ignore standings lists that look fake (unknown
+  classes, impossible EP/GP) and keep their last saved list.
 
 **Changes**
 - Officers (ranks that can edit officer notes) can change and push guild
