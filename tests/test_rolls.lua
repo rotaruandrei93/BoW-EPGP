@@ -46,8 +46,25 @@ test("loot mode: soft-reserve in ZG/AQ20/Lower Kara, EPGP elsewhere, can be forc
   zg()
   ok(sepgp:IsSoftResMode(), "ZG")
   wow.zone = "Ruins of Ahn'Qiraj" ok(sepgp:IsSoftResMode(), "AQ20")
-  wow.zone = "Lower Karazhan Halls" ok(sepgp:IsSoftResMode(), "Lower Kara")
-  wow.zone = "Tower of Karazhan" ok(not sepgp:IsSoftResMode(), "Upper Kara is EPGP")
+  -- Lower and Upper Kara share the zone "Tower of Karazhan"
+  wow.zone = "Tower of Karazhan"
+  ok(sepgp:IsSoftResMode(), "a raid of 10 or fewer: Lower Kara")
+  for i = 1, 8 do table.insert(wow.raid, { name = "Extra" .. i, level = 60 }) end
+  ok(not sepgp:IsSoftResMode(), "a bigger raid: Upper Kara")
+  wow.target = { name = "Moroes" } wow.fire("PLAYER_TARGET_CHANGED")
+  ok(sepgp:IsSoftResMode(), "a Lower Kara boss targeted")
+  eq(SR:ModeText(), "Soft-reserve (auto, Lower Kara)")
+  wow.target = { name = "Keeper Gnarlmoon" } wow.fire("PLAYER_TARGET_CHANGED")
+  ok(not sepgp:IsSoftResMode(), "an Upper Kara boss targeted")
+  wow.target = { name = "Moroes" }
+  wow.zone = "Zul'Gurub" wow.fire("ZONE_CHANGED_NEW_AREA")
+  eq(SR.karaSeen, nil, "forgotten on leaving")
+  wow.zone = "Tower of Karazhan"
+  ok(not sepgp:IsSoftResMode(), "by raid size again")
+  wow.fire("PLAYER_TARGET_CHANGED")
+  ok(sepgp:IsSoftResMode(), "Moroes: Lower")
+  wow.zone = "Zul'Gurub" wow.fire("ZONE_CHANGED_NEW_AREA")
+  zg()
   wow.zone = "Molten Core" ok(not sepgp:IsSoftResMode(), "MC")
   SR:SetMode("sr") ok(sepgp:IsSoftResMode(), "forced on")
   wow.zone = "Zul'Gurub"

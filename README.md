@@ -74,9 +74,12 @@ last award, hide icon). `/bowepgp minimap` shows the icon again after hiding it.
 
 ## Soft-reserve raids (instead of RollFor)
 
-In **Zul'Gurub**, **Ruins of Ahn'Qiraj** and **Lower Karazhan Halls** loot is
+In **Zul'Gurub**, **Ruins of Ahn'Qiraj** and **Lower Karazhan** loot is
 rolled for, not bid on. BoW-EPGP switches to *soft-reserve mode* there by
 itself: no EPGP loot list, bids, GP prompts, trade tracking or boss-kill EP.
+Lower and Upper Karazhan are both in the zone *Tower of Karazhan*: the last
+boss targeted there decides (Lower Kara boss = soft-reserve, Upper Kara boss
+= EPGP); before any boss, a raid of 10 or fewer counts as Lower Kara.
 `/bowepgp mode sr | epgp | auto` (or the Soft-res tab) sets it by hand.
 **Remove the RollFor addon**: BoW-EPGP does its job now.
 

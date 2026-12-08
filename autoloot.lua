@@ -31,7 +31,7 @@ for _, n in ipairs({
   "Jin'do the Hexxer", "Hakkar",
   -- Ruins of Ahn'Qiraj
   "Kurinnaxx", "General Rajaxx", "Moam", "Buru the Gorger", "Ayamiss the Hunter", "Ossirian the Unscarred",
-  -- Lower Karazhan Halls
+  -- Lower Karazhan (zone: Tower of Karazhan)
   "Master Blacksmith Rolfen", "Brood Queen Araxxna", "Grizikil", "Clawlord Howlfang", "Lord Blackwald II", "Moroes",
 }) do A.BOSSES[n] = true end
 

@@ -298,7 +298,7 @@ local admincmd, membercmd = {type = "group", handler = sepgp, args = {
     mode = {
       type = "text",
       name = "Loot mode",
-      desc = "EPGP bids or soft-reserve rolls. auto = soft-reserve in Zul'Gurub, Ruins of Ahn'Qiraj and Lower Karazhan Halls. Usage: /bowepgp mode auto | sr | epgp",
+      desc = "EPGP bids or soft-reserve rolls. auto = soft-reserve in Zul'Gurub, Ruins of Ahn'Qiraj and Lower Karazhan (in Tower of Karazhan: by the boss targeted, or a raid of 10 or fewer). Usage: /bowepgp mode auto | sr | epgp",
       get = function() return "" end,
       set = function(v) sepgp_softresMod:Command(v) end,
       usage = "auto | sr | epgp",
@@ -401,7 +401,7 @@ local admincmd, membercmd = {type = "group", handler = sepgp, args = {
     mode = {
       type = "text",
       name = "Loot mode",
-      desc = "EPGP bids or soft-reserve rolls. auto = soft-reserve in Zul'Gurub, Ruins of Ahn'Qiraj and Lower Karazhan Halls. Usage: /bowepgp mode auto | sr | epgp",
+      desc = "EPGP bids or soft-reserve rolls. auto = soft-reserve in Zul'Gurub, Ruins of Ahn'Qiraj and Lower Karazhan (in Tower of Karazhan: by the boss targeted, or a raid of 10 or fewer). Usage: /bowepgp mode auto | sr | epgp",
       get = function() return "" end,
       set = function(v) sepgp_softresMod:Command(v) end,
       usage = "auto | sr | epgp",

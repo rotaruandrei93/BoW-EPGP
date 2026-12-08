@@ -1,5 +1,9 @@
 -- softres.lua
 -- Soft-reserve (SR) raids: Zul'Gurub, Ruins of Ahn'Qiraj, Lower Karazhan Halls.
+-- Lower and Upper Karazhan are both in the zone "Tower of Karazhan" but are
+-- different raids: Lower is soft-reserve, Upper (Kara40) is EPGP. There the
+-- last boss targeted decides; before any boss, a raid of 10 or fewer is
+-- taken to be Lower Kara (a 10-player raid).
 -- Loot there is rolled for (rolls.lua), not bid on with EP/GP, so in those
 -- zones BoW-EPGP switches its EPGP loot handling off (no loot list with GP,
 -- no bids, no GP prompts or trade tracking, no boss-kill EP prompt).
@@ -16,7 +20,12 @@
 local SR = {}
 sepgp_softresMod = SR
 
-SR.ZONES = { "Zul'Gurub", "Ruins of Ahn'Qiraj", "Lower Karazhan Halls", "Karazhan" }
+SR.ZONES = { "Zul'Gurub", "Ruins of Ahn'Qiraj" }
+SR.KARA = "Tower of Karazhan"
+SR.LOWER_KARA_SIZE = 10
+SR.LOWER_KARA = {}
+for _, n in ipairs({ "Master Blacksmith Rolfen", "Brood Queen Araxxna", "Grizikil", "Clawlord Howlfang",
+  "Lord Blackwald II", "Moroes" }) do SR.LOWER_KARA[n] = true end
 
 local function say(msg) sepgp:defaultPrint(msg) end
 
@@ -26,8 +35,39 @@ local function say(msg) sepgp:defaultPrint(msg) end
 function SR:ZoneIsSR(zone)
   zone = zone or (GetRealZoneText and GetRealZoneText()) or ""
   for _, z in ipairs(self.ZONES) do if z == zone then return true end end
+  if zone == self.KARA then return self:KaraPart() == "lower" end
   return false
 end
+
+-- In Tower of Karazhan: "lower" or "upper"
+function SR:KaraPart()
+  if self.karaSeen then return self.karaSeen end
+  return (GetNumRaidMembers() <= self.LOWER_KARA_SIZE) and "lower" or "upper"
+end
+
+-- a boss targeted in Tower of Karazhan tells which raid this is
+function SR:NoteTarget(name)
+  if not name or (GetRealZoneText and GetRealZoneText()) ~= self.KARA then return end
+  local part
+  if self.LOWER_KARA[name] then part = "lower"
+  elseif SEPGP_BOSS_AWARDS and SEPGP_BOSS_AWARDS[name] and SEPGP_BOSS_AWARDS[name].zone == self.KARA then part = "upper" end
+  if part and part ~= self.karaSeen then
+    local was = sepgp:IsSoftResMode()
+    self.karaSeen = part
+    if was ~= sepgp:IsSoftResMode() then
+      say("Loot mode: " .. (sepgp:IsSoftResMode() and "soft-reserve rolls (Lower Karazhan)" or "EPGP bids (Upper Karazhan)") .. ".")
+      if sepgp_ui and sepgp_ui.RefreshSoon then sepgp_ui:RefreshSoon() end
+    end
+  end
+end
+
+local kev = CreateFrame("Frame")
+kev:RegisterEvent("PLAYER_TARGET_CHANGED")
+kev:RegisterEvent("ZONE_CHANGED_NEW_AREA")
+kev:SetScript("OnEvent", function()
+  if event == "PLAYER_TARGET_CHANGED" then SR:NoteTarget(UnitName("target"))
+  elseif (GetRealZoneText and GetRealZoneText()) ~= SR.KARA then SR.karaSeen = nil end
+end)
 
 function SR:Mode() return sepgp_lootmode or "auto" end
 
@@ -51,7 +91,12 @@ end
 function SR:ModeText()
   local m = self:Mode()
   local now = sepgp:IsSoftResMode() and "Soft-reserve" or "EPGP"
-  if m == "auto" then return now .. " (auto)" end
+  if m == "auto" then
+    if (GetRealZoneText and GetRealZoneText()) == self.KARA then
+      return now .. " (auto, " .. (self:KaraPart() == "lower" and "Lower" or "Upper") .. " Kara)"
+    end
+    return now .. " (auto)"
+  end
   return now .. " (set by hand)"
 end
 
@@ -532,4 +577,5 @@ function SR:Command(v)
   self:SetMode(v)
 end
 
+-- GLOBALS: SEPGP_BOSS_AWARDS
 -- GLOBALS: sepgp, sepgp_softres, sepgp_lootmode, sepgp_softresMod, sepgp_prices, sepgp_ui
