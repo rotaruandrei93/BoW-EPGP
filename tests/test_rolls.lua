@@ -456,6 +456,29 @@ test("the master looter tells the raid's addons about the roll", function()
   done()
 end)
 
+test("roll popup: icon border in the item's quality colour", function()
+  zg()
+  table.insert(wow.raid, { name = "Lead", level = 60, rank = 2 })
+  local border
+  local function start(link)
+    addonMsg("ROLL;S;NORMAL;8;1;-;" .. link .. ";-", "Lead", "RAID")
+    P.frame.iconFrame.SetBackdropBorderColor = function(_, r, g, b) border = { r, g, b } end
+    P:Refresh()
+    return string.format("%.2f %.2f %.2f", border[1], border[2], border[3])
+  end
+  -- not in the item cache: the link's colour (rare = blue 0070dd)
+  local RARE = "|cff0070dd|Hitem:19900:0:0:0|h[Tuning Fork]|h|r"
+  eq(start(RARE), "0.00 0.44 0.87", "rare from the link")
+  eq(start(ITEM), "0.64 0.21 0.93", "epic from the link")
+  -- cached: the client's quality colour
+  wow.items[19900] = { "Tuning Fork", RARE, 3 }
+  ITEM_QUALITY_COLORS[3] = { r = 0, g = 0.44, b = 0.87 }
+  eq(start(RARE), "0.00 0.44 0.87", "rare from the cache")
+  wow.items[19900] = nil
+  ITEM_QUALITY_COLORS[3] = { r = 1, g = 1, b = 1 }
+  done()
+end)
+
 test("raider popup: free roll buttons, live rolls, the winner", function()
   zg()
   table.insert(wow.raid, { name = "Lead", level = 60, rank = 2 })

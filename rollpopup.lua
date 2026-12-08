@@ -287,8 +287,24 @@ function P:Refresh()
 
   -- the item
   local _, _, id = string.find(cur.link, "item:(%d+)")
-  local _, _, _, _, _, _, _, _, tex = GetItemInfo("item:" .. (id or 0) .. ":0:0:0")
+  local _, _, quality, _, _, _, _, _, tex = GetItemInfo("item:" .. (id or 0) .. ":0:0:0")
   f.icon:SetTexture(tex or "Interface\\Icons\\INV_Misc_QuestionMark")
+  -- border in the item's quality colour: from the item cache, or else from
+  -- the link's own colour code (the item may not be cached yet)
+  local qc = quality and ITEM_QUALITY_COLORS and ITEM_QUALITY_COLORS[quality]
+  local r, g, b
+  if qc then
+    r, g, b = qc.r, qc.g, qc.b
+  else
+    local _, _, hex = string.find(cur.link or "", "|c%x%x(%x%x%x%x%x%x)")
+    if hex then
+      r = tonumber(string.sub(hex, 1, 2), 16) / 255
+      g = tonumber(string.sub(hex, 3, 4), 16) / 255
+      b = tonumber(string.sub(hex, 5, 6), 16) / 255
+    end
+  end
+  if r then f.iconFrame:SetBackdropBorderColor(r, g, b, 1)
+  else f.iconFrame:SetBackdropBorderColor(0.29, 0.29, 0.32, 1) end
   f.itemName:SetText((cur.count > 1 and (cur.count .. "x ") or "") .. cur.link)
   local mine = cur.allowed and cur.allowed[name]
   local kind

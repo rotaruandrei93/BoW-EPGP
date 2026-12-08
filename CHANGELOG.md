@@ -19,6 +19,8 @@
   even import the older text instead. The newest export in the box is now
   found wherever the paste landed, and after a failed import the box's text is
   selected, so the next paste replaces it.
+- The loot roll popup's item icon always had a purple (epic) border; it now
+  shows the item's own quality colour.
 
 ## 5.1
 
