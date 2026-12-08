@@ -1,0 +1,38 @@
+# Changelog
+
+## 5.1
+
+Everyone in the guild should update: settings sync and bid windows from 5.0
+and 5.1 clients do not fully work together.
+
+**Fixes**
+- A decimal EP/GP award (e.g. 1.5) could corrupt the officer note and reset
+  that player to 0 EP / base GP. Awards are now rounded to whole numbers, and
+  messages show the rounded amount.
+- Two changes to the same player in quick succession (two items, or an award
+  right before decay) could lose the first one.
+- Any guild member could push guild settings (e.g. a 0% decay factor) or open,
+  close and fill other raiders' bid windows. Both now need an officer / raid lead.
+- The raid winner line showed PR 0.00 for alts and players from other guilds.
+- A hand-edited GP of 0 no longer breaks PR and bid sorting.
+- Raid-wide EP no longer stops halfway when a raider's info hasn't loaded.
+- Your main is detected from your officer note in all menus.
+- On-time EP: an officer who joins the raid later and becomes master looter no
+  longer gets offered the same raid's on-time EP again.
+
+**Changes**
+- Officers (ranks that can edit officer notes) can change and push guild
+  settings, not just the Guild Master; the newest change wins.
+- Minimum EP is applied when picking a winner: bidders at or above it win first.
+- The bid window lists bidders by priority (MS, FLEX, OS, TM), highest PR first.
+- An alt winning on its main's points is announced as `Main(Alt)`.
+- Raid-wide and boss-kill EP skip offline raiders by default (option
+  "Raid EP: online only").
+- Decay asks for confirmation and warns if it already ran in the last 3 days.
+- A backup of everyone's EP/GP is saved before every decay, reset and restore:
+  `/bowepgp backup`, `/bowepgp backups`, `/bowepgp restore <n>`.
+
+**Behind the scenes**
+- Offline test suite (`sh tests/run.sh`) run by GitHub Actions on every push;
+  tagged releases get a ready-to-install zip.
+- BoW-EPGP.lua split into smaller files; dead and duplicated code removed.

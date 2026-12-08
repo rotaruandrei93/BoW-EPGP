@@ -163,7 +163,7 @@ local admincmd, membercmd = {type = "group", handler = sepgp, args = {
       func = function() sepgp:endTestBid() end,
       order = 9,
     },
-    -- 2026-04-06 v4.22: production parity with /bowepgp testend.
+    -- Production parity with /bowepgp testend.
     -- Officers can manually end real bids and force the resolution
     -- popup, instead of waiting for the loot capture chain to fire it.
     ["end"] = {
@@ -240,6 +240,32 @@ local admincmd, membercmd = {type = "group", handler = sepgp, args = {
       desc = "Reopen the bid popup window if you closed it.",
       func = function() sepgp:RequestBidPopup() end,
       order = 11,
+    },
+    backup = {
+      type = "execute",
+      name = "Backup EPGP",
+      desc = "Save a copy of everyone's EP/GP now (one is also made before every decay, reset and restore).",
+      func = function()
+        local _, n = sepgp:backupNotes("manual")
+        sepgp:defaultPrint(string.format("Backed up EPGP of %d members. /bowepgp backups to list.", n))
+      end,
+      order = 16,
+    },
+    backups = {
+      type = "execute",
+      name = "List EPGP Backups",
+      desc = "List saved EPGP backups (newest first).",
+      func = function() sepgp:printBackups() end,
+      order = 17,
+    },
+    restore = {
+      type = "text",
+      name = "Restore EPGP Backup",
+      desc = "Put everyone's EP/GP back to a saved backup. Usage: /bowepgp restore 1  (numbers from /bowepgp backups)",
+      get = function() return "" end,
+      set = function(v) sepgp:requestRestore(v) end,
+      usage = "<number>",
+      order = 18,
     },
   }},
 {type = "group", handler = sepgp, args = {
@@ -434,7 +460,7 @@ function sepgp:buildMenu()
       desc = string.format(L["Decays all EPGP by %s%%"],(1-(sepgp_decay or sepgp.VARS.decay))*100),
       order = 100,
       hidden = function() return not (admin()) end,
-      func = function() sepgp:decay_epgp_v3() end 
+      func = function() sepgp:requestDecay() end 
     }    
     options.args["set_decay"] = {
       type = "range",
@@ -599,7 +625,7 @@ function sepgp:OnEnable() -- PLAYER_LOGIN (2)
   sepgp._versionString = GetAddOnMetadata(sepgp.name or "BoW-EPGP","Version") or GetAddOnMetadata("BoW-EPGP","Version") or "?"
   sepgp._websiteString = GetAddOnMetadata(sepgp.name or "BoW-EPGP","X-Website") or GetAddOnMetadata("BoW-EPGP","X-Website")
 
-  -- Phase 1: Register standalone slash commands for DE roster (bypass AceConsole formatting)
+  -- Register standalone slash commands for DE roster (bypass AceConsole formatting)
   SLASH_SEPGP_DEADD1 = "/deadd"
   SlashCmdList["SEPGP_DEADD"] = function(msg)
     sepgp:deRosterAdd(msg)
@@ -654,7 +680,7 @@ function sepgp:OnEnable() -- PLAYER_LOGIN (2)
   self:RegisterEvent("CHAT_MSG_LOOT","captureLoot")
   self:RegisterEvent("TRADE_PLAYER_ITEM_CHANGED","tradeLoot")
   self:RegisterEvent("TRADE_ACCEPT_UPDATE","tradeLoot")
-  -- Phase 5: Trade completion tracking
+  -- Trade completion tracking
   self:RegisterEvent("TRADE_SHOW", function()
     if UnitExists("target") then
       local tradeName = UnitName("target") or UnitName("NPC") or "?"
@@ -812,7 +838,7 @@ function sepgp:delayedInit()
   -- migrate EPGP storage if needed
   self:parseVersion(sepgp._versionString)
   local major_ver = self._version.major or 0
-  -- 2026-04-02: Added nil check for migration function to prevent Lua error
+  -- Added nil check for migration function to prevent Lua error
   -- when a migration path doesn't exist (e.g. v3tov5 skipping v4). Previously
   -- crashed with "attempt to call field '?' (a nil value)" on guild leaders.
   if IsGuildLeader() and ( (sepgp_dbver == nil) or (major_ver > sepgp_dbver) ) then
@@ -1214,6 +1240,7 @@ function sepgp:addonComms(prefix,message,channel,sender)
       end
     elseif who == "ALL" and what == "DECAY" then
       msg = string.format(L["%s%% decay to EP and GP."],amount)
+      if self:isOfficerSender(sender) then self:noteDecay(sender, amount) end
     elseif who == "RAID" and what == "AWARD" then
       msg = string.format(L["%d EP awarded to Raid."],amount)
     elseif who == "VERSION" then
@@ -1690,10 +1717,10 @@ function sepgp:givename_ep(getname,ep) -- awards ep to a single character
   end
 end
 
--- Phase 1 fix: itemName parameter replaces bid_item global lookup.
+-- ItemName parameter replaces bid_item global lookup.
 -- All callers now pass the item name from their own data table, not from
 -- the shared bid_item which gets overwritten when multiple items are looted.
--- Phase 3: Added routeInfo parameter for enhanced officer chat messages.
+-- Added routeInfo parameter for enhanced officer chat messages.
 -- routeInfo is an optional string like "TM: Fieldwalker - Route: Fieldwalker(TM) -> Morow(MS)"
 function sepgp:givename_gp(getname, gp, itemName, specType, routeInfo) -- assigns gp to a single character
   if not (admin()) then return end
@@ -1730,7 +1757,7 @@ function sepgp:givename_gp(getname, gp, itemName, specType, routeInfo) -- assign
   if specType and specType ~= "" then
     specInfo = " (" .. specType .. ")"
   end
-  -- Phase 3: Enhanced officer chat with route info
+  -- Enhanced officer chat with route info
   local routeSuffix = ""
   if routeInfo and routeInfo ~= "" then
     routeSuffix = " - " .. routeInfo
@@ -1745,6 +1772,7 @@ end
 
 function sepgp:decay_epgp_v3()
   if not (admin()) then return end
+  self:backupNotes(string.format("before decay %s%%", (1-sepgp_decay)*100))
   for i = 1, GetNumGuildMembers(1) do
     local name = GetGuildRosterInfo(i)
     local officernote = self:currentOfficerNote(i)
@@ -1763,6 +1791,7 @@ function sepgp:decay_epgp_v3()
     SendChatMessage(string.format("[EPGP] %s", self:stripColors(msg)), "GUILD")
   end
   self:adminSay(string.format("[EPGP-AUDIT] %s applied decay %s%%", UnitName("player"), (1-sepgp_decay)*100))
+  self:noteDecay(UnitName("player"), (1-sepgp_decay)*100)
   local addonMsg = string.format("ALL;DECAY;%s",(1-(sepgp_decay or sepgp.VARS.decay))*100)
   self:addonMessage(addonMsg,"GUILD")
   self:addToLog(msg)
@@ -1771,6 +1800,7 @@ end
 
 function sepgp:gp_reset_v3()
   if (IsGuildLeader()) then
+    self:backupNotes("before reset")
     for i = 1, GetNumGuildMembers(1) do
       local name = GetGuildRosterInfo(i)
       local officernote = self:currentOfficerNote(i)
@@ -2417,7 +2447,7 @@ function sepgp:clearBids(reset)
   sepgp.bids_flex = {}
   sepgp.bids_off = {}
   sepgp.bids_tm = {}
-  -- 2026-04-06: Clear TM roll state so the next bid item gets a fresh roll
+  -- Clear TM roll state so the next bid item gets a fresh roll
   sepgp.tm_winner = nil
   sepgp.tm_winner2 = nil
   sepgp.tm_roll_id = nil
@@ -2580,7 +2610,7 @@ function sepgp:epgpHolder(name)
   return name
 end
 
--- Phase 1 fix: itemDisplayName parameter replaces bid_item global lookup.
+-- ItemDisplayName parameter replaces bid_item global lookup.
 -- gpCharged (optional): the GP just awarded/charged for this item; when given,
 -- it is shown in the raid announcement.
 function sepgp:announceWinner(playerName, specType, itemDisplayName, gpCharged)
@@ -2624,7 +2654,7 @@ function sepgp:clearBidsQuiet()
   sepgp.bids_flex = {}
   sepgp.bids_off = {}
   sepgp.bids_tm = {}
-  -- 2026-04-06: Clear TM roll state so the next bid item gets a fresh roll
+  -- Clear TM roll state so the next bid item gets a fresh roll
   sepgp.tm_winner = nil
   sepgp.tm_winner2 = nil
   sepgp.tm_roll_id = nil
@@ -2745,7 +2775,7 @@ function sepgp:onLootOpened()
 end
 
 ----------------------------------------------
--- Phase 1: Utility Functions
+-- Utility Functions
 ----------------------------------------------
 
 -- Extract displayable item name from an item link string.
@@ -3145,7 +3175,7 @@ function sepgp:processLoot(player,itemLink,source)
       self:writeDebugLog("PROCESS_LOOT_SKIP | award window pending | " .. tostring(itemLink))
       return
     end
-    -- 2026-04-06 v4.22: skip queueing if a popup was already shown for
+    -- Skip queueing if a popup was already shown for
     -- this exact item link via the bid window winner click within the
     -- last 60 seconds. Prevents the loot capture chain from creating a
     -- duplicate popup when the officer assigns the loot via WoW's
@@ -3213,14 +3243,14 @@ function sepgp:processLoot(player,itemLink,source)
     local timestamp = date("%b/%d %H:%M:%S")
     local data = {[self.loot_index.time]=timestamp,[self.loot_index.player]=player,[self.loot_index.player_c]=player_color,[self.loot_index.item]=itemLink,[self.loot_index.bind]=bind,[self.loot_index.price]=price,[self.loot_index.off_price]=off_price}
     self:writeDebugLog(string.format("PROCESS_LOOT | %s | %s | price=%s | os=%s | source=%s", player, itemLink or "?", tostring(price), tostring(off_price), source or "?"))
-    -- Phase 2: Queue loot instead of showing popup immediately.
+    -- Queue loot instead of showing popup immediately.
     -- Each item gets its own self-contained data entry. No globals overwritten.
     self:queueLootPopup(data)
   end
 end
 
 ----------------------------------------------
--- Phase 2: Loot Queue System
+-- Loot Queue System
 ----------------------------------------------
 -- FIFO queue for loot popups. Each item's data is self-contained.
 -- Popups process one at a time. Next popup shows when current is resolved.
@@ -3245,7 +3275,7 @@ function sepgp:showNextLootPopup()
   table.remove(self._lootQueue, 1)
   self._lootQueueActive = true
   self:writeDebugLog(string.format("QUEUE_SHOW | %s | %s | remaining=%d", data[self.loot_index.player], data[self.loot_index.item] or "?", table.getn(self._lootQueue)))
-  -- Phase 4: auto-resolve immediately, no popup.
+  -- Auto-resolve immediately, no popup.
   self:AutoResolveLoot(data)
 end
 
@@ -3444,7 +3474,7 @@ StaticPopupDialogs["SHOOTY_EPGP_CONFIRM_RESET"] = {
   hideOnEscape = 1
 }
 
--- 2026-04-02: Guard flag prevents double-click on loot popup menu items.
+-- Guard flag prevents double-click on loot popup menu items.
 -- WHY: The loot popup is the SOLE place where GP is charged (bid window only
 --   announces winners). Each popup's data table carries a _gp_charged flag
 --   to prevent double-charging. Set AFTER GP is applied so errors before
@@ -3474,7 +3504,7 @@ local sepgp_auto_gp_menu = {
       local itemLink = data[sepgp.loot_index.item]
       local itemDisplayName = sepgp:extractItemName(itemLink)
       -- Build routeInfo if TM bids exist (paper trail for officer chat)
-      -- 2026-04-06: Use shared rollTmWinners() helper instead of inline math.random
+      -- Use shared rollTmWinners() helper instead of inline math.random
       local routeInfo = nil
       if table.getn(sepgp.bids_tm) > 0 then
         sepgp:rollTmWinners()
@@ -3525,7 +3555,7 @@ local sepgp_auto_gp_menu = {
       local itemLink = data[sepgp.loot_index.item]
       local itemDisplayName = sepgp:extractItemName(itemLink)
       -- Build routeInfo if TM bids exist (paper trail for officer chat)
-      -- 2026-04-06: Use shared rollTmWinners() helper instead of inline math.random
+      -- Use shared rollTmWinners() helper instead of inline math.random
       local routeInfo = nil
       if table.getn(sepgp.bids_tm) > 0 then
         sepgp:rollTmWinners()
@@ -3591,7 +3621,7 @@ local sepgp_auto_gp_menu = {
       local itemDisplayName = sepgp:extractItemName(itemLink)
 
       if real_winner and gp_cost > 0 then
-        -- Phase 3: Build route string for enhanced officer chat
+        -- Build route string for enhanced officer chat
         local routeInfo = string.format("TM: %s - Route: %s(TM) -> %s(%s)", tm_holder, tm_holder, real_winner, spec_type)
         sepgp:givename_gp(real_winner, gp_cost, itemLink or itemDisplayName, spec_type, routeInfo)
         data._gp_charged = true
@@ -3602,7 +3632,7 @@ local sepgp_auto_gp_menu = {
         -- Use dash instead of pipe to avoid ChatThrottleLib "invalid escape code" from aux-addons
         SendChatMessage(string.format("[EPGP] Transmog: %s - Trade to %s (%s, %d GP) within 10 min - %s", tm_holder, real_winner, spec_type, gp_cost, itemLink or "item"), "RAID")
         sepgp:writeDebugLog(string.format("TM_RAID_MSG | holder=%s winner=%s spec=%s GP=%d", tm_holder, real_winner, spec_type, gp_cost))
-        -- Phase 5: Track pending trade
+        -- Track pending trade
         sepgp:trackPendingTrade(tm_holder, real_winner, itemDisplayName, spec_type, itemLink)
         sepgp:writeDebugLog(string.format("POPUP_ACTION | TM+%s | holder=%s | winner=%s | %d GP | %s | %s", spec_type, tm_holder, real_winner, gp_cost, itemDisplayName or "?", routeInfo))
       else
@@ -3722,7 +3752,7 @@ local sepgp_auto_gp_menu = {
       data[sepgp.loot_index.action] = sepgp.VARS.bankde
       local update = data[sepgp.loot_index.update] ~= nil
       sepgp:addOrUpdateLoot(data,update)
-      -- Phase 3: Post DE to officer chat for tracking
+      -- Post DE to officer chat for tracking
       sepgp:adminSay(string.format("[EPGP-AUDIT] %s: %s -> DE (%s)", UnitName("player"), itemLink or itemDisplayName or "?", player))
       StaticPopup_Hide("SHOOTY_EPGP_AUTO_GEARPOINTS")
       sepgp:advanceLootQueue()

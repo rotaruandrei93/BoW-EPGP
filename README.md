@@ -4,6 +4,14 @@
 # BoW-EPGP
 Blades of Wrynn (BOW) Guild Helper addon for the EPGP loot system, designed for Capycraft (WoW 1.12).
 
+## Install
+
+Download `BoW-EPGP-vX.Y.zip` from the
+[Releases](https://github.com/rotaruandrei93/bow-epgp/releases) page and unzip
+it into `Interface/AddOns`, so you get `Interface/AddOns/BoW-EPGP/BoW-EPGP.toc`.
+(GitHub's green "Code → Download ZIP" button gives a folder called
+`bow-epgp-main`; rename it to `BoW-EPGP` or WoW won't load it.)
+
 **Everyone in the guild should run the same version.** Settings sync and bid
 windows only work properly between up-to-date copies.
 
@@ -53,6 +61,13 @@ Officers are ranks that can edit officer notes.
 - Award amounts are whole numbers; decimals are rounded (1.5 → 2).
 - Every change is announced in officer chat as `[EPGP-AUDIT] ...`.
 
+**Decay, reset and backups**
+- Decay asks for confirmation and warns if it already ran in the last 3 days.
+- Before every decay, reset and restore, a copy of everyone's EP/GP is saved
+  (the last 5 are kept). `/bowepgp backup` saves one now,
+  `/bowepgp backups` lists them, `/bowepgp restore <n>` puts one back
+  (asks first, and saves the current values before restoring).
+
 **Boss and on-time EP**
 - `/bowepgpboss auto | popup | now | test` – boss-kill EP from `BossAwards.lua`
   (edit that file for your amounts). `now` awards the boss you are targeting.
@@ -89,7 +104,11 @@ sudo apt-get install lua5.1   # once
 sh tests/run.sh
 ```
 
-GitHub Actions runs the same on every push and pull request. Lua 5.1 is used
+GitHub Actions runs the same on every push and pull request.
+
+To release: bump `## Version` in `BoW-EPGP.toc`, add a section to
+`CHANGELOG.md`, then push a matching tag (e.g. `git tag v5.1 && git push
+origin v5.1`). The Release workflow runs the tests and publishes the zip. Lua 5.1 is used
 because it still has the Lua 5.0 functions the 1.12 client provides
 (`table.getn`, `string.gfind`, ...); don't use Lua 5.1-only features such as
 `#`, `%`, `select` or `string.match` in the addon.

@@ -149,6 +149,14 @@ local function markDone(id)
   sepgp_ontime_done[id] = time()
 end
 
+-- Tell the other officers' clients this raid's on-time EP is handled, so a
+-- new master looter does not offer (or auto-award) it again. Sent to the raid
+-- and to the guild: an officer who joins the raid later only hears the guild.
+local function shareDone(id)
+  SendAddonMessage(PREFIX, "DONE;" .. id, "RAID")
+  if IsInGuild() then SendAddonMessage(PREFIX, "DONE;" .. id, "GUILD") end
+end
+
 local function isDone(id)
   return sepgp_ontime_done and sepgp_ontime_done[id] and true or false
 end
@@ -311,7 +319,7 @@ function OT:Check()
 
   -- one award per calendar raid, even across ML changes (see CHAT_MSG_ADDON below)
   markDone(f.id)
-  SendAddonMessage(PREFIX, "DONE;" .. f.id, "RAID")
+  shareDone(f.id)
 
   local p = { id = f.id, title = f.ev.title or "Raid", cfg = f.cfg, ep = ep }
   if sepgp_ontime_auto then
@@ -335,7 +343,10 @@ ev:RegisterEvent("CHAT_MSG_ADDON")
 ev:RegisterEvent("PLAYER_LOGIN")
 ev:SetScript("OnEvent", function()
   if event == "CHAT_MSG_ADDON" then
-    if arg1 == PREFIX and arg4 ~= UnitName("player") then
+    -- only from the raid (old clients) or an officer, so nobody else can
+    -- block a raid's on-time EP
+    if arg1 == PREFIX and arg4 ~= UnitName("player")
+       and (sepgp:inRaid(arg4) or sepgp:isOfficerSender(arg4)) then
       local _, _, id = string.find(arg2 or "", "^DONE;(.+)$")
       if id then markDone(id) end
     end
@@ -374,6 +385,7 @@ SlashCmdList["SEPGPONTIME"] = function(msg)
     if not ep then say("No boss EP found in BossAwards.lua for " .. f.cfg.zone .. ".") return end
     if OT.prompt then return end
     markDone(f.id)
+    shareDone(f.id)
     OT:Show({ id = f.id, title = f.ev.title or "Raid", cfg = f.cfg, ep = ep })
 
   elseif msg == "check" then

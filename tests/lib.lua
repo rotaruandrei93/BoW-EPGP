@@ -33,6 +33,7 @@ function setup(members)
   wow.delayNoteWrites, wow.pendingWrites = nil, {}
   wow.loot, wow.bagsFull, wow.given = {}, {}, {}
   sepgp_de_roster, sepgp_banker = {}, nil
+  sepgp_backups, sepgp_last_decay = nil, nil
   wow.raidLeader, wow.lootMethod, wow.lootMasterPartyID, wow.lootMasterRaidID = nil, nil, nil, nil
   wow.player.name = "Officer"
   wow.myRank = 1

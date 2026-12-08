@@ -1,0 +1,4 @@
+# Not part of the addon: left out of release zips and GitHub's "Download ZIP"
+tests/ export-ignore
+.github/ export-ignore
+.gitattributes export-ignore

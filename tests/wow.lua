@@ -164,10 +164,8 @@ function IsAddOnLoaded() return nil end
 function LoadAddOn() return nil end
 function GetNumAddOns() return 0 end
 function GetAddOnInfo() return nil end
-function GetAddOnMetadata(addon, field)
-  if field == "Version" then return "5.0-Blades of Wrynn" end
-  if field == "X-Website" then return "https://example.invalid" end
-end
+wow.meta = {}   -- "## Field: value" lines of the .toc, filled by wow.loadAddon
+function GetAddOnMetadata(addon, field) return wow.meta[field] end
 function InCombatLockdown() return nil end
 function IsShiftKeyDown() end
 function IsControlKeyDown() end
@@ -334,6 +332,7 @@ function IsAddOnLoadOnDemand() end
 -- fires the login events.
 function wow.loadAddon(root)
   local toc = assert(io.open(root .. "/BoW-EPGP.toc")):read("*a")
+  for field, value in string.gfind(toc, "## ([%w%-]+):%s*([^\r\n]*)") do wow.meta[field] = value end
   for line in string.gfind(toc, "[^\r\n]+") do
     if not string.find(line, "^##") and string.find(line, "%.lua%s*$") then
       local path = root .. "/" .. string.gsub(string.gsub(line, "%s+$", ""), "\\", "/")

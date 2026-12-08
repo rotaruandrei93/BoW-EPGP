@@ -11,7 +11,7 @@ local L = AceLibrary("AceLocale-2.2"):new("shootyepgp")
 local function admin() return sepgp._isAdmin() end
 
 ----------------------------------------------
--- Phase 4: Fully Automatic Loot Resolution (no popup, no manual confirm)
+-- Fully Automatic Loot Resolution (no popup, no manual confirm)
 ----------------------------------------------
 -- AutoResolveLoot(data) is the single entry point: pre-computes the
 -- resolution plan (analyzeLootResolution: MS > FLEX > OS, TM mule
@@ -24,7 +24,7 @@ local function admin() return sepgp._isAdmin() end
 local sepgp_resolution_data = nil
 local sepgp_resolution_plan = nil
 
--- 2026-04-06: Shared TM roll function. Single source of truth for TM winners.
+-- Shared TM roll function. Single source of truth for TM winners.
 -- Idempotent: if winners are already rolled for the current bid_item.link,
 -- returns them unchanged. Otherwise rolls fresh, stores in sepgp.tm_winner /
 -- sepgp.tm_winner2 / sepgp.tm_roll_id, and returns them.
@@ -74,7 +74,7 @@ function sepgp:rollTmWinners()
     end
   end
 
-  -- 2026-04-06: DE-aware swap. If this is a TM-only scenario (no MS/FLEX/OS
+  -- DE-aware swap. If this is a TM-only scenario (no MS/FLEX/OS
   -- winner) AND tm_winner is a disenchanter while tm_winner2 isn't, swap them
   -- so the DE-capable player ends up LAST in the chain. Doing the swap here
   -- (instead of only in analyzeLootResolution) ensures the raid chat
@@ -144,7 +144,7 @@ function sepgp:analyzeLootResolution(data)
     plan.winner = { name = plan.bidsOs[1][1], specType = "OS", gpCost = plan.osPrice, pr = plan.bidsOs[1][5] }
   end
 
-  -- 2026-04-06: Use shared rollTmWinners() for single source of truth.
+  -- Use shared rollTmWinners() for single source of truth.
   -- Previously this had its own math.random calls separate from rollAndAnnounceTM,
   -- producing inconsistent TM winner names between raid chat and officer chat.
   local tmCount = table.getn(plan.bidsTm)
@@ -167,7 +167,7 @@ function sepgp:analyzeLootResolution(data)
     table.insert(plan.route, "1. Master loot to: " .. plan.winner.name .. " (" .. plan.winner.specType .. " - " .. plan.winner.gpCost .. " GP)")
   elseif not plan.winner and plan.tm1 and plan.tm2 then
     -- Scenario: TM only, 2 bidders
-    -- 2026-04-06: rollTmWinners() now does the DE-swap internally so the raid
+    -- RollTmWinners() now does the DE-swap internally so the raid
     -- chat announcements and the officer chat post-confirm see the same order.
     -- plan.tm1 and plan.tm2 here are already in final (post-swap) order.
     plan.scenario = "TM2"
@@ -479,7 +479,7 @@ function sepgp:ResolveLootConfirm(keepBids)
   if not keepBids then self:clearBidsQuiet() end
   self:refreshPRTablets()
   local update = data[self.loot_index.update] ~= nil
-  -- 2026-04-07 v4.23: Trace log immediately before addOrUpdateLoot so we
+  -- Trace log immediately before addOrUpdateLoot so we
   -- can verify the flow reaches this point if loot history comes up empty.
   self:writeDebugLog(string.format("RESOLUTION_CONFIRM_INSERT | %s | action=%s | sepgp_looted size before=%d",
     data[self.loot_index.item] or "?",

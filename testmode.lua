@@ -53,7 +53,7 @@ function sepgp:startTestBid(gp_cost)
   self:defaultPrint("Test bid started. Whisper MS, FLEX, OS, TM, or PASS to test. Use '/bowepgp testend' to end.")
 end
 
--- 2026-04-06 v4.22: production parity with endTestBid. Officers can
+-- Production parity with endTestBid. Officers can
 -- manually end the current bid cycle and force the resolution popup
 -- with /bowepgp end, instead of having to wait for the loot capture
 -- chain (CHAT_MSG_LOOT or GiveMasterLoot hook) to fire the popup.
@@ -142,7 +142,7 @@ function sepgp:injectTestBid(input)
 end
 
 ----------------------------------------------
--- Phase 4: Enhanced Test Mode
+-- Enhanced Test Mode
 ----------------------------------------------
 -- Test with a specific item ID from prices.lua.
 -- Usage: /bowepgp testitem 21682  (Bile-Covered Gauntlets)
