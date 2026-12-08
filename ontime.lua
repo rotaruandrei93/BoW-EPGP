@@ -28,34 +28,49 @@ local BZ = AceLibrary and AceLibrary:HasInstance("Babble-Zone-2.2") and AceLibra
 --         matches wins.
 -- zone  = the zone name used in BossAwards.lua; the EP is the most common
 --         "ep" among the bosses of that zone.
--- zones = where a raider must be standing at award time to count as on time
---         (the raid zone plus the usual meeting spot outside). Use
---         "/bowepgpontime check" to see the zone names the game reports.
+-- zones = where a raider must be standing at award time to count as on time:
+--         the raid, the zones around it and the dungeons there (e.g. UBRS for
+--         a fire resistance buff before BWL). Use "/bowepgpontime check" to
+--         see the zone names the game reports.
 ---------------------------------------------------------------------------
+-- Blackrock Mountain and everything around it: raiders often go into UBRS or
+-- BRD for a fire resistance buff (or attunement) right before MC/BWL.
+local BLACKROCK = { "Molten Core", "Blackwing Lair", "Blackrock Mountain", "Blackrock Spire",
+  "Upper Blackrock Spire", "Lower Blackrock Spire", "Blackrock Depths",
+  "Searing Gorge", "Burning Steppes" }
+
+local function with(list, more)
+  local out = {}
+  for _, z in ipairs(list) do table.insert(out, z) end
+  for _, z in ipairs(more or {}) do table.insert(out, z) end
+  return out
+end
+
 SEPGP_ONTIME_RAIDS = {
   { keys = { "molten core", "mc" },
     zone = "Molten Core",
-    zones = { "Molten Core", "Blackrock Mountain" } },
+    zones = with(BLACKROCK) },
 
   { keys = { "onyxia", "ony" },
     zone = "Onyxia's Lair",
-    zones = { "Onyxia's Lair", "Dustwallow Marsh" } },
+    zones = { "Onyxia's Lair", "Dustwallow Marsh", "The Barrens", "Wailing Caverns", "Razorfen Kraul" } },
 
   { keys = { "blackwing lair", "bwl" },
     zone = "Blackwing Lair",
-    zones = { "Blackwing Lair", "Blackrock Mountain" } },
+    zones = with(BLACKROCK) },
 
   { keys = { "emerald sanctum", "es" },
     zone = "Emerald Sanctum",
-    zones = { "Emerald Sanctum", "Hyjal", "Mount Hyjal" } },
+    zones = { "Emerald Sanctum", "Hyjal", "Mount Hyjal", "Winterspring", "Felwood", "Moonglade", "Azshara" } },
 
   { keys = { "temple of ahnqiraj", "ahnqiraj temple", "aq40", "aq 40", "taq" },
     zone = "Temple of Ahn'Qiraj",
-    zones = { "Ahn'Qiraj", "Temple of Ahn'Qiraj", "Ahn'Qiraj Temple", "Silithus" } },
+    zones = { "Ahn'Qiraj", "Temple of Ahn'Qiraj", "Ahn'Qiraj Temple", "Ruins of Ahn'Qiraj",
+      "Silithus", "Un'Goro Crater", "Tanaris", "Zul'Farrak" } },
 
   { keys = { "naxxramas", "naxx" },
     zone = "Naxxramas",
-    zones = { "Naxxramas", "Eastern Plaguelands" } },
+    zones = { "Naxxramas", "Eastern Plaguelands", "Western Plaguelands", "Stratholme", "Scholomance" } },
 
   { keys = { "timbermaw hold", "timbermaw", "tmh" },
     zone = "Timbermaw Hold",
@@ -63,8 +78,10 @@ SEPGP_ONTIME_RAIDS = {
 
   { keys = { "kara40", "kara 40", "karazhan 40", "upper karazhan", "upper kara", "tower of karazhan" },
     zone = "Tower of Karazhan",
-    zones = { "Tower of Karazhan", "Karazhan", "Deadwind Pass" } },
+    zones = { "Tower of Karazhan", "Karazhan", "Karazhan Crypt", "Lower Karazhan Halls",
+      "Deadwind Pass", "Swamp of Sorrows", "Duskwood" } },
 }
+
 
 OT.prompt = nil   -- what the popup is currently asking about
 OT.done   = nil   -- alias of sepgp_ontime_done once loaded
@@ -133,8 +150,10 @@ local function inZone(cfg, z)
   return false
 end
 
-local function zoneText(cfg)
-  return table.concat(cfg.zones, " / ")
+-- short form for chat and the popup; "/bowepgpontime check" lists every zone
+local function zoneText(cfg, full)
+  if full then return table.concat(cfg.zones, " / ") end
+  return (cfg.zone or cfg.zones[1]) .. " and nearby zones"
 end
 
 local function calendarEvents()
@@ -393,7 +412,7 @@ SlashCmdList["SEPGPONTIME"] = function(msg)
   elseif msg == "check" then
     local f = findEvent(false)
     if not f then say("No matching raid found in RaidCalendar.") return end
-    say(string.format("%s -> zones: %s", f.ev.title or "?", zoneText(f.cfg)))
+    say(string.format("%s -> zones: %s", f.ev.title or "?", zoneText(f.cfg, true)))
     for i = 1, GetNumRaidMembers() do
       local name, _, _, level, _, _, zone, online = GetRaidRosterInfo(i)
       if name then

@@ -26,6 +26,9 @@ and 5.1 clients do not fully work together.
   reports those names, and saves a backup before importing.
 - Players from other guilds ignore standings lists that look fake (unknown
   classes, impossible EP/GP) and keep their last saved list.
+- On-time EP now counts raiders in the zones and dungeons around the raid
+  (e.g. UBRS for a fire resistance buff before MC/BWL, BRD, Burning Steppes,
+  Searing Gorge); they used to miss out.
 - A long officer note no longer pushes the end of the {EP:GP} block past the
   31-character limit once EP reaches six digits.
 
