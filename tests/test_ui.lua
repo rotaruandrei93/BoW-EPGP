@@ -30,6 +30,30 @@ local function officerRaid()
   wow.canEditOfficerNote = 1
 end
 
+test("standings fill the list area even when GetHeight() comes back short", function()
+  officerRaid()
+  local m = {}
+  for i = 1, 38 do table.insert(m, { "Player" .. i, 3, "{" .. i .. ":10}" }) end
+  setup(m)
+  UI:Open()
+  UI:ShowTab("standings")
+  local L = UI.pages.standings.list
+  -- what the client gave: a scaled 0.8 GetHeight (275 for a 344 tall list),
+  -- while the edges are consistent with each other
+  local scale = 0.8
+  L.GetHeight = function() return 344 * scale end
+  L.GetTop = function() return 500 * scale end
+  L.GetBottom = function() return (500 - 344) * scale end
+  for r, row in ipairs(L.rows) do
+    row.GetTop = function() return (500 - 18 - (r - 1) * 18) * scale end
+  end
+  L:SetData(L.data)
+  eq(L.nrows, 18, "rows shown")
+  local shownRows = 0
+  for _, row in ipairs(L.rows) do if row:IsShown() then shownRows = shownRows + 1 end end
+  eq(shownRows, 18, "rows drawn")
+end)
+
 test("officers get all six tabs and each one opens", function()
   officerRaid()
   UI:Open()

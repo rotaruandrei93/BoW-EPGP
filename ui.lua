@@ -561,12 +561,26 @@ local function list(parent, columns, nrows, decorate)
     end)
   end)
   -- show only the rows that fit the list's height (the rest scroll)
+  -- The list's height and the rows' spacing are read the same way (screen
+  -- edges), so a UI scale can't skew the count: GetHeight() of a frame sized
+  -- by its anchors came back ~20% short on some clients, which left the
+  -- standings with 14 of their 18 rows and empty space under them.
   function L:Fit()
-    local h = self:GetHeight()
+    local h
+    local okm, top, bottom, r1, r2 = pcall(function()
+      return self:GetTop(), self:GetBottom(), self.rows[1] and self.rows[1]:GetTop(), self.rows[2] and self.rows[2]:GetTop()
+    end)
+    if okm and top and bottom and r1 and r2 and r1 > r2 and top > bottom then
+      h = (top - bottom) * ROW_H / (r1 - r2)
+    else
+      h = self:GetHeight()
+    end
     if h and h > 40 then
-      self.nrows = math.max(1, math.min(self.maxRows, math.floor((h - 18) / ROW_H)))
+      self.nrows = math.max(1, math.min(self.maxRows, math.floor((h - 18) / ROW_H + 0.01)))
     end
   end
+  -- anchors can settle after the list was first filled: fit again on show
+  L:SetScript("OnShow", function() if this.data then this:SetData(this.data) end end)
   L:SetScript("OnSizeChanged", function() this:Fit() if this.data then this:SetData(this.data) end end)
   function L:SetData(data)
     self:Fit()

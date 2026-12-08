@@ -13,6 +13,9 @@
   raid chat, Award gives it to that player ("Award to X (TMOG)"), and the
   raiders' roll popup shows who gets it first. With several copies, TMOG
   rollers are matched to the winners in order.
+- Standings (and the other lists in the window) showed only about 14 of
+  their 18 rows, with empty space under them, on clients that report a
+  list's height scaled down. The rows now fill the list area.
 - Bid window: solid background with pfUI (pfUI's panel transparency let the
   game world show through behind the text).
 
