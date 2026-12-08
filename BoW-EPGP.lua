@@ -120,9 +120,7 @@ local admincmd, membercmd = {type = "group", handler = sepgp, args = {
           sepgp_progress = val
           sepgp:defaultPrint("Progress set to: " .. val)
           sepgp:refreshPRTablets()
-          if (IsGuildLeader()) then
-            sepgp:shareSettings(true)
-          end
+          sepgp:settingsChanged()
         else
           sepgp:defaultPrint("Invalid tier. Use: T1, T2, T2.5, or T3")
         end
@@ -357,13 +355,11 @@ function sepgp:buildMenu()
       desc = L["Allow Alts to use Main\'s EPGP."],
       order = 63,
       hidden = function() return not (admin()) end,
-      disabled = function() return not (IsGuildLeader()) end,
+      disabled = function() return not (admin()) end,
       get = function() return not not sepgp_altspool end,
       set = function(v) 
         sepgp_altspool = not sepgp_altspool
-        if (IsGuildLeader()) then
-          sepgp:shareSettings(true)
-        end
+        sepgp:settingsChanged()
       end,
     }
     options.args["alts_percent"] = {
@@ -371,13 +367,11 @@ function sepgp:buildMenu()
       name = L["Alts EP %"],
       desc = L["Set the % EP Alts can earn."],
       order = 66,
-      hidden = function() return (not sepgp_altspool) or (not IsGuildLeader()) end,
+      hidden = function() return (not sepgp_altspool) or (not admin()) end,
       get = function() return sepgp_altpercent end,
       set = function(v) 
         sepgp_altpercent = v
-        if (IsGuildLeader()) then
-          sepgp:shareSettings(true)
-        end
+        sepgp:settingsChanged()
       end,
       min = 0.5,
       max = 1,
@@ -411,9 +405,7 @@ function sepgp:buildMenu()
       set = function(v) 
         sepgp_progress = v 
         sepgp:refreshPRTablets()
-        if (IsGuildLeader()) then
-          sepgp:shareSettings(true)
-        end
+        sepgp:settingsChanged()
       end,
       validate = { ["T3"]=L["4.Naxxramas"], ["T2.5"]=L["3.Temple of Ahn\'Qiraj"], ["T2"]=L["2.Blackwing Lair"], ["T1"]=L["1.Molten Core"]},
     }
@@ -445,9 +437,7 @@ function sepgp:buildMenu()
       set = function(v) 
         sepgp_decay = (1 - v)
         options.args["decay"].desc = string.format(L["Decays all EPGP by %s%%"],(1-sepgp_decay)*100)
-        if (IsGuildLeader()) then
-          sepgp:shareSettings(true)
-        end
+        sepgp:settingsChanged()
       end,
       min = 0.01,
       max = 0.5,
@@ -471,9 +461,7 @@ function sepgp:buildMenu()
       get = function() return sepgp_discount end,
       set = function(v) 
         sepgp_discount = v
-        if (IsGuildLeader()) then
-          sepgp:shareSettings(true)
-        end
+        sepgp:settingsChanged()
       end,
       min = 0,
       max = 1,
@@ -496,9 +484,7 @@ function sepgp:buildMenu()
       set = function(v) 
         sepgp_minep = tonumber(v)
         sepgp:refreshPRTablets()
-        if (IsGuildLeader()) then
-          sepgp:shareSettings(true)
-        end        
+        sepgp:settingsChanged()        
       end,
       validate = function(v) 
         local n = tonumber(v)
@@ -1228,13 +1214,19 @@ function sepgp:addonComms(prefix,message,channel,sender)
         self:shareSettings()
       end
     elseif who == "SETTINGS" then
-      -- Only the Guild Master broadcasts settings (see shareSettings callers).
-      -- Ignore anyone else, otherwise any guild member could push e.g. a 0%
-      -- decay factor that wipes the roster on the next officer decay.
-      local s_idx = self:guildIndex(sender)
-      local s_name, s_rank, s_rankIndex
-      if s_idx then s_name, s_rank, s_rankIndex = GetGuildRosterInfo(s_idx) end
-      local s_ok = (s_rankIndex == 0)
+      -- Only officers (ranks that can edit officer notes) may push settings.
+      -- Anyone else is ignored, otherwise any guild member could push e.g. a
+      -- 0% decay factor that wipes the roster on the next officer decay.
+      -- `amount` is when the settings were last changed: older ones are
+      -- ignored, so an officer's change is not undone by someone (e.g. the
+      -- GM logging in) still holding the previous values.
+      local s_ok = self:isOfficerSender(sender)
+      if s_ok and amount < (sepgp_settings_ts or 0) then
+        s_ok = false
+        -- the sender is behind: answer with ours so they catch up
+        if admin() then self:shareSettings() end
+      end
+      if s_ok then sepgp_settings_ts = amount end
       for progress,discount,decay,minep,alts,altspct in string.gfind(s_ok and what or "", "([^:]+):([^:]+):([^:]+):([^:]+):([^:]+):([^:]+)") do
         discount = tonumber(discount)
         decay = tonumber(decay)
@@ -1312,11 +1304,43 @@ function sepgp:addonComms(prefix,message,channel,sender)
   end
 end
 
+-- A guild-wide setting was changed on this client: stamp it (never going
+-- backwards, in case another officer's clock ran ahead) and, when we are an
+-- officer, push it to the guild.
+function sepgp:settingsChanged()
+  sepgp_settings_ts = math.max(time(), (sepgp_settings_ts or 0) + 1)
+  if (admin()) then
+    self:shareSettings(true)
+  end
+end
+
+-- True when sender is the Guild Master or in a guild rank allowed to edit
+-- officer notes (the same right admin() checks on our own character).
+-- Rank flags: GuildControlSetRank takes the 1-based rank, flag 12 of
+-- GuildControlGetRankFlags is "Edit Officer Note".
+function sepgp:isOfficerSender(sender)
+  local idx = self:guildIndex(sender)
+  if not idx then return false end
+  local _, _, rankIndex = GetGuildRosterInfo(idx)
+  if rankIndex == nil then return false end
+  if rankIndex == 0 then return true end
+  if not (GuildControlSetRank and GuildControlGetRankFlags) then return false end
+  -- GuildControlSetRank changes the rank the Guild Control window shows: put
+  -- it back if that window is open.
+  local shown = GuildControlPopupFrame and GuildControlPopupFrame:IsVisible() and GuildControlPopupFrame.rank
+  local ok, flags = pcall(function()
+    GuildControlSetRank(rankIndex + 1)
+    return { GuildControlGetRankFlags() }
+  end)
+  if shown then pcall(GuildControlSetRank, shown) end
+  return ok and flags and (flags[12] == 1 or flags[12] == true) or false
+end
+
 function sepgp:shareSettings(force)
   local now = GetTime()
   if self._lastSettingsShare == nil or (now - self._lastSettingsShare > 30) or (force) then
     self._lastSettingsShare = now
-    local addonMsg = string.format("SETTINGS;%s:%s:%s:%s:%s:%s;1",sepgp_progress,sepgp_discount,sepgp_decay,sepgp_minep,tostring(sepgp_altspool),sepgp_altpercent)
+    local addonMsg = string.format("SETTINGS;%s:%s:%s:%s:%s:%s;%d",sepgp_progress,sepgp_discount,sepgp_decay,sepgp_minep,tostring(sepgp_altspool),sepgp_altpercent,sepgp_settings_ts or 0)
     self:addonMessage(addonMsg,"GUILD")
   end
 end
@@ -2594,12 +2618,13 @@ end
 -- Name of the character whose officer note holds playerName's EPGP: the
 -- in-guild banker alt for an external main, then the main when alts share
 -- their main's pool. Same resolution order as givename_ep / givename_gp.
+-- Second return: the main's name when name is an alt using the main's pool.
 function sepgp:epgpHolder(name)
   local ext_alt = self:resolveExternalMain(name)
   if ext_alt then name = ext_alt end
   if (sepgp_altspool) then
     local main = self:parseAlt(name)
-    if main then name = main end
+    if main then return main, (not ext_alt) and main or nil end
   end
   return name
 end
@@ -2609,7 +2634,7 @@ end
 -- it is shown in the raid announcement.
 function sepgp:announceWinner(playerName, specType, itemDisplayName, gpCharged)
   if not UnitInRaid("player") then return end
-  local holder = self:epgpHolder(playerName)
+  local holder, main = self:epgpHolder(playerName)
   local ep = self:get_ep_v3(holder) or 0
   local gp = self:get_gp_v3(holder) or sepgp.VARS.basegp
   local pr = ep / gp
@@ -2634,7 +2659,9 @@ function sepgp:announceWinner(playerName, specType, itemDisplayName, gpCharged)
   if gpNum then
     gpText = string.format(" - Awarded %d GP", gpNum)
   end
-  local msg = string.format("[EPGP] %s won%s (%s)%s - PR: %.2f (EP: %d / GP: %d)", playerName, itemName, specType, gpText, pr, ep, gp)
+  -- an alt on its main's points is shown as Main(Alt)
+  local shownName = main and main ~= playerName and string.format("%s(%s)", main, playerName) or playerName
+  local msg = string.format("[EPGP] %s won%s (%s)%s - PR: %.2f (EP: %d / GP: %d)", shownName, itemName, specType, gpText, pr, ep, gp)
   SendChatMessage(msg, "RAID")
   sepgp:writeDebugLog(string.format("ANNOUNCE | %s won%s (%s) GP=%s PR=%.2f", playerName, itemName, specType, tostring(gpNum), pr))
 end
