@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+**Fixes**
+- Bid window: a line that wraps (e.g. "PR ... if you win: MS/FLEX ... · OS
+  ...") no longer runs into the "Your bid" box below it, and the "Your bid" box
+  grows when its status needs two lines. The PR line and "Waiting for the
+  master looter" are also shorter, so they usually fit on one line.
+- Bid window: solid background with pfUI (pfUI's panel transparency let the
+  game world show through behind the text).
+
 ## 5.1.1
 
 **Fixes**

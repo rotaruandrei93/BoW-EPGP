@@ -289,7 +289,7 @@ test("bid window: your PR if you win", function()
   sepgp_discount = 0.5
   wow.find("Officer").officernote = "{100:40}"
   sepgp:ShowBidPopup(CHOKER, "[Choker of the Firelord]", 60, "Alice")
-  eq(SepgpBidPopup.prText:GetText(), "Your PR 2.50 |cffa8a8a8if you win:|r MS / FLEX 1.00  ·  OS 1.43")
+  eq(SepgpBidPopup.prText:GetText(), "PR 2.50 |cffa8a8a8if you win:|r MS/FLEX 1.00 · OS 1.43")
   sepgp:HideBidPopup()
 end)
 
