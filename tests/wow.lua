@@ -34,6 +34,20 @@ objMeta = {
       if k == "Show" then self.__shown = true return end
       if k == "Hide" then self.__shown = false return end
       if k == "IsShown" or k == "IsVisible" then return self.__shown end
+      if k == "SetAlpha" then self.__alpha = arg[1] return end
+      if k == "GetAlpha" then return self.__alpha or 1 end
+      if k == "SetPoint" then
+        self.__points = self.__points or {}
+        table.insert(self.__points, { arg[1], arg[2], arg[3], arg[4], arg[5] })
+        return
+      end
+      if k == "ClearAllPoints" then self.__points = nil return end
+      if k == "GetNumPoints" then return table.getn(self.__points or {}) end
+      if k == "GetPoint" then
+        local pt = self.__points and self.__points[arg[1] or 1]
+        if pt then return pt[1], pt[2], pt[3], pt[4], pt[5] end
+        return nil
+      end
       if k == "SetText" then self.__text = arg[1] return end
       if k == "GetText" then return self.__text end
       if k == "SetChecked" then self.__checked = arg[1] and 1 or nil return end

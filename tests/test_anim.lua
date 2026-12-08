@@ -1,0 +1,290 @@
+-- Animations (anim.lua) and the touches on top of the window (fx.lua): the
+-- start and end states, the timing, and the off switch. How they look can
+-- only be judged in the game.
+dofile((arg[1] or ".") .. "/tests/lib.lua")
+
+local A, UI, F = sepgp_anim, sepgp_ui, sepgp_fx
+
+local function on(members)
+  setup(members or { { "Alice", 1, "{100:50}" }, { "Bob", 3, "{100:20}" } })
+  sepgp_anim_off = nil
+  A:Finish()
+end
+local function near(a, b) return math.abs((a or 0) - (b or 0)) < 0.01 end
+local function fire(f, script, a1)
+  this, arg1 = f, a1
+  f.__scripts[script]()
+end
+
+test("a tween runs for its time, then the driver stops", function()
+  on()
+  local o, seen = {}, {}
+  A:Tween(o, "x", 0, 10, 0.5, function(obj, v) obj.x = v table.insert(seen, v) end, function(obj) obj.done = true end)
+  eq(o.x, 0, "starts at from")
+  ok(A.driver:IsShown(), "driver running")
+  wow.advance(0.2)
+  ok(o.x > 0 and o.x < 10, "on its way: " .. o.x)
+  ok(not o.done)
+  wow.advance(0.4)
+  eq(o.x, 10)
+  ok(o.done, "done called")
+  ok(not A.driver:IsShown(), "nothing moving: no OnUpdate")
+  -- the same key again replaces it; the replaced one's done is not called
+  local calls = 0
+  A:Tween(o, "x", 0, 1, 1, function(obj, v) obj.x = v end, function() calls = calls + 1 end)
+  A:Tween(o, "x", 5, 6, 0.2, function(obj, v) obj.x = v end)
+  wow.advance(0.3)
+  eq(o.x, 6) eq(calls, 0)
+  -- colours
+  A:Tween(o, "c", { 0, 0, 0 }, { 1, 0.5, 0 }, 0.2, function(obj, v) obj.c = v end)
+  wow.advance(0.3)
+  ok(near(o.c[1], 1) and near(o.c[2], 0.5), "colour lerp")
+end)
+
+test("off, or a low frame rate: everything jumps to its end", function()
+  on()
+  local o = {}
+  A:Command("off")
+  ok(sepgp_anim_off and wow.said("Animations are off"), "switched off")
+  A:Tween(o, "x", 0, 10, 1, function(obj, v) obj.x = v end)
+  eq(o.x, 10, "at once")
+  A:Command("on")
+  ok(not sepgp_anim_off)
+  A:Tween(o, "x", 0, 10, 1, function(obj, v) obj.x = v end)
+  eq(o.x, 0)
+  -- switching off mid-way finishes it
+  A:Command("off")
+  eq(o.x, 10, "finished")
+  A:Command("on")
+  local fr = GetFramerate
+  GetFramerate = function() return 9 end
+  A:Tween(o, "x", 0, 3, 1, function(obj, v) obj.x = v end)
+  eq(o.x, 3, "low frame rate")
+  GetFramerate = fr
+  -- a loop shows its still state when off
+  A:Command("off")
+  local still
+  A:Loop(o, "l", function(_, t) still = (t == nil) end)
+  ok(still and not A:Busy(o, "l"))
+  A:Command("on")
+end)
+
+test("the window fades and slides in, the X fades it out", function()
+  on()
+  UI:Open("standings")
+  local f = UI.frame
+  ok(f:IsShown())
+  eq(f:GetAlpha(), 0, "starts clear")
+  local _, _, _, _, y0 = f:GetPoint()
+  wow.advance(0.3)
+  eq(f:GetAlpha(), 1)
+  local _, _, _, _, y1 = f:GetPoint()
+  ok(y1 > y0, "slid up into place")
+  -- close
+  fire(UI.closeBtn, "OnClick")
+  ok(f:IsShown(), "still fading out")
+  wow.advance(0.3)
+  ok(not f:IsShown(), "hidden")
+  eq(f:GetAlpha(), 1, "ready for next time")
+  local _, _, _, _, y2 = f:GetPoint()
+  eq(y2, y1, "back where it belongs, no drift")
+  -- open again while it is fading out: it comes back
+  UI:Open()
+  wow.advance(0.3)
+  UI:Toggle()
+  wow.advance(0.05)
+  UI:Toggle()
+  wow.advance(0.3)
+  ok(f:IsShown() and f:GetAlpha() == 1, "reopened")
+  local _, _, _, _, y3 = f:GetPoint()
+  eq(y3, y1, "no drift")
+  UI.frame:Hide()
+end)
+
+test("tabs: the gold line slides to the new tab, the page fades in", function()
+  on()
+  UI:Open("standings")
+  wow.advance(0.3)
+  local s, l = UI.tabButtons.standings, UI.tabButtons.log
+  eq(UI.underlineAt[1], s.tabX, "under Standings")
+  UI:ShowTab("log")
+  ok(UI.underlineAt[1] == s.tabX, "starts where it was")
+  eq(UI.pages.log:GetAlpha(), 0, "page fades in")
+  wow.advance(0.3)
+  eq(UI.underlineAt[1], l.tabX, "under the EP/GP Log")
+  eq(UI.pages.log:GetAlpha(), 1)
+  UI.frame:Hide()
+end)
+
+test("dialogs fade in; buttons ease their hover colour and sink when pressed", function()
+  on()
+  local f = UI:Errors()
+  eq(f:GetAlpha(), 0)
+  wow.advance(0.3)
+  eq(f:GetAlpha(), 1)
+  f:Hide()
+  UI:Open("standings")
+  local b = UI.tabButtons.log
+  local c0 = b.bgColor
+  fire(b, "OnEnter")
+  wow.advance(0.05)
+  ok(b.curBg[1] > c0[1] and b.curBg[1] < c0[1] + 0.08, "on its way")
+  wow.advance(0.2)
+  ok(near(b.curBg[1], c0[1] + 0.08), "hover colour")
+  fire(b, "OnMouseDown")
+  local _, _, _, x, y = b.label:GetPoint()
+  ok(x == 1 and y == -1, "pressed")
+  fire(b, "OnMouseUp")
+  _, _, _, x, y = b.label:GetPoint()
+  ok(x == 0 and y == 0, "released")
+  fire(b, "OnLeave")
+  wow.advance(0.3)
+  ok(near(b.curBg[1], c0[1]), "back")
+  UI.frame:Hide()
+end)
+
+test("the mouse wheel glides through a list a row at a time", function()
+  local m = {}
+  for i = 1, 30 do table.insert(m, { "P" .. string.char(64 + i), 3, "{" .. (100 + i) .. ":10}" }) end
+  on(m)
+  UI:Open("standings")
+  local L = UI.pages.standings.list
+  eq(L.offset, 0)
+  fire(L, "OnMouseWheel", -1)
+  ok(L.offset < 3, "not there at once")
+  wow.advance(0.3)
+  eq(L.offset, 3, "three rows down")
+  fire(L, "OnMouseWheel", -1)
+  fire(L, "OnMouseWheel", -1)
+  wow.advance(0.3)
+  eq(L.offset, 9, "two quick turns add up")
+  UI.frame:Hide()
+end)
+
+test("standings: a changed row glows and its numbers count to the new value", function()
+  on()
+  UI:Open("standings")
+  local p = UI.pages.standings
+  local function row(name)
+    for _, r in ipairs(p.list.rows) do if r.item and r.item.name == name then return r end end
+  end
+  wow.find("Bob").officernote = "{200:20}"
+  p:Refresh()
+  ok(p.changes.Bob and p.changes.Bob.up, "Bob's PR went up")
+  ok(not p.changes.Alice, "Alice did not change")
+  wow.advance(0.3)
+  local ep = tonumber(row("Bob").cells[3]:GetText())
+  ok(ep > 100 and ep < 200, "counting: " .. ep)
+  wow.advance(2)
+  eq(row("Bob").cells[3]:GetText(), "200", "the new value")
+  ok(not next(p.changes) and not A:Busy(p, "glow"), "glow over")
+  -- GP up = PR down: red
+  wow.find("Alice").officernote = "{100:80}"
+  p:Refresh()
+  ok(p.changes.Alice and not p.changes.Alice.up, "PR down")
+  UI.frame:Hide()
+end)
+
+test("bid window slides in with the item's colour; the last seconds pulse red", function()
+  on()
+  sepgp:ShowBidPopup("|cffa335ee|Hitem:18814:0:0:0|h[Choker of the Firelord]|h|r", "[Choker of the Firelord]", 50, "Officer")
+  local f = SepgpBidPopup
+  ok(f:IsShown() and f:GetAlpha() == 0, "fading in")
+  ok(A:Busy(f, "slide") and A:Busy(f.iconFlash, "alpha") and A:Busy(f, "border"))
+  wow.advance(1.2)
+  eq(f:GetAlpha(), 1)
+  ok(not A:Busy(f, "border"), "settled")
+  sepgp:SetBidPopupUrgent(true)
+  ok(A:Busy(f, "urgent") and f.timerFill.urgent, "pulsing")
+  sepgp:HideBidPopup()
+  ok(not A:Busy(f, "urgent") and not f.timerFill.urgent, "stopped with the window")
+end)
+
+test("You won: a banner for your own win, not for someone else's", function()
+  on()
+  wow.player.name = "Bob"
+  local link = "|cffa335ee|Hitem:18814:0:0:0|h[Choker of the Firelord]|h|r"
+  arg1 = "[EPGP] Alice won " .. link .. " (MS) - Awarded 50 GP - PR: 1.00 (EP: 100 / GP: 100)"
+  wow.fire("CHAT_MSG_RAID", arg1, "Officer")
+  ok(not (F.banner and F.banner:IsShown()), "not mine")
+  wow.fire("CHAT_MSG_RAID", "[EPGP] Bob won " .. link .. " (MS) - Awarded 50 GP - PR: 1.00 (EP: 100 / GP: 100)", "Officer")
+  local b = F.banner
+  ok(b and b:IsShown(), "mine")
+  eq(b.item:GetText(), link)
+  eq(b.sub:GetText(), "MS  ·  50 GP")
+  wow.advance(7)
+  ok(not b:IsShown(), "goes away by itself")
+  -- an alt on its main's points: Main(Alt)
+  wow.fire("CHAT_MSG_RAID_LEADER", "[EPGP] Alice(Bob) won " .. link .. " (OS) - PR: 1.00 (EP: 100 / GP: 100)", "Officer")
+  ok(b:IsShown(), "as an alt")
+  eq(b.sub:GetText(), "OS")
+  fire(b, "OnClick")
+  wow.advance(0.3)
+  ok(not b:IsShown(), "click closes it")
+  -- the sound can be turned off
+  F:SoundCommand("off")
+  ok(sepgp_win_sound_off)
+  F:SoundCommand("on")
+  ok(not sepgp_win_sound_off)
+  wow.player.name = "Officer"
+end)
+
+test("toasts: messages show in the window's corner and go away", function()
+  on()
+  sepgp:defaultPrint("Not open: no toast")
+  eq(table.getn(F.toasts), 0)
+  UI:Open("standings")
+  wow.advance(0.3)
+  sepgp:defaultPrint("Award sent")
+  ok(wow.said("Award sent"), "still in chat")
+  eq(table.getn(F.toasts), 1)
+  eq(F.toasts[1].text:GetText(), "Award sent")
+  for i = 1, 4 do sepgp:defaultPrint("Message " .. i) end
+  eq(table.getn(F.toasts), 3, "three at most")
+  eq(F.toasts[3].text:GetText(), "Message 4", "newest last")
+  wow.advance(5)
+  eq(table.getn(F.toasts), 0, "gone after a few seconds")
+  -- with animations off they still go away
+  A:Command("off")
+  sepgp:defaultPrint("x")
+  wow.advance(5)
+  eq(table.getn(F.toasts), 0)
+  A:Command("on")
+  UI.frame:Hide()
+  wow.advance(0.1)
+end)
+
+test("minimap icon glows while something needs you", function()
+  on()
+  sepgp.minimapFrame = CreateFrame("Button")
+  F:SeenErrors()
+  wow.advance(1.1)
+  ok(not F.glowing, "nothing to do")
+  sepgp._pendingTrades = { { item = "x" } }
+  wow.advance(1.1)
+  ok(F.glowing and sepgp.minimapFrame.bowGlow:IsShown(), "pending trade")
+  eq(F:Attention()[1], "1 pending trade")
+  ok(A:Busy(sepgp.minimapFrame.bowGlow, "pulse"), "pulsing")
+  sepgp._pendingTrades = {}
+  wow.advance(1.1)
+  ok(not F.glowing and not sepgp.minimapFrame.bowGlow:IsShown(), "done")
+  -- a new error, until the Errors window is opened
+  sepgp_diag:Record("BoW-EPGP test error")
+  wow.advance(1.1)
+  ok(F.glowing, "new error")
+  ok(string.find(F:Attention()[1], "1 new error", 1, true))
+  UI:Errors():Hide()
+  wow.advance(1.1)
+  ok(not F.glowing, "seen")
+  sepgp.minimapFrame = nil
+end)
+
+test("the self-check still passes with animations on", function()
+  on()
+  local r = sepgp_diag:SelfCheck()
+  eq(table.getn(r.errors), 0, table.concat(r.errors, "\n"))
+  wow.advance(2)
+  ok(not UI.frame:IsShown(), "window put back")
+end)
+
+runTests()

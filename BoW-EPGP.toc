@@ -11,7 +11,7 @@
 ## X-Alpha: 
 ## OptionalDeps: Ace2, RaidCalendar
 ## SavedVariables: sepgp_saychannel, sepgp_groupbyclass, sepgp_groupbyarmor, sepgp_groupbyrole, sepgp_raidonly, sepgp_dbver, sepgp_debug, sepgp_fubar, sepgp_bossaward_auto, sepgp_ontime_done, sepgp_ontime_auto, sepgp_raid_ep_online_only, sepgp_backups, sepgp_last_decay, sepgp_history, sepgp_standby, sepgp_standby_raid_ep, sepgp_item_info, sepgp_bosslog, sepgp_errors, SEPGP_DEBUG_LOG
-## SavedVariablesPerCharacter: sepgp_main, sepgp_ui_pos, sepgp_ui_state, sepgp_wishlist, sepgp_softres, sepgp_lootmode, sepgp_roll_seconds, sepgp_roll_announce, sepgp_roll_popup, sepgp_autoloot, sepgp_auto_master, sepgp_auto_group, sepgp_autoloot_items, sepgp_log, sepgp_looted, sepgp_decay, sepgp_minep, sepgp_progress, sepgp_discount, sepgp_altspool, sepgp_altpercent, sepgp_de_roster, sepgp_banker, sepgp_de_primary, sepgp_nobid_target, sepgp_bidtimer, sepgp_external_snapshot, sepgp_settings_ts
+## SavedVariablesPerCharacter: sepgp_main, sepgp_ui_pos, sepgp_ui_state, sepgp_wishlist, sepgp_softres, sepgp_lootmode, sepgp_roll_seconds, sepgp_roll_announce, sepgp_roll_popup, sepgp_autoloot, sepgp_auto_master, sepgp_auto_group, sepgp_autoloot_items, sepgp_log, sepgp_looted, sepgp_decay, sepgp_minep, sepgp_progress, sepgp_discount, sepgp_altspool, sepgp_altpercent, sepgp_de_roster, sepgp_banker, sepgp_de_primary, sepgp_nobid_target, sepgp_bidtimer, sepgp_external_snapshot, sepgp_settings_ts, sepgp_anim_off, sepgp_win_sound_off
 
 Libs\AceLibrary\AceLibrary.lua
 Libs\AceOO-2.0\AceOO-2.0.lua
@@ -70,5 +70,7 @@ bosslog.lua
 ontime.lua
 awardwindow.lua
 unitmenu.lua
+anim.lua
 ui.lua
+fx.lua
 diag.lua

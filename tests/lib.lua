@@ -29,6 +29,8 @@ end
 
 -- A clean guild/raid for each test. `members` = { {name, rankIndex, officernote, extra}, ... }
 function setup(members)
+  -- animations off unless a test turns them on (test_anim.lua)
+  sepgp_anim_off = true
   wow.guild, wow.raid = {}, {}
   wow.delayNoteWrites, wow.pendingWrites = nil, {}
   wow.loot, wow.bagsFull, wow.given = {}, {}, {}

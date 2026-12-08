@@ -131,6 +131,13 @@ function sepgp:CreateBidPopup()
   icon:SetTexture("Interface\\Icons\\INV_Misc_QuestionMark")
   f.icon = icon
   f.iconFrame = iconFrame
+  -- a flash of the item's colour over the icon when a new item comes up
+  local flash = iconFrame:CreateTexture(nil, "OVERLAY")
+  flash:SetAllPoints(icon)
+  flash:SetTexture("Interface\\Buttons\\WHITE8X8")
+  flash:SetBlendMode("ADD")
+  flash:SetAlpha(0)
+  f.iconFlash = flash
 
   local itemName = text(f, "GameFontNormal", 0.75, 0.55, 1, "LEFT")
   itemName:SetPoint("TOPLEFT", f, "TOPLEFT", PAD + 46, -42)
@@ -556,7 +563,38 @@ function sepgp:ShowBidPopup(itemLink, itemName, gpCost, mlName)
   -- a new item: fresh state
   f.currentBid, f.changing, f.closed = nil, nil, nil
   self:UpdateBidPopupList()
-  f:Show()
+  local A = sepgp_anim
+  if not A then f:Show() return end
+  -- slides down from the top of the screen; the item's colour flashes on
+  -- the icon and the window's border, then settles
+  A:Open(f, -18)
+  local q = qc or { r = 0.64, g = 0.21, b = 0.93 }
+  f.iconFlash:SetVertexColor(q.r, q.g, q.b)
+  A:Tween(f.iconFlash, "alpha", 0.8, 0, 0.7, function(t, v) t:SetAlpha(v) end)
+  if not A:Busy(f, "urgent") then
+    A:Tween(f, "border", { q.r, q.g, q.b }, { 0.29, 0.29, 0.32 }, 1.0, function(w, c)
+      w:SetBackdropBorderColor(c[1], c[2], c[3], 1)
+    end)
+  end
+end
+
+-- the last seconds of bidding: the window's border pulses red
+function sepgp:SetBidPopupUrgent(on)
+  local f = sepgp_bid_popup
+  local A = sepgp_anim
+  if not (f and A) then return end
+  if f.timerFill and f.timerFill.SetUrgent then f.timerFill:SetUrgent(on) end
+  if on then
+    if A:Busy(f, "urgent") then return end
+    A:Stop(f, "border")
+    A:Loop(f, "urgent", function(w, t)
+      local k = t and (0.5 + 0.5 * math.sin(t * 8)) or 1
+      w:SetBackdropBorderColor(A.lerp(0.29, 1, k), A.lerp(0.29, 0.3, k), A.lerp(0.32, 0.3, k), 1)
+    end)
+  else
+    A:Stop(f, "urgent")
+    f:SetBackdropBorderColor(0.29, 0.29, 0.32, 1)
+  end
 end
 
 -- Bidding closed (countdown end, or the master looter's CLOSED message).
@@ -585,6 +623,7 @@ end
 
 function sepgp:HideBidPopup()
   if self.StopBidTimer then self:StopBidTimer() end
+  self:SetBidPopupUrgent(false)
   if sepgp_bid_popup and sepgp_bid_popup:IsShown() then
     sepgp_bid_popup:Hide()
   end

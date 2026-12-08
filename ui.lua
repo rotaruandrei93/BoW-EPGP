@@ -22,6 +22,7 @@ local function say(msg) sepgp:defaultPrint(msg) end
 
 local UI = { pages = {}, tabButtons = {} }
 sepgp_ui = UI
+local A = sepgp_anim
 
 local W, H = 780, 500
 local ROW_H = 18
@@ -94,6 +95,30 @@ local function flat(frame, r, g, b, a, br, bg, bb)
   frame:SetBackdropBorderColor(br or 0.18, bg or 0.18, bb or 0.2, 1)
 end
 
+-- a button's backdrop colour, eased from the colour it has now
+function UI.FadeBg(b, to, dur)
+  local from = b.curBg or b.bgColor or to
+  A:Tween(b, "bg", { from[1], from[2], from[3] }, { to[1], to[2], to[3] }, dur, function(f, c)
+    f.curBg = c
+    f:SetBackdropColor(c[1], c[2], c[3], 1)
+  end)
+end
+
+-- set at once (a tab being selected)
+function UI.SetBg(b, c)
+  A:Stop(b, "bg")
+  b.curBg = { c[1], c[2], c[3] }
+  b:SetBackdropColor(c[1], c[2], c[3], 1)
+end
+
+function UI.Press(b, down)
+  if not b.label or (b.pressed and true or false) == (down and true or false) then return end
+  b.pressed = down and true or nil
+  b.label:ClearAllPoints()
+  if down then b.label:SetPoint("CENTER", b, "CENTER", 1, -1)
+  else b.label:SetPoint("CENTER", b, "CENTER", 0, 0) end
+end
+
 -- A gold button that is always wide enough for its text (no "..." labels).
 local function button(parent, label, onClick, danger)
   local b = CreateFrame("Button", nil, parent)
@@ -114,15 +139,18 @@ local function button(parent, label, onClick, danger)
     self.enabledState = on
     if on then self:Enable() fs:SetAlpha(1) else self:Disable() fs:SetAlpha(0.4) end
   end
+  -- hover eases the colour in and out; a press sinks the text 1 px
   b:SetScript("OnEnter", function()
     if this.enabledState == false then return end
     local c = this.bgColor
-    this:SetBackdropColor(math.min(1, c[1] + 0.08), math.min(1, c[2] + 0.06), math.min(1, c[3] + 0.03), 1)
+    UI.FadeBg(this, { math.min(1, c[1] + 0.08), math.min(1, c[2] + 0.06), math.min(1, c[3] + 0.03) }, 0.12)
   end)
   b:SetScript("OnLeave", function()
-    local c = this.bgColor
-    this:SetBackdropColor(c[1], c[2], c[3], 1)
+    UI.FadeBg(this, this.bgColor, 0.2)
+    UI.Press(this, false)
   end)
+  b:SetScript("OnMouseDown", function() if this.enabledState ~= false then UI.Press(this, true) end end)
+  b:SetScript("OnMouseUp", function() UI.Press(this, false) end)
   b:SetScript("OnClick", function() if onClick then onClick(this) end end)
   b:SetLabel(label)
   return b
@@ -137,7 +165,7 @@ local function closeButton(parent, onClick)
   local x = text(c, "GameFontNormalSmall", 1, 0.44, 0.44)
   x:SetPoint("CENTER", c, "CENTER", 0, 0)
   x:SetText("X")
-  c:SetScript("OnClick", function() if onClick then onClick(this) else parent:Hide() end end)
+  c:SetScript("OnClick", function() if onClick then onClick(this) else A:Close(parent) end end)
   c:SetScript("OnEnter", function() this:SetBackdropColor(0.3, 0.1, 0.1, 1) end)
   c:SetScript("OnLeave", function() this:SetBackdropColor(0.16, 0.07, 0.07, 1) end)
   return c
@@ -200,9 +228,10 @@ local function glowBar(parent, height)
   bar:SetScript("OnUpdate", function()
     this.t = this.t + (arg1 or 0.03)
     local w = (this:GetWidth() or 1) * this.progress
-    -- pulse, faster near the end
-    local speed = (this.progress < 0.25) and 9 or 4
-    pulse:SetAlpha(0.12 + 0.12 * math.sin(this.t * speed))
+    -- pulse, faster near the end, fastest and brightest in the last seconds
+    local speed = this.urgent and 14 or ((this.progress < 0.25) and 9 or 4)
+    local amp = this.urgent and 0.22 or 0.12
+    pulse:SetAlpha(amp + amp * math.sin(this.t * speed))
     spark:SetAlpha(0.7 + 0.3 * math.sin(this.t * speed))
     -- sheen runs left to right once a second and a half
     local x = math.mod(this.t * 120, w + 60) - 28
@@ -214,6 +243,7 @@ local function glowBar(parent, height)
       sheenL:Hide() sheenR:Hide()
     end
   end)
+  function bar:SetUrgent(on) self.urgent = on and true or nil end
   bar:SetColor(1, 0.82, 0)
   return bar
 end
@@ -396,6 +426,20 @@ end
 -- Scrolling list: fixed rows, mouse wheel and a scroll bar
 -- columns = { {title=, width=, justify=}, ... }
 ---------------------------------------------------------------------------
+-- a list row's background, eased
+function UI.FadeRow(row, to, dur)
+  local from = row.curBg or row.base or { 1, 1, 1, 0 }
+  A:Tween(row, "bg", { from[1], from[2], from[3], from[4] or 0 }, { to[1], to[2], to[3], to[4] or 0 }, dur, function(r, c)
+    r.curBg = c
+    r.bg:SetTexture(c[1], c[2], c[3], c[4])
+  end)
+end
+
+-- a ScrollFrame glides to `to`
+function UI.ScrollTo(sf, to)
+  A:Tween(sf, "scroll", sf:GetVerticalScroll() or 0, to, 0.14, function(f, v) f:SetVerticalScroll(v) end)
+end
+
 local function list(parent, columns, nrows, decorate)
   local L = CreateFrame("Frame", nil, parent)
   L.rows, L.data, L.offset = {}, {}, 0
@@ -449,11 +493,12 @@ local function list(parent, columns, nrows, decorate)
       row.cells[i] = c
     end
     row:SetScript("OnEnter", function()
-      this.bg:SetTexture(1, 1, 1, 0.06)
+      local b = this.base or { 1, 1, 1, 0 }
+      UI.FadeRow(this, { b[1], b[2], b[3], math.max(b[4] or 0, 0) + 0.07 }, 0.1)
       if this.item and L.onEnter then L.onEnter(this, this.item) end
     end)
     row:SetScript("OnLeave", function()
-      this.bg:SetTexture(unpack(this.base or { 1, 1, 1, 0 }))
+      UI.FadeRow(this, this.base or { 1, 1, 1, 0 }, 0.2)
       GameTooltip:Hide()
     end)
     row:SetScript("OnClick", function()
@@ -480,11 +525,17 @@ local function list(parent, columns, nrows, decorate)
   end)
   L.scrollbar = sb
   L:EnableMouseWheel(true)
+  -- the wheel glides there a row at a time
   L:SetScript("OnMouseWheel", function()
     local max = math.max(0, table.getn(L.data) - L.nrows)
-    L.offset = math.max(0, math.min(max, L.offset - (arg1 or 0) * 3))
-    sb:SetValue(L.offset)
-    L:Render()
+    local from = L.target or L.offset
+    local to = math.max(0, math.min(max, from - (arg1 or 0) * 3))
+    L.target = to
+    A:Tween(L, "scroll", L.offset, to, 0.12, function(l, v, done)
+      v = math.floor(v + 0.5)
+      if done >= 1 then v = to l.target = nil end
+      if v ~= l.offset then l.offset = v sb:SetValue(v) l:Render() end
+    end)
   end)
   -- show only the rows that fit the list's height (the rest scroll)
   function L:Fit()
@@ -513,6 +564,8 @@ local function list(parent, columns, nrows, decorate)
       if item then
         for i = 1, table.getn(columns) do row.cells[i]:SetText(item.cells[i] or "") end
         row.base = item.bg or { 1, 1, 1, 0 }
+        A:Stop(row, "bg")
+        row.curBg = nil
         row.bg:SetTexture(unpack(row.base))
         row:SetAlpha(item.alpha or 1)
         if self.renderRow then self.renderRow(row, item) end
@@ -580,6 +633,12 @@ function UI:Create()
   rule:SetHeight(1)
   rule:SetPoint("TOPLEFT", f, "TOPLEFT", 1, -66)
   rule:SetPoint("TOPRIGHT", f, "TOPRIGHT", -1, -66)
+  -- a gold line under the selected tab; it slides to the next one
+  local under = f:CreateTexture(nil, "OVERLAY")
+  under:SetTexture(1, 0.82, 0, 1)
+  under:SetHeight(2)
+  under:Hide()
+  self.underline = under
 
   local content = CreateFrame("Frame", nil, f)
   content:SetPoint("TOPLEFT", f, "TOPLEFT", 14, -76)
@@ -612,6 +671,7 @@ function UI:LayoutTabs()
     else
       b:ClearAllPoints()
       b:SetPoint("TOPLEFT", self.frame, "TOPLEFT", x, -40)
+      b.tabX = x
       b:Show()
       x = x + b:GetWidth() + 4
     end
@@ -654,17 +714,19 @@ function UI:ShowTab(key)
   if not tab or (tab.officer and not admin()) then key = "standings" end
   self.current = key
   self:State().tab = key
+  local changed = self.shownPage ~= key
   for k, b in pairs(self.tabButtons) do
     if k == key then
       b.bgColor = { 0.16, 0.14, 0.06 }
-      b:SetBackdropColor(0.16, 0.14, 0.06, 1) b:SetBackdropBorderColor(0.42, 0.35, 0.12, 1)
+      UI.SetBg(b, b.bgColor) b:SetBackdropBorderColor(0.42, 0.35, 0.12, 1)
       b.label:SetTextColor(1, 0.82, 0)
     else
       b.bgColor = { 0.08, 0.08, 0.09 }
-      b:SetBackdropColor(0.08, 0.08, 0.09, 1) b:SetBackdropBorderColor(0.23, 0.23, 0.25, 1)
+      UI.SetBg(b, b.bgColor) b:SetBackdropBorderColor(0.23, 0.23, 0.25, 1)
       b.label:SetTextColor(0.8, 0.8, 0.8)
     end
   end
+  self:MoveUnderline(key)
   for k, p in pairs(self.pages) do if k ~= key then p:Hide() end end
   local page = self.pages[key]
   if not page then
@@ -674,15 +736,38 @@ function UI:ShowTab(key)
     self.pages[key] = page
   end
   page:Show()
+  self.shownPage = key
+  -- the new tab's content fades in
+  if changed then A:Tween(page, "alpha", 0, 1, 0.15, function(f, v) f:SetAlpha(v) end) end
   if page.Refresh then page:Refresh() end
   UI:CloseMenu()
+end
+
+-- the gold line slides from the tab it was under to `key`'s
+function UI:MoveUnderline(key)
+  local u, b = self.underline, self.tabButtons[key]
+  if not (u and b and b.tabX) then return end
+  local x, w = b.tabX, b:GetWidth() or 40
+  local apply = function(t, v)
+    t:ClearAllPoints()
+    t:SetPoint("TOPLEFT", self.frame, "TOPLEFT", v[1], -63)
+    t:SetWidth(math.max(1, v[2]))
+    self.underlineAt = v
+  end
+  u:Show()
+  if not self.underlineAt or not self.frame:IsShown() then
+    A:Stop(u, "move")
+    apply(u, { x, w })
+  else
+    A:Tween(u, "move", self.underlineAt, { x, w }, 0.18, apply, nil, A.ease.inout)
+  end
 end
 
 function UI:Open(key)
   local f = self:Create()
   self:LayoutTabs()
   self:Footer()
-  f:Show()
+  A:Open(f)
   key = key or self.current or self:State().tab or "standings"
   self:ShowTab(key)
   if key == "standings" then
@@ -691,8 +776,8 @@ function UI:Open(key)
 end
 
 function UI:Toggle(key)
-  if self.frame and self.frame:IsShown() and (not key or key == self.current) then
-    self.frame:Hide()
+  if self.frame and self.frame:IsShown() and not self.frame.animClosing and (not key or key == self.current) then
+    A:Close(self.frame)
   else
     self:Open(key)
   end
@@ -860,6 +945,7 @@ function UI.builders.standings(p)
           bg = mine and { 1, 0.82, 0, 0.12 } or nil, link = items[ext or name] or items[name] })
       end
     end
+    self:NoteChanges(data)
     local key, desc = self.sortBy, self.sortDesc
     if key then
       -- stable: ties keep the PR order
@@ -884,6 +970,55 @@ function UI.builders.standings(p)
       GameTooltip:SetHyperlink(s)
       GameTooltip:Show()
     end
+  end
+
+  -- EP/GP that changed since the last refresh: the row glows green (PR up)
+  -- or red (PR down) and the numbers count to their new value
+  p.prev, p.changes = nil, {}
+  local GLOW = 1.6
+  function p:NoteChanges(data)
+    local now, first = GetTime(), not self.prev
+    local prev = self.prev or {}
+    self.prev = {}
+    for _, d in ipairs(data) do
+      local o = prev[d.name]
+      self.prev[d.name] = { ep = d.ep, gp = d.gp, pr = d.pr }
+      if not first and o and (o.ep ~= d.ep or o.gp ~= d.gp) then
+        local up = (d.pr > o.pr) or (d.pr == o.pr and d.ep > o.ep)
+        self.changes[d.name] = { t = now, up = up, ep = o.ep, gp = o.gp }
+      end
+    end
+    for _, d in ipairs(data) do d.change = self.changes[d.name] end
+    if next(self.changes) then A:Loop(self, "glow", function(pg, t) pg:Glow(t == nil) end) end
+  end
+  -- still: animations off, show the end state
+  function p:Glow(still)
+    local now, any = GetTime(), false
+    for name, c in pairs(self.changes) do
+      if still or now - c.t >= GLOW then self.changes[name] = nil else any = true end
+    end
+    for _, row in ipairs(self.list.rows) do
+      local item = row.item
+      local c = item and row:IsShown() and self.changes[item.name]
+      if c then
+        local k = (now - c.t) / GLOW
+        local base = row.base or { 1, 1, 1, 0 }
+        local g = c.up and { 0.3, 0.85, 0.4 } or { 0.95, 0.3, 0.3 }
+        local a = 0.35 * (1 - k)
+        row.bg:SetTexture(A.lerp(base[1], g[1], a / 0.35), A.lerp(base[2], g[2], a / 0.35), A.lerp(base[3], g[3], a / 0.35), math.max(base[4] or 0, a))
+        local n = A.ease.out(math.min(1, k / 0.6))
+        row.cells[3]:SetText(tostring(math.floor(A.lerp(c.ep, item.ep, n) + 0.5)))
+        row.cells[4]:SetText(tostring(math.floor(A.lerp(c.gp, item.gp, n) + 0.5)))
+        row.glowing = true
+      elseif row.glowing then
+        row.glowing = nil
+        if item then
+          row.bg:SetTexture(unpack(row.base or { 1, 1, 1, 0 }))
+          row.cells[3]:SetText(item.cells[3]) row.cells[4]:SetText(item.cells[4])
+        end
+      end
+    end
+    if not any then A:Stop(self, "glow") end
   end
 end
 
@@ -1349,8 +1484,7 @@ function UI.builders.raidnight(p)
   sf:EnableMouseWheel(true)
   sf:SetScript("OnMouseWheel", function()
     local max = math.max(0, box:GetHeight() - this:GetHeight())
-    local v = math.max(0, math.min(max, this:GetVerticalScroll() - (arg1 or 0) * 30))
-    this:SetVerticalScroll(v)
+    UI.ScrollTo(this, math.max(0, math.min(max, this:GetVerticalScroll() - (arg1 or 0) * 30)))
   end)
   bg:EnableMouse(true)
   bg:SetScript("OnMouseUp", function() box:SetFocus() end)
@@ -1491,7 +1625,7 @@ function UI:Errors()
     sf:EnableMouseWheel(true)
     sf:SetScript("OnMouseWheel", function()
       local max = math.max(0, box:GetHeight() - this:GetHeight())
-      this:SetVerticalScroll(math.max(0, math.min(max, this:GetVerticalScroll() - (arg1 or 0) * 30)))
+      UI.ScrollTo(this, math.max(0, math.min(max, this:GetVerticalScroll() - (arg1 or 0) * 30)))
     end)
     bg:EnableMouse(true)
     bg:SetScript("OnMouseUp", function() box:SetFocus() end)
@@ -1521,7 +1655,7 @@ function UI:Errors()
     end
     self.errorsFrame = f
   end
-  f:Show()
+  A:Open(f)
   f:Refresh()
   return f
 end
@@ -1583,7 +1717,7 @@ function UI:ItemDialog(id)
   f.gp:SetText(e and e.gp and tostring(e.gp) or "")
   f.prio:SetText(e and e.note or "")
   f.by:SetText(e and e.by and string.format("Last set by %s, %s", e.by, ago(e.ts)) or "")
-  f:Show()
+  A:Open(f)
   return f
 end
 
@@ -1675,7 +1809,7 @@ function UI:OpenAlts()
     end
     self.altsFrame = f
   end
-  f:Show()
+  A:Open(f)
   f:Refresh()
   return f
 end
@@ -1732,7 +1866,7 @@ function UI:Report(o)
     end
     self.reports[o.key] = f
   end
-  f:Show()
+  A:Open(f)
   f:Refresh()
   return f
 end
@@ -1969,7 +2103,7 @@ function UI:BackupText()
   end
   f.box:SetText("")
   f.info:SetText("Copy the current EP/GP as text, or paste a copied text and add it as a backup.")
-  f:Show()
+  A:Open(f)
   return f
 end
 
@@ -2452,7 +2586,9 @@ local function lastChange()
       local rows = H:rowsFor(e, me)
       if table.getn(rows) > 0 then
         local f = H:forText(e, true)
-        return string.format("%+d %s%s", rows[1][2], e.kind, f ~= "" and (", " .. f) or "")
+        -- good for your PR: more EP, less GP
+        local good = (e.kind == "GP") == (rows[1][2] < 0)
+        return string.format("%+d %s%s", rows[1][2], e.kind, f ~= "" and (", " .. f) or ""), good, e.t
       end
     end
   end
@@ -2472,8 +2608,15 @@ function sepgp:OnTooltipUpdate()
   else
     cat:AddLine("text", "|cffa8a8a8No EP/GP yet|r")
   end
-  local last = lastChange()
-  if last then cat:AddLine("text", "|cff7bd88fLast: " .. last .. "|r") end
+  local last, good, t = lastChange()
+  if last then
+    local new = t and time() - t < 600 and "  |cffffd100new|r" or ""
+    cat:AddLine("text", (good and "|cff7bd88f" or "|cffff8a6a") .. "Last: " .. last .. "|r" .. new)
+  end
+  local need = sepgp_fx and sepgp_fx:Attention() or {}
+  if table.getn(need) > 0 then
+    cat:AddLine("text", "|cffffd100Needs you:|r " .. table.concat(need, ", "))
+  end
   T:SetHint("|cffffff00Click|r open BoW-EPGP\n|cffffff00Right-click|r quick menu\n|cffffff00Shift+Click|r EP/GP Log\n|cffffff00Drag|r move the icon")
 end
 
@@ -2515,6 +2658,7 @@ function UI:MenuItems()
       item("Rehearse a bid (no raid)", function() sepgp_rehearsal:Start() end),
       item("Self-check", function() sepgp_diag:SelfCheckCommand() end),
       item(errors > 0 and string.format("Errors (%d)", errors) or "Errors", function() UI:Errors() end),
+      item(sepgp_anim_off and "Animations: off" or "Animations: on", function() sepgp_anim:Command() end),
     } })
   else
     add("Standings", function() UI:Open("standings") end)
@@ -2525,6 +2669,7 @@ function UI:MenuItems()
     sep()
     add("Show bid window", function() sepgp:RequestBidPopup() end)
     if errors > 0 then add(string.format("Errors (%d)", errors), function() UI:Errors() end) end
+    add(sepgp_anim_off and "Animations: off" or "Animations: on", function() sepgp_anim:Command() end)
   end
   sep()
   add("Hide minimap icon", function()

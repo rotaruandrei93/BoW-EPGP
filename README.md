@@ -232,6 +232,27 @@ kept by every client for 60 days.
 are pushed to the whole guild when an officer changes them. Clients only accept
 them from officers, and only if they are newer than what they already have.
 
+## Animations
+
+The window and dialogs fade and slide in, the gold line under the tabs slides
+to the tab you pick, lists glide when you scroll, and buttons ease their
+highlight. On the Standings tab a row whose EP/GP just changed glows green (PR
+up) or red (PR down) while its numbers count to the new value. The bid window
+slides down with a flash of the item's colour, and its border pulses red in
+the last 5 seconds.
+
+- **Toasts**: while the window is open, BoW-EPGP's messages also show for a few
+  seconds in its bottom-right corner (they still go to chat).
+- **You won**: when the raid announcement says you won an item, a banner with
+  the item slides in at the top of the screen, with a sound
+  (`/bowepgp winsound off` mutes it). Click it to close it.
+- **Minimap icon glow**: the icon glows while something needs you (pending
+  trades for officers, a bid window you haven't answered, a new error); its
+  tooltip says what. The tooltip's last change is green or red.
+- `/bowepgp animations off` (or **Animations** in the minimap menu) turns them
+  off for this character. They also pause by themselves while your frame rate
+  is under 15.
+
 ## When something goes wrong
 
 - `/bowepgp errors` (or **Errors** in the minimap menu) – the last 20 Lua errors

@@ -164,6 +164,7 @@ local function ensureTimer()
       if sec <= 5 then r, g, b = 1, 0.3, 0.3 elseif sec <= 10 then r, g, b = 1, 0.54, 0.35 end
       f.timerText:SetTextColor(r, g, b)
       f.timerFill:SetColor(r, g, b)
+      sepgp:SetBidPopupUrgent(sec <= 5 and sec > 0)
       if sec >= 60 then
         local m = math.floor(sec / 60)
         f.timerText:SetText(string.format("%d:%02d", m, sec - m * 60))
@@ -194,6 +195,7 @@ function sepgp:StopBidTimer(text)
   timerLastSec = nil
   local f = sepgp.CreateBidPopup and sepgp:CreateBidPopup()
   if not f then return end
+  if sepgp.SetBidPopupUrgent then sepgp:SetBidPopupUrgent(false) end
   f.timerFill:Hide()
   f.timerText:SetTextColor(0.66, 0.66, 0.66)
   f.timerText:SetText(text and string.lower(text) or "")

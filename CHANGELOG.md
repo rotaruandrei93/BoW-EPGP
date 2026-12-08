@@ -118,6 +118,19 @@ and 5.1 clients do not fully work together.
   move an item's GP to the player who really ended up with it.
   `/bowepgp undo` undoes your last award.
 
+**Animations**
+- The window and dialogs fade and slide in and out; the tab underline slides;
+  lists and text boxes glide when scrolled; buttons and list rows ease their
+  hover colour, and buttons sink when pressed.
+- Standings: a changed row glows green or red and counts to its new EP/GP.
+- Bid and roll windows slide in; the bid window flashes the item's quality
+  colour and its border pulses red in the last 5 seconds.
+- Toasts for BoW-EPGP messages while the window is open, a "You won" banner
+  with a sound (`/bowepgp winsound`), and a glowing minimap icon when
+  something needs you.
+- `/bowepgp animations on | off` (also in the minimap menu); paused below 15
+  FPS. New per-character saved variables `sepgp_anim_off`, `sepgp_win_sound_off`.
+
 **Finding problems**
 - `/bowepgp errors`: the last 20 BoW-EPGP Lua errors with where they happened,
   in a window to copy them from (newly saved variable `sepgp_errors`).
