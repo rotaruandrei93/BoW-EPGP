@@ -40,18 +40,20 @@ test("standings fill the list area even when GetHeight() comes back short", func
   local L = UI.pages.standings.list
   -- what the client gave: a scaled 0.8 GetHeight (275 for a 344 tall list),
   -- while the edges are consistent with each other
-  local scale = 0.8
-  L.GetHeight = function() return 344 * scale end
-  L.GetTop = function() return 500 * scale end
-  L.GetBottom = function() return (500 - 344) * scale end
-  for r, row in ipairs(L.rows) do
-    row.GetTop = function() return (500 - 18 - (r - 1) * 18) * scale end
+  -- (0.8 = sqrt of the player's UI scale 0.64, which gives their 14 rows)
+  for _, scale in ipairs({ 0.8, 0.64, 1 }) do
+    L.GetHeight = function() return 344 * scale end
+    L.GetTop = function() return 500 * scale end
+    L.GetBottom = function() return (500 - 344) * scale end
+    for r, row in ipairs(L.rows) do
+      row.GetTop = function() return (500 - 18 - (r - 1) * 18) * scale end
+    end
+    L:SetData(L.data)
+    eq(L.nrows, 18, "rows shown at scale " .. scale)
+    local shownRows = 0
+    for _, row in ipairs(L.rows) do if row:IsShown() then shownRows = shownRows + 1 end end
+    eq(shownRows, 18, "rows drawn at scale " .. scale)
   end
-  L:SetData(L.data)
-  eq(L.nrows, 18, "rows shown")
-  local shownRows = 0
-  for _, row in ipairs(L.rows) do if row:IsShown() then shownRows = shownRows + 1 end end
-  eq(shownRows, 18, "rows drawn")
 end)
 
 test("officers get all six tabs and each one opens", function()
