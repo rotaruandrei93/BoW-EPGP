@@ -1,34 +1,65 @@
 name: Release
 
-# Push a tag like v5.1 to publish a ready-to-install zip. It unpacks to a
-# folder named BoW-EPGP, which is the name WoW needs to load the addon
-# (GitHub's own "Download ZIP" gives bow-epgp-main, which has to be renamed).
+# Publishes a ready-to-install zip. It unpacks to a folder named BoW-EPGP,
+# which is the name WoW needs to load the addon (GitHub's own "Download ZIP"
+# gives bow-epgp-main, which has to be renamed).
+#
+# Runs on every push to main: if the version in BoW-EPGP.toc has no release
+# yet, it tags that commit v<version> and publishes the release, with that
+# version's section of CHANGELOG.md as the notes. If the release already
+# exists it does nothing. To release: bump "## Version:" in the .toc, add a
+# "## <version>" section to CHANGELOG.md, and merge to main.
+# Pushing a tag like v5.1 by hand still works too.
 on:
   push:
+    branches: [main]
     tags: ["v*"]
 
 permissions:
   contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
 
 jobs:
   release:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Install Lua 5.1
-        run: sudo apt-get update && sudo apt-get install -y lua5.1
-      - name: Tests
-        run: sh tests/run.sh
-      - name: Check the tag matches the .toc version
-        run: |
-          toc=$(sed -n 's/^## Version: \([0-9.]*\).*/\1/p' BoW-EPGP.toc)
-          [ "v$toc" = "$GITHUB_REF_NAME" ] || { echo "Tag $GITHUB_REF_NAME but BoW-EPGP.toc says $toc"; exit 1; }
-      - name: Build zip
-        run: git archive --format=zip --prefix=BoW-EPGP/ -o "BoW-EPGP-$GITHUB_REF_NAME.zip" HEAD
-      - name: Publish release
+      - name: Pick the version
+        id: version
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          notes=$(awk -v v="${GITHUB_REF_NAME#v}" '$0 ~ "^## "v"( |$)" {on=1; next} /^## / {on=0} on' CHANGELOG.md)
-          gh release create "$GITHUB_REF_NAME" "BoW-EPGP-$GITHUB_REF_NAME.zip" \
-            --title "BoW-EPGP $GITHUB_REF_NAME" --notes "${notes:-See CHANGELOG.md}"
+          toc=$(sed -n 's/^## Version: \([0-9.]*\).*/\1/p' BoW-EPGP.toc)
+          [ -n "$toc" ] || { echo "No version in BoW-EPGP.toc"; exit 1; }
+          if [ "$GITHUB_REF_TYPE" = tag ]; then
+            [ "v$toc" = "$GITHUB_REF_NAME" ] || { echo "Tag $GITHUB_REF_NAME but BoW-EPGP.toc says $toc"; exit 1; }
+          fi
+          tag="v$toc"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "Release $tag already exists, nothing to do."
+            echo "publish=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "publish=true" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Install Lua 5.1
+        if: steps.version.outputs.publish == 'true'
+        run: sudo apt-get update && sudo apt-get install -y lua5.1
+      - name: Tests
+        if: steps.version.outputs.publish == 'true'
+        run: sh tests/run.sh
+      - name: Build zip
+        if: steps.version.outputs.publish == 'true'
+        run: git archive --format=zip --prefix=BoW-EPGP/ -o "BoW-EPGP-${{ steps.version.outputs.tag }}.zip" HEAD
+      - name: Publish release
+        if: steps.version.outputs.publish == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.version.outputs.tag }}
+        run: |
+          notes=$(awk -v v="${TAG#v}" '$0 ~ "^## "v"( |$)" {on=1; next} /^## / {on=0} on' CHANGELOG.md)
+          gh release create "$TAG" "BoW-EPGP-$TAG.zip" --target "$GITHUB_SHA" \
+            --title "BoW-EPGP $TAG" --notes "${notes:-See CHANGELOG.md}"
