@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 5.1.1
 
 **Fixes**
 - Right-clicking the minimap icon could freeze the game and then close it
