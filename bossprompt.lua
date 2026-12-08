@@ -296,6 +296,7 @@ f:RegisterEvent("LOOT_OPENED")
 f:RegisterEvent("LOOT_SLOT_CLEARED")
 f:RegisterEvent("LOOT_CLOSED")
 f:SetScript("OnEvent", function()
+  if sepgp.IsSoftResMode and sepgp:IsSoftResMode() then return end -- loot is rolled for (rolls.lua)
   if event == "CHAT_MSG_COMBAT_HOSTILE_DEATH" then
     local _, _, name = string.find(arg1 or "", "^(.+) dies%.$")
     if name then BA:OnBossDeath(name) end

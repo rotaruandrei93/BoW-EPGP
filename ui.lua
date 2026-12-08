@@ -35,6 +35,7 @@ local TABS = {
   { key = "loot",      label = "Loot",            officer = true },
   { key = "raidnight", label = "Raid night",      officer = true },
   { key = "wishlist",  label = "Wishlist" },
+  { key = "softres",   label = "Soft-res" },
   { key = "settings",  label = "Settings",        officer = true },
   { key = "backups",   label = "Decay & Backups", officer = true },
 }
@@ -1203,6 +1204,109 @@ function UI:OpenAlts()
 end
 
 ---------------------------------------------------------------------------
+-- Soft-res: loot mode, the soft-reserve import, and who reserved what
+---------------------------------------------------------------------------
+function UI.builders.softres(p)
+  local SR, R = sepgp_softresMod, sepgp_rollsMod
+  local ml = text(p, "GameFontDisableSmall", 0.66, 0.66, 0.66)
+  ml:SetText("Loot mode")
+  ml:SetPoint("TOPLEFT", p, "TOPLEFT", 0, -4)
+  local mode = dropdown(p, 190, function()
+    local m = SR:Mode()
+    return { { text = "Auto (soft-reserve in ZG, AQ20, Lower Kara)", value = "auto", checked = m == "auto" },
+             { text = "EPGP bids", value = "epgp", checked = m == "epgp" },
+             { text = "Soft-reserve rolls", value = "sr", checked = m == "sr" } }
+  end, function(v) SR:SetMode(v) p:Refresh() end)
+  mode:SetPoint("LEFT", ml, "RIGHT", 6, 0)
+  local secL = text(p, "GameFontDisableSmall", 0.66, 0.66, 0.66)
+  secL:SetText("Roll time (s)")
+  secL:SetPoint("LEFT", mode, "RIGHT", 12, 0)
+  local secs = editbox(p, 36, function()
+    local n = tonumber(this:GetText() or "")
+    if n and n >= 3 and n <= 60 then sepgp_roll_seconds = n end
+  end)
+  secs:SetPoint("LEFT", secL, "RIGHT", 6, 0)
+  local announce = checkbox(p, "List loot in raid chat", function(_, v) sepgp_roll_announce = v end)
+  announce:SetPoint("LEFT", secs, "RIGHT", 8, 0)
+  local win = button(p, "Roll window", function() R:ShowWindow(GetNumLootItems() > 0 and R:LootItems() or nil) end)
+  win:SetPoint("TOPRIGHT", p, "TOPRIGHT", 0, 0)
+
+  -- import
+  local a = card(p)
+  a:SetPoint("TOPLEFT", p, "TOPLEFT", 0, -32)
+  a:SetPoint("RIGHT", p, "RIGHT", 0, 0)
+  a:SetHeight(84)
+  local at = text(a, "GameFontNormal") at:SetPoint("TOPLEFT", a, "TOPLEFT", 12, -10) at:SetText("Soft-reserves")
+  local box = CreateFrame("EditBox", uname("SRImport"), a)
+  box:SetMultiLine(false)
+  box:SetAutoFocus(false)
+  if box.SetMaxLetters then box:SetMaxLetters(0) end
+  box:SetFontObject(GameFontHighlightSmall)
+  box:SetTextInsets(6, 6, 0, 0)
+  flat(box, 0.02, 0.02, 0.03, 1, 0.27, 0.27, 0.29)
+  box:SetHeight(22)
+  box:SetPoint("TOPLEFT", a, "TOPLEFT", 12, -30)
+  box:SetPoint("RIGHT", a, "RIGHT", -150, 0)
+  box:SetScript("OnEscapePressed", function() this:ClearFocus() end)
+  local imp = button(a, "Import", function()
+    local okImp, why = SR:Import(box:GetText())
+    if okImp then
+      box:SetText("")
+      local i = SR:Info()
+      say(string.format("Soft-reserves imported: %d players.", i.players))
+    else
+      say(why)
+    end
+    p:Refresh()
+  end)
+  imp:SetPoint("LEFT", box, "RIGHT", 6, 0)
+  local clr = button(a, "Clear", function() SR:Clear() p:Refresh() end, true)
+  clr:SetPoint("LEFT", imp, "RIGHT", 6, 0)
+  local info = text(a, "GameFontHighlightSmall", 0.66, 0.66, 0.66, "LEFT")
+  info:SetPoint("TOPLEFT", a, "TOPLEFT", 12, -60)
+  info:SetWidth(W - 28 - 24)
+  local hint = text(a, "GameFontDisableSmall", 0.66, 0.66, 0.66, "RIGHT")
+  hint:SetPoint("TOPRIGHT", a, "TOPRIGHT", -12, -12)
+  hint:SetText("Paste the export from raidres.fly.dev (Ctrl+V), then Import")
+
+  local L = list(p, { { title = "Item", width = 240 }, { title = "Soft-reserved by", width = 460 } }, 14)
+  L:SetPoint("TOPLEFT", a, "BOTTOMLEFT", 0, -10)
+  L:SetPoint("BOTTOMRIGHT", p, "BOTTOMRIGHT", 0, 16)
+  L.onEnter = function(row, item)
+    GameTooltip:SetOwner(row, "ANCHOR_CURSOR")
+    GameTooltip:SetHyperlink("item:" .. item.id .. ":0:0:0")
+    GameTooltip:Show()
+  end
+  local note = text(p, "GameFontDisableSmall", 0.66, 0.66, 0.66)
+  note:SetPoint("BOTTOMLEFT", p, "BOTTOMLEFT", 0, 0)
+  note:SetText("Grey = not in the raid. Master looter: open a corpse to list and roll its loot. /rf <item>, /rr <item>, /fr, /cr.")
+  p.mode, p.box, p.import, p.clear, p.list, p.info, p.secs, p.announce = mode, box, imp, clr, L, info, secs, announce
+
+  function p:Refresh()
+    mode:SetLabel(SR:ModeText())
+    secs:SetText(tostring(R:Seconds()))
+    announce:SetChecked(sepgp_roll_announce ~= false)
+    local data = {}
+    for _, r in ipairs(SR:Rows()) do
+      table.insert(data, { id = r.id, cells = { "|cffc08cff" .. r.name .. "|r", r.who } })
+    end
+    self.list:SetData(data)
+    if SR:HasData() then
+      local i = SR:Info()
+      local s = string.format("%d players%s, imported %s.", i.players, i.zone and (" in " .. i.zone) or "",
+        date("%b %d %H:%M", i.at or time()))
+      if GetNumRaidMembers() > 0 then
+        local away = SR:Absent()
+        if table.getn(away) > 0 then s = s .. "  |cffff8a6aNot in the raid: " .. table.concat(away, ", ") .. "|r" end
+      end
+      self.info:SetText(s)
+    else
+      self.info:SetText("No soft-reserves imported. Without them, every item is a free roll (MS / OS / TMOG).")
+    end
+  end
+end
+
+---------------------------------------------------------------------------
 -- Settings
 ---------------------------------------------------------------------------
 local TIERS = { { "T1", "T1 (Molten Core)" }, { "T2", "T2 (Blackwing Lair)" },
@@ -1513,6 +1617,7 @@ function UI:MenuItems()
     add("My loot", function() UI:OpenLog(UnitName("player"), "LOOT") end)
     add("Wishlist", function() UI:Open("wishlist") end)
   end
+  add("Soft-res", function() UI:Open("softres") end)
   sep()
   add("Show bid window", function() sepgp:RequestBidPopup() end)
   if officer then

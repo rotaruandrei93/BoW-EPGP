@@ -295,6 +295,22 @@ local admincmd, membercmd = {type = "group", handler = sepgp, args = {
       func = function() sepgp_ui:ToggleMinimap() end,
       order = 23,
     },
+    mode = {
+      type = "text",
+      name = "Loot mode",
+      desc = "EPGP bids or soft-reserve rolls. auto = soft-reserve in Zul'Gurub, Ruins of Ahn'Qiraj and Lower Karazhan Halls. Usage: /bowepgp mode auto | sr | epgp",
+      get = function() return "" end,
+      set = function(v) sepgp_softresMod:Command(v) end,
+      usage = "auto | sr | epgp",
+      order = 32,
+    },
+    softres = {
+      type = "execute",
+      name = "Soft-reserves",
+      desc = "Open the Soft-res tab: import soft-reserves, see who reserved what, loot mode.",
+      func = function() sepgp_ui:Open("softres") end,
+      order = 33,
+    },
     want = {
       type = "text",
       name = "Wishlist",
@@ -372,6 +388,22 @@ local admincmd, membercmd = {type = "group", handler = sepgp, args = {
       desc = "Open the BoW-EPGP window (same as clicking the minimap icon).",
       func = function() sepgp_ui:Open() end,
       order = 7,
+    },
+    mode = {
+      type = "text",
+      name = "Loot mode",
+      desc = "EPGP bids or soft-reserve rolls. auto = soft-reserve in Zul'Gurub, Ruins of Ahn'Qiraj and Lower Karazhan Halls. Usage: /bowepgp mode auto | sr | epgp",
+      get = function() return "" end,
+      set = function(v) sepgp_softresMod:Command(v) end,
+      usage = "auto | sr | epgp",
+      order = 32,
+    },
+    softres = {
+      type = "execute",
+      name = "Soft-reserves",
+      desc = "Open the Soft-res tab: import soft-reserves, see who reserved what, loot mode.",
+      func = function() sepgp_ui:Open("softres") end,
+      order = 33,
     },
     want = {
       type = "text",
@@ -1993,6 +2025,7 @@ function sepgp:startBidRound(itemString, itemLink, coloredName, gp_cost, copies,
 end
 
 function sepgp:captureLootCall(text, sender)
+  if sepgp.IsSoftResMode and sepgp:IsSoftResMode() then return end -- loot is rolled for (rolls.lua)
   -- PERF: every path below needs an item link; nearly all raid chat has none.
   if (not text) or (not string.find(text, "|Hitem:", 1, true)) then return end
   -- Skip our own [EPGP] announcements to prevent cascade: our RAID_WARNING
@@ -2101,6 +2134,7 @@ local function parseBidKeyword(text)
 end
 sepgp._parseBidKeyword = parseBidKeyword -- testmode.lua
 function sepgp:captureBid(text, sender)
+  if sepgp.IsSoftResMode and sepgp:IsSoftResMode() then return end -- loot is rolled for (rolls.lua)
   if not (sepgp._runningBid) then return end
   if sepgp._bidsLocked then return end -- countdown over, waiting for Award / Re-bid
   if not (IsRaidLeader() or self:lootMaster()) then return end
@@ -2467,6 +2501,7 @@ sepgp._announcedLoot = sepgp._announcedLoot or {}
 local ANNOUNCE_MEMORY_SECONDS = 900
 
 function sepgp:onLootOpened()
+  if sepgp.IsSoftResMode and sepgp:IsSoftResMode() then return end -- loot is rolled for (rolls.lua)
   if not UnitInRaid("player") then return end
   if not (self:lootMaster() and admin()) then return end
 
@@ -2809,6 +2844,7 @@ end
 -- (moved to trade.lua)
 
 function sepgp:tradeLoot(playerState,targetState)
+  if sepgp.IsSoftResMode and sepgp:IsSoftResMode() then return end -- loot is rolled for (rolls.lua)
   if not (UnitInRaid("player") and self:lootMaster() and admin()) then return end
   if (playerState ~= nil and targetState ~= nil) and playerState == 1 and targetState == 1 then
     local itemLink

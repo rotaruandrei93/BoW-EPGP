@@ -122,9 +122,28 @@ function I:Summary(key)
     local e = l[i]
     if e.kind ~= "NOTE" and not e.undoOf and self:NightKey(e.t) == key then table.insert(entries, e) end
   end
-  if table.getn(entries) == 0 then return { "Nothing in the EP/GP log for that night." } end
+  -- loot rolled for (soft-reserve raids, rolls.lua; kept until logout)
+  local rolled = {}
+  for _, h in ipairs(sepgp_rollsMod and sepgp_rollsMod.history or {}) do
+    if h.link and self:NightKey(h.t) == key then table.insert(rolled, h) end
+  end
+  if table.getn(entries) == 0 and table.getn(rolled) == 0 then return { "Nothing in the EP/GP log for that night." } end
   local function add(s) table.insert(lines, s) end
-  add("BoW-EPGP raid night: " .. self:NightLabel(entries[1].t))
+  add("BoW-EPGP raid night: " .. self:NightLabel((entries[1] or rolled[1]).t))
+  if table.getn(rolled) > 0 then
+    add("")
+    add(string.format("Rolled loot (%d):", table.getn(rolled)))
+    for _, h in ipairs(rolled) do
+      local who = {}
+      for _, w in ipairs(h.winners or {}) do
+        local how = (w.type == "SR" and "SR") or (w.type == "RAID" and "raid-roll") or (w.type == "OS" and "OS")
+          or (w.type == "TM" and "TMOG") or "MS"
+        table.insert(who, string.format("%s (%s%s)", w.name, how, (w.roll and w.type ~= "RAID") and (" " .. w.roll) or ""))
+      end
+      add(string.format("  %s  %s  %s", date("%H:%M", h.t), self:PlainItem(h.link), table.concat(who, ", ")))
+    end
+    if table.getn(entries) == 0 then return lines end
+  end
 
   -- EP
   local raidEP, perRaider, singles, onTime = {}, 0, {}, nil

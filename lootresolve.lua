@@ -585,6 +585,7 @@ sepgp.loot_index = {
   update=9
 }
 function sepgp:captureLoot(message)
+  if sepgp.IsSoftResMode and sepgp:IsSoftResMode() then return end -- loot is rolled for (rolls.lua)
   if not (UnitInRaid("player") and self:lootMaster() and admin()) then return end
   local who,what,amount,player,itemLink
   who,what,amount = DF:Deformat(message,LOOT_ITEM_MULTIPLE)

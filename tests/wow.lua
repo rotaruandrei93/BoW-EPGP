@@ -316,6 +316,14 @@ function GiveMasterLoot(slot, cand)
   wow.loot[slot] = false   -- slot emptied (stays numbered, like the client)
 end
 function GetItemInfo() end
+-- /roll: recorded; tests deliver the system message themselves (wow.roll)
+wow.rolled = {}
+function RandomRoll(lo, hi) table.insert(wow.rolled, { lo, hi }) end
+function GetLootThreshold() return 2 end
+-- a "Name rolls N (lo-hi)" system message, as the client sends it
+function wow.roll(name, n, lo, hi)
+  wow.fire("CHAT_MSG_SYSTEM", string.format("%s rolls %d (%d-%d)", name, n, lo or 1, hi or 100))
+end
 function GetContainerItemLink() end
 function GetLootRollItemLink() end
 function GetTradePlayerItemLink() end

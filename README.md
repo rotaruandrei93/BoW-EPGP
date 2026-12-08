@@ -37,6 +37,7 @@ window. Drag its title to move it; Esc closes it.
 | **EP/GP Log** | everyone | Every EP/GP change. Filter by player, EP, GP or *Loot only* (items and what was paid). Officers get **Undo** and **Move** on each award. |
 | **Loot** | officers | The loot list: item, winner, bid and GP. Pending trades, clear list. |
 | **Raid night** | officers | A night's summary from the log: each EP award, each item and its GP, and who missed on-time EP. **Select all**, Ctrl+C, paste into Discord. |
+| **Soft-res** | everyone | Loot mode (auto / EPGP / soft-reserve), roll time, import soft-reserves from raidres.fly.dev, who reserved what (grey = not in the raid). |
 | **Wishlist** | everyone | Find items by name and keep a list of what you want. When one is up for bids, your bid window says so and the master looter's bid list marks you. |
 | **Settings** | officers | Raid tier, offspec %, minimum EP, decay %, alts, alts EP %, online-only raid EP, bid timer, announce channel, boss/on-time auto. **Save and push to guild**. |
 | **Decay & Backups** | officers | Decay (shows when it last ran), reset (Guild Master), the last 5 backups with **Restore**, **Back up now**. |
@@ -70,6 +71,31 @@ last award, hide icon). `/bowepgp minimap` shows the icon again after hiding it.
   random roll).
 - If a **Minimum EP** is set, bidders who reach it always win over those who
   don't, whatever their PR.
+
+## Soft-reserve raids (instead of RollFor)
+
+In **Zul'Gurub**, **Ruins of Ahn'Qiraj** and **Lower Karazhan Halls** loot is
+rolled for, not bid on. BoW-EPGP switches to *soft-reserve mode* there by
+itself: no EPGP loot list, bids, GP prompts, trade tracking or boss-kill EP.
+`/bowepgp mode sr | epgp | auto` (or the Soft-res tab) sets it by hand.
+**Remove the RollFor addon**: BoW-EPGP does its job now.
+
+- **Import**: on raidres.fly.dev copy the export string, paste it in the
+  **Soft-res** tab, **Import**. The tab lists who reserved what and who isn't
+  in the raid.
+- **Master looter**: open a corpse. The loot is listed in raid chat with who
+  reserved each item, and the roll window shows **Roll** / **Raid roll** per item.
+  - Reserved by as many players as there are copies (or fewer): they get it.
+  - Reserved by more: only they `/roll`; SR+ is added; more reserves = more rolls.
+  - Not reserved: `/roll` (MS) beats `/roll 99` (OS) beats `/roll 98` (TMOG).
+  - Hard-reserved items are not rolled.
+  - The roll ends after the roll time ("Stopping rolls in 3, 2, 1") or when
+    everyone has rolled. A tie for the last copy is rolled again by the tied
+    players. Nobody rolled: **Raid roll** picks a random raider.
+  - **Award to Name** gives the item from the loot window.
+- Slash commands (as in RollFor): `/rf <item> [2x] [seconds]`, `/rr <item>`
+  (raid roll), `/fr` (finish now), `/cr` (cancel).
+- Rolled loot shows in the **Raid night** summary.
 
 ## Mains, alts and players from other guilds
 

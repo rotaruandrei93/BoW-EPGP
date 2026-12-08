@@ -164,6 +164,7 @@ tradeWatcher:RegisterEvent("TRADE_TARGET_ITEM_CHANGED")
 tradeWatcher:RegisterEvent("UI_INFO_MESSAGE")
 tradeWatcher:RegisterEvent("CHAT_MSG_SYSTEM")
 tradeWatcher:SetScript("OnEvent", function()
+  if sepgp.IsSoftResMode and sepgp:IsSoftResMode() then return end -- loot is rolled for (rolls.lua)
   if event == "TRADE_SHOW" then
     tradeSnap.partner = UnitName("NPC") or UnitName("target")
     tradeSnap.live, tradeSnap.final, tradeSnap.done = nil, nil, false
