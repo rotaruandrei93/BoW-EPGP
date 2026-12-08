@@ -1393,15 +1393,6 @@ end
 ---------------------
 -- EPGP Operations
 ---------------------
-function sepgp:init_notes_v2(guild_index,note,officernote)
-  if not tonumber(note) or (tonumber(note) < 0) then
-    GuildRosterSetPublicNote(guild_index,0)
-  end
-  if not tonumber(officernote) or (tonumber(officernote) < sepgp.VARS.basegp) then
-    GuildRosterSetOfficerNote(guild_index,sepgp.VARS.basegp,true)
-  end
-end
-
 ---------------------------------------------------------------------------
 -- Notes we just wrote (read-your-own-writes)
 --
@@ -1491,31 +1482,11 @@ function sepgp:update_epgp_v3(ep,gp,guild_index,name,officernote,special_action)
   end
 end
 
-function sepgp:update_ep_v2(getname,ep)
-  for i = 1, GetNumGuildMembers(1) do
-    local name, _, _, _, class, _, note, officernote, _, _ = GetGuildRosterInfo(i)
-    if (name==getname) then 
-      self:init_notes_v2(i,note,officernote)
-      GuildRosterSetPublicNote(i,ep)
-    end
-  end
-end
-
 function sepgp:update_ep_v3(getname,ep)
   local idx, g = self:guildIndex(getname)
   if idx and g == getname then
     local officernote = self:currentOfficerNote(idx)
     self:update_epgp_v3(ep,nil,idx,g,officernote)
-  end
-end
-
-function sepgp:update_gp_v2(getname,gp)
-  for i = 1, GetNumGuildMembers(1) do
-    local name, _, _, _, class, _, note, officernote, _, _ = GetGuildRosterInfo(i)
-    if (name==getname) then 
-      self:init_notes_v2(i,note,officernote)
-      GuildRosterSetOfficerNote(i,gp,true) 
-    end
   end
 end
 
@@ -1772,32 +1743,6 @@ function sepgp:givename_gp(getname, gp, itemName, specType, routeInfo) -- assign
   self:addonMessage(addonMsg,"GUILD")
 end
 
-function sepgp:decay_epgp_v2() -- decays entire roster's ep and gp
-  if not (admin()) then return end
-  for i = 1, GetNumGuildMembers(1) do
-    local name,_,_,_,class,_,ep,gp,_,_ = GetGuildRosterInfo(i)
-    ep = tonumber(ep)
-    gp = tonumber(gp)
-    if ep == nil then 
-    else 
-      if gp == nil then
-        local msg = string.format(L["%s\'s officernote is broken:%q"],name,tostring(gp))
-        self:debugPrint(msg)
-        self:adminSay(msg)
-      else
-        ep = math.max(0,self:num_round(ep*sepgp_decay))
-    	  GuildRosterSetPublicNote(i,ep)
-    	  gp = math.max(sepgp.VARS.basegp,self:num_round(gp*sepgp_decay))
-    	  GuildRosterSetOfficerNote(i,gp,true)
-      end
-    end
-  end
-  local msg = string.format(L["All EP and GP decayed by %d%%"],(1-sepgp_decay)*100)
-  self:simpleSay(msg)
-  if not (sepgp_saychannel=="OFFICER") then self:adminSay(msg) end
-  self:addToLog(msg)
-end
-
 function sepgp:decay_epgp_v3()
   if not (admin()) then return end
   for i = 1, GetNumGuildMembers(1) do
@@ -1822,17 +1767,6 @@ function sepgp:decay_epgp_v3()
   self:addonMessage(addonMsg,"GUILD")
   self:addToLog(msg)
   self:refreshPRTablets()
-end
-
-function sepgp:gp_reset_v2()
-  if (IsGuildLeader()) then
-    for i = 1, GetNumGuildMembers(1) do
-      GuildRosterSetOfficerNote(i, sepgp.VARS.basegp,true)
-    end
-    self:debugPrint(string.format(L["All GP has been reset to %d."],sepgp.VARS.basegp))
-    self:adminSay(string.format("[EPGP-AUDIT] %s reset all GP to %d", UnitName("player"), sepgp.VARS.basegp))
-    self:addToLog(string.format(L["All GP has been reset to %d."],sepgp.VARS.basegp))
-  end
 end
 
 function sepgp:gp_reset_v3()
@@ -2392,98 +2326,72 @@ function sepgp:captureBid(text, sender)
 
   -- Handle TM: just name and class, no PR needed
   if keyword == "tm" then
-    for i = 1, GetNumGuildMembers(1) do
-      local name, _, _, _, class, _, note, officernote, _, _ = GetGuildRosterInfo(i)
-      if name == sender then
-        bids_blacklist[sender] = true
-        table.insert(sepgp.bids_tm, {name, class})
-        self:addonMessage(string.format("BID;TM;%s;%s", name, class), "RAID")
-        self:UpdateBidPopupList()
-        return
-      end
-    end
-    -- sender isn't a direct guild member; check if they're a registered external main
-    local ext_alt, ext_class = self:resolveExternalMain(sender)
-    if (ext_alt) then
+    local class = self:bidderClass(sender)
+    if class then
       bids_blacklist[sender] = true
-      table.insert(sepgp.bids_tm, {sender, ext_class})
-      self:addonMessage(string.format("BID;TM;%s;%s", sender, ext_class), "RAID")
+      table.insert(sepgp.bids_tm, {sender, class})
+      self:addonMessage(string.format("BID;TM;%s;%s", sender, class), "RAID")
       self:UpdateBidPopupList()
     end
     return
   end
 
-  -- Handle MS, FLEX, OS: need PR data
-  for i = 1, GetNumGuildMembers(1) do
-    local name, _, _, _, class, _, note, officernote, _, _ = GetGuildRosterInfo(i)
-    if name == sender then
-      local ep = (self:get_ep_v3(name, officernote) or 0)
-      local gp = (self:get_gp_v3(name, officernote) or sepgp.VARS.basegp)
-      local main_name
-      if (sepgp_altspool) then
-        local main, main_class, main_rank, main_offnote = self:parseAlt(name, officernote)
-        if (main) then
-          ep = (self:get_ep_v3(main, main_offnote) or 0)
-          gp = (self:get_gp_v3(main, main_offnote) or sepgp.VARS.basegp)
-          main_name = main
-        end
+  -- MS, FLEX, OS: need PR data
+  local idx, g_name = self:guildIndex(sender)
+  if idx and g_name == sender then
+    local _, _, _, _, class = GetGuildRosterInfo(idx)
+    local officernote = self:currentOfficerNote(idx)
+    local ep = (self:get_ep_v3(sender, officernote) or 0)
+    local gp = (self:get_gp_v3(sender, officernote) or sepgp.VARS.basegp)
+    local main_name
+    if (sepgp_altspool) then
+      local main, main_class, main_rank, main_offnote = self:parseAlt(sender, officernote)
+      if (main) then
+        ep = (self:get_ep_v3(main) or 0)
+        gp = (self:get_gp_v3(main) or sepgp.VARS.basegp)
+        main_name = main
       end
-      bids_blacklist[sender] = true
-      local entry
-      if (sepgp_altspool) and (main_name) then
-        entry = {name, class, ep, gp, ep/gp, main_name}
-      else
-        entry = {name, class, ep, gp, ep/gp}
-      end
-
-      local display_name = main_name and string.format("%s (%s's alt)", name, main_name) or name
-      local pr_str = string.format("%.2f", ep/gp)
-
-      if keyword == "ms" then
-        table.insert(sepgp.bids_main, entry)
-        local bid_msg = string.format("BID;MS;%s;%s;%d;%d;%s", name, class, ep, gp, pr_str)
-        if main_name then bid_msg = bid_msg .. ";" .. main_name end
-        self:addonMessage(bid_msg, "RAID")
-      elseif keyword == "flex" then
-        table.insert(sepgp.bids_flex, entry)
-        local bid_msg = string.format("BID;FLEX;%s;%s;%d;%d;%s", name, class, ep, gp, pr_str)
-        if main_name then bid_msg = bid_msg .. ";" .. main_name end
-        self:addonMessage(bid_msg, "RAID")
-      elseif keyword == "os" then
-        table.insert(sepgp.bids_off, entry)
-        local bid_msg = string.format("BID;OS;%s;%s;%d;%d;%s", name, class, ep, gp, pr_str)
-        if main_name then bid_msg = bid_msg .. ";" .. main_name end
-        self:addonMessage(bid_msg, "RAID")
-      end
-      self:UpdateBidPopupList()
-      return
     end
+    self:recordBid(keyword, sender, class, ep, gp, main_name)
+    return
   end
 
   -- sender isn't a direct guild member; check if they're a registered
   -- external main (their EPGP lives on a banker alt inside this guild)
-  local ext_alt, ext_class, ext_officernote = self:resolveExternalMain(sender)
+  local ext_alt, ext_class = self:resolveExternalMain(sender)
   if (ext_alt) then
-    local ep = (self:get_ep_v3(ext_alt, ext_officernote) or 0)
-    local gp = (self:get_gp_v3(ext_alt, ext_officernote) or sepgp.VARS.basegp)
-    bids_blacklist[sender] = true
-    local entry = {sender, ext_class, ep, gp, ep/gp}
-    local pr_str = string.format("%.2f", ep/gp)
-    if keyword == "ms" then
-      table.insert(sepgp.bids_main, entry)
-      local bid_msg = string.format("BID;MS;%s;%s;%d;%d;%s", sender, ext_class, ep, gp, pr_str)
-      self:addonMessage(bid_msg, "RAID")
-    elseif keyword == "flex" then
-      table.insert(sepgp.bids_flex, entry)
-      local bid_msg = string.format("BID;FLEX;%s;%s;%d;%d;%s", sender, ext_class, ep, gp, pr_str)
-      self:addonMessage(bid_msg, "RAID")
-    elseif keyword == "os" then
-      table.insert(sepgp.bids_off, entry)
-      local bid_msg = string.format("BID;OS;%s;%s;%d;%d;%s", sender, ext_class, ep, gp, pr_str)
-      self:addonMessage(bid_msg, "RAID")
-    end
-    self:UpdateBidPopupList()
+    local ep = (self:get_ep_v3(ext_alt) or 0)
+    local gp = (self:get_gp_v3(ext_alt) or sepgp.VARS.basegp)
+    self:recordBid(keyword, sender, ext_class, ep, gp)
   end
+end
+
+-- Class of a bidder: guild member, or external main (banker alt's class).
+function sepgp:bidderClass(name)
+  local idx, g_name = self:guildIndex(name)
+  if idx and g_name == name then
+    local _, _, _, _, class = GetGuildRosterInfo(idx)
+    return class
+  end
+  local ext_alt, ext_class = self:resolveExternalMain(name)
+  if ext_alt then return ext_class end
+end
+
+-- Store an MS/FLEX/OS bid and tell the raid (other clients fill their bid
+-- windows from this). main_name is set for an alt bidding on its main's EPGP.
+local bidSpecs = { ms = { "bids_main", "MS" }, flex = { "bids_flex", "FLEX" }, os = { "bids_off", "OS" } }
+function sepgp:recordBid(keyword, name, class, ep, gp, main_name)
+  local spec = bidSpecs[keyword]
+  if not spec then return end
+  bids_blacklist[name] = true
+  local pr = ep / gp
+  local entry = { name, class, ep, gp, pr }
+  if main_name then entry[6] = main_name end
+  table.insert(sepgp[spec[1]], entry)
+  local msg = string.format("BID;%s;%s;%s;%d;%d;%.2f", spec[2], name, tostring(class), ep, gp, pr)
+  if main_name then msg = msg .. ";" .. main_name end
+  self:addonMessage(msg, "RAID")
+  self:UpdateBidPopupList()
 end
 
 -- Tell every raider's client to close the bid popup. Only the client that
@@ -2584,83 +2492,28 @@ function sepgp:announceBidResults()
   -- Sort bids by PR descending before announcing
   local pr_sort = sepgp.bidSort
 
-  if has_ms then
-    table.sort(sepgp.bids_main, pr_sort)
-    local ms_parts = {}
-    for i = 1, table.getn(sepgp.bids_main) do
-      local entry = sepgp.bids_main[i]
-      local name = entry[1]
-      local pr = entry[5]
-      table.insert(ms_parts, string.format("%s (%.2f)", name, pr))
-    end
-    local ms_msg = "[EPGP] MS Bids: "
-    local line = ms_msg
-    for i = 1, table.getn(ms_parts) do
-      local addition = ms_parts[i]
-      if i > 1 then addition = ", " .. addition end
-      if string.len(line) + string.len(addition) > 240 then
+  -- One line per spec, "Name (PR)" highest first, split to fit chat.
+  local function announceSpec(list, label)
+    if table.getn(list) == 0 then return end
+    table.sort(list, pr_sort)
+    local head = "[EPGP] " .. label .. " Bids: "
+    local line = head
+    for i = 1, table.getn(list) do
+      local part = string.format("%s (%.2f)", list[i][1], list[i][5])
+      if line == head then
+        line = line .. part
+      elseif string.len(line) + 2 + string.len(part) > 240 then
         self:widestAudience(line)
-        line = "[EPGP] MS Bids (cont): " .. ms_parts[i]
+        line = "[EPGP] " .. label .. " Bids (cont): " .. part
       else
-        line = line .. addition
+        line = line .. ", " .. part
       end
     end
-    if line ~= ms_msg then
-      self:widestAudience(line)
-    end
+    self:widestAudience(line)
   end
-
-  if has_flex then
-    table.sort(sepgp.bids_flex, pr_sort)
-    local flex_parts = {}
-    for i = 1, table.getn(sepgp.bids_flex) do
-      local entry = sepgp.bids_flex[i]
-      local name = entry[1]
-      local pr = entry[5]
-      table.insert(flex_parts, string.format("%s (%.2f)", name, pr))
-    end
-    local flex_msg = "[EPGP] FLEX Bids: "
-    local line = flex_msg
-    for i = 1, table.getn(flex_parts) do
-      local addition = flex_parts[i]
-      if i > 1 then addition = ", " .. addition end
-      if string.len(line) + string.len(addition) > 240 then
-        self:widestAudience(line)
-        line = "[EPGP] FLEX Bids (cont): " .. flex_parts[i]
-      else
-        line = line .. addition
-      end
-    end
-    if line ~= flex_msg then
-      self:widestAudience(line)
-    end
-  end
-
-  if has_os then
-    table.sort(sepgp.bids_off, pr_sort)
-    local os_parts = {}
-    for i = 1, table.getn(sepgp.bids_off) do
-      local entry = sepgp.bids_off[i]
-      local name = entry[1]
-      local pr = entry[5]
-      table.insert(os_parts, string.format("%s (%.2f)", name, pr))
-    end
-    local os_msg = "[EPGP] OS Bids: "
-    local line = os_msg
-    for i = 1, table.getn(os_parts) do
-      local addition = os_parts[i]
-      if i > 1 then addition = ", " .. addition end
-      if string.len(line) + string.len(addition) > 240 then
-        self:widestAudience(line)
-        line = "[EPGP] OS Bids (cont): " .. os_parts[i]
-      else
-        line = line .. addition
-      end
-    end
-    if line ~= os_msg then
-      self:widestAudience(line)
-    end
-  end
+  announceSpec(sepgp.bids_main, "MS")
+  announceSpec(sepgp.bids_flex, "FLEX")
+  announceSpec(sepgp.bids_off, "OS")
 
   -- TM roll (if any TM bids). 2026-04-06: Now uses shared rollTmWinners()
   -- helper. Previously this function had its own math.random calls separate
@@ -4965,17 +4818,8 @@ function sepgp:showNextLootPopup()
   table.remove(self._lootQueue, 1)
   self._lootQueueActive = true
   self:writeDebugLog(string.format("QUEUE_SHOW | %s | %s | remaining=%d", data[self.loot_index.player], data[self.loot_index.item] or "?", table.getn(self._lootQueue)))
-  -- Phase 4: Auto-resolve immediately, no popup. Fall back to the legacy
-  -- StaticPopup only if that compatibility flag is explicitly set.
-  if sepgp_useLegacyPopup then
-    local dialog = StaticPopup_Show("SHOOTY_EPGP_AUTO_GEARPOINTS", data[self.loot_index.player_c], data[self.loot_index.item], data)
-    if dialog then
-      dialog.data = data
-      sepgp:setupPopupTooltip(dialog)
-    end
-  else
-    self:AutoResolveLoot(data)
-  end
+  -- Phase 4: auto-resolve immediately, no popup.
+  self:AutoResolveLoot(data)
 end
 
 -- Called after any resolution (auto or legacy popup) to advance the queue.
