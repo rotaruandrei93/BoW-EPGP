@@ -156,8 +156,6 @@ function D:Inspect(root, what, out)
       if shown(c) then
         local isScroll = inScroll or c:GetObjectType() == "ScrollFrame"
         local cl, cr, ct, cb = rect(c)
-        -- a frame around the whole window is its border or shadow (pfUI's
-        -- skin adds two), not content running out
         -- a frame around the whole window, at any depth, is a border or a
         -- shadow (pfUI's skin adds both, the shadow inside the border)
         local wraps = cl and rl and cl <= rl and cr >= rr and ct >= rt and cb <= rb
@@ -230,6 +228,10 @@ function D:SelfCheck()
     table.insert(dialogs, { "Item price and priority", function() return UI:ItemDialog(18814) end })
   end
   table.insert(dialogs, { "Errors", function() return UI:Errors() end })
+  table.insert(dialogs, { "Copy / paste window", function()
+    if sepgp_standings and sepgp_standings.Export then sepgp_standings:Export() end
+    return getglobal("shooty_exportframe")
+  end })
   for _, d in ipairs(dialogs) do
     try(d[1], function()
       local f = d[2]()

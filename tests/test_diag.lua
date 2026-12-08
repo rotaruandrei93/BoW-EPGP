@@ -161,4 +161,25 @@ test("minimap menu: officers get Tabs, Raid and Tools submenus", function()
   wow.canEditOfficerNote = 1
 end)
 
+
+test("copy / paste window: text box inside the window, Import button inside it", function()
+  guild()
+  local rank = wow.myRank
+  wow.myRank = 0
+  local f = getglobal("shooty_exportframe")
+  local scroll = getglobal("shooty_exportscroll")
+  sepgp_standings:Export()
+  local p = {}
+  D:Inspect(f, "Copy", p)
+  eq(table.getn(p), 0, table.concat(p, "\n"))
+  sepgp_standings:Import()
+  ok(f.action:IsShown(), "Import shows its button")
+  local _, _, _, _, y = scroll:GetPoint(2)
+  eq(y, 40, "text area ends above the button")
+  sepgp_standings:Export()
+  ok(not f.action:IsShown(), "no Import button for Export")
+  f:Hide()
+  wow.myRank = rank
+end)
+
 runTests()

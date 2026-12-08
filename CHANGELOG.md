@@ -155,6 +155,10 @@ and 5.1 clients do not fully work together.
   red X like the other dialogs. One failing animation can no longer freeze
   the others half-way (a window could stay see-through); the self-check now
   also reports cut-off one-line text.
+- The copy / paste window (Export, Import): the text ran under the scroll bar
+  and was cut off on the right, and the Import button hung below the window.
+  It is larger now, the text fits beside the scroll bar, the button sits
+  inside, and the self-check looks at it too.
 - "You won" sound to choose from in Settings (picking one plays it, **Play**
   plays it again): Legendary (default) and Loot drop, made for BoW-EPGP (in
   `Sounds\`), the game's Loot coins, Jackpot (coin sounds one after another), Coin purse, Coins counted, Money window, or your own
