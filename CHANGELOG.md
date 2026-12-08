@@ -48,9 +48,17 @@ and 5.1 clients do not fully work together.
 - **Raid night** tab: a copyable summary of a night (EP awards, loot and GP,
   who missed on-time EP).
 - **Standby** list on the Points tab: gets raid EP too (optional), or EP on its own.
-- **Alts** dialog: link an alt to its main without editing officer notes.
+- **Alts** dialog: link an alt to its main without editing officer notes,
+  including alts in other guilds (listed in the main's or the banker's note).
 - **Wishlist** tab: raiders list the items they want; the bid window and the
   master looter's bid list show it. `/bowepgp want <item>`.
+- The window's dropdowns and right-click menus are drawn in its own style
+  (with or without pfUI) and close when clicked again; tabs no longer stay
+  lit after the mouse leaves them; the close button matches the bid window's;
+  lists never run past the bottom of the window.
+- The bid and roll windows' countdown is a glowing bar.
+- Soft-reserve import reads the export even with other text left in the box,
+  and clicking the box selects its text so a paste replaces it.
 - Redesigned bid window in the main window's style: the item with its icon,
   the costs on each bid button, a countdown bar, bidders grouped MS / FLEX /
   OS / TM with your row highlighted and your place in line, and for the

@@ -242,13 +242,50 @@ local function properName(s)
 end
 
 -- Import a raidres.fly.dev export string. Returns true, or nil and why.
+-- The export as data, or nil and why. The box may hold more than the export
+-- (text left from an earlier paste), so each place a JSON object starts in
+-- base64 ("eyJ" = '{"') is tried, last first, then the whole text.
+function SR.readExport(text)
+  text = string.gsub(text or "", "[^%w%+/=]", "")
+  local function try(t)
+    local raw = SR.decodeBase64(t)
+    if not raw or raw == "" then return nil, "not base64" end
+    local data, e = SR.decodeJSON(raw)
+    if type(data) == "table" and (data.softreserves or data.hardreserves or data.metadata) then return data end
+    return nil, e or "not a soft-reserve export"
+  end
+  -- the last export in the box wins (the newest paste)
+  local starts = {}
+  local from = 1
+  while true do
+    local at = string.find(text, "eyJ", from, true)
+    if not at then break end
+    table.insert(starts, at)
+    from = at + 1
+  end
+  for i = table.getn(starts), 1, -1 do
+    local data = try(string.sub(text, starts[i]))
+    if data then return data end
+  end
+  local data, why = try(text)
+  if data then return data end
+  -- an old export in front of the new one: cut after its "=" padding
+  local _, e2 = string.find(text, "=+")
+  if e2 and e2 < string.len(text) then
+    data = try(string.sub(text, e2 + 1))
+    if data then return data end
+    data = try(string.sub(text, 1, e2))
+    if data then return data end
+  end
+  return nil, why
+end
+
 function SR:Import(text)
-  text = string.gsub(text or "", "%s", "")
-  if text == "" then return nil, "Paste the soft-reserve export from raidres.fly.dev first." end
-  local raw = SR.decodeBase64(text)
-  if not raw or raw == "" then return nil, "That doesn't look like a raidres export (not base64)." end
-  local data, e = SR.decodeJSON(raw)
-  if type(data) ~= "table" then return nil, "Couldn't read the soft-reserve data. " .. (e or "") end
+  if string.gsub(text or "", "%s", "") == "" then return nil, "Paste the soft-reserve export from raidres.fly.dev first." end
+  local data, e = SR.readExport(text)
+  if type(data) ~= "table" then
+    return nil, "That isn't a whole raidres export (" .. (e or "?") .. "). On raidres.fly.dev copy the export again, click the box, Ctrl+V, then Import."
+  end
   local items, players, hr = {}, {}, {}
   for _, entry in ipairs(data.softreserves or {}) do
     local name = properName(entry.name)

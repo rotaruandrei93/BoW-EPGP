@@ -129,7 +129,8 @@ end
 
 local MAIN_TAG = "{%a%a%a*}"   -- same shape parseAlt reads
 
--- every alt link in the guild: { {alt=, altClass=, main=, mainClass=}, ... }
+-- every alt link: { {alt=, altClass=, main=, mainClass=, external=}, ... }
+-- (external = the alt is not in the guild; listed in its main's EPGP note)
 function sepgp:altLinks()
   local out = {}
   for i = 1, GetNumGuildMembers(1) do
@@ -138,6 +139,10 @@ function sepgp:altLinks()
       local main, mainClass = self:parseAlt(name, officernote)
       if main then table.insert(out, { alt = name, altClass = class, main = main, mainClass = mainClass }) end
     end
+  end
+  if self.buildExternalMainsTable then self:buildExternalMainsTable() end
+  for _, e in pairs(self.external_mains or {}) do
+    if e.viaAlt then table.insert(out, { alt = e.viaAlt, main = e.ext_name, mainClass = e.class, external = true }) end
   end
   table.sort(out, function(a, b) if a.main ~= b.main then return a.main < b.main end return a.alt < b.alt end)
   return out
@@ -160,15 +165,106 @@ local function writeTag(alt, tag)
   return true
 end
 
+---------------------------------------------------------------------------
+-- Alts outside the guild: kept as a list in the note that holds the main's
+-- EPGP ({X:Main,Alt,...} on an external main's banker alt, {A:Alt,...} on a
+-- guild main's own note). Officer notes hold 31 characters, so there is room
+-- for one or two.
+---------------------------------------------------------------------------
+-- the note holding the EPGP of `main`: guild index, holder name, banker?
+local function holderOf(main)
+  local mi, mg = sepgp:guildIndex(main)
+  if mi and mg == main then return mi, mg, false end
+  if sepgp.buildExternalMainsTable then sepgp:buildExternalMainsTable() end
+  local e = sepgp.external_mains and sepgp.external_mains[string.lower(main)]
+  if e and not e.viaAlt then
+    local bi = sepgp:guildIndex(e.alt)
+    if bi then return bi, e.alt, true end
+  end
+end
+
+-- rewrite the outside-the-guild alt list on note `idx`
+local function writeAltList(idx, banker, alts)
+  local note = sepgp:currentOfficerNote(idx) or ""
+  local list = table.concat(alts, ",")
+  if banker then
+    note = string.gsub(note, "{X:([%a]+)[^}]*}", function(m) return "{X:" .. m .. (list ~= "" and ("," .. list) or "") .. "}" end)
+  else
+    note = string.gsub(note, "{A:[^}]*}", "")
+    if list ~= "" then note = note .. "{A:" .. list .. "}" end
+  end
+  if string.len(note) > 31 then
+    -- keep only the tags, drop free text
+    local tags = ""
+    for t in string.gfind(note, "{[^}]*}") do tags = tags .. t end
+    note = tags
+  end
+  if string.len(note) > 31 then return false end
+  sepgp:writeOfficerNote(idx, note)
+  sepgp.external_mains = nil   -- rebuilt from the roster
+  if GuildRoster then GuildRoster() end
+  return true
+end
+
+local function outsideAlts(idx)
+  local _, alts = sepgp:parseExternalTag(sepgp:currentOfficerNote(idx) or "")
+  return alts or {}
+end
+
+function sepgp:linkOutsideAlt(alt, main)
+  local idx, holder, banker = holderOf(main)
+  if not idx then say(main .. " is not in the guild or a registered external main.") return end
+  if not banker and self:parseAlt(main, self:currentOfficerNote(idx)) then
+    say(main .. " is an alt itself. Link to their main instead.")
+    return
+  end
+  if self.buildExternalMainsTable then self:buildExternalMainsTable() end
+  local e = self.external_mains and self.external_mains[string.lower(alt)]
+  if e and not e.viaAlt then say(alt .. " is an external main; their EPGP is on " .. e.alt .. ".") return end
+  -- linked elsewhere already: move it
+  if e and e.viaAlt then self:unlinkOutsideAlt(alt, true) end
+  local alts = outsideAlts(idx)
+  for _, a in ipairs(alts) do if a == alt then say(alt .. " is already an alt of " .. main .. ".") return true end end
+  table.insert(alts, alt)
+  if not writeAltList(idx, banker, alts) then
+    say(holder .. "'s officer note is too full to add " .. alt .. ".")
+    return
+  end
+  if self.historyNote then self:historyNote(string.format("%s (not in the guild) linked as an alt of %s", alt, main)) end
+  say(string.format("%s is now an alt of %s (EPGP on %s's note).", alt, main, holder))
+  return true
+end
+
+function sepgp:unlinkOutsideAlt(alt, quiet)
+  if self.buildExternalMainsTable then self:buildExternalMainsTable() end
+  local e = self.external_mains and self.external_mains[string.lower(alt)]
+  if not (e and e.viaAlt) then return end
+  local idx = self:guildIndex(e.alt)
+  if not idx then return end
+  local keep = {}
+  for _, a in ipairs(outsideAlts(idx)) do if a ~= e.viaAlt then table.insert(keep, a) end end
+  local ext = self:parseExternalTag(self:currentOfficerNote(idx) or "")
+  writeAltList(idx, ext ~= nil, keep)
+  if not quiet then
+    if self.historyNote then self:historyNote(string.format("%s is no longer an alt", e.viaAlt)) end
+    say(e.viaAlt .. " is no longer linked as an alt.")
+  end
+  return true
+end
+
 -- returns true when linked
 function sepgp:linkAlt(alt, main)
   if not sepgp._isAdmin() then say("Linking alts is for officers.") return end
   alt, main = properName(alt), properName(main)
   if not (alt and main) then say("Type the alt's name and the main's name.") return end
+  if alt == main then say("An alt can't be its own main.") return end
   local ai, ag = self:guildIndex(alt)
   local mi, mg = self:guildIndex(main)
-  if not (ai and ag == alt) then say(alt .. " is not in the guild.") return end
-  if not (mi and mg == main) then say(main .. " is not in the guild.") return end
+  if not (ai and ag == alt) then return self:linkOutsideAlt(alt, main) end
+  if not (mi and mg == main) then
+    say(alt .. " is in the guild, so its main has to be too. (Alts outside the guild can be linked to anyone.)")
+    return
+  end
   if alt == main then say("An alt can't be its own main.") return end
   local _, _, _, _, _, _, _, mainNote = GetGuildRosterInfo(mi)
   if self:parseAlt(main, self:currentOfficerNote(mi) or mainNote) then
@@ -189,7 +285,11 @@ function sepgp:unlinkAlt(alt)
   if not sepgp._isAdmin() then say("Linking alts is for officers.") return end
   alt = properName(alt)
   local ai, ag = self:guildIndex(alt or "")
-  if not (ai and ag == alt) then say((alt or "?") .. " is not in the guild.") return end
+  if not (ai and ag == alt) then
+    if alt and self:unlinkOutsideAlt(alt) then return true end
+    say((alt or "?") .. " is not in the guild.")
+    return
+  end
   writeTag(alt, nil)
   if self.historyNote then self:historyNote(string.format("%s is no longer an alt", alt)) end
   say(alt .. " is no longer linked as an alt.")

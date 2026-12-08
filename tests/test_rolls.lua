@@ -101,6 +101,10 @@ test("import a raidres export: soft-reserves, SR+, hard-reserves, accents", func
   local okBad, why = SR:Import("not an export!")
   ok(not okBad and why, "bad text refused: " .. tostring(why))
   eq(table.getn(SR:For(ITEM)), 3, "old data kept after a failed import")
+  -- text left in the box before the paste
+  ok(SR:Import("leftover " .. EXPORT), "leftover text in front")
+  ok(SR:Import(b64('{"metadata":{"id":"OLD"},"softreserves":[]}') .. EXPORT), "an old export in front")
+  eq(SR:Info().raid, "ZG1234", "the newest paste is read")
   done()
 end)
 

@@ -141,7 +141,7 @@ end
 function P:Frame()
   if self.frame then return self.frame end
   local U = sepgp_ui
-  local text, flat, button = U.text, U.flat, U.button
+  local text, flat, button, glowBar = U.text, U.flat, U.button, U.glowBar
   local f = CreateFrame("Frame", "BoWEPGPRollPopup", UIParent)
   f:SetWidth(W) f:SetHeight(160)
   f:SetPoint("TOP", UIParent, "TOP", 0, -260)
@@ -174,16 +174,9 @@ function P:Frame()
 
   f.timerText = text(f, "GameFontNormalSmall", 1, 0.82, 0, "RIGHT")
   f.timerText:SetPoint("RIGHT", close, "LEFT", -8, 0)
-  local track = f:CreateTexture(nil, "ARTWORK")
-  track:SetTexture(0.11, 0.11, 0.13, 1)
-  track:SetHeight(3)
-  track:SetPoint("TOPLEFT", f, "TOPLEFT", 1, -30)
-  track:SetPoint("TOPRIGHT", f, "TOPRIGHT", -1, -30)
-  local fill = f:CreateTexture(nil, "OVERLAY")
-  fill:SetTexture(1, 0.82, 0, 1)
-  fill:SetHeight(3)
-  fill:SetWidth(W - 2)
+  local fill = glowBar(f, 8)
   fill:SetPoint("TOPLEFT", f, "TOPLEFT", 1, -30)
+  fill:SetPoint("TOPRIGHT", f, "TOPRIGHT", -1, -30)
   f.timerFill = fill
 
   -- the item
@@ -238,7 +231,9 @@ function P:Frame()
     end
     local left = cur.endsAt - GetTime()
     this.timerText:SetText(math.max(0, math.ceil(left)) .. " s")
-    this.timerFill:SetWidth(math.max(1, (W - 2) * math.max(0, left) / cur.seconds))
+    local frac = math.max(0, left) / cur.seconds
+    if frac <= 0.25 then this.timerFill:SetColor(1, 0.3, 0.3) else this.timerFill:SetColor(1, 0.82, 0) end
+    this.timerFill:SetProgress(frac)
     this.timerFill:Show()
   end)
   self.frame = f

@@ -95,6 +95,8 @@ end
 local function button(parent, label, onClick, danger)
   local b = CreateFrame("Button", nil, parent)
   b:SetHeight(22)
+  -- the resting colour (a tab changes it when selected); hover lightens it
+  b.bgColor = danger and { 0.16, 0.07, 0.07 } or { 0.16, 0.14, 0.06 }
   if danger then flat(b, 0.16, 0.07, 0.07, 1, 0.42, 0.16, 0.16)
   else flat(b, 0.16, 0.14, 0.06, 1, 0.42, 0.35, 0.12) end
   local fs = text(b, "GameFontNormalSmall")
@@ -109,17 +111,112 @@ local function button(parent, label, onClick, danger)
     self.enabledState = on
     if on then self:Enable() fs:SetAlpha(1) else self:Disable() fs:SetAlpha(0.4) end
   end
-  b:SetScript("OnEnter", function() if this.enabledState ~= false then this:SetBackdropColor(0.24, 0.2, 0.08, 1) end end)
+  b:SetScript("OnEnter", function()
+    if this.enabledState == false then return end
+    local c = this.bgColor
+    this:SetBackdropColor(math.min(1, c[1] + 0.08), math.min(1, c[2] + 0.06), math.min(1, c[3] + 0.03), 1)
+  end)
   b:SetScript("OnLeave", function()
-    if danger then this:SetBackdropColor(0.16, 0.07, 0.07, 1) else this:SetBackdropColor(0.16, 0.14, 0.06, 1) end
+    local c = this.bgColor
+    this:SetBackdropColor(c[1], c[2], c[3], 1)
   end)
   b:SetScript("OnClick", function() if onClick then onClick(this) end end)
   b:SetLabel(label)
   return b
 end
 
+-- The small red X in the top-right corner (same as the bid window's), drawn
+-- by hand so it looks the same with or without pfUI.
+local function closeButton(parent, onClick)
+  local c = CreateFrame("Button", nil, parent)
+  c:SetWidth(18) c:SetHeight(18)
+  flat(c, 0.16, 0.07, 0.07, 1, 0.35, 0.16, 0.16)
+  local x = text(c, "GameFontNormalSmall", 1, 0.44, 0.44)
+  x:SetPoint("CENTER", c, "CENTER", 0, 0)
+  x:SetText("X")
+  c:SetScript("OnClick", function() if onClick then onClick(this) else parent:Hide() end end)
+  c:SetScript("OnEnter", function() this:SetBackdropColor(0.3, 0.1, 0.1, 1) end)
+  c:SetScript("OnLeave", function() this:SetBackdropColor(0.16, 0.07, 0.07, 1) end)
+  return c
+end
+
+-- A countdown bar that glows: a gold gradient (dark on the left, bright at
+-- the leading edge), a gloss on top, a spark at the edge, a soft pulse and a
+-- sheen running along it. bar:SetProgress(0..1), bar:SetColor(r, g, b).
+local WHITE = "Interface\\Buttons\\WHITE8X8"
+local function glowBar(parent, height)
+  local bar = CreateFrame("Frame", nil, parent)
+  bar:SetHeight(height or 8)
+  local track = bar:CreateTexture(nil, "BACKGROUND")
+  track:SetAllPoints(bar)
+  track:SetTexture(0.07, 0.06, 0.03, 1)
+  local fill = bar:CreateTexture(nil, "BORDER")
+  fill:SetTexture(WHITE)
+  fill:SetPoint("TOPLEFT", bar, "TOPLEFT", 0, 0)
+  fill:SetPoint("BOTTOMLEFT", bar, "BOTTOMLEFT", 0, 0)
+  local gloss = bar:CreateTexture(nil, "ARTWORK")
+  gloss:SetTexture(WHITE)
+  gloss:SetPoint("TOPLEFT", fill, "TOPLEFT", 0, 0)
+  gloss:SetPoint("TOPRIGHT", fill, "TOPRIGHT", 0, 0)
+  gloss:SetHeight(math.max(1, math.floor((height or 8) / 2)))
+  gloss:SetGradientAlpha("VERTICAL", 1, 1, 1, 0, 1, 1, 1, 0.3)
+  local pulse = bar:CreateTexture(nil, "ARTWORK")
+  pulse:SetTexture(WHITE)
+  pulse:SetAllPoints(fill)
+  pulse:SetBlendMode("ADD")
+  -- the sheen: two halves fading in and out
+  local sheenL = bar:CreateTexture(nil, "OVERLAY")
+  sheenL:SetTexture(WHITE) sheenL:SetBlendMode("ADD")
+  sheenL:SetWidth(14) sheenL:SetHeight(height or 8)
+  sheenL:SetGradientAlpha("HORIZONTAL", 1, 1, 1, 0, 1, 1, 1, 0.45)
+  local sheenR = bar:CreateTexture(nil, "OVERLAY")
+  sheenR:SetTexture(WHITE) sheenR:SetBlendMode("ADD")
+  sheenR:SetWidth(14) sheenR:SetHeight(height or 8)
+  sheenR:SetGradientAlpha("HORIZONTAL", 1, 1, 1, 0.45, 1, 1, 1, 0)
+  sheenR:SetPoint("LEFT", sheenL, "RIGHT", 0, 0)
+  local spark = bar:CreateTexture(nil, "OVERLAY")
+  spark:SetTexture("Interface\\CastingBar\\UI-CastingBar-Spark")
+  spark:SetBlendMode("ADD")
+  spark:SetWidth(18) spark:SetHeight((height or 8) * 3)
+  spark:SetPoint("CENTER", fill, "RIGHT", 0, 0)
+  bar.fill, bar.gloss, bar.pulse, bar.spark, bar.sheenL, bar.sheenR = fill, gloss, pulse, spark, sheenL, sheenR
+  bar.progress, bar.t = 1, 0
+
+  function bar:SetColor(r, g, b)
+    self.color = { r, g, b }
+    fill:SetGradient("HORIZONTAL", r * 0.35, g * 0.35, b * 0.35, r, g, b)
+    pulse:SetVertexColor(r, g, b)
+  end
+  function bar:SetProgress(p)
+    p = math.max(0, math.min(1, p or 0))
+    self.progress = p
+    local w = math.max(1, (self:GetWidth() or 1) * p)
+    fill:SetWidth(w)
+    if p <= 0 then spark:Hide() else spark:Show() end
+  end
+  bar:SetScript("OnUpdate", function()
+    this.t = this.t + (arg1 or 0.03)
+    local w = (this:GetWidth() or 1) * this.progress
+    -- pulse, faster near the end
+    local speed = (this.progress < 0.25) and 9 or 4
+    pulse:SetAlpha(0.12 + 0.12 * math.sin(this.t * speed))
+    spark:SetAlpha(0.7 + 0.3 * math.sin(this.t * speed))
+    -- sheen runs left to right once a second and a half
+    local x = math.mod(this.t * 120, w + 60) - 28
+    if w > 30 and x > 0 and x + 28 < w then
+      sheenL:ClearAllPoints()
+      sheenL:SetPoint("LEFT", this, "LEFT", x, 0)
+      sheenL:Show() sheenR:Show()
+    else
+      sheenL:Hide() sheenR:Hide()
+    end
+  end)
+  bar:SetColor(1, 0.82, 0)
+  return bar
+end
+
 -- shared with the bid window (bidpopup.lua, awardwindow.lua)
-UI.text, UI.flat, UI.button = text, flat, button
+UI.text, UI.flat, UI.button, UI.closeButton, UI.glowBar = text, flat, button, closeButton, glowBar
 
 local function editbox(parent, width, onChange, onEnter)
   local e = CreateFrame("EditBox", uname("Edit"), parent)
@@ -151,7 +248,103 @@ local function checkbox(parent, label, onClick)
   return c
 end
 
--- A button that opens a small Dewdrop list. choices() -> { {text=, value=}, ... }
+---------------------------------------------------------------------------
+-- Pop-up menu for dropdowns and right-click menus, in the window's own flat
+-- style (with or without pfUI). Clicking the dropdown again, picking an
+-- entry, clicking anywhere else or Escape closes it.
+-- items = { {text=, checked=, title=, func=} , ... }
+---------------------------------------------------------------------------
+local MENU_ROW = 18
+local menu
+local function menuFrame()
+  if menu then return menu end
+  -- an invisible layer under the menu: a click outside closes it
+  local catcher = CreateFrame("Button", "BoWEPGPMenuCatcher", UIParent)
+  catcher:SetAllPoints(UIParent)
+  catcher:SetFrameStrata("FULLSCREEN")
+  catcher:EnableMouse(true)
+  catcher:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+  catcher:SetScript("OnClick", function() UI:CloseMenu() end)
+  catcher:Hide()
+  local m = CreateFrame("Frame", "BoWEPGPMenu", UIParent)
+  m:SetFrameStrata("FULLSCREEN_DIALOG")
+  flat(m, 0.05, 0.05, 0.06, 0.98, 0.42, 0.35, 0.12)
+  m:EnableMouse(true)
+  m:Hide()
+  m:SetScript("OnHide", function() catcher:Hide() m.owner = nil end)
+  m.catcher, m.rows = catcher, {}
+  table.insert(UISpecialFrames, "BoWEPGPMenu")
+  menu = m
+  return m
+end
+
+function UI:CloseMenu()
+  if menu and menu:IsShown() then menu:Hide() end
+end
+
+function UI:MenuOpen(owner)
+  return menu and menu:IsShown() and (owner == nil or menu.owner == owner) or false
+end
+
+-- owner: the dropdown it hangs under (nil = at the mouse); width: at least this wide
+function UI:OpenMenu(owner, items, width, atCursor)
+  local m = menuFrame()
+  if m:IsShown() and m.owner == owner then self:CloseMenu() return end
+  m.owner = owner
+  local widest = width or 0
+  for i, it in ipairs(items) do
+    local r = m.rows[i]
+    if not r then
+      r = CreateFrame("Button", nil, m)
+      r:SetHeight(MENU_ROW)
+      local hl = r:CreateTexture(nil, "BACKGROUND")
+      hl:SetAllPoints(r)
+      hl:SetTexture(1, 1, 1, 0)
+      r.hl = hl
+      local check = r:CreateTexture(nil, "ARTWORK")
+      check:SetWidth(14) check:SetHeight(14)
+      check:SetPoint("LEFT", r, "LEFT", 4, 0)
+      check:SetTexture("Interface\\Buttons\\UI-CheckBox-Check")
+      r.check = check
+      r.label = text(r, "GameFontHighlightSmall", 0.93, 0.93, 0.93, "LEFT")
+      r.label:SetPoint("LEFT", r, "LEFT", 22, 0)
+      r:SetScript("OnEnter", function() if not this.isTitle then this.hl:SetTexture(1, 0.82, 0, 0.12) end end)
+      r:SetScript("OnLeave", function() this.hl:SetTexture(1, 1, 1, 0) end)
+      r:SetScript("OnClick", function()
+        local fn = this.func
+        UI:CloseMenu()
+        if fn then fn() end
+      end)
+      m.rows[i] = r
+    end
+    r.func, r.isTitle = it.func, it.title
+    r.label:SetText(it.text or "")
+    if it.title then r.label:SetTextColor(1, 0.82, 0) else r.label:SetTextColor(0.93, 0.93, 0.93) end
+    if it.checked then r.check:Show() else r.check:Hide() end
+    if it.title then r:Disable() else r:Enable() end
+    r:ClearAllPoints()
+    r:SetPoint("TOPLEFT", m, "TOPLEFT", 1, -3 - (i - 1) * MENU_ROW)
+    r:SetPoint("RIGHT", m, "RIGHT", -1, 0)
+    r:Show()
+    widest = math.max(widest, (r.label:GetStringWidth() or 60) + 34)
+  end
+  for i = table.getn(items) + 1, table.getn(m.rows) do m.rows[i]:Hide() end
+  m:SetWidth(widest)
+  m:SetHeight(table.getn(items) * MENU_ROW + 6)
+  m:ClearAllPoints()
+  if owner and not atCursor then
+    m:SetPoint("TOPLEFT", owner, "BOTTOMLEFT", 0, -2)
+  else
+    local x, y = GetCursorPosition()
+    local sc = UIParent:GetEffectiveScale() or 1
+    m:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", x / sc, y / sc)
+  end
+  m.catcher:Show()
+  m:Show()
+  return m
+end
+
+-- A button that opens a small menu. choices() -> { {text=, value=, checked=}, ... }
 local function dropdown(parent, width, choices, onPick)
   local b = button(parent, "", nil)
   b:SetWidth(width)
@@ -165,16 +358,12 @@ local function dropdown(parent, width, choices, onPick)
   arrow:SetPoint("RIGHT", b, "RIGHT", -6, 0)
   function b:SetLabel(t) self.label:SetText(t) end
   b:SetScript("OnClick", function()
-    local me = this
-    D:Open(me, "children", function()
-      for _, ch in ipairs(choices()) do
-        local value = ch.value
-        D:AddLine("text", ch.text, "checked", ch.checked, "func", function()
-          D:Close()
-          onPick(value)
-        end)
-      end
-    end, "point", "TOPLEFT", "relativePoint", "BOTTOMLEFT")
+    local items = {}
+    for _, ch in ipairs(choices()) do
+      local value = ch.value
+      table.insert(items, { text = ch.text, checked = ch.checked, func = function() onPick(value) end })
+    end
+    UI:OpenMenu(this, items, this:GetWidth())
   end)
   return b
 end
@@ -207,7 +396,7 @@ end
 local function list(parent, columns, nrows, decorate)
   local L = CreateFrame("Frame", nil, parent)
   L.rows, L.data, L.offset = {}, {}, 0
-  L.nrows = nrows
+  L.nrows, L.maxRows = nrows, nrows
   local x = 6
   for i, col in ipairs(columns) do
     local h = text(L, "GameFontNormalSmall", 1, 0.72, 0.3, col.justify or "LEFT")
@@ -278,7 +467,16 @@ local function list(parent, columns, nrows, decorate)
     sb:SetValue(L.offset)
     L:Render()
   end)
+  -- show only the rows that fit the list's height (the rest scroll)
+  function L:Fit()
+    local h = self:GetHeight()
+    if h and h > 40 then
+      self.nrows = math.max(1, math.min(self.maxRows, math.floor((h - 18) / ROW_H)))
+    end
+  end
+  L:SetScript("OnSizeChanged", function() this:Fit() if this.data then this:SetData(this.data) end end)
   function L:SetData(data)
+    self:Fit()
     self.data = data or {}
     local max = math.max(0, table.getn(self.data) - self.nrows)
     if self.offset > max then self.offset = max end
@@ -288,6 +486,7 @@ local function list(parent, columns, nrows, decorate)
     self:Render()
   end
   function L:Render()
+    for r = self.nrows + 1, self.maxRows do self.rows[r].item = nil self.rows[r]:Hide() end
     for r = 1, self.nrows do
       local row = self.rows[r]
       local item = self.data[r + self.offset]
@@ -325,7 +524,7 @@ function UI:Create()
     local p, _, rp, x, y = this:GetPoint()
     sepgp_ui_pos = { p, rp, x, y }
   end)
-  f:SetScript("OnHide", function() D:Close() end)
+  f:SetScript("OnHide", function() UI:CloseMenu() end)
   local pos = sepgp_ui_pos
   if type(pos) == "table" and pos[1] then
     f:SetPoint(pos[1], UIParent, pos[2], pos[3], pos[4])
@@ -342,10 +541,11 @@ function UI:Create()
   local sub = text(f, "GameFontDisableSmall", 0.66, 0.66, 0.66)
   sub:SetPoint("LEFT", title, "RIGHT", 10, -1)
   sub:SetText("Blades of Wrynn · " .. (sepgp._versionString or ""))
-  local close = CreateFrame("Button", nil, f, "UIPanelCloseButton")
-  close:SetPoint("TOPRIGHT", f, "TOPRIGHT", -2, -2)
+  local close = closeButton(f)
+  close:SetPoint("TOPRIGHT", f, "TOPRIGHT", -8, -10)
+  self.closeBtn = close
   local who = text(f, "GameFontHighlightSmall", 0.66, 0.66, 0.66, "RIGHT")
-  who:SetPoint("RIGHT", close, "LEFT", -4, 0)
+  who:SetPoint("RIGHT", close, "LEFT", -8, 0)
   self.who = who
 
   local x = 14
@@ -377,7 +577,6 @@ function UI:Create()
   if sepgp_pfui and sepgp_pfui.Register then
     sepgp_pfui.Register(f, function()
       sepgp_pfui.SkinFrame(f)
-      sepgp_pfui.SkinCloseButton(close, f, -4, -4)
     end)
   end
   self.frame = f
@@ -431,9 +630,11 @@ function UI:ShowTab(key)
   self.current = key
   for k, b in pairs(self.tabButtons) do
     if k == key then
+      b.bgColor = { 0.16, 0.14, 0.06 }
       b:SetBackdropColor(0.16, 0.14, 0.06, 1) b:SetBackdropBorderColor(0.42, 0.35, 0.12, 1)
       b.label:SetTextColor(1, 0.82, 0)
     else
+      b.bgColor = { 0.08, 0.08, 0.09 }
       b:SetBackdropColor(0.08, 0.08, 0.09, 1) b:SetBackdropBorderColor(0.23, 0.23, 0.25, 1)
       b.label:SetTextColor(0.8, 0.8, 0.8)
     end
@@ -448,7 +649,7 @@ function UI:ShowTab(key)
   end
   page:Show()
   if page.Refresh then page:Refresh() end
-  D:Close()
+  UI:CloseMenu()
 end
 
 function UI:Open(key)
@@ -572,15 +773,14 @@ function UI.builders.standings(p)
 
   L.onClick = function(row, item, mouse)
     if mouse ~= "RightButton" then return end
-    D:Open(row, "children", function()
-      D:AddLine("text", item.name, "isTitle", true)
-      if admin() then
-        D:AddLine("text", "Give EP", "func", function() D:Close() UI:Open("points") UI.pages.points:Prefill(item.name, "EP") end)
-        D:AddLine("text", "Give GP", "func", function() D:Close() UI:Open("points") UI.pages.points:Prefill(item.name, "GP") end)
-      end
-      D:AddLine("text", "EP/GP history", "func", function() D:Close() UI:OpenLog(item.name) end)
-      D:AddLine("text", "Loot history", "func", function() D:Close() UI:OpenLog(item.name, "LOOT") end)
-    end, "cursorX", true, "cursorY", true)
+    local items = { { text = item.name, title = true } }
+    if admin() then
+      table.insert(items, { text = "Give EP", func = function() UI:Open("points") UI.pages.points:Prefill(item.name, "EP") end })
+      table.insert(items, { text = "Give GP", func = function() UI:Open("points") UI.pages.points:Prefill(item.name, "GP") end })
+    end
+    table.insert(items, { text = "EP/GP history", func = function() UI:OpenLog(item.name) end })
+    table.insert(items, { text = "Loot history", func = function() UI:OpenLog(item.name, "LOOT") end })
+    UI:OpenMenu(row, items, nil, true)
   end
 
   function p:Refresh()
@@ -1187,12 +1387,13 @@ function UI:OpenAlts()
     L:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -10, 28)
     local note = text(f, "GameFontDisableSmall", 0.66, 0.66, 0.66)
     note:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 12, 10)
-    note:SetText("Writes {Main} into the alt's officer note.")
+    note:SetText("Writes {Main} into the alt's officer note. An alt outside the guild is listed in its main's note (or the banker's).")
     f.alt, f.main, f.link, f.list = alt, main, link, L
     function f:Refresh()
       local data = {}
       for _, r in ipairs(sepgp:altLinks()) do
-        table.insert(data, { alt = r.alt, cells = { classText(r.alt, r.altClass), classText(r.main, r.mainClass), "" } })
+        local altCell = r.external and (r.alt .. " |cffa8a8a8(other guild)|r") or classText(r.alt, r.altClass)
+        table.insert(data, { alt = r.alt, cells = { altCell, classText(r.main, r.mainClass), "" } })
       end
       self.list:SetData(data)
     end
@@ -1243,9 +1444,9 @@ function UI.builders.softres(p)
 
   -- import
   local a = card(p)
-  a:SetPoint("TOPLEFT", p, "TOPLEFT", 0, -56)
+  a:SetPoint("TOPLEFT", p, "TOPLEFT", 0, -54)
   a:SetPoint("RIGHT", p, "RIGHT", 0, 0)
-  a:SetHeight(128)
+  a:SetHeight(118)
   local at = text(a, "GameFontNormal") at:SetPoint("TOPLEFT", a, "TOPLEFT", 12, -10) at:SetText("Soft-reserves")
   local box = CreateFrame("EditBox", uname("SRImport"), a)
   box:SetMultiLine(false)
@@ -1258,6 +1459,9 @@ function UI.builders.softres(p)
   box:SetPoint("TOPLEFT", a, "TOPLEFT", 12, -30)
   box:SetPoint("RIGHT", a, "RIGHT", -150, 0)
   box:SetScript("OnEscapePressed", function() this:ClearFocus() end)
+  -- select what's there, so a paste replaces it instead of adding to it
+  box:SetScript("OnEditFocusGained", function() this:HighlightText() end)
+  box:SetScript("OnEnterPressed", function() this:ClearFocus() end)
   local imp = button(a, "Import", function()
     local okImp, why = SR:Import(box:GetText())
     if okImp then
@@ -1273,7 +1477,7 @@ function UI.builders.softres(p)
   local clr = button(a, "Clear", function() SR:Clear() p:Refresh() end, true)
   clr:SetPoint("LEFT", imp, "RIGHT", 6, 0)
   local info = text(a, "GameFontHighlightSmall", 0.66, 0.66, 0.66, "LEFT")
-  info:SetPoint("TOPLEFT", a, "TOPLEFT", 12, -60)
+  info:SetPoint("TOPLEFT", a, "TOPLEFT", 12, -56)
   info:SetWidth(W - 28 - 24)
   local hint = text(a, "GameFontDisableSmall", 0.66, 0.66, 0.66, "RIGHT")
   hint:SetPoint("TOPRIGHT", a, "TOPRIGHT", -12, -12)
@@ -1282,7 +1486,7 @@ function UI.builders.softres(p)
   -- misspelled names: a reservation counts for the raider it was meant for
   local fixL = text(a, "GameFontDisableSmall", 0.66, 0.66, 0.66)
   fixL:SetText("Reserved as")
-  fixL:SetPoint("TOPLEFT", a, "TOPLEFT", 12, -84)
+  fixL:SetPoint("TOPLEFT", a, "TOPLEFT", 12, -78)
   local resName = editbox(a, 110)
   resName:SetPoint("LEFT", fixL, "RIGHT", 6, 0)
   local isL = text(a, "GameFontDisableSmall", 0.66, 0.66, 0.66)
@@ -1302,12 +1506,12 @@ function UI.builders.softres(p)
   end, true)
   unmatch:SetPoint("LEFT", match, "RIGHT", 6, 0)
   local matched = text(a, "GameFontHighlightSmall", 0.66, 0.66, 0.66, "LEFT")
-  matched:SetPoint("TOPLEFT", a, "TOPLEFT", 12, -108)
+  matched:SetPoint("TOPLEFT", a, "TOPLEFT", 12, -100)
   matched:SetWidth(W - 28 - 24)
 
   local L = list(p, { { title = "Item", width = 240 }, { title = "Soft-reserved by", width = 460 } }, 14)
-  L:SetPoint("TOPLEFT", a, "BOTTOMLEFT", 0, -10)
-  L:SetPoint("BOTTOMRIGHT", p, "BOTTOMRIGHT", 0, 16)
+  L:SetPoint("TOPLEFT", a, "BOTTOMLEFT", 0, -8)
+  L:SetPoint("BOTTOMRIGHT", p, "BOTTOMRIGHT", 0, 18)
   L.onEnter = function(row, item)
     GameTooltip:SetOwner(row, "ANCHOR_CURSOR")
     GameTooltip:SetHyperlink("item:" .. item.id .. ":0:0:0")

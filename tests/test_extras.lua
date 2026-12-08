@@ -182,4 +182,65 @@ test("wishlist: search, add, the bid window and the master looter see it", funct
   ok(sepgp_wishMod:Has(55092), "/bowepgp want adds")
 end)
 
+test("alts outside the guild: listed in the main's note or the banker's", function()
+  guild()
+  wow.member("Bank", 4, "{100:20}{X:Grimtooth}")
+  sepgp.external_mains = nil
+  -- an external main's alt: on the banker
+  ok(sepgp:linkAlt("grimalt", "Grimtooth"), "linked")
+  eq(note("Bank"), "{100:20}{X:Grimtooth,Grimalt}")
+  eq(sepgp:resolveExternalMain("Grimalt"), "Bank", "EPGP on the banker")
+  eq(sepgp:resolveExternalMain("Grimtooth"), "Bank", "the main still resolves")
+  -- a guild main's alt in another guild: on the main's note
+  ok(sepgp:linkAlt("Outalt", "Bob"))
+  eq(note("Bob"), "{100:20}{A:Outalt}")
+  eq(sepgp:resolveExternalMain("Outalt"), "Bob")
+  local f = UI:OpenAlts()
+  local seen = {}
+  for _, d in ipairs(f.list.data) do seen[d.alt] = d.cells[1] end
+  ok(seen.Grimalt and string.find(seen.Grimalt, "other guild"), "listed")
+  ok(seen.Outalt, "listed")
+  -- one row per main in the standings
+  local rows = 0
+  for _, m in ipairs(sepgp:buildRosterTable()) do if m.name == "Grimtooth" or m.name == "Grimalt" then rows = rows + 1 end end
+  eq(rows, 1, "Grimtooth once, no Grimalt row")
+  -- an alt in the guild can't have an outside main
+  ok(not sepgp:linkAlt("Carl", "Grimtooth"), "refused")
+  eq(note("Carl"), "{50:20}")
+  -- unlink
+  ok(sepgp:unlinkAlt("Grimalt"))
+  eq(note("Bank"), "{100:20}{X:Grimtooth}")
+  eq(sepgp:resolveExternalMain("Grimalt"), nil)
+  ok(sepgp:unlinkAlt("Outalt"))
+  eq(note("Bob"), "{100:20}")
+end)
+
+test("dropdowns: open, pick, click again to close", function()
+  guild()
+  UI:Open("softres")
+  local p = UI.pages.softres
+  click(p.mode)
+  local m = BoWEPGPMenu
+  ok(m and m:IsShown(), "menu open")
+  eq(m.rows[1].label:GetText(), "Auto (soft-reserve in ZG, AQ20, Lower Kara)")
+  click(p.mode)
+  ok(not m:IsShown(), "closed by clicking the dropdown again")
+  click(p.mode)
+  click(m.rows[3])
+  eq(sepgp_lootmode, "sr", "picked")
+  ok(not m:IsShown(), "closed after picking")
+  sepgp_lootmode = nil
+  -- right-click on a player in Standings
+  UI:Open("standings")
+  local row = UI.pages.standings.list.rows[1]
+  click(row, "RightButton")
+  ok(m:IsShown() and m.rows[1].isTitle, "player menu")
+  BoWEPGPMenuCatcher.__scripts.OnClick()
+  ok(not m:IsShown(), "a click elsewhere closes it")
+  -- hovering a tab doesn't leave it lit
+  local tab = UI.tabButtons.points
+  this = tab tab.__scripts.OnEnter() tab.__scripts.OnLeave()
+  eq(tab.bgColor[1], 0.08, "back to the unselected colour")
+end)
+
 runTests()

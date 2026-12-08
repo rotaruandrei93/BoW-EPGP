@@ -156,14 +156,14 @@ local function ensureTimer()
     if not timerActive then return end
     local rem = timerEnd - GetTime()
     if rem < 0 then rem = 0 end
-    f.timerFill:SetWidth(math.max(1, (f:GetWidth() - 2) * rem / timerTotal))
+    f.timerFill:SetProgress(rem / timerTotal)
     local sec = math.ceil(rem)
     if sec ~= timerLastSec then
       timerLastSec = sec
       local r, g, b = 1, 0.82, 0
       if sec <= 5 then r, g, b = 1, 0.3, 0.3 elseif sec <= 10 then r, g, b = 1, 0.54, 0.35 end
       f.timerText:SetTextColor(r, g, b)
-      f.timerFill:SetTexture(r, g, b, 1)
+      f.timerFill:SetColor(r, g, b)
       if sec >= 60 then
         local m = math.floor(sec / 60)
         f.timerText:SetText(string.format("%d:%02d", m, sec - m * 60))

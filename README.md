@@ -127,6 +127,13 @@ Officers set these up in the **officer note**:
 
 An alt that wins on its main's points is announced as `Main(Alt)`.
 
+Alts are easiest to link from **Standings → Alts**. An alt in another guild
+has no officer note of its own, so it is listed in the note that holds its
+main's points: `{X:Grimtooth,Grimalt}` on the banker of an external main, or
+`{A:Grimalt}` on a guild main's own note. It then bids with, and earns for,
+its main's EPGP. Officer notes hold 31 characters, so there is room for one
+or two such alts.
+
 ## For officers
 
 Officers are ranks that can edit officer notes.
