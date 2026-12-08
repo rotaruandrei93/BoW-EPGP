@@ -1,0 +1,184 @@
+# Changelog
+
+## 5.1
+
+Everyone in the guild should update: settings sync and bid windows from 5.0
+and 5.1 clients do not fully work together.
+
+**Fixes**
+- A decimal EP/GP award (e.g. 1.5) could corrupt the officer note and reset
+  that player to 0 EP / base GP. Awards are now rounded to whole numbers, and
+  messages show the rounded amount.
+- Two changes to the same player in quick succession (two items, or an award
+  right before decay) could lose the first one.
+- Any guild member could push guild settings (e.g. a 0% decay factor) or open,
+  close and fill other raiders' bid windows. Both now need an officer / raid lead.
+- The raid winner line showed PR 0.00 for alts and players from other guilds.
+- A hand-edited GP of 0 no longer breaks PR and bid sorting.
+- Raid-wide EP no longer stops halfway when a raider's info hasn't loaded.
+- Your main is detected from your officer note in all menus.
+- On-time EP: an officer who joins the raid later and becomes master looter no
+  longer gets offered the same raid's on-time EP again.
+- Legguards of the Fallen Crusader had the wrong item ID in the price list
+  (the Bulwark's), so they had no GP price. Duplicate price entries removed.
+- Upper Karazhan (T3.5) prices now follow the raid progress setting like T3.
+- Standings import crashed when a pasted name was not in the guild; it now
+  reports those names, and saves a backup before importing.
+- Players from other guilds ignore standings lists that look fake (unknown
+  classes, impossible EP/GP) and keep their last saved list.
+- On-time EP now counts raiders in the zones and dungeons around the raid
+  (e.g. UBRS for a fire resistance buff before MC/BWL, BRD, Burning Steppes,
+  Searing Gorge); they used to miss out.
+- A long officer note no longer pushes the end of the {EP:GP} block past the
+  31-character limit once EP reaches six digits.
+- The "·" in the on-time EP summary showed as a broken character. The tests
+  now check that every file is valid UTF-8.
+
+**New**
+- **Soft-reserve raids built in (replaces RollFor)**: soft-reserve mode by
+  zone (ZG, AQ20, Lower Kara) turns EPGP loot handling off; raidres.fly.dev
+  import; roll window for the master looter; SR / SR+ / free rolls (MS > OS >
+  TMOG), ties, raid roll, award from the loot window; `/rf`, `/rr`, `/fr`, `/cr`.
+  Raiders get a roll popup with MS / OS / TMOG buttons, the rolls and the
+  winner. Misspelled reserve names are matched to raiders (auto, or by hand:
+  `/bowepgp srmatch`). Auto-loot of trash and listed items (`/rfal`), master
+  loot on targeting a boss, group loot once its corpse is empty.
+- Attendance on Standings: raid nights with raid EP, of the last 10 in the log.
+- EP/GP Log: *Loot only* filter; raiders get **My loot** in the minimap menu.
+- Bid window: `won N` next to bidders who already won items tonight, and the
+  award box says so.
+- **Raid night** tab: a copyable summary of a night (EP awards, loot and GP,
+  who missed on-time EP).
+- **Standby** list on the Points tab: gets raid EP too (optional), or EP on its own.
+- **Alts** dialog: link an alt to its main without editing officer notes,
+  or make a low-level guild alt hold the points of a main in another guild
+  (`{X:Main}`).
+- **Wishlist** tab: raiders list the items they want; the bid window and the
+  master looter's bid list show it. `/bowepgp want <item>`.
+- The window's dropdowns and right-click menus are drawn in its own style
+  (with or without pfUI) and close when clicked again; tabs no longer stay
+  lit after the mouse leaves them; the close button matches the bid window's;
+  lists never run past the bottom of the window.
+- The bid and roll windows' countdown is a glowing bar.
+- **Raid addon check** (Raid night tab, minimap menu, `/bowepgp raidcheck`):
+  who in the raid has BoW-EPGP, which version, and who has none.
+- **Rehearsal** (`/bowepgp rehearse [item]`, minimap menu): an officer plays
+  master looter alone, out of a raid, through a bid with fake bidders from the
+  guild, the award box and the roll popup. Nothing is said in chat or charged.
+- Bid window: who won the item before and when ("Last won by X, 2 weeks ago ·
+  3 in the guild"), what you wear in that slot, and *below min EP* next to
+  bidders under the minimum EP.
+- Soft-res tab: warns when the import is for a different raid, lists raiders
+  who reserved nothing, and **Remind** whispers them.
+- **Decay preview** (Decay & Backups): everyone's EP, GP and PR after the next
+  decay, flagging who would fall below the minimum EP.
+- **Note space** (Decay & Backups): officer notes close to the 31-character limit.
+- **Attendance report** (Raid night tab, in the night list): nights attended
+  and who missed the last 3, ready to paste into Discord.
+- Standings: click a column header to sort (by attendance too).
+- Standby: **Add online** adds the online level 60 mains who aren't in the raid.
+- Settings: **Check officers** shows which officers' guild settings match yours.
+- The window remembers its last tab, the Standings class filter and sort.
+- **Item price and priority note** (officers: right-click an item on the
+  Wishlist tab, or `/bowepgp item <item>`): a GP price that replaces the price
+  list's, and a note like "Prio: tanks" shown in the bid window. Shared with
+  the guild; clients only take them from officers.
+- **Change main** (Standings → Alts, or `/bowepgp changemain <old> <new>`):
+  the new main takes over the EP and GP, the old main and its alts become
+  alts of the new one. Logged, so it can be undone.
+- **Loot report** (Raid night list, 4 or 8 weeks): items, GP and nights per
+  player, and dry spells (came to half the nights or more, won nothing).
+- **Inactive players** (Decay & Backups): points but no raid EP for 4, 8 or 12
+  weeks; **Reset** (0 EP / base GP, logged, backup first) or **Make alt**.
+- **Backup as text** (Decay & Backups): copy everyone's EP/GP into Discord,
+  paste it back later as a backup to restore.
+- **Wanted tonight** (Raid night tab): on entering a raid, raiders' clients
+  share which of their wishlist items drop there; officers see each item and
+  who wants it. Raiders are told what from their wishlist can drop.
+- **Boss log**: kill times and wipes per boss, and who left early, at the top
+  of the Raid night summary.
+- Standby EP on a raid night counts as attending it.
+- Bid window: your PR now and if you win (MS / FLEX and OS).
+- Soft-reserve import reads the export even with other text left in the box,
+  and clicking the box selects its text so a paste replaces it.
+- Redesigned bid window in the main window's style: the item with its icon,
+  the costs on each bid button, a countdown bar, bidders grouped MS / FLEX /
+  OS / TM with your row highlighted and your place in line, and for the
+  master looter an award box naming the winner, the GP and who is next.
+- The BoW-EPGP window: one window with tabs (Standings, Points, EP/GP Log,
+  Loot, Guild config, Decay & Backups) instead of the long minimap drop-down and
+  the separate list windows. Raiders see Standings and the EP/GP Log.
+- Minimap icon: click opens the window, Shift+Click the EP/GP Log, right-click
+  a short menu; the tooltip shows your EP, GP, PR and place in the raid.
+  `/bowepgp window`, `/bowepgp minimap`.
+- EP/GP log: every EP and GP change with who got it, how much, for what and by
+  which officer. `/bowepgp history [name]` for anyone, `/bowepgp log` window
+  for officers, shared between officers' clients (with catch-up on login).
+- Undo any EP/GP award from the log (raid EP is taken back from everyone), or
+  move an item's GP to the player who really ended up with it.
+  `/bowepgp undo` undoes your last award.
+
+**Animations**
+- The window and dialogs fade and slide in and out; the tab underline slides;
+  lists and text boxes glide when scrolled; buttons and list rows ease their
+  hover colour, and buttons sink when pressed.
+- Standings: a changed row glows green or red and counts to its new EP/GP.
+- Bid and roll windows slide in; the bid window flashes the item's quality
+  colour and its border pulses red in the last 5 seconds.
+- Toasts for BoW-EPGP messages while the window is open, a "You won" banner
+  with a sound (`/bowepgp winsound`), and a glowing minimap icon when
+  something needs you.
+- A **Settings** tab for everyone with all of these options, per character:
+  each kind of animation, speed, the frame rate they pause under, toast and
+  banner times, sound, minimap glow, previews and defaults. The officers' tab
+  is now **Guild config**. `/bowepgp animations on | off` too. New
+  per-character saved variables `sepgp_anim_off`, `sepgp_anim_prefs`.
+
+**Finding problems**
+- `/bowepgp errors`: the last 20 BoW-EPGP Lua errors with where they happened,
+  in a window to copy them from (newly saved variable `sepgp_errors`).
+- `/bowepgp selfcheck`: opens every tab and dialog and reports errors, cut-off
+  text, and buttons past the window's edge or overlapping.
+- Minimap menu: officers get **Tabs**, **Raid** and **Tools** submenus;
+  raiders a short list.
+- The minimap menu showed **Close** twice.
+- **Inactive players** did not open (an error in the game's Lua 5.0 the
+  tests missed; the tests now behave like Lua 5.0 there).
+- Self-check fixes from the first in-game runs: pfUI's border and shadow
+  (also the shadow inside the border) are no longer reported as running past
+  the window's edge, and a real one now says which edge and by how much; the Alts note wraps
+  inside its dialog; the bid window's icon no longer counts as a button under
+  the item's hover area.
+- The "You won" banner showed behind the window; a dropdown's text moved to
+  the middle after it was clicked.
+- Alts dialog wider (names with "(other guild)" no longer cut off), with the
+  red X like the other dialogs. One failing animation can no longer freeze
+  the others half-way (a window could stay see-through); the self-check now
+  also reports cut-off one-line text.
+- The copy / paste window (Export, Import): the text ran under the scroll bar
+  and was cut off on the right, and the Import button hung below the window.
+  It is larger now, the text fits beside the scroll bar, the button sits
+  inside, and the self-check looks at it too.
+- "You won" sound to choose from in Settings (picking one plays it, **Play**
+  plays it again): Legendary (default) and Loot drop, made for BoW-EPGP (in
+  `Sounds\`), the game's Loot coins, Jackpot (coin sounds one after another), Coin purse, Coins counted, Money window, or your own
+  `Sounds\win.wav`. `/bowepgp winsound <name>` too.
+
+**Changes**
+- Officers (ranks that can edit officer notes) can change and push guild
+  settings, not just the Guild Master; the newest change wins.
+- Minimum EP is applied when picking a winner: bidders at or above it win first.
+- The bid window lists bidders by priority (MS, FLEX, OS, TM), highest PR first.
+- An alt winning on its main's points is announced as `Main(Alt)`.
+- Raid-wide and boss-kill EP skip offline raiders by default (option
+  "Raid EP: online only").
+- Decay asks for confirmation and warns if it already ran in the last 3 days.
+- A backup of everyone's EP/GP is saved before every decay, reset and restore:
+  `/bowepgp backup`, `/bowepgp backups`, `/bowepgp restore <n>`.
+
+**Behind the scenes**
+- Offline test suite (`sh tests/run.sh`) run by GitHub Actions on every push;
+  tagged releases get a ready-to-install zip.
+- BoW-EPGP.lua split into smaller files; dead and duplicated code removed
+  (including the unused `reserves.lua`).
+- Boss-kill EP has tests: loot hand-out, duplicates, multi-boss and hard mode.

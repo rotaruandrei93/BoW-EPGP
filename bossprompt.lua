@@ -107,7 +107,7 @@ function BA:Award(p)
     say(string.format("(test) would award %d EP to the raid for %s.", p.ep, p.name))
     return
   end
-  sepgp:award_raid_ep(p.ep)
+  sepgp:award_raid_ep(p.ep, "Boss kill: " .. p.name)
   say(string.format("Boss kill: %s - awarded %d EP to the raid.", p.name, p.ep))
 end
 
@@ -296,6 +296,7 @@ f:RegisterEvent("LOOT_OPENED")
 f:RegisterEvent("LOOT_SLOT_CLEARED")
 f:RegisterEvent("LOOT_CLOSED")
 f:SetScript("OnEvent", function()
+  if sepgp.IsSoftResMode and sepgp:IsSoftResMode() then return end -- loot is rolled for (rolls.lua)
   if event == "CHAT_MSG_COMBAT_HOSTILE_DEATH" then
     local _, _, name = string.find(arg1 or "", "^(.+) dies%.$")
     if name then BA:OnBossDeath(name) end
@@ -342,22 +343,3 @@ SlashCmdList["SEPGPBOSSAWARD"] = function(msg)
   end
 end
 
----------------------------------------------------------------------------
--- Add an on/off toggle to the existing FuBar/Dewdrop menu
----------------------------------------------------------------------------
-local origBuildMenu = sepgp.buildMenu
-sepgp.buildMenu = function(self)
-  local opts = origBuildMenu(self)
-  if opts and opts.args and not opts.args["bossaward_auto"] then
-    opts.args["bossaward_auto"] = {
-      type = "toggle",
-      name = "Auto-award boss EP",
-      desc = "Award the preset boss-kill EP automatically after loot, instead of showing a prompt.",
-      order = 97,
-      hidden = function() return not CanEditOfficerNote() end,
-      get = function() return sepgp_bossaward_auto and true or false end,
-      set = function(v) sepgp_bossaward_auto = v and true or false end,
-    }
-  end
-  return opts
-end

@@ -14,7 +14,7 @@
 --             (Emerald Sanctum: Solnius killed while Erennius is tanked.)
 --
 -- Bosses that never "die" (e.g. Majordomo) can't be detected by the combat log;
--- use "/bossaward now" while targeting the corpse/chest owner, or add them and
+-- use "/bowepgpboss now" while targeting the corpse/chest owner, or add them and
 -- rely on the loot-window fallback.
 
 SEPGP_BOSS_AWARDS = {

@@ -74,8 +74,11 @@ local role_text = {
   [DPS] = L["PHYS DPS"],
 }
 local shooty_export = CreateFrame("Frame", "shooty_exportframe", UIParent)
-shooty_export:SetWidth(250)
-shooty_export:SetHeight(150)
+-- the copy / paste window (Export, Import): the text box fills the space
+-- between the title and the button row, left of the scroll bar
+local EXPORT_W, EXPORT_H = 380, 280
+shooty_export:SetWidth(EXPORT_W)
+shooty_export:SetHeight(EXPORT_H)
 shooty_export:SetPoint('TOP', UIParent, 'TOP', 0,-80)
 shooty_export:SetFrameStrata('DIALOG')
 shooty_export:Hide()
@@ -92,16 +95,17 @@ shooty_export:SetBackdropColor(TOOLTIP_DEFAULT_BACKGROUND_COLOR.r, TOOLTIP_DEFAU
 shooty_export.action = CreateFrame("Button","shooty_exportaction", shooty_export, "UIPanelButtonTemplate")
 shooty_export.action:SetWidth(100)
 shooty_export.action:SetHeight(22)
-shooty_export.action:SetPoint("BOTTOM",0,-20)
+shooty_export.action:SetPoint("BOTTOM",0,10)
 shooty_export.action:SetText("Import")
 shooty_export.action:Hide()
 shooty_export.action:SetScript("OnClick",function() sepgp_standings.import() end)
 shooty_export.title = shooty_export:CreateFontString(nil,"OVERLAY")
-shooty_export.title:SetPoint("TOP",0,-5)
+shooty_export.title:SetPoint("TOPLEFT",12,-10)
+shooty_export.title:SetPoint("TOPRIGHT",-12,-10)
+shooty_export.title:SetHeight(16)
 shooty_export.title:SetFont("Fonts\\ARIALN.TTF", 12)
-shooty_export.title:SetWidth(200)
-shooty_export.title:SetJustifyH("LEFT")
-shooty_export.title:SetJustifyV("CENTER")
+shooty_export.title:SetJustifyH("CENTER")
+shooty_export.title:SetJustifyV("MIDDLE")
 shooty_export.title:SetShadowOffset(1, -1)
 shooty_export.edit = CreateFrame("EditBox", "shooty_exportedit", shooty_export)
 shooty_export.edit:SetMultiLine(true)
@@ -110,7 +114,9 @@ shooty_export.edit:EnableMouse(true)
 shooty_export.edit:SetMaxLetters(0)
 shooty_export.edit:SetHistoryLines(1)
 shooty_export.edit:SetFont('Fonts\\ARIALN.ttf', 12, 'THINOUTLINE')
-shooty_export.edit:SetWidth(290)
+shooty_export.edit:SetTextInsets(2, 2, 2, 2)
+-- as wide as the scroll area (window - 12 left - 32 right for the bar)
+shooty_export.edit:SetWidth(EXPORT_W - 44)
 shooty_export.edit:SetHeight(190)
 shooty_export.edit:SetScript("OnEscapePressed", function() 
     shooty_export.edit:SetText("")
@@ -127,9 +133,16 @@ shooty_export.AddSelectText = function(txt)
   shooty_export.edit:HighlightText()
 end
 shooty_export.scroll = CreateFrame("ScrollFrame", "shooty_exportscroll", shooty_export, 'UIPanelScrollFrameTemplate')
-shooty_export.scroll:SetPoint('TOPLEFT', shooty_export, 'TOPLEFT', 8, -30)
-shooty_export.scroll:SetPoint('BOTTOMRIGHT', shooty_export, 'BOTTOMRIGHT', -30, 8)
 shooty_export.scroll:SetScrollChild(shooty_export.edit)
+-- the text area ends above the Import button when it is shown
+shooty_export.SetButtonRow = function(on)
+  local s = shooty_export.scroll
+  s:ClearAllPoints()
+  s:SetPoint('TOPLEFT', shooty_export, 'TOPLEFT', 12, -32)
+  s:SetPoint('BOTTOMRIGHT', shooty_export, 'BOTTOMRIGHT', -32, on and 40 or 12)
+  if on then shooty_export.action:Show() else shooty_export.action:Hide() end
+end
+shooty_export.SetButtonRow(false)
 sepgp:make_escable("shooty_exportframe","add")
 
 -- Re-skin with pfUI's border/button/scrollbar when pfUI is detected as
@@ -143,7 +156,7 @@ sepgp_pfui.Register(shooty_export, function()
 end)
 
 function sepgp_standings:Export()
-  shooty_export.action:Hide()
+  shooty_export.SetButtonRow(false)
   shooty_export.title:SetText(C:Gold(L["Ctrl-C to copy. Esc to close."]))
   local t = {}
   for i = 1, GetNumGuildMembers(1) do
@@ -167,7 +180,7 @@ end
 
 function sepgp_standings:Import()
   if not IsGuildLeader() then return end
-  shooty_export.action:Show()
+  shooty_export.SetButtonRow(true)
   shooty_export.title:SetText(C:Red("Ctrl-V to paste data. Esc to close."))
   shooty_export.AddSelectText(L.IMPORT_WARNING)
   shooty_export:Show()
@@ -188,6 +201,7 @@ function sepgp_standings.import()
   end
   if (found) then
     local count = 0
+    sepgp:backupNotes("before import")
     shooty_export.edit:SetText("")
     for i=1,GetNumGuildMembers(1) do
       local name, _, _, _, class, _, note, officernote, _, _ = GetGuildRosterInfo(i)
@@ -200,10 +214,11 @@ function sepgp_standings.import()
       end
     end
     sepgp:defaultPrint(string.format(L["Imported %d members."],count))
+    if sepgp.historyNote then sepgp:historyNote(string.format("Imported standings (%d members)", count)) end
     local report = string.format(L["Imported %d members.\n"],count)
     report = string.format(L["%s\nFailed to import:"],report)
     for name,epgp in pairs(t) do
-      report = string.format("%s%s {%s:%s}\n",report,name,t[1],t[2])
+      report = string.format("%s%s {%s:%s}\n",report,name,epgp[1],epgp[2])
     end
     shooty_export.AddSelectText(report)
   end
@@ -447,7 +462,7 @@ function sepgp_standings:BuildStandingsTable()
   if (sepgp_raidonly) and GetNumRaidMembers() > 0 then
     for i = 1, GetNumRaidMembers(true) do
       local name, rank, subgroup, level, class, fileName, zone, online, isDead = GetRaidRosterInfo(i) 
-      r[name] = true
+      if name then r[name] = true end
     end
   end
   sepgp.alts = {}
@@ -457,7 +472,8 @@ function sepgp_standings:BuildStandingsTable()
     for i = 1, table.getn(remote) do
       local rw = remote[i]
       if (not sepgp_raidonly) or (not next(r)) or r[rw[1]] then
-        table.insert(t,{rw[1],rw[2],self:getArmorClass(rw[2]),rw[3],rw[4],rw[3]/rw[4],rw[5]})
+        local rgp = math.max(tonumber(rw[4]) or 0, sepgp.VARS.basegp, 1)
+        table.insert(t,{rw[1],rw[2],self:getArmorClass(rw[2]),rw[3],rgp,rw[3]/rgp,rw[5]})
       end
     end
   end

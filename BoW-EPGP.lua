@@ -32,13 +32,12 @@ sepgp.VARS = {
 sepgp._playerName = (UnitName("player"))
 local out = "|cff9664c8BoW-EPGP:|r %s"
 local raidStatus,lastRaidStatus
-local needInit,needRefresh = true
 local admin,sanitizeNote
 local shooty_debugchat
-local running_bid
+-- (bid round state lives in sepgp._runningBid / sepgp._bidsBlacklist: shared with bidpopup.lua, testmode.lua)
 local partyUnit,raidUnit = {},{}
 local hexColorQuality = {}
-local bids_blacklist = {}
+sepgp._bidsBlacklist = {}
 local bidlink = {
   ["ms"]="|cffFF3333|Hshootybid:1:$ML|h[MS]|h|r",
   ["flex"]="|cffFFAA00|Hshootybid:3:$ML|h[FLEX]|h|r",
@@ -46,7 +45,6 @@ local bidlink = {
   ["tm"]="|cff00FFFF|Hshootybid:4:$ML|h[TM]|h|r",
   ["pass"]="|cff999999|Hshootybid:5:$ML|h[PASS]|h|r"
 }
-local options
 do
   for i=1,40 do
     raidUnit[i] = "raid"..i
@@ -73,7 +71,7 @@ local admincmd, membercmd = {type = "group", handler = sepgp, args = {
       name = L["Standings"],
       desc = L["Show Standings Table."],
       func = function()
-        sepgp_standings:Toggle()
+        sepgp_ui:Open("standings")
       end,
       order = 2,
     },    
@@ -120,9 +118,7 @@ local admincmd, membercmd = {type = "group", handler = sepgp, args = {
           sepgp_progress = val
           sepgp:defaultPrint("Progress set to: " .. val)
           sepgp:refreshPRTablets()
-          if (IsGuildLeader()) then
-            sepgp:shareSettings(true)
-          end
+          sepgp:settingsChanged()
         else
           sepgp:defaultPrint("Invalid tier. Use: T1, T2, T2.5, or T3")
         end
@@ -165,7 +161,7 @@ local admincmd, membercmd = {type = "group", handler = sepgp, args = {
       func = function() sepgp:endTestBid() end,
       order = 9,
     },
-    -- 2026-04-06 v4.22: production parity with /bowepgp testend.
+    -- Production parity with /bowepgp testend.
     -- Officers can manually end real bids and force the resolution
     -- popup, instead of waiting for the loot capture chain to fire it.
     ["end"] = {
@@ -243,6 +239,181 @@ local admincmd, membercmd = {type = "group", handler = sepgp, args = {
       func = function() sepgp:RequestBidPopup() end,
       order = 11,
     },
+    backup = {
+      type = "execute",
+      name = "Backup EPGP",
+      desc = "Save a copy of everyone's EP/GP now (one is also made before every decay, reset and restore).",
+      func = function()
+        local _, n = sepgp:backupNotes("manual")
+        sepgp:defaultPrint(string.format("Backed up EPGP of %d members. /bowepgp backups to list.", n))
+      end,
+      order = 16,
+    },
+    backups = {
+      type = "execute",
+      name = "List EPGP Backups",
+      desc = "List saved EPGP backups (newest first).",
+      func = function() sepgp:printBackups() end,
+      order = 17,
+    },
+    restore = {
+      type = "text",
+      name = "Restore EPGP Backup",
+      desc = "Put everyone's EP/GP back to a saved backup. Usage: /bowepgp restore 1  (numbers from /bowepgp backups)",
+      get = function() return "" end,
+      set = function(v) sepgp:requestRestore(v) end,
+      usage = "<number>",
+      order = 18,
+    },
+    history = {
+      type = "text",
+      name = "EP/GP History",
+      desc = "Print a player's EP/GP history: what they got, for what, and from whom. Usage: /bowepgp history [name]  (no name = you)",
+      get = function() return "" end,
+      set = function(v) sepgp:printHistory(v) end,
+      usage = "[name]",
+      order = 19,
+    },
+    log = {
+      type = "execute",
+      name = "EP/GP Log Window",
+      desc = "Open the EP/GP log: every award, with undo and move-GP on click.",
+      func = function() sepgp_ui:Open("log") end,
+      order = 20,
+    },
+    window = {
+      type = "execute",
+      name = "Open Window",
+      desc = "Open the BoW-EPGP window (same as clicking the minimap icon).",
+      func = function() sepgp_ui:Open() end,
+      order = 22,
+    },
+    minimap = {
+      type = "execute",
+      name = "Minimap Icon",
+      desc = "Show or hide the minimap icon.",
+      func = function() sepgp_ui:ToggleMinimap() end,
+      order = 23,
+    },
+    mode = {
+      type = "text",
+      name = "Loot mode",
+      desc = "EPGP bids or soft-reserve rolls. auto = soft-reserve in Zul'Gurub, Ruins of Ahn'Qiraj and Lower Karazhan (in Tower of Karazhan: by the boss targeted, or a raid of 10 or fewer). Usage: /bowepgp mode auto | sr | epgp",
+      get = function() return "" end,
+      set = function(v) sepgp_softresMod:Command(v) end,
+      usage = "auto | sr | epgp",
+      order = 32,
+    },
+    softres = {
+      type = "execute",
+      name = "Soft-reserves",
+      desc = "Open the Soft-res tab: import soft-reserves, see who reserved what, loot mode.",
+      func = function() sepgp_ui:Open("softres") end,
+      order = 33,
+    },
+    srmatch = {
+      type = "text",
+      name = "Match a soft-reserve name",
+      desc = "A soft-reserve made under a misspelled name counts for the raider it was meant for. Usage: /bowepgp srmatch <reserved name> <raider>; /bowepgp srmatch <reserved name> undoes it.",
+      get = function() return "" end,
+      set = function(v) sepgp_softresMod:MatchCommand(v) end,
+      usage = "<reserved name> [raider]",
+      order = 34,
+    },
+    animations = {
+      type = "text",
+      name = "Animations",
+      desc = "Turn the window's animations on or off (this character). They also pause by themselves while your frame rate is very low.",
+      get = function() return sepgp_anim_off and "off" or "on" end,
+      set = function(v) sepgp_anim:Command(v) end,
+      usage = "on | off",
+      order = 88,
+    },
+    winsound = {
+      type = "text",
+      name = "Sound when you win",
+      desc = "The sound with the \"You won\" banner: on, off, or one of legendary, lootdrop, coins, jackpot, purse, counted, money, own (your own Sounds\\win.wav).",
+      get = function() return sepgp_anim:Pref("sound") and "on" or "off" end,
+      set = function(v) sepgp_fx:SoundCommand(v) end,
+      usage = "on | off | <sound>",
+      order = 89,
+    },
+    selfcheck = {
+      type = "execute",
+      name = "Self-check",
+      desc = "Opens every tab and dialog of the window and lists errors and layout problems (cut-off text, buttons past the edge or on top of each other).",
+      func = function() sepgp_diag:SelfCheckCommand() end,
+      order = 90,
+    },
+    errors = {
+      type = "execute",
+      name = "Errors",
+      desc = "BoW-EPGP's last errors and the last self-check, as text to copy.",
+      func = function() sepgp_ui:Errors() end,
+      order = 91,
+    },
+    rehearse = {
+      type = "text",
+      name = "Rehearse a bid",
+      desc = "Play master looter alone, out of a raid: a bid with fake bidders from the guild, the award box, then a roll. Nothing is said in chat or charged. Usage: /bowepgp rehearse [item]; /bowepgp rehearse stop",
+      get = function() return "" end,
+      set = function(v) sepgp_rehearsal:Start(v) end,
+      usage = "[item] | stop",
+      order = 35,
+    },
+    raidcheck = {
+      type = "execute",
+      name = "Raid addon check",
+      desc = "Who in the raid has BoW-EPGP, and which version.",
+      func = function() sepgp_ui:RaidCheck() end,
+      order = 36,
+    },
+    item = {
+      type = "text",
+      name = "Item price and priority",
+      desc = "An item's GP price and priority note, shared with the guild. Usage: /bowepgp item <item> opens it; /bowepgp item <item> <GP or -> [note] sets it.",
+      get = function() return "" end,
+      set = function(v) sepgp_itemInfo:Command(v) end,
+      usage = "<item> [GP or -] [note]",
+      order = 37,
+    },
+    changemain = {
+      type = "text",
+      name = "Change main",
+      desc = "A player's new main takes over their EP and GP; the old main becomes their alt. Usage: /bowepgp changemain <old main> <new main>",
+      get = function() return "" end,
+      set = function(v)
+        local _, _, a, b = string.find(v or "", "^%s*(%S+)%s+(%S+)")
+        if a then sepgp:changeMain(a, b) else sepgp:defaultPrint("Usage: /bowepgp changemain <old main> <new main>") end
+      end,
+      usage = "<old main> <new main>",
+      order = 38,
+    },
+    want = {
+      type = "text",
+      name = "Wishlist",
+      desc = "Add an item to your wishlist (or remove it if it is there). Usage: /bowepgp want <shift-click an item>  (nothing = list it)",
+      get = function() return "" end,
+      set = function(v) sepgp_wishMod:Command(v) end,
+      usage = "[item]",
+      order = 30,
+    },
+    standby = {
+      type = "text",
+      name = "Standby",
+      desc = "Put a player on standby (or take them off). They get raid EP while not in the raid. Usage: /bowepgp standby <name>  (nothing = list)",
+      get = function() return "" end,
+      set = function(v) sepgp:standbyCommand(v) end,
+      usage = "[name]",
+      order = 31,
+    },
+    undo = {
+      type = "execute",
+      name = "Undo Last Award",
+      desc = "Undo the newest EP or GP award you made (asks first).",
+      func = function() sepgp:undoLast() end,
+      order = 21,
+    },
   }},
 {type = "group", handler = sepgp, args = {
     show = {
@@ -250,7 +421,7 @@ local admincmd, membercmd = {type = "group", handler = sepgp, args = {
       name = L["Standings"],
       desc = L["Show Standings Table."],
       func = function()
-        sepgp_standings:Toggle()
+        sepgp_ui:Open("standings")
       end,
       order = 1,
     },
@@ -289,6 +460,95 @@ local admincmd, membercmd = {type = "group", handler = sepgp, args = {
       func = function() sepgp:RequestBidPopup() end,
       order = 5,
     },
+    window = {
+      type = "execute",
+      name = "Open Window",
+      desc = "Open the BoW-EPGP window (same as clicking the minimap icon).",
+      func = function() sepgp_ui:Open() end,
+      order = 7,
+    },
+    mode = {
+      type = "text",
+      name = "Loot mode",
+      desc = "EPGP bids or soft-reserve rolls. auto = soft-reserve in Zul'Gurub, Ruins of Ahn'Qiraj and Lower Karazhan (in Tower of Karazhan: by the boss targeted, or a raid of 10 or fewer). Usage: /bowepgp mode auto | sr | epgp",
+      get = function() return "" end,
+      set = function(v) sepgp_softresMod:Command(v) end,
+      usage = "auto | sr | epgp",
+      order = 32,
+    },
+    softres = {
+      type = "execute",
+      name = "Soft-reserves",
+      desc = "Open the Soft-res tab: import soft-reserves, see who reserved what, loot mode.",
+      func = function() sepgp_ui:Open("softres") end,
+      order = 33,
+    },
+    srmatch = {
+      type = "text",
+      name = "Match a soft-reserve name",
+      desc = "A soft-reserve made under a misspelled name counts for the raider it was meant for. Usage: /bowepgp srmatch <reserved name> <raider>; /bowepgp srmatch <reserved name> undoes it.",
+      get = function() return "" end,
+      set = function(v) sepgp_softresMod:MatchCommand(v) end,
+      usage = "<reserved name> [raider]",
+      order = 34,
+    },
+    animations = {
+      type = "text",
+      name = "Animations",
+      desc = "Turn the window's animations on or off (this character). They also pause by themselves while your frame rate is very low.",
+      get = function() return sepgp_anim_off and "off" or "on" end,
+      set = function(v) sepgp_anim:Command(v) end,
+      usage = "on | off",
+      order = 88,
+    },
+    winsound = {
+      type = "text",
+      name = "Sound when you win",
+      desc = "The sound with the \"You won\" banner: on, off, or one of legendary, lootdrop, coins, jackpot, purse, counted, money, own (your own Sounds\\win.wav).",
+      get = function() return sepgp_anim:Pref("sound") and "on" or "off" end,
+      set = function(v) sepgp_fx:SoundCommand(v) end,
+      usage = "on | off | <sound>",
+      order = 89,
+    },
+    selfcheck = {
+      type = "execute",
+      name = "Self-check",
+      desc = "Opens every tab and dialog of the window and lists errors and layout problems (cut-off text, buttons past the edge or on top of each other).",
+      func = function() sepgp_diag:SelfCheckCommand() end,
+      order = 90,
+    },
+    errors = {
+      type = "execute",
+      name = "Errors",
+      desc = "BoW-EPGP's last errors and the last self-check, as text to copy.",
+      func = function() sepgp_ui:Errors() end,
+      order = 91,
+    },
+    want = {
+      type = "text",
+      name = "Wishlist",
+      desc = "Add an item to your wishlist (or remove it if it is there). Usage: /bowepgp want <shift-click an item>  (nothing = list it)",
+      get = function() return "" end,
+      set = function(v) sepgp_wishMod:Command(v) end,
+      usage = "[item]",
+      order = 30,
+    },
+    minimap = {
+      type = "execute",
+      name = "Minimap Icon",
+      desc = "Show or hide the minimap icon.",
+      func = function() sepgp_ui:ToggleMinimap() end,
+      order = 8,
+    },
+    history = {
+      type = "text",
+      name = "EP/GP History",
+      desc = "Print a player's EP/GP history: what they got, for what, and from whom. Usage: /bowepgp history [name]  (no name = you)",
+      get = function() return "" end,
+      set = function(v) sepgp:printHistory(v) end,
+      usage = "[name]",
+      order = 6,
+    },
   }}
   --[[{
     type = "execute",
@@ -307,272 +567,6 @@ sepgp.cmdtable = function()
 end
 sepgp.bids_main,sepgp.bids_flex,sepgp.bids_off,sepgp.bids_tm,sepgp.bid_item = {},{},{},{},{}
 sepgp.alts = {}
-
-function sepgp:buildMenu()
-  if not (options) then
-    options = {
-    type = "group",
-    desc = string.format("BoW-EPGP v%s", sepgp._versionString or "?"),
-    handler = self,
-    args = { }
-    }
-    options.args["version"] = {
-      type = "execute",
-      name = "Version",
-      desc = "Show addon version",
-      order = 1,
-      func = function() sepgp:defaultPrint(string.format("BoW-EPGP v%s", sepgp._versionString or "?")) end,
-    }
-    options.args["ep"] = {
-      type = "group",
-      name = L["+EPs to Member"],
-      desc = L["Account EPs for member."],
-      order = 10,
-      hidden = function() return not (admin()) end,
-    }
-    options.args["ep_raid"] = {
-      type = "text",
-      name = L["+EPs to Raid"],
-      desc = L["Award EPs to all raid members."],
-      order = 20,
-      get = "suggestedAwardEP",
-      set = function(v) sepgp:award_raid_ep(tonumber(v)) end,
-      usage = "<EP>",
-      hidden = function() return not (admin()) end,
-      validate = function(v)
-        local n = tonumber(v)
-        return n and n >= 0 and n < sepgp.VARS.max
-      end
-    }
-    options.args["gp"] = {
-      type = "group",
-      name = L["+GPs to Member"],
-      desc = L["Account GPs for member."],
-      order = 30,
-      hidden = function() return not (admin()) end,
-    }
-    options.args["alts"] = {
-      type = "toggle",
-      name = L["Enable Alts"],
-      desc = L["Allow Alts to use Main\'s EPGP."],
-      order = 63,
-      hidden = function() return not (admin()) end,
-      disabled = function() return not (IsGuildLeader()) end,
-      get = function() return not not sepgp_altspool end,
-      set = function(v) 
-        sepgp_altspool = not sepgp_altspool
-        if (IsGuildLeader()) then
-          sepgp:shareSettings(true)
-        end
-      end,
-    }
-    options.args["alts_percent"] = {
-      type = "range",
-      name = L["Alts EP %"],
-      desc = L["Set the % EP Alts can earn."],
-      order = 66,
-      hidden = function() return (not sepgp_altspool) or (not IsGuildLeader()) end,
-      get = function() return sepgp_altpercent end,
-      set = function(v) 
-        sepgp_altpercent = v
-        if (IsGuildLeader()) then
-          sepgp:shareSettings(true)
-        end
-      end,
-      min = 0.5,
-      max = 1,
-      step = 0.05,
-      isPercent = true
-    }
-    options.args["raid_only"] = {
-      type = "toggle",
-      name = L["Raid Only"],
-      desc = L["Only show members in raid."],
-      order = 80,
-      get = function() return not not sepgp_raidonly end,
-      set = function(v) 
-        sepgp_raidonly = not sepgp_raidonly
-        sepgp:SetRefresh(true)
-      end,
-    }
-    options.args["progress_tier_header"] = {
-      type = "header",
-      name = string.format(L["Progress Setting: %s"],sepgp_progress),
-      order = 85,
-      hidden = function() return admin() end,
-    }
-    options.args["progress_tier"] = {
-      type = "text",
-      name = L["Raid Progress"],
-      desc = L["Highest Tier the Guild is raiding.\nUsed to adjust GP Prices.\nUsed for suggested EP awards."],
-      order = 90,
-      hidden = function() return not (admin()) end,
-      get = function() return sepgp_progress end,
-      set = function(v) 
-        sepgp_progress = v 
-        sepgp:refreshPRTablets()
-        if (IsGuildLeader()) then
-          sepgp:shareSettings(true)
-        end
-      end,
-      validate = { ["T3"]=L["4.Naxxramas"], ["T2.5"]=L["3.Temple of Ahn\'Qiraj"], ["T2"]=L["2.Blackwing Lair"], ["T1"]=L["1.Molten Core"]},
-    }
-    options.args["report_channel"] = {
-      type = "text",
-      name = L["Reporting channel"],
-      desc = L["Channel used by reporting functions."],
-      order = 95,
-      hidden = function() return not (admin()) end,
-      get = function() return sepgp_saychannel end,
-      set = function(v) sepgp_saychannel = v end,
-      validate = { "PARTY", "RAID", "GUILD", "OFFICER" },
-    }    
-    options.args["decay"] = {
-      type = "execute",
-      name = L["Decay EPGP"],
-      desc = string.format(L["Decays all EPGP by %s%%"],(1-(sepgp_decay or sepgp.VARS.decay))*100),
-      order = 100,
-      hidden = function() return not (admin()) end,
-      func = function() sepgp:decay_epgp_v3() end 
-    }    
-    options.args["set_decay"] = {
-      type = "range",
-      name = L["Set Decay %"],
-      desc = L["Set Decay percentage (Admin only)."],
-      order = 110,
-      usage = "<Decay>",
-      get = function() return (1.0-sepgp_decay) end,
-      set = function(v) 
-        sepgp_decay = (1 - v)
-        options.args["decay"].desc = string.format(L["Decays all EPGP by %s%%"],(1-sepgp_decay)*100)
-        if (IsGuildLeader()) then
-          sepgp:shareSettings(true)
-        end
-      end,
-      min = 0.01,
-      max = 0.5,
-      step = 0.01,
-      bigStep = 0.05,
-      isPercent = true,
-      hidden = function() return not (admin()) end,    
-    }
-    options.args["set_discount_header"] = {
-      type = "header",
-      name = string.format(L["Offspec Price: %s%%"],sepgp_discount*100),
-      order = 111,
-      hidden = function() return admin() end,
-    }
-    options.args["set_discount"] = {
-      type = "range",
-      name = L["Offspec Price %"],
-      desc = L["Set Offspec Items GP Percent."],
-      order = 115,
-      hidden = function() return not (admin()) end,
-      get = function() return sepgp_discount end,
-      set = function(v) 
-        sepgp_discount = v
-        if (IsGuildLeader()) then
-          sepgp:shareSettings(true)
-        end
-      end,
-      min = 0,
-      max = 1,
-      step = 0.05,
-      isPercent = true
-    }
-    options.args["set_min_ep_header"] = {
-      type = "header",
-      name = string.format(L["Minimum EP: %s"],sepgp_minep),
-      order = 117,
-      hidden = function() return admin() end,
-    }
-    options.args["set_min_ep"] = {
-      type = "text",
-      name = L["Minimum EP"],
-      desc = L["Set Minimum EP"],
-      usage = "<minep>",
-      order = 118,
-      get = function() return sepgp_minep end,
-      set = function(v) 
-        sepgp_minep = tonumber(v)
-        sepgp:refreshPRTablets()
-        if (IsGuildLeader()) then
-          sepgp:shareSettings(true)
-        end        
-      end,
-      validate = function(v) 
-        local n = tonumber(v)
-        return n and n >= 0 and n <= sepgp.VARS.max
-      end,
-      hidden = function() return not admin() end,
-    }
-    options.args["set_bid_timer"] = {
-      type = "range",
-      name = "Bid Timer (seconds)",
-      desc = "How many seconds the bid countdown runs before auto-resolving.",
-      order = 119,
-      get = function() return sepgp_bidtimer or sepgp.VARS.bidtimer end,
-      set = function(v) sepgp_bidtimer = v end,
-      min = 3,
-      max = 30,
-      step = 1,
-      hidden = function() return not admin() end,
-    }
-    options.args["ontime_now"] = {
-      type = "execute",
-      name = "On-Time EP: award now",
-      desc = "Opens the on-time EP popup for the matching RaidCalendar raid (same as /bowepgpontime now). Needs the RaidCalendar addon.",
-      order = 119.2,
-      hidden = function() return not admin() end,
-      func = function()
-        if sepgp_ontime and sepgp_ontime.Command then sepgp_ontime.Command("now") end
-      end,
-    }
-    options.args["ontime_auto"] = {
-      type = "toggle",
-      name = "On-Time EP: auto-award",
-      desc = "When on, the master looter pays on-time EP at the raid start time with no popup (default amount, only raiders in the raid's zones).",
-      order = 119.1,
-      get = function() return not not sepgp_ontime_auto end,
-      set = function(v) sepgp_ontime_auto = not sepgp_ontime_auto end,
-      hidden = function() return not admin() end,
-    }
-    options.args["ontime_status"] = {
-      type = "execute",
-      name = "On-Time EP: status",
-      desc = "Lists upcoming RaidCalendar raids and whether on-time EP is pending (same as /bowepgpontime status).",
-      order = 119.4,
-      hidden = function() return not admin() end,
-      func = function()
-        if sepgp_ontime and sepgp_ontime.Command then sepgp_ontime.Command("status") end
-      end,
-    }
-    options.args["reset"] = {
-     type = "execute",
-     name = L["Reset EPGP"],
-     desc = string.format(L["Resets everyone\'s EPGP to 0/%d (Admin only)."],sepgp.VARS.basegp),
-     order = 120,
-     hidden = function() return not (IsGuildLeader()) end,
-     func = function() StaticPopup_Show("SHOOTY_EPGP_CONFIRM_RESET") end
-    }
-  end
-  if (needInit) or (needRefresh) then
-    -- The per-member EP/GP submenus are admin-only, so regular members skip
-    -- building them (hundreds of menu entries on every right-click).
-    if (admin()) then
-      local members = sepgp:buildRosterTable()
-      self:debugPrint(string.format(L["Scanning %d members for EP/GP data. (%s)"],table.getn(members),(sepgp_raidonly and "Raid" or "Full")))
-      options.args["ep"].args = sepgp:buildClassMemberTable(members,"ep")
-      options.args["gp"].args = sepgp:buildClassMemberTable(members,"gp")
-    else
-      options.args["ep"].args = {}
-      options.args["gp"].args = {}
-    end
-    if (needInit) then needInit = false end
-    if (needRefresh) then needRefresh = false end
-  end
-  return options
-end
 
 function sepgp:OnInitialize() -- ADDON_LOADED (1) unless LoD
   if sepgp_saychannel == nil then sepgp_saychannel = "GUILD" end
@@ -604,7 +598,7 @@ function sepgp:OnEnable() -- PLAYER_LOGIN (2)
   sepgp._versionString = GetAddOnMetadata(sepgp.name or "BoW-EPGP","Version") or GetAddOnMetadata("BoW-EPGP","Version") or "?"
   sepgp._websiteString = GetAddOnMetadata(sepgp.name or "BoW-EPGP","X-Website") or GetAddOnMetadata("BoW-EPGP","X-Website")
 
-  -- Phase 1: Register standalone slash commands for DE roster (bypass AceConsole formatting)
+  -- Register standalone slash commands for DE roster (bypass AceConsole formatting)
   SLASH_SEPGP_DEADD1 = "/deadd"
   SlashCmdList["SEPGP_DEADD"] = function(msg)
     sepgp:deRosterAdd(msg)
@@ -659,7 +653,7 @@ function sepgp:OnEnable() -- PLAYER_LOGIN (2)
   self:RegisterEvent("CHAT_MSG_LOOT","captureLoot")
   self:RegisterEvent("TRADE_PLAYER_ITEM_CHANGED","tradeLoot")
   self:RegisterEvent("TRADE_ACCEPT_UPDATE","tradeLoot")
-  -- Phase 5: Trade completion tracking
+  -- Trade completion tracking
   self:RegisterEvent("TRADE_SHOW", function()
     if UnitExists("target") then
       local tradeName = UnitName("target") or UnitName("NPC") or "?"
@@ -734,17 +728,6 @@ function sepgp:AceEvent_FullyInitialized() -- SYNTHETIC EVENT, later than PLAYER
   self._hasInitFull = true
 end
 
-sepgp._lastRosterRequest = false
-function sepgp:OnMenuRequest()
-  local now = GetTime()
-  if not self._lastRosterRequest or (now - self._lastRosterRequest > 2) then
-    self._lastRosterRequest = now
-    self:SetRefresh(true)
-    GuildRoster()
-  end
-  self._options = self:buildMenu()
-  D:FeedAceOptionsTable(self._options)
-end
 
 function sepgp:TipHook()
   self:SecureHook(GameTooltip, "SetHyperlink", function(this, itemstring)
@@ -817,7 +800,7 @@ function sepgp:delayedInit()
   -- migrate EPGP storage if needed
   self:parseVersion(sepgp._versionString)
   local major_ver = self._version.major or 0
-  -- 2026-04-02: Added nil check for migration function to prevent Lua error
+  -- Added nil check for migration function to prevent Lua error
   -- when a migration path doesn't exist (e.g. v3tov5 skipping v4). Previously
   -- crashed with "attempt to call field '?' (a nil value)" on guild leaders.
   if IsGuildLeader() and ( (sepgp_dbver == nil) or (major_ver > sepgp_dbver) ) then
@@ -829,8 +812,7 @@ function sepgp:delayedInit()
       sepgp_dbver = major_ver
     end
   end
-  -- init options and comms
-  self._options = self:buildMenu()
+  -- init comms
   self:RegisterChatCommand({"/bowepgp"},self.cmdtable())
   self:RegisterEvent("CHAT_MSG_ADDON","addonComms")  
   -- broadcast our version
@@ -1147,7 +1129,11 @@ end
 -- leader, assistant, or the current master looter.
 function sepgp:isBidSyncSender(sender)
   if not sender or sender == "" then return false end
-  if self:verifyGuildMember(sender,true) then return true end
+  -- Bid windows are only run by the raid leader / master looter (test bids
+  -- by officers). Any other guild member used to be accepted, which let
+  -- anyone open, close or fill other raiders' bid windows.
+  if not self:inRaid(sender) then return false end
+  if self:isOfficerSender(sender) then return true end
   for i=1,GetNumRaidMembers() do
     local name, rank = GetRaidRosterInfo(i)
     if name == sender then
@@ -1166,6 +1152,47 @@ function sepgp:addonComms(prefix,message,channel,sender)
   if prefix ~= self.VARS.prefix then return end -- we don't care for messages from other addons
   if sender == self._playerName then return end -- we don't care for messages from ourselves
 
+  -- Raid addon check (tools.lua): anyone in the raid asks / answers
+  local T = sepgp_toolsMod
+  if T and string.sub(message, 1, 5) == "VERQ;" then
+    if self:inRaid(sender) then T:OnQuery(sender) end
+    return
+  end
+  if T and string.sub(message, 1, 5) == "VERA;" then
+    if self:inRaid(sender) then T:OnAnswer(sender, string.sub(message, 6)) end
+    return
+  end
+  -- Wishlists for tonight's raid (wishlist.lua)
+  if sepgp_wishMod and string.sub(message, 1, 5) == "WISH;" then
+    if self:inRaid(sender) then sepgp_wishMod:ReceiveShare(sender, message) end
+    return
+  end
+  if sepgp_wishMod and string.sub(message, 1, 6) == "WISHQ;" then
+    if self:isBidSyncSender(sender) then sepgp_wishMod:Share(GetRealZoneText()) end
+    return
+  end
+  -- Item prices and priority notes (iteminfo.lua)
+  if sepgp_itemInfo and string.sub(message, 1, 6) == "IINFO;" then
+    sepgp_itemInfo:Receive(sender, message)
+    return
+  end
+  if sepgp_itemInfo and string.sub(message, 1, 7) == "IINFOQ;" then
+    sepgp_itemInfo:Answer(string.sub(message, 8))
+    return
+  end
+  -- Officers comparing guild settings (tools.lua)
+  if T and string.sub(message, 1, 5) == "SETQ;" then
+    if admin() and self:isOfficerSender(sender) then T:Answer() end
+    return
+  end
+  if T and string.sub(message, 1, 9) == "SETSTATE;" then
+    if self:isOfficerSender(sender) then
+      local _, _, what, ts = string.find(message, "^SETSTATE;([^;]*);(%d+)")
+      if what then T:Record(sender, what, ts) end
+    end
+    return
+  end
+
   -- Feature 1: Handle bid sync messages from master looter (guild OR raid authority,
   -- so external-guild raiders get the bid window too)
   local bid_prefix = string.sub(message, 1, 4)
@@ -1179,9 +1206,20 @@ function sepgp:addonComms(prefix,message,channel,sender)
       end
       return
     end
+    -- A raider has the item on their wishlist (wishlist.lua)
+    if string.sub(message, 1, 9) == "BID;WANT;" then
+      if self:inRaid(sender) and sepgp_wishMod then sepgp_wishMod:Receive(sender, string.sub(message, 10)) end
+      return
+    end
     if self:isBidSyncSender(sender) then
       self:handleBidSync(message, sender, channel)
     end
+    return
+  end
+
+  -- Soft-reserve rolls run by the master looter (rolls.lua -> rollpopup.lua)
+  if string.sub(message, 1, 5) == "ROLL;" then
+    if self:isBidSyncSender(sender) and sepgp_rollPopup then sepgp_rollPopup:Handle(message, sender) end
     return
   end
 
@@ -1215,6 +1253,7 @@ function sepgp:addonComms(prefix,message,channel,sender)
       end
     elseif who == "ALL" and what == "DECAY" then
       msg = string.format(L["%s%% decay to EP and GP."],amount)
+      if self:isOfficerSender(sender) then self:noteDecay(sender, amount) end
     elseif who == "RAID" and what == "AWARD" then
       msg = string.format(L["%d EP awarded to Raid."],amount)
     elseif who == "VERSION" then
@@ -1228,12 +1267,32 @@ function sepgp:addonComms(prefix,message,channel,sender)
         self:shareSettings()
       end
     elseif who == "SETTINGS" then
-      for progress,discount,decay,minep,alts,altspct in string.gfind(what, "([^:]+):([^:]+):([^:]+):([^:]+):([^:]+):([^:]+)") do
+      -- Only officers (ranks that can edit officer notes) may push settings.
+      -- Anyone else is ignored, otherwise any guild member could push e.g. a
+      -- 0% decay factor that wipes the roster on the next officer decay.
+      -- `amount` is when the settings were last changed: older ones are
+      -- ignored, so an officer's change is not undone by someone (e.g. the
+      -- GM logging in) still holding the previous values.
+      local s_ok = self:isOfficerSender(sender)
+      if s_ok and sepgp_toolsMod then sepgp_toolsMod:Record(sender, what, amount) end
+      if s_ok and amount < (sepgp_settings_ts or 0) then
+        s_ok = false
+        -- the sender is behind: answer with ours so they catch up
+        if admin() then self:shareSettings() end
+      end
+      if s_ok then sepgp_settings_ts = amount end
+      for progress,discount,decay,minep,alts,altspct in string.gfind(s_ok and what or "", "([^:]+):([^:]+):([^:]+):([^:]+):([^:]+):([^:]+)") do
         discount = tonumber(discount)
         decay = tonumber(decay)
         minep = tonumber(minep)
         alts = (alts == "true") and true or false
         altspct = tonumber(altspct)
+        local validTier = { ["T1"]=true, ["T2"]=true, ["T2.5"]=true, ["T3"]=true }
+        if not validTier[progress] then progress = nil end
+        if discount and (discount < 0 or discount > 1) then discount = nil end
+        if decay and (decay < 0.5 or decay >= 1) then decay = nil end
+        if minep and (minep < 0 or minep > sepgp.VARS.max) then minep = nil end
+        if altspct and (altspct < 0 or altspct > 1) then altspct = nil end
         local settings_notice
         if progress and progress ~= sepgp_progress then
           sepgp_progress = progress
@@ -1286,9 +1345,7 @@ function sepgp:addonComms(prefix,message,channel,sender)
           local sender_rank = string.format("%s(%s)",C:Colorize(BC:GetHexColor(class),sender),rank)
           settings_notice = settings_notice..string.format(L[" settings accepted from %s"],sender_rank)
           self:defaultPrint(settings_notice)
-          self._options.args["progress_tier_header"].name = string.format(L["Progress Setting: %s"],sepgp_progress)
-          self._options.args["set_discount_header"].name = string.format(L["Offspec Price: %s%%"],sepgp_discount*100)
-          self._options.args["set_min_ep_header"].name = string.format(L["Minimum EP: %s"],sepgp_minep)
+          if sepgp_ui then sepgp_ui:Refresh(nil, true) end
         end
       end
     end
@@ -1299,11 +1356,43 @@ function sepgp:addonComms(prefix,message,channel,sender)
   end
 end
 
+-- A guild-wide setting was changed on this client: stamp it (never going
+-- backwards, in case another officer's clock ran ahead) and, when we are an
+-- officer, push it to the guild.
+function sepgp:settingsChanged()
+  sepgp_settings_ts = math.max(time(), (sepgp_settings_ts or 0) + 1)
+  if (admin()) then
+    self:shareSettings(true)
+  end
+end
+
+-- True when sender is the Guild Master or in a guild rank allowed to edit
+-- officer notes (the same right admin() checks on our own character).
+-- Rank flags: GuildControlSetRank takes the 1-based rank, flag 12 of
+-- GuildControlGetRankFlags is "Edit Officer Note".
+function sepgp:isOfficerSender(sender)
+  local idx = self:guildIndex(sender)
+  if not idx then return false end
+  local _, _, rankIndex = GetGuildRosterInfo(idx)
+  if rankIndex == nil then return false end
+  if rankIndex == 0 then return true end
+  if not (GuildControlSetRank and GuildControlGetRankFlags) then return false end
+  -- GuildControlSetRank changes the rank the Guild Control window shows: put
+  -- it back if that window is open.
+  local shown = GuildControlPopupFrame and GuildControlPopupFrame:IsVisible() and GuildControlPopupFrame.rank
+  local ok, flags = pcall(function()
+    GuildControlSetRank(rankIndex + 1)
+    return { GuildControlGetRankFlags() }
+  end)
+  if shown then pcall(GuildControlSetRank, shown) end
+  return ok and flags and (flags[12] == 1 or flags[12] == true) or false
+end
+
 function sepgp:shareSettings(force)
   local now = GetTime()
   if self._lastSettingsShare == nil or (now - self._lastSettingsShare > 30) or (force) then
     self._lastSettingsShare = now
-    local addonMsg = string.format("SETTINGS;%s:%s:%s:%s:%s:%s;1",sepgp_progress,sepgp_discount,sepgp_decay,sepgp_minep,tostring(sepgp_altspool),sepgp_altpercent)
+    local addonMsg = string.format("SETTINGS;%s:%s:%s:%s:%s:%s;%d",sepgp_progress,sepgp_discount,sepgp_decay,sepgp_minep,tostring(sepgp_altspool),sepgp_altpercent,sepgp_settings_ts or 0)
     self:addonMessage(addonMsg,"GUILD")
   end
 end
@@ -1343,13 +1432,53 @@ end
 ---------------------
 -- EPGP Operations
 ---------------------
-function sepgp:init_notes_v2(guild_index,note,officernote)
-  if not tonumber(note) or (tonumber(note) < 0) then
-    GuildRosterSetPublicNote(guild_index,0)
+---------------------------------------------------------------------------
+-- Notes we just wrote (read-your-own-writes)
+--
+-- EP/GP are read from this client's copy of the guild roster, which only
+-- shows a new officer note once the server sends the roster back. Two
+-- changes to the same player before that (two items charged back to back,
+-- an award right before decay) would both start from the old note, and the
+-- first change would be lost. So every note we write is remembered until the
+-- roster shows it, and reads use it in the meantime. If the roster shows
+-- anything else instead (another officer's edit), or after 30s, the roster
+-- wins again.
+---------------------------------------------------------------------------
+local pendingNotes = {}
+local PENDING_NOTE_TTL = 30
+
+function sepgp:clearPendingNotes()
+  pendingNotes = {}
+end
+
+-- Officer note of roster index idx as it stands after our own recent writes.
+function sepgp:currentOfficerNote(idx)
+  local name,_,_,_,_,_,_,rosterNote = GetGuildRosterInfo(idx)
+  if not name then return nil end
+  rosterNote = rosterNote or ""
+  local key = string.lower(name)
+  local p = pendingNotes[key]
+  if p then
+    if rosterNote == p.note or rosterNote ~= p.before or (GetTime() - p.t) > PENDING_NOTE_TTL then
+      pendingNotes[key] = nil   -- roster caught up, or someone else changed it
+    else
+      return p.note
+    end
   end
-  if not tonumber(officernote) or (tonumber(officernote) < sepgp.VARS.basegp) then
-    GuildRosterSetOfficerNote(guild_index,sepgp.VARS.basegp,true)
+  return rosterNote
+end
+
+-- Write an officer note and remember it until the roster shows it.
+function sepgp:writeOfficerNote(idx, note)
+  local name,_,_,_,_,_,_,rosterNote = GetGuildRosterInfo(idx)
+  if name then
+    local key = string.lower(name)
+    local p = pendingNotes[key]
+    -- keep the original "before" while an earlier write is still pending
+    local before = (p and self:currentOfficerNote(idx) == p.note) and p.before or (rosterNote or "")
+    pendingNotes[key] = { note = note, before = before, t = GetTime() }
   end
+  GuildRosterSetOfficerNote(idx, note, true)
 end
 
 function sepgp:init_notes_v3(guild_index,name,officernote)
@@ -1362,7 +1491,7 @@ function sepgp:init_notes_v3(guild_index,name,officernote)
   else
     officernote = string.gsub(officernote,"(.*)({%d+:%d+})(.*)",sanitizeNote)
   end
-  GuildRosterSetOfficerNote(guild_index,officernote,true)
+  self:writeOfficerNote(guild_index,officernote)
   return officernote
 end
 
@@ -1370,13 +1499,13 @@ function sepgp:update_epgp_v3(ep,gp,guild_index,name,officernote,special_action)
   officernote = self:init_notes_v3(guild_index,name,officernote)
   local newnote
   if (ep) then
-    ep = math.max(0,ep)
+    ep = math.max(0,self:num_round(ep))
     newnote = string.gsub(officernote,"(.*{)(%d+)(:)(%d+)(}.*)",function(head,oldep,divider,oldgp,tail)
       return string.format("%s%s%s%s%s",head,ep,divider,oldgp,tail)
       end)
   end
   if (gp) then
-    gp =  math.max(sepgp.VARS.basegp,gp)
+    gp =  math.max(sepgp.VARS.basegp,self:num_round(gp))
     if (newnote) then
       newnote = string.gsub(newnote,"(.*{)(%d+)(:)(%d+)(}.*)",function(head,oldep,divider,oldgp,tail)
         return string.format("%s%s%s%s%s",head,oldep,divider,gp,tail)
@@ -1388,42 +1517,24 @@ function sepgp:update_epgp_v3(ep,gp,guild_index,name,officernote,special_action)
     end
   end
   if (newnote) then
-    GuildRosterSetOfficerNote(guild_index,newnote,true)
-  end
-end
-
-function sepgp:update_ep_v2(getname,ep)
-  for i = 1, GetNumGuildMembers(1) do
-    local name, _, _, _, class, _, note, officernote, _, _ = GetGuildRosterInfo(i)
-    if (name==getname) then 
-      self:init_notes_v2(i,note,officernote)
-      GuildRosterSetPublicNote(i,ep)
-    end
+    -- the new numbers can be wider than the old ones: clip again to stay within 31
+    newnote = string.gsub(newnote,"(.*)({%d+:%d+})(.*)",sanitizeNote)
+    self:writeOfficerNote(guild_index,newnote)
   end
 end
 
 function sepgp:update_ep_v3(getname,ep)
   local idx, g = self:guildIndex(getname)
   if idx and g == getname then
-    local _,_,_,_,_,_,_,officernote = GetGuildRosterInfo(idx)
+    local officernote = self:currentOfficerNote(idx)
     self:update_epgp_v3(ep,nil,idx,g,officernote)
-  end
-end
-
-function sepgp:update_gp_v2(getname,gp)
-  for i = 1, GetNumGuildMembers(1) do
-    local name, _, _, _, class, _, note, officernote, _, _ = GetGuildRosterInfo(i)
-    if (name==getname) then 
-      self:init_notes_v2(i,note,officernote)
-      GuildRosterSetOfficerNote(i,gp,true) 
-    end
   end
 end
 
 function sepgp:update_gp_v3(getname,gp)
   local idx, g = self:guildIndex(getname)
   if idx and g == getname then
-    local _,_,_,_,_,_,_,officernote = GetGuildRosterInfo(idx)
+    local officernote = self:currentOfficerNote(idx)
     self:update_epgp_v3(nil,gp,idx,g,officernote)
   end
 end
@@ -1508,7 +1619,11 @@ end
 function sepgp:parseEPGP(officernote)
   if (not officernote) or (not string.find(officernote,"{",1,true)) then return nil, nil end
   local _,_,ep,gp = string.find(officernote,".*{(%d+):(%d+)}.*")
-  return tonumber(ep), tonumber(gp)
+  ep, gp = tonumber(ep), tonumber(gp)
+  -- GP is never below base GP (update_epgp_v3 enforces it); a hand-edited
+  -- note with less would otherwise make PR = ep/0.
+  if gp then gp = math.max(gp, sepgp.VARS.basegp, 1) end
+  return ep, gp
 end
 
 function sepgp:get_ep_v3(getname,officernote) -- gets ep by name or note
@@ -1517,7 +1632,7 @@ function sepgp:get_ep_v3(getname,officernote) -- gets ep by name or note
   end
   local idx, g = self:guildIndex(getname)
   if idx and g == getname then
-    local _,_,_,_,_,_,_,on = GetGuildRosterInfo(idx)
+    local on = self:currentOfficerNote(idx)
     if on then return (self:parseEPGP(on)) end
   end
   return
@@ -1542,7 +1657,7 @@ function sepgp:get_gp_v3(getname,officernote) -- gets gp by name or officernote
   end
   local idx, g = self:guildIndex(getname)
   if idx and g == getname then
-    local _,_,_,_,_,_,_,on = GetGuildRosterInfo(idx)
+    local on = self:currentOfficerNote(idx)
     if on then
       local _,gp = self:parseEPGP(on)
       return gp
@@ -1551,18 +1666,46 @@ function sepgp:get_gp_v3(getname,officernote) -- gets gp by name or officernote
   return
 end
 
-function sepgp:award_raid_ep(ep) -- awards ep to raid members in zone
+function sepgp:award_raid_ep(ep, reason) -- awards ep to raid members in zone
+  ep = self:num_round(tonumber(ep) or 0) -- notes hold whole numbers; announce what is saved
   if GetNumRaidMembers()>0 then
-    local awarded = {}
+    if self.historyBegin then self:historyBegin("EP", reason or "Raid EP") end
+    -- Offline raiders are skipped unless the "Raid EP: online only" option
+    -- is turned off (nil = on, the default).
+    local onlineOnly = (sepgp_raid_ep_online_only ~= false)
+    local awarded, skipped = {}, {}
     for i = 1, GetNumRaidMembers(true) do
       local name, rank, subgroup, level, class, fileName, zone, online, isDead = GetRaidRosterInfo(i)
-      if level >= sepgp.VARS.minlevel then
-        self:givename_ep(name,ep)
-        table.insert(awarded, name)
+      if name and (tonumber(level) or 0) >= sepgp.VARS.minlevel then
+        if online or not onlineOnly then
+          self:givename_ep(name,ep)
+          table.insert(awarded, name)
+        else
+          table.insert(skipped, name)
+        end
       end
     end
+    -- the standby list gets the same EP (standby.lua)
+    local standby = {}
+    if sepgp_standbyMod and sepgp_standbyMod:IncludeInRaidEP() then
+      for _, n in ipairs(sepgp_standbyMod:NotInRaid()) do
+        self:givename_ep(n, ep)
+        table.insert(standby, n)
+      end
+    end
+    if self.historyEnd then self:historyEnd() end
     self:simpleSay(string.format(L["Giving %d EP to all raidmembers"],ep))
+    if table.getn(standby) > 0 then
+      local line = string.format("Standby also gets %d EP: %s", ep, table.concat(standby, ", "))
+      if string.len(line) > 230 then line = string.sub(line, 1, 227) .. "..." end
+      self:simpleSay(line)
+    end
     self:adminSay(string.format("[EPGP-AUDIT] %s awarded %d EP to %d raid members", UnitName("player"), ep, table.getn(awarded)))
+    if table.getn(skipped) > 0 then
+      local line = string.format("[EPGP-AUDIT] No EP (offline): %s", table.concat(skipped, ", "))
+      if string.len(line) > 230 then line = string.sub(line, 1, 227) .. "..." end
+      self:adminSay(line)
+    end
     self:addToLog(string.format(L["Giving %d EP to all raidmembers"],ep))
     local addonMsg = string.format("RAID;AWARD;%s",ep)
     self:addonMessage(addonMsg,"RAID")
@@ -1570,8 +1713,9 @@ function sepgp:award_raid_ep(ep) -- awards ep to raid members in zone
   else UIErrorsFrame:AddMessage(L["You aren't in a raid dummy"],1,0,0)end
 end
 
-function sepgp:givename_ep(getname,ep) -- awards ep to a single character
+function sepgp:givename_ep(getname,ep,reason) -- awards ep to a single character
   if not (admin()) then return end
+  ep = self:num_round(tonumber(ep) or 0) -- notes hold whole numbers; messages show what is saved
   local postfix, alt = ""
   local ext_orig
   local ext_alt = self:resolveExternalMain(getname)
@@ -1592,6 +1736,7 @@ function sepgp:givename_ep(getname,ep) -- awards ep to a single character
   local oldep = (self:get_ep_v3(getname) or 0)
   local newep = ep + oldep
   self:update_ep_v3(getname,newep)
+  if self.historyRow then self:historyRow("EP", getname, ep, alt or ext_orig, nil, nil, reason or "Manual") end
   self:debugPrint(string.format(L["Giving %d EP to %s%s."],ep,getname,postfix))
   if ep < 0 then -- inform admins and victim of penalties
     local msg = string.format(L["%s EP Penalty to %s%s."],ep,getname,postfix)
@@ -1602,13 +1747,14 @@ function sepgp:givename_ep(getname,ep) -- awards ep to a single character
   end
 end
 
--- Phase 1 fix: itemName parameter replaces bid_item global lookup.
+-- ItemName parameter replaces bid_item global lookup.
 -- All callers now pass the item name from their own data table, not from
 -- the shared bid_item which gets overwritten when multiple items are looted.
--- Phase 3: Added routeInfo parameter for enhanced officer chat messages.
+-- Added routeInfo parameter for enhanced officer chat messages.
 -- routeInfo is an optional string like "TM: Fieldwalker - Route: Fieldwalker(TM) -> Morow(MS)"
 function sepgp:givename_gp(getname, gp, itemName, specType, routeInfo) -- assigns gp to a single character
   if not (admin()) then return end
+  gp = self:num_round(tonumber(gp) or 0) -- notes hold whole numbers; messages show what is saved
   local postfix, alt = ""
   local ext_orig
   local ext_alt = self:resolveExternalMain(getname)
@@ -1628,20 +1774,25 @@ function sepgp:givename_gp(getname, gp, itemName, specType, routeInfo) -- assign
   local oldgp = (self:get_gp_v3(getname) or sepgp.VARS.basegp)
   local newgp = gp + oldgp
   self:update_gp_v3(getname,newgp)
+  if self.historyRow then
+    self:historyRow("GP", getname, gp, alt or ext_orig,
+      itemName or (sepgp.bid_item and sepgp.bid_item.name) or nil, specType,
+      routeInfo or ((not itemName) and "Manual") or nil)
+  end
   self:debugPrint(string.format(L["Giving %d GP to %s%s."],gp,getname,postfix))
   local msg = string.format(L["Awarding %d GP to %s%s. (Previous: %d, New: %d)"],gp,getname,postfix,oldgp,math.max(sepgp.VARS.basegp,newgp))
   -- Use passed itemName (from popup data), fall back to bid_item only as last resort
   local itemInfo = ""
   if itemName and itemName ~= "" then
     itemInfo = " for " .. itemName
-  elseif sepgp.bid_item and sepgp.bid_item.name and sepgp.bid_item.name ~= "" then
+  elseif itemName == nil and sepgp.bid_item and sepgp.bid_item.name and sepgp.bid_item.name ~= "" then
     itemInfo = " for " .. sepgp.bid_item.name
   end
   local specInfo = ""
   if specType and specType ~= "" then
     specInfo = " (" .. specType .. ")"
   end
-  -- Phase 3: Enhanced officer chat with route info
+  -- Enhanced officer chat with route info
   local routeSuffix = ""
   if routeInfo and routeInfo ~= "" then
     routeSuffix = " - " .. routeInfo
@@ -1654,36 +1805,12 @@ function sepgp:givename_gp(getname, gp, itemName, specType, routeInfo) -- assign
   self:addonMessage(addonMsg,"GUILD")
 end
 
-function sepgp:decay_epgp_v2() -- decays entire roster's ep and gp
-  if not (admin()) then return end
-  for i = 1, GetNumGuildMembers(1) do
-    local name,_,_,_,class,_,ep,gp,_,_ = GetGuildRosterInfo(i)
-    ep = tonumber(ep)
-    gp = tonumber(gp)
-    if ep == nil then 
-    else 
-      if gp == nil then
-        local msg = string.format(L["%s\'s officernote is broken:%q"],name,tostring(gp))
-        self:debugPrint(msg)
-        self:adminSay(msg)
-      else
-        ep = math.max(0,self:num_round(ep*sepgp_decay))
-    	  GuildRosterSetPublicNote(i,ep)
-    	  gp = math.max(sepgp.VARS.basegp,self:num_round(gp*sepgp_decay))
-    	  GuildRosterSetOfficerNote(i,gp,true)
-      end
-    end
-  end
-  local msg = string.format(L["All EP and GP decayed by %d%%"],(1-sepgp_decay)*100)
-  self:simpleSay(msg)
-  if not (sepgp_saychannel=="OFFICER") then self:adminSay(msg) end
-  self:addToLog(msg)
-end
-
 function sepgp:decay_epgp_v3()
   if not (admin()) then return end
+  self:backupNotes(string.format("before decay %s%%", (1-sepgp_decay)*100))
   for i = 1, GetNumGuildMembers(1) do
-    local name,_,_,_,class,_,note,officernote,_,_ = GetGuildRosterInfo(i)
+    local name = GetGuildRosterInfo(i)
+    local officernote = self:currentOfficerNote(i)
     local ep,gp = self:get_ep_v3(name,officernote), self:get_gp_v3(name,officernote)
     if (ep and gp) then
       ep = self:num_round(ep*sepgp_decay)
@@ -1699,27 +1826,20 @@ function sepgp:decay_epgp_v3()
     SendChatMessage(string.format("[EPGP] %s", self:stripColors(msg)), "GUILD")
   end
   self:adminSay(string.format("[EPGP-AUDIT] %s applied decay %s%%", UnitName("player"), (1-sepgp_decay)*100))
+  self:noteDecay(UnitName("player"), (1-sepgp_decay)*100)
+  if self.historyNote then self:historyNote(string.format("Decay %s%%", (1-sepgp_decay)*100)) end
   local addonMsg = string.format("ALL;DECAY;%s",(1-(sepgp_decay or sepgp.VARS.decay))*100)
   self:addonMessage(addonMsg,"GUILD")
   self:addToLog(msg)
   self:refreshPRTablets()
 end
 
-function sepgp:gp_reset_v2()
-  if (IsGuildLeader()) then
-    for i = 1, GetNumGuildMembers(1) do
-      GuildRosterSetOfficerNote(i, sepgp.VARS.basegp,true)
-    end
-    self:debugPrint(string.format(L["All GP has been reset to %d."],sepgp.VARS.basegp))
-    self:adminSay(string.format("[EPGP-AUDIT] %s reset all GP to %d", UnitName("player"), sepgp.VARS.basegp))
-    self:addToLog(string.format(L["All GP has been reset to %d."],sepgp.VARS.basegp))
-  end
-end
-
 function sepgp:gp_reset_v3()
   if (IsGuildLeader()) then
+    self:backupNotes("before reset")
     for i = 1, GetNumGuildMembers(1) do
-      local name,_,_,_,class,_,note,officernote,_,_ = GetGuildRosterInfo(i)
+      local name = GetGuildRosterInfo(i)
+      local officernote = self:currentOfficerNote(i)
       local ep,gp = self:get_ep_v3(name,officernote), self:get_gp_v3(name,officernote)
       if (ep and gp) then
         self:update_epgp_v3(0,sepgp.VARS.basegp,i,name,officernote)
@@ -1729,6 +1849,7 @@ function sepgp:gp_reset_v3()
     self:debugPrint(string.format(msg,sepgp.VARS.basegp))
     self:adminSay(string.format("[EPGP-AUDIT] %s reset all EP/GP to 0/%d", UnitName("player"), sepgp.VARS.basegp))
     self:addToLog(string.format(msg,sepgp.VARS.basegp))
+    if self.historyNote then self:historyNote(string.format("Reset to 0/%d", sepgp.VARS.basegp)) end
   end
 end
 
@@ -1784,32 +1905,9 @@ sepgp.defaultPosition = "RIGHT"
 sepgp.cannotDetachTooltip = true
 sepgp.tooltipHiddenWhenEmpty = false
 sepgp.independentProfile = true
-
-function sepgp:OnTooltipUpdate()
-  local hint = L["|cffffff00Click|r to toggle Standings.%s \n|cffffff00Right-Click|r for Options."]
-  if (admin()) then
-    hint = string.format(hint,L[" \n|cffffff00Shift+Click|r to toggle Loot. \n|cffffff00Ctrl+Alt+Click|r to toggle Alts. \n|cffffff00Ctrl+Shift+Click|r to toggle Logs."])
-  else
-    hint = string.format(hint,"")
-  end
-  T:SetHint(hint)
-end
-
-function sepgp:OnClick()
-  local is_admin = admin()
-  if (IsControlKeyDown() and IsShiftKeyDown() and is_admin) then
-    sepgp_logs:Toggle()
-  elseif (IsControlKeyDown() and IsAltKeyDown() and is_admin) then
-    sepgp_alts:Toggle()
-  elseif (IsShiftKeyDown() and is_admin) then
-    sepgp_loot:Toggle()      
-  else
-    sepgp_standings:Toggle()
-  end
-end
+-- OnTooltipUpdate / OnClick / OnMenuRequest (the minimap icon) are in ui.lua.
 
 function sepgp:SetRefresh(flag, soon)
-  needRefresh = flag
   if (flag) then
     if (soon) then
       self:refreshPRTabletsSoon()
@@ -1837,7 +1935,7 @@ function sepgp:buildRosterTable()
     local main, main_class, main_rank = self:parseAlt(member_name,officernote)
     local is_raid_level = tonumber(level) and level >= sepgp.VARS.minlevel
     if (main) then
-      if ((self._playerName) and (name == self._playerName)) then
+      if ((self._playerName) and (member_name == self._playerName)) then
         if (not sepgp_main) or (sepgp_main and sepgp_main ~= main) then
           sepgp_main = main
           self:defaultPrint(L["Your main has been set to %s"],sepgp_main)
@@ -1867,45 +1965,6 @@ function sepgp:buildRosterTable()
     end
   end
   return g
-end
-
-function sepgp:buildClassMemberTable(roster,epgp)
-  local desc,usage
-  if epgp == "ep" then
-    desc = L["Account EPs to %s."]
-    usage = "<EP>"
-  elseif epgp == "gp" then
-    desc = L["Account GPs to %s."]
-    usage = "<GP>"
-  end
-  local c = { }
-  for i,member in ipairs(roster) do
-    local class,name = member.class, member.name
-    if (class) and (c[class] == nil) then
-      c[class] = { }
-      c[class].type = "group"
-      c[class].name = C:Colorize(BC:GetHexColor(class),class)
-      c[class].desc = class .. " members"
-      c[class].hidden = function() return not (admin()) end
-      c[class].args = { }
-    end
-    if (name) and (c[class].args[name] == nil) then
-      c[class].args[name] = { }
-      c[class].args[name].type = "text"
-      c[class].args[name].name = name
-      c[class].args[name].desc = string.format(desc,name)
-      c[class].args[name].usage = usage
-      if epgp == "ep" then
-        c[class].args[name].get = "suggestedAwardEP"
-        c[class].args[name].set = function(v) sepgp:givename_ep(name, tonumber(v)) sepgp:refreshPRTablets() end
-      elseif epgp == "gp" then
-        c[class].args[name].get = false
-        c[class].args[name].set = function(v) sepgp:givename_gp(name, tonumber(v)) sepgp:refreshPRTablets() end
-      end
-      c[class].args[name].validate = function(v) return (type(v) == "number" or tonumber(v)) and tonumber(v) < sepgp.VARS.max end
-    end
-  end
-  return c
 end
 
 ---------------
@@ -2057,7 +2116,7 @@ lootCall.bs = { -- blacklist
 -- broadcasts to the raid; target = a name whispers it to just that raider.
 function sepgp:sendBidItem(target)
   local item = self.bid_item
-  if not (running_bid and not self._bidsLocked and item and item.link) then return end
+  if not (sepgp._runningBid and not self._bidsLocked and item and item.link) then return end
   local copies = tonumber(item.copies) or 1
   local copiesTxt = (copies > 1) and string.format(" x%d", copies) or ""
   local left = 0
@@ -2080,7 +2139,7 @@ end
 -- fast listing) still get the bid window. Raiders who already have it ignore
 -- the repeat (same round id).
 function sepgp:BidResyncTick()
-  if not (running_bid and not self._bidsLocked and self.bid_item and self.bid_item.link and GetNumRaidMembers() > 0) then
+  if not (sepgp._runningBid and not self._bidsLocked and self.bid_item and self.bid_item.link and GetNumRaidMembers() > 0) then
     self:StopBidResync()
     return
   end
@@ -2109,7 +2168,7 @@ function sepgp:startBidRound(itemString, itemLink, coloredName, gp_cost, copies,
   sepgp.bid_item.copies = copies
   sepgp._bidsLocked = false
   self:ScheduleEvent("shootyepgpBidTimeout",self.clearBids,300,self)
-  running_bid = true
+  sepgp._runningBid = true
   self:debugPrint("Capturing Bids for 5min.")
   local item_display = sepgp.bid_item.linkFull or sepgp.bid_item.name or "Unknown"
   local copiesTxt = (copies > 1) and string.format(" x%d", copies) or ""
@@ -2133,6 +2192,7 @@ function sepgp:startBidRound(itemString, itemLink, coloredName, gp_cost, copies,
 end
 
 function sepgp:captureLootCall(text, sender)
+  if sepgp.IsSoftResMode and sepgp:IsSoftResMode() then return end -- loot is rolled for (rolls.lua)
   -- PERF: every path below needs an item link; nearly all raid chat has none.
   if (not text) or (not string.find(text, "|Hitem:", 1, true)) then return end
   -- Skip our own [EPGP] announcements to prevent cascade: our RAID_WARNING
@@ -2239,8 +2299,10 @@ local function parseBidKeyword(text)
   elseif stripped == "pass" then return "pass"
   else return nil end
 end
+sepgp._parseBidKeyword = parseBidKeyword -- testmode.lua
 function sepgp:captureBid(text, sender)
-  if not (running_bid) then return end
+  if sepgp.IsSoftResMode and sepgp:IsSoftResMode() then return end -- loot is rolled for (rolls.lua)
+  if not (sepgp._runningBid) then return end
   if sepgp._bidsLocked then return end -- countdown over, waiting for Award / Re-bid
   if not (IsRaidLeader() or self:lootMaster()) then return end
   if not sepgp.bid_item.link then return end
@@ -2261,109 +2323,83 @@ function sepgp:captureBid(text, sender)
     removeBid(sepgp.bids_flex)
     removeBid(sepgp.bids_off)
     removeBid(sepgp.bids_tm)
-    bids_blacklist[sender] = nil -- allow re-bidding after pass
+    sepgp._bidsBlacklist[sender] = nil -- allow re-bidding after pass
     self:addonMessage(string.format("BID;PASS;%s", sender), "RAID")
     self:UpdateBidPopupList()
     return
   end
 
   if not self:inRaid(sender) then return end
-  if bids_blacklist[sender] ~= nil then return end -- already bid
+  if sepgp._bidsBlacklist[sender] ~= nil then return end -- already bid
 
   -- Handle TM: just name and class, no PR needed
   if keyword == "tm" then
-    for i = 1, GetNumGuildMembers(1) do
-      local name, _, _, _, class, _, note, officernote, _, _ = GetGuildRosterInfo(i)
-      if name == sender then
-        bids_blacklist[sender] = true
-        table.insert(sepgp.bids_tm, {name, class})
-        self:addonMessage(string.format("BID;TM;%s;%s", name, class), "RAID")
-        self:UpdateBidPopupList()
-        return
-      end
-    end
-    -- sender isn't a direct guild member; check if they're a registered external main
-    local ext_alt, ext_class = self:resolveExternalMain(sender)
-    if (ext_alt) then
-      bids_blacklist[sender] = true
-      table.insert(sepgp.bids_tm, {sender, ext_class})
-      self:addonMessage(string.format("BID;TM;%s;%s", sender, ext_class), "RAID")
+    local class = self:bidderClass(sender)
+    if class then
+      sepgp._bidsBlacklist[sender] = true
+      table.insert(sepgp.bids_tm, {sender, class})
+      self:addonMessage(string.format("BID;TM;%s;%s", sender, class), "RAID")
       self:UpdateBidPopupList()
     end
     return
   end
 
-  -- Handle MS, FLEX, OS: need PR data
-  for i = 1, GetNumGuildMembers(1) do
-    local name, _, _, _, class, _, note, officernote, _, _ = GetGuildRosterInfo(i)
-    if name == sender then
-      local ep = (self:get_ep_v3(name, officernote) or 0)
-      local gp = (self:get_gp_v3(name, officernote) or sepgp.VARS.basegp)
-      local main_name
-      if (sepgp_altspool) then
-        local main, main_class, main_rank, main_offnote = self:parseAlt(name, officernote)
-        if (main) then
-          ep = (self:get_ep_v3(main, main_offnote) or 0)
-          gp = (self:get_gp_v3(main, main_offnote) or sepgp.VARS.basegp)
-          main_name = main
-        end
+  -- MS, FLEX, OS: need PR data
+  local idx, g_name = self:guildIndex(sender)
+  if idx and g_name == sender then
+    local _, _, _, _, class = GetGuildRosterInfo(idx)
+    local officernote = self:currentOfficerNote(idx)
+    local ep = (self:get_ep_v3(sender, officernote) or 0)
+    local gp = (self:get_gp_v3(sender, officernote) or sepgp.VARS.basegp)
+    local main_name
+    if (sepgp_altspool) then
+      local main, main_class, main_rank, main_offnote = self:parseAlt(sender, officernote)
+      if (main) then
+        ep = (self:get_ep_v3(main) or 0)
+        gp = (self:get_gp_v3(main) or sepgp.VARS.basegp)
+        main_name = main
       end
-      bids_blacklist[sender] = true
-      local entry
-      if (sepgp_altspool) and (main_name) then
-        entry = {name, class, ep, gp, ep/gp, main_name}
-      else
-        entry = {name, class, ep, gp, ep/gp}
-      end
-
-      local display_name = main_name and string.format("%s (%s's alt)", name, main_name) or name
-      local pr_str = string.format("%.2f", ep/gp)
-
-      if keyword == "ms" then
-        table.insert(sepgp.bids_main, entry)
-        local bid_msg = string.format("BID;MS;%s;%s;%d;%d;%s", name, class, ep, gp, pr_str)
-        if main_name then bid_msg = bid_msg .. ";" .. main_name end
-        self:addonMessage(bid_msg, "RAID")
-      elseif keyword == "flex" then
-        table.insert(sepgp.bids_flex, entry)
-        local bid_msg = string.format("BID;FLEX;%s;%s;%d;%d;%s", name, class, ep, gp, pr_str)
-        if main_name then bid_msg = bid_msg .. ";" .. main_name end
-        self:addonMessage(bid_msg, "RAID")
-      elseif keyword == "os" then
-        table.insert(sepgp.bids_off, entry)
-        local bid_msg = string.format("BID;OS;%s;%s;%d;%d;%s", name, class, ep, gp, pr_str)
-        if main_name then bid_msg = bid_msg .. ";" .. main_name end
-        self:addonMessage(bid_msg, "RAID")
-      end
-      self:UpdateBidPopupList()
-      return
     end
+    self:recordBid(keyword, sender, class, ep, gp, main_name)
+    return
   end
 
   -- sender isn't a direct guild member; check if they're a registered
   -- external main (their EPGP lives on a banker alt inside this guild)
-  local ext_alt, ext_class, ext_officernote = self:resolveExternalMain(sender)
+  local ext_alt, ext_class = self:resolveExternalMain(sender)
   if (ext_alt) then
-    local ep = (self:get_ep_v3(ext_alt, ext_officernote) or 0)
-    local gp = (self:get_gp_v3(ext_alt, ext_officernote) or sepgp.VARS.basegp)
-    bids_blacklist[sender] = true
-    local entry = {sender, ext_class, ep, gp, ep/gp}
-    local pr_str = string.format("%.2f", ep/gp)
-    if keyword == "ms" then
-      table.insert(sepgp.bids_main, entry)
-      local bid_msg = string.format("BID;MS;%s;%s;%d;%d;%s", sender, ext_class, ep, gp, pr_str)
-      self:addonMessage(bid_msg, "RAID")
-    elseif keyword == "flex" then
-      table.insert(sepgp.bids_flex, entry)
-      local bid_msg = string.format("BID;FLEX;%s;%s;%d;%d;%s", sender, ext_class, ep, gp, pr_str)
-      self:addonMessage(bid_msg, "RAID")
-    elseif keyword == "os" then
-      table.insert(sepgp.bids_off, entry)
-      local bid_msg = string.format("BID;OS;%s;%s;%d;%d;%s", sender, ext_class, ep, gp, pr_str)
-      self:addonMessage(bid_msg, "RAID")
-    end
-    self:UpdateBidPopupList()
+    local ep = (self:get_ep_v3(ext_alt) or 0)
+    local gp = (self:get_gp_v3(ext_alt) or sepgp.VARS.basegp)
+    self:recordBid(keyword, sender, ext_class, ep, gp)
   end
+end
+
+-- Class of a bidder: guild member, or external main (banker alt's class).
+function sepgp:bidderClass(name)
+  local idx, g_name = self:guildIndex(name)
+  if idx and g_name == name then
+    local _, _, _, _, class = GetGuildRosterInfo(idx)
+    return class
+  end
+  local ext_alt, ext_class = self:resolveExternalMain(name)
+  if ext_alt then return ext_class end
+end
+
+-- Store an MS/FLEX/OS bid and tell the raid (other clients fill their bid
+-- windows from this). main_name is set for an alt bidding on its main's EPGP.
+local bidSpecs = { ms = { "bids_main", "MS" }, flex = { "bids_flex", "FLEX" }, os = { "bids_off", "OS" } }
+function sepgp:recordBid(keyword, name, class, ep, gp, main_name)
+  local spec = bidSpecs[keyword]
+  if not spec then return end
+  sepgp._bidsBlacklist[name] = true
+  local pr = ep / gp
+  local entry = { name, class, ep, gp, pr }
+  if main_name then entry[6] = main_name end
+  table.insert(sepgp[spec[1]], entry)
+  local msg = string.format("BID;%s;%s;%s;%d;%d;%.2f", spec[2], name, tostring(class), ep, gp, pr)
+  if main_name then msg = msg .. ";" .. main_name end
+  self:addonMessage(msg, "RAID")
+  self:UpdateBidPopupList()
 end
 
 -- Tell every raider's client to close the bid popup. Only the client that
@@ -2388,15 +2424,15 @@ function sepgp:clearBids(reset)
   sepgp.bids_flex = {}
   sepgp.bids_off = {}
   sepgp.bids_tm = {}
-  -- 2026-04-06: Clear TM roll state so the next bid item gets a fresh roll
+  -- Clear TM roll state so the next bid item gets a fresh roll
   sepgp.tm_winner = nil
   sepgp.tm_winner2 = nil
   sepgp.tm_roll_id = nil
-  bids_blacklist = {}
+  sepgp._bidsBlacklist = {}
   if self:IsEventScheduled("shootyepgpBidTimeout") then
     self:CancelScheduledEvent("shootyepgpBidTimeout")
   end
-  running_bid = false
+  sepgp._runningBid = false
   sepgp._bidsLocked = false
   sepgp._awaitingAward = nil
   self:StopBidResync()
@@ -2435,6 +2471,22 @@ function sepgp:printBidStatus()
   end
 end
 
+-- Order of bids within one spec (entries are {name, class, ep, gp, pr, ...}).
+-- Same rule as the standings window: when a Minimum EP is set, bidders who
+-- reach it always rank above those who don't; then highest PR; then name,
+-- so ties are resolved the same way on every client.
+function sepgp.bidSort(a, b)
+  local minep = tonumber(sepgp_minep) or 0
+  if minep > 0 then
+    local a_over = (tonumber(a[3]) or 0) >= minep
+    local b_over = (tonumber(b[3]) or 0) >= minep
+    if a_over ~= b_over then return a_over end
+  end
+  local pa, pb = tonumber(a[5]) or 0, tonumber(b[5]) or 0
+  if pa ~= pb then return pa > pb end
+  return tostring(a[1]) < tostring(b[1])
+end
+
 ---------------------------------
 -- Feature 2: Bid Results Announce
 ---------------------------------
@@ -2446,87 +2498,30 @@ function sepgp:announceBidResults()
   if (not has_ms) and (not has_flex) and (not has_os) and (not has_tm) then return end
 
   -- Sort bids by PR descending before announcing
-  local pr_sort = function(a, b)
-    return tonumber(a[5]) > tonumber(b[5])
-  end
+  local pr_sort = sepgp.bidSort
 
-  if has_ms then
-    table.sort(sepgp.bids_main, pr_sort)
-    local ms_parts = {}
-    for i = 1, table.getn(sepgp.bids_main) do
-      local entry = sepgp.bids_main[i]
-      local name = entry[1]
-      local pr = entry[5]
-      table.insert(ms_parts, string.format("%s (%.2f)", name, pr))
-    end
-    local ms_msg = "[EPGP] MS Bids: "
-    local line = ms_msg
-    for i = 1, table.getn(ms_parts) do
-      local addition = ms_parts[i]
-      if i > 1 then addition = ", " .. addition end
-      if string.len(line) + string.len(addition) > 240 then
+  -- One line per spec, "Name (PR)" highest first, split to fit chat.
+  local function announceSpec(list, label)
+    if table.getn(list) == 0 then return end
+    table.sort(list, pr_sort)
+    local head = "[EPGP] " .. label .. " Bids: "
+    local line = head
+    for i = 1, table.getn(list) do
+      local part = string.format("%s (%.2f)", list[i][1], list[i][5])
+      if line == head then
+        line = line .. part
+      elseif string.len(line) + 2 + string.len(part) > 240 then
         self:widestAudience(line)
-        line = "[EPGP] MS Bids (cont): " .. ms_parts[i]
+        line = "[EPGP] " .. label .. " Bids (cont): " .. part
       else
-        line = line .. addition
+        line = line .. ", " .. part
       end
     end
-    if line ~= ms_msg then
-      self:widestAudience(line)
-    end
+    self:widestAudience(line)
   end
-
-  if has_flex then
-    table.sort(sepgp.bids_flex, pr_sort)
-    local flex_parts = {}
-    for i = 1, table.getn(sepgp.bids_flex) do
-      local entry = sepgp.bids_flex[i]
-      local name = entry[1]
-      local pr = entry[5]
-      table.insert(flex_parts, string.format("%s (%.2f)", name, pr))
-    end
-    local flex_msg = "[EPGP] FLEX Bids: "
-    local line = flex_msg
-    for i = 1, table.getn(flex_parts) do
-      local addition = flex_parts[i]
-      if i > 1 then addition = ", " .. addition end
-      if string.len(line) + string.len(addition) > 240 then
-        self:widestAudience(line)
-        line = "[EPGP] FLEX Bids (cont): " .. flex_parts[i]
-      else
-        line = line .. addition
-      end
-    end
-    if line ~= flex_msg then
-      self:widestAudience(line)
-    end
-  end
-
-  if has_os then
-    table.sort(sepgp.bids_off, pr_sort)
-    local os_parts = {}
-    for i = 1, table.getn(sepgp.bids_off) do
-      local entry = sepgp.bids_off[i]
-      local name = entry[1]
-      local pr = entry[5]
-      table.insert(os_parts, string.format("%s (%.2f)", name, pr))
-    end
-    local os_msg = "[EPGP] OS Bids: "
-    local line = os_msg
-    for i = 1, table.getn(os_parts) do
-      local addition = os_parts[i]
-      if i > 1 then addition = ", " .. addition end
-      if string.len(line) + string.len(addition) > 240 then
-        self:widestAudience(line)
-        line = "[EPGP] OS Bids (cont): " .. os_parts[i]
-      else
-        line = line .. addition
-      end
-    end
-    if line ~= os_msg then
-      self:widestAudience(line)
-    end
-  end
+  announceSpec(sepgp.bids_main, "MS")
+  announceSpec(sepgp.bids_flex, "FLEX")
+  announceSpec(sepgp.bids_off, "OS")
 
   -- TM roll (if any TM bids). 2026-04-06: Now uses shared rollTmWinners()
   -- helper. Previously this function had its own math.random calls separate
@@ -2578,13 +2573,28 @@ end
 ----------------------------------------------
 -- Winner announcement (single player to /raid)
 ----------------------------------------------
--- Phase 1 fix: itemDisplayName parameter replaces bid_item global lookup.
+-- Name of the character whose officer note holds playerName's EPGP: the
+-- in-guild banker alt for an external main, then the main when alts share
+-- their main's pool. Same resolution order as givename_ep / givename_gp.
+-- Second return: the main's name when name is an alt using the main's pool.
+function sepgp:epgpHolder(name)
+  local ext_alt = self:resolveExternalMain(name)
+  if ext_alt then name = ext_alt end
+  if (sepgp_altspool) then
+    local main = self:parseAlt(name)
+    if main then return main, (not ext_alt) and main or nil end
+  end
+  return name
+end
+
+-- ItemDisplayName parameter replaces bid_item global lookup.
 -- gpCharged (optional): the GP just awarded/charged for this item; when given,
 -- it is shown in the raid announcement.
 function sepgp:announceWinner(playerName, specType, itemDisplayName, gpCharged)
   if not UnitInRaid("player") then return end
-  local ep = self:get_ep_v3(playerName) or 0
-  local gp = self:get_gp_v3(playerName) or sepgp.VARS.basegp
+  local holder, main = self:epgpHolder(playerName)
+  local ep = self:get_ep_v3(holder) or 0
+  local gp = self:get_gp_v3(holder) or sepgp.VARS.basegp
   local pr = ep / gp
   -- Use passed itemDisplayName (now expected to be the real |Hitem:..|h
   -- link, not the color-only extractItemName output), fall back to
@@ -2607,7 +2617,9 @@ function sepgp:announceWinner(playerName, specType, itemDisplayName, gpCharged)
   if gpNum then
     gpText = string.format(" - Awarded %d GP", gpNum)
   end
-  local msg = string.format("[EPGP] %s won%s (%s)%s - PR: %.2f (EP: %d / GP: %d)", playerName, itemName, specType, gpText, pr, ep, gp)
+  -- an alt on its main's points is shown as Main(Alt)
+  local shownName = main and main ~= playerName and string.format("%s(%s)", main, playerName) or playerName
+  local msg = string.format("[EPGP] %s won%s (%s)%s - PR: %.2f (EP: %d / GP: %d)", shownName, itemName, specType, gpText, pr, ep, gp)
   SendChatMessage(msg, "RAID")
   sepgp:writeDebugLog(string.format("ANNOUNCE | %s won%s (%s) GP=%s PR=%.2f", playerName, itemName, specType, tostring(gpNum), pr))
 end
@@ -2619,15 +2631,15 @@ function sepgp:clearBidsQuiet()
   sepgp.bids_flex = {}
   sepgp.bids_off = {}
   sepgp.bids_tm = {}
-  -- 2026-04-06: Clear TM roll state so the next bid item gets a fresh roll
+  -- Clear TM roll state so the next bid item gets a fresh roll
   sepgp.tm_winner = nil
   sepgp.tm_winner2 = nil
   sepgp.tm_roll_id = nil
-  bids_blacklist = {}
+  sepgp._bidsBlacklist = {}
   if self:IsEventScheduled("shootyepgpBidTimeout") then
     self:CancelScheduledEvent("shootyepgpBidTimeout")
   end
-  running_bid = false
+  sepgp._runningBid = false
   sepgp._bidsLocked = false
   sepgp._awaitingAward = nil
   self:StopBidResync()
@@ -2637,799 +2649,11 @@ function sepgp:clearBidsQuiet()
   self:broadcastBidClear()
 end
 
-----------------------------------------------
--- Raider Bid Popup (shown to all raiders when ML opens bids)
-----------------------------------------------
-local sepgp_bid_popup = nil
-local sepgp_bid_popup_ml = nil -- master looter name for whispers
+-- (moved to bidpopup.lua)
 
-function sepgp:CreateBidPopup()
-  if sepgp_bid_popup then return sepgp_bid_popup end
+-- (moved to testmode.lua)
 
-  -- Layout constants (also used by LayoutBidPopup/UpdateBidPopupList below)
-  sepgp.BID_POPUP_HEADER_H = 82   -- f TOP down to bottom of statusText
-  sepgp.BID_POPUP_GAP = 6
-  sepgp.BID_POPUP_BUTTONBAR_H = 30
-  sepgp.BID_POPUP_DIVIDER_H = 2
-  sepgp.BID_POPUP_ROW_H = 14
-  sepgp.BID_POPUP_BOTTOM_PAD = 10
-  sepgp.BID_POPUP_MIN_H_EXPANDED = 152
-  sepgp.BID_POPUP_MIN_H_COLLAPSED = 102
-
-  local f = CreateFrame("Frame", "SepgpBidPopup", UIParent)
-  f:SetWidth(280)
-  f:SetHeight(sepgp.BID_POPUP_MIN_H_EXPANDED)
-  -- Moved down from -120 so it clears Blizzard's RaidWarningFrame /
-  -- countdown text near the top-center of the screen.
-  f:SetPoint("TOP", UIParent, "TOP", 0, -260)
-  f:SetBackdrop({
-    bgFile = "Interface\\Tooltips\\UI-Tooltip-Background",
-    edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
-    tile = true, tileSize = 16, edgeSize = 12,
-    insets = { left = 3, right = 3, top = 3, bottom = 3 }
-  })
-  f:SetBackdropColor(0.1, 0.05, 0.15, 0.92)
-  f:SetBackdropBorderColor(0.6, 0.4, 0.8, 0.8)
-  f:SetMovable(true)
-  f:EnableMouse(true)
-  f:RegisterForDrag("LeftButton")
-  f:SetScript("OnDragStart", function() this:StartMoving() end)
-  f:SetScript("OnDragStop", function() this:StopMovingOrSizing() end)
-  f:SetFrameStrata("FULLSCREEN_DIALOG")
-  f:Hide()
-
-  -- Title
-  local title = f:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-  title:SetPoint("TOP", f, "TOP", 0, -8)
-  title:SetText("|cffFFCC00[EPGP] Bid on Loot|r")
-  f.title = title
-
-  -- Item text (clickable)
-  local itemBtn = CreateFrame("Button", "SepgpBidPopupItem", f)
-  itemBtn:SetPoint("TOP", title, "BOTTOM", 0, -18)   -- room for the timer line
-  itemBtn:SetWidth(260)
-  itemBtn:SetHeight(20)
-  local itemText = itemBtn:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-  itemText:SetAllPoints()
-  itemText:SetText("")
-  itemBtn.text = itemText
-  itemBtn:SetScript("OnEnter", function()
-    if f.itemLink then
-      -- Extract bare link ref (item:ID:0:0:0) from full hyperlink.
-      -- Native SetHyperlink rejects the full |c..|H..|h format ("unknown link type").
-      local _, _, linkRef = string.find(f.itemLink, "|H([^|]+)|h")
-      GameTooltip:SetOwner(this, "ANCHOR_BOTTOM")
-      GameTooltip:SetHyperlink(linkRef or f.itemLink)
-      GameTooltip:Show()
-    end
-  end)
-  itemBtn:SetScript("OnLeave", function() GameTooltip:Hide() end)
-  itemBtn:SetScript("OnClick", function()
-    if f.itemLink then
-      if IsShiftKeyDown() and ChatFrameEditBox:IsVisible() then
-        ChatFrameEditBox:Insert(f.itemLink)
-      end
-    end
-  end)
-  f.itemBtn = itemBtn
-
-  -- GP cost line
-  local gpText = f:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-  gpText:SetPoint("TOP", itemBtn, "BOTTOM", 0, -2)
-  gpText:SetText("")
-  gpText:SetTextColor(0.6, 0.8, 0.6)
-  f.gpText = gpText
-
-  -- Status text (shows your current bid). Wrapped in a button so, once the
-  -- bid buttons are collapsed, clicking it brings them back to change your
-  -- bid instead of having to close/reopen the whole popup.
-  local statusBtn = CreateFrame("Button", nil, f)
-  statusBtn:SetPoint("TOP", gpText, "BOTTOM", 0, -4)
-  statusBtn:SetWidth(260)
-  statusBtn:SetHeight(14)
-  local statusText = statusBtn:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-  statusText:SetAllPoints()
-  statusText:SetText("")
-  statusText:SetTextColor(0.7, 0.7, 0.7)
-  statusBtn.text = statusText
-  statusBtn:SetScript("OnClick", function()
-    if f.buttonBar and not f.buttonBar:IsShown() and not sepgp._bidsLocked then
-      f.buttonBar:Show()
-      sepgp:LayoutBidPopup()
-    end
-  end)
-  f.statusBtn = statusBtn
-  f.statusText = statusText -- kept for backwards compatibility with existing callers
-
-  -- Bid buttons, grouped in a single bar so they can be shown/hidden as one
-  -- unit once the player has made a choice.
-  local buttonBar = CreateFrame("Frame", nil, f)
-  buttonBar:SetWidth(270)
-  buttonBar:SetHeight(sepgp.BID_POPUP_BUTTONBAR_H)
-  buttonBar:SetPoint("TOP", statusBtn, "BOTTOM", 0, -sepgp.BID_POPUP_GAP)
-  f.buttonBar = buttonBar
-
-  local btnWidth = 46
-  local btnHeight = 22
-  local buttons = {
-    {label = "|cffFF3333MS|r", keyword = "MS", xoff = -108},
-    {label = "|cffFFAA00FLEX|r", keyword = "FLEX", xoff = -54},
-    {label = "|cff00CC00OS|r", keyword = "OS", xoff = 0},
-    {label = "|cff00FFFFTM|r", keyword = "TM", xoff = 54},
-    {label = "|cff999999PASS|r", keyword = "PASS", xoff = 108},
-  }
-  local bidButtons = {}
-
-  for _, bdata in ipairs(buttons) do
-    local btn = CreateFrame("Button", nil, buttonBar, "UIPanelButtonTemplate")
-    btn:SetWidth(btnWidth)
-    btn:SetHeight(btnHeight)
-    btn:SetPoint("TOP", buttonBar, "TOP", bdata.xoff, 0)
-    btn:SetText(bdata.keyword)
-    btn.keyword = bdata.keyword
-    btn:SetScript("OnClick", function()
-      if sepgp_bid_popup_ml then
-        -- If changing bid (not passing), auto-send PASS first to clear blacklist
-        if this.keyword ~= "PASS" and f.currentBid and f.currentBid ~= this.keyword then
-          SendChatMessage("PASS", "WHISPER", nil, sepgp_bid_popup_ml)
-        end
-        SendChatMessage(this.keyword, "WHISPER", nil, sepgp_bid_popup_ml)
-        if this.keyword == "PASS" then
-          f.statusText:SetText("|cff999999You withdrew your bid|r  |cff66aaff(click to change)|r")
-          f.currentBid = nil
-          -- PASS also closes the bid window
-          f:Hide()
-          return
-        else
-          f.statusText:SetText("Your bid: |cffFFCC00" .. this.keyword .. "|r  |cff66aaff(click to change)|r")
-          f.currentBid = this.keyword
-        end
-        -- Collapse the button row once a choice is made. The people who
-        -- aren't interested can just close the window now; everyone else
-        -- can keep watching who else bids, below, in the same window.
-        f.buttonBar:Hide()
-        sepgp:LayoutBidPopup()
-      end
-    end)
-    table.insert(bidButtons, btn)
-  end
-
-  -- Divider between the buttons and the live "who bid what" list. Only
-  -- shown while the button bar is shown, matching the mockup.
-  local divider = f:CreateTexture(nil, "ARTWORK")
-  divider:SetHeight(sepgp.BID_POPUP_DIVIDER_H)
-  divider:SetWidth(260)
-  -- Dark gray (same gray as the column separators in the list below).
-  divider:SetTexture(0.15, 0.15, 0.15, 1)
-  f.divider = divider
-
-  -- Live list of who has bid what so far, pulled from the same
-  -- sepgp.bids_main/flex/off/tm tables the officer bid window uses.
-  f.listRows = {}
-  f.listRowCount = 0
-
-  -- Close button
-  local closeBtn = CreateFrame("Button", nil, f, "UIPanelCloseButton")
-  closeBtn:SetPoint("TOPRIGHT", f, "TOPRIGHT", 2, 2)
-  closeBtn:SetWidth(20)
-  closeBtn:SetHeight(20)
-
-  -- Re-skin with pfUI's border/buttons when pfUI is detected as enabled,
-  -- instead of the default Blizzard tooltip look set up above.
-  if sepgp_pfui and sepgp_pfui.Register then
-    sepgp_pfui.Register(f, function()
-      sepgp_pfui.SkinFrame(f)
-      sepgp_pfui.SkinCloseButton(closeBtn, f, -2, -2)
-      for _, btn in ipairs(bidButtons) do
-        sepgp_pfui.SkinButton(btn)
-      end
-    end)
-  end
-
-  sepgp_bid_popup = f
-  return f
-end
-
--- Repositions the divider/button bar/list rows and resizes the window based
--- on whether the button bar is currently shown and how many bidders are
--- listed. Call after any change to f.buttonBar's visibility or to the row
--- list (UpdateBidPopupList calls this for you).
-function sepgp:LayoutBidPopup()
-  local f = sepgp_bid_popup
-  if not f then return end
-
-  local GAP = sepgp.BID_POPUP_GAP
-  local ROW_H = sepgp.BID_POPUP_ROW_H
-  local rowCount = f.listRowCount or 0
-  local buttonsShown = f.buttonBar and f.buttonBar:IsShown()
-  local listAnchorFrame, listAnchorOffset, listTopOffset
-
-  -- The divider now stays visible in both states (previously it was hidden
-  -- once the button bar collapsed after a bid) -- it just re-anchors to
-  -- whatever is currently the bottom-most header element.
-  if buttonsShown then
-    f.divider:ClearAllPoints()
-    f.divider:SetPoint("TOP", f.buttonBar, "BOTTOM", 0, -GAP)
-    f.divider:Show()
-    listAnchorFrame = f.divider
-    listAnchorOffset = -GAP
-    listTopOffset = sepgp.BID_POPUP_HEADER_H + GAP + sepgp.BID_POPUP_BUTTONBAR_H
-      + GAP + sepgp.BID_POPUP_DIVIDER_H + GAP
-  else
-    f.divider:ClearAllPoints()
-    f.divider:SetPoint("TOP", f.statusBtn, "BOTTOM", 0, -GAP)
-    f.divider:Show()
-    listAnchorFrame = f.divider
-    listAnchorOffset = -GAP
-    listTopOffset = sepgp.BID_POPUP_HEADER_H + GAP + sepgp.BID_POPUP_DIVIDER_H + GAP
-  end
-
-  local y = 0
-  for i = 1, rowCount do
-    local fs = f.listRows[i]
-    fs:ClearAllPoints()
-    -- Each row is a fixed-width container centered under the anchor, so the
-    -- whole table stays centered in the popup.
-    if i == 1 then
-      fs:SetPoint("TOP", listAnchorFrame, "BOTTOM", 0, listAnchorOffset)
-    else
-      fs:SetPoint("TOP", f.listRows[i-1], "BOTTOM", 0, -2)
-    end
-    fs:Show()
-  end
-  for i = rowCount + 1, table.getn(f.listRows) do
-    f.listRows[i]:Hide()
-  end
-
-  local minH = buttonsShown and sepgp.BID_POPUP_MIN_H_EXPANDED or sepgp.BID_POPUP_MIN_H_COLLAPSED
-  local awardH = 0
-  if f.awardSection and f.awardSection:IsShown() then awardH = f.awardSection:GetHeight() + 8 end
-  local totalHeight = listTopOffset + (rowCount * ROW_H) + sepgp.BID_POPUP_BOTTOM_PAD + awardH
-  if totalHeight < minH then totalHeight = minH end
-  f:SetHeight(totalHeight)
-end
-
--- Rebuilds the "who bid what" list inside the raider bid popup from the
--- current sepgp.bids_main/flex/off/tm tables. Safe to call any time these
--- tables change; it's a no-op if the popup hasn't been created yet.
-function sepgp:UpdateBidPopupList()
-  local f = sepgp_bid_popup
-  if not f then return end
-
-  -- One entry per bidder: {name, pr, spec}. Each value gets its own cell.
-  local rows = {}
-  local function addRows(list, spec, hasPR)
-    for i = 1, table.getn(list) do
-      local entry = list[i]
-      local name, class = entry[1], entry[2]
-      local coloredName = C:Colorize(BC:GetHexColor(class), name)
-      local prText = ""
-      if hasPR then
-        prText = string.format("PR %.2f", entry[5] or 0)
-      end
-      table.insert(rows, {coloredName, prText, "|cffFFCC00" .. spec .. "|r"})
-    end
-  end
-  addRows(sepgp.bids_main or {}, "MS", true)
-  addRows(sepgp.bids_flex or {}, "FLEX", true)
-  addRows(sepgp.bids_off or {}, "OS", true)
-  addRows(sepgp.bids_tm or {}, "TM", false)
-
-  -- Column widths (cells are centered inside their column). Total = 240.
-  -- Must be EQUAL widths -- unequal columns (previously 110/80/50, then
-  -- 100/80/60) keep the whole block off-center even though each cell's
-  -- own text is centered inside it, because the column separators end up
-  -- unevenly spaced around the window's true center line.
-  local COL_NAME_W, COL_PR_W, COL_SPEC_W = 80, 80, 80
-
-  local rowCount = table.getn(rows)
-  for i = 1, rowCount do
-    local row = f.listRows[i]
-    if not row then
-      row = CreateFrame("Frame", nil, f)
-      row:SetWidth(COL_NAME_W + COL_PR_W + COL_SPEC_W)
-      row:SetHeight(12)
-      local function makeCell(xoff, width)
-        local cell = row:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-        cell:SetWidth(width)
-        cell:SetHeight(12)
-        cell:SetJustifyH("CENTER")
-        cell:SetPoint("LEFT", row, "LEFT", xoff, 0)
-        return cell
-      end
-      row.nameCell = makeCell(0, COL_NAME_W)
-      row.prCell = makeCell(COL_NAME_W, COL_PR_W)
-      row.specCell = makeCell(COL_NAME_W + COL_PR_W, COL_SPEC_W)
-
-      -- Thin vertical separators between the Name/PR and PR/Spec columns,
-      -- same dark gray as the header divider.
-      local function makeColSep(xoff)
-        local sep = row:CreateTexture(nil, "ARTWORK")
-        sep:SetWidth(1)
-        sep:SetHeight(12)
-        sep:SetPoint("LEFT", row, "LEFT", xoff, 0)
-        sep:SetTexture(0.15, 0.15, 0.15, 1)
-        return sep
-      end
-      row.colSep1 = makeColSep(COL_NAME_W)
-      row.colSep2 = makeColSep(COL_NAME_W + COL_PR_W)
-
-      f.listRows[i] = row
-    end
-    row.nameCell:SetText(rows[i][1])
-    row.prCell:SetText(rows[i][2])
-    row.specCell:SetText(rows[i][3])
-  end
-  f.listRowCount = rowCount
-
-  self:LayoutBidPopup()
-end
-
-function sepgp:ShowBidPopup(itemLink, itemName, gpCost, mlName)
-  local f = self:CreateBidPopup()
-  sepgp_bid_popup_ml = mlName
-  f.itemLink = itemLink
-
-  -- Set item text
-  if itemName and itemName ~= "" then
-    f.itemBtn.text:SetText(itemName)
-  else
-    f.itemBtn.text:SetText("|cffFF00FFUnknown Item|r")
-  end
-
-  -- Set GP cost
-  if gpCost and gpCost ~= "" and gpCost ~= "?" then
-    f.gpText:SetText("GP Cost: |cff50CD32" .. tostring(gpCost) .. "|r")
-  else
-    f.gpText:SetText("")
-  end
-
-  -- Reset status
-  f.statusText:SetText("Whisper " .. (mlName or "ML") .. " or click a button")
-  f.currentBid = nil
-
-  -- A new item: re-show the button bar (in case it was collapsed for the
-  -- previous item) and rebuild the who-bid-what list from scratch.
-  f.buttonBar:Show()
-  self:UpdateBidPopupList()
-
-  f:Show()
-end
-
--- /bowepgp bid: bring the bid window back. The master looter just re-shows
--- it; everyone else asks the master looter to send it again.
-function sepgp:RequestBidPopup()
-  if GetNumRaidMembers() == 0 then
-    self:defaultPrint("You must be in a raid to get the bid window.")
-    return
-  end
-  if (IsRaidLeader() or self:lootMaster()) and running_bid and self.bid_item and self.bid_item.link then
-    self:ShowBidPopup(self.bid_item.linkFull, self.bid_item.name, self.bid_item.price or "?", self._playerName)
-    return
-  end
-  self:addonMessage("BID;REQ;0", "RAID")
-  self:defaultPrint("Asked the master looter for the bid window (nothing appears if no bid is open).")
-end
-
-function sepgp:HideBidPopup()
-  if self.StopBidTimer then self:StopBidTimer() end
-  if sepgp_bid_popup and sepgp_bid_popup:IsShown() then
-    sepgp_bid_popup:Hide()
-  end
-  sepgp_bid_popup_ml = nil
-end
-
---------------------------
--- Test Mode: Bid Testing
---------------------------
--- Test mode: simulates a loot drop for testing bid keywords
--- Usage: /bowepgp test [gp_cost] -- starts a fake bid cycle
-function sepgp:startTestBid(gp_cost)
-  if not UnitInRaid("player") then
-    self:defaultPrint("Test mode requires being in a raid group.")
-    return
-  end
-  if not (IsRaidLeader() or self:lootMaster()) then
-    self:defaultPrint("Test mode requires raid leader or master looter.")
-    return
-  end
-  local cost = tonumber(gp_cost) or 100
-  -- Clear any existing bids
-  self:clearBidsQuiet()
-  -- Set up fake bid item
-  sepgp.bid_item = {}
-  sepgp.bid_item.link = "test-item"
-  sepgp.bid_item.linkFull = "|cffa335ee|Hitem:0:0:0:0|h[Test Epic Item]|h|r"
-  sepgp.bid_item.name = "|cffa335eeTest Epic Item|r"
-  sepgp.test_gp_cost = cost
-  sepgp.bid_item.price = cost
-  sepgp.bid_item.off_price = math.floor(cost * (sepgp_discount or 0.25))
-  -- Start bid timer
-  self:ScheduleEvent("shootyepgpBidTimeout", self.clearBids, 300, self)
-  running_bid = true
-  self:debugPrint("TEST MODE: Capturing bids for 5min.")
-  -- Send the 3 announcement messages
-  SendChatMessage(string.format("[EPGP] TEST - Bids open: %s (GP: %d) - Whisper me MS, FLEX, OS, or TM to bid!", sepgp.bid_item.linkFull or "Test Epic Item", cost), "RAID_WARNING")
-  -- Stagger message 2 to avoid WoW server-side chat throttle
-  self:ScheduleEvent("shootyepgpBidMsg2", function()
-    SendChatMessage("[EPGP] MS = Main Spec, FLEX = MS but willing to pass, OS = Off Spec, TM = Transmog (0 GP), PASS = withdraw current bid", "RAID")
-  end, 1.5)
-  self:addonMessage("BID;CLEAR;0", "RAID")
-  self:addonMessage(string.format("BID;ITEM;test-item;%s;%d", self._playerName, cost), "RAID")
-  -- Show popup locally for testing
-  self:ShowBidPopup(nil, "|cffa335ee[Test Epic Item]|r", cost, self._playerName)
-  -- Auto-start the countdown, same as a real bid opening.
-  sepgp_bids:bidCountdown()
-  self:defaultPrint("Test bid started. Whisper MS, FLEX, OS, TM, or PASS to test. Use '/bowepgp testend' to end.")
-end
-
--- 2026-04-06 v4.22: production parity with endTestBid. Officers can
--- manually end the current bid cycle and force the resolution popup
--- with /bowepgp end, instead of having to wait for the loot capture
--- chain (CHAT_MSG_LOOT or GiveMasterLoot hook) to fire the popup.
--- Mirrors endTestBid but reads bid_item from the real bid state
--- rather than test_gp_cost.
-function sepgp:endBidNow()
-  if not running_bid then
-    self:defaultPrint("No bid running.")
-    return
-  end
-  if not (sepgp.bid_item and sepgp.bid_item.linkFull) then
-    self:defaultPrint("No bid item set. Cannot show resolution popup.")
-    return
-  end
-  -- End the countdown now: locks bids and shows the Award / Re-bid window
-  sepgp_bids:countdownFinish(false)
-end
-
-function sepgp:endTestBid()
-  if not running_bid then
-    self:defaultPrint("No test bid running.")
-    return
-  end
-  sepgp_bids:countdownFinish(false)
-end
-
--- Inject a fake bid for test mode. Simulates another player bidding
--- without needing them in the raid. Usage: /bowepgp testbid ms SomeName
-function sepgp:injectTestBid(input)
-  if not running_bid then
-    self:defaultPrint("No test bid running. Start one with /bowepgp test")
-    return
-  end
-  -- Parse "keyword name" from input
-  local keyword, name
-  for k, n in string.gfind(input, "(%S+)%s+(%S+)") do
-    keyword = k
-    name = n
-  end
-  if not keyword or not name then
-    self:defaultPrint("Usage: /bowepgp testbid ms PlayerName")
-    return
-  end
-  local bid = parseBidKeyword(keyword)
-  if not bid then
-    self:defaultPrint("Invalid keyword. Use ms, flex, os, tm, or pass.")
-    return
-  end
-  if bid == "pass" then
-    -- Remove fake bids for this name
-    local function removeBid(list)
-      for i = table.getn(list), 1, -1 do
-        if list[i][1] == name then table.remove(list, i) end
-      end
-    end
-    removeBid(sepgp.bids_main)
-    removeBid(sepgp.bids_flex)
-    removeBid(sepgp.bids_off)
-    removeBid(sepgp.bids_tm)
-    bids_blacklist[name] = nil
-    self:defaultPrint(string.format("Test: %s withdrew bid (PASS)", name))
-    return
-  end
-  if bids_blacklist[name] then
-    self:defaultPrint(string.format("Test: %s already bid. Use pass first to change.", name))
-    return
-  end
-  bids_blacklist[name] = true
-  -- Use fake EP/GP values for test
-  local fake_ep = math.random(500, 5000)
-  local fake_gp = math.random(100, 500)
-  local fake_pr = fake_ep / fake_gp
-  if bid == "tm" then
-    table.insert(sepgp.bids_tm, {name, "Unknown"})
-    self:defaultPrint(string.format("Test: %s bid TM (transmog)", name))
-  elseif bid == "ms" then
-    table.insert(sepgp.bids_main, {name, "Unknown", fake_ep, fake_gp, fake_pr})
-    self:defaultPrint(string.format("Test: %s bid MS (PR %.2f)", name, fake_pr))
-  elseif bid == "flex" then
-    table.insert(sepgp.bids_flex, {name, "Unknown", fake_ep, fake_gp, fake_pr})
-    self:defaultPrint(string.format("Test: %s bid FLEX (PR %.2f)", name, fake_pr))
-  elseif bid == "os" then
-    table.insert(sepgp.bids_off, {name, "Unknown", fake_ep, fake_gp, fake_pr})
-    self:defaultPrint(string.format("Test: %s bid OS (PR %.2f)", name, fake_pr))
-  end
-end
-
-----------------------------------------------
--- Phase 4: Enhanced Test Mode
-----------------------------------------------
--- Test with a specific item ID from prices.lua.
--- Usage: /bowepgp testitem 21682  (Bile-Covered Gauntlets)
--- This creates a test bid with the real item name and GP cost.
-function sepgp:startTestWithItem(itemIdStr)
-  if not UnitInRaid("player") then
-    self:defaultPrint("Test mode requires being in a raid group.")
-    return
-  end
-  if not (IsRaidLeader() or self:lootMaster()) then
-    self:defaultPrint("Test mode requires raid leader or master looter.")
-    return
-  end
-  local itemId = tonumber(itemIdStr)
-  if not itemId then
-    self:defaultPrint("Usage: /bowepgp testitem <itemId>  (e.g. /bowepgp testitem 21682)")
-    return
-  end
-  -- Look up price from prices.lua
-  local itemString = string.format("item:%d:0:0:0:0:0:0:0", itemId)
-  local price = sepgp_prices:GetPrice(itemString, sepgp_progress)
-  if not price or price == 0 then
-    self:defaultPrint(string.format("Item %d has no GP cost or 0 GP. Cannot test.", itemId))
-    return
-  end
-  -- Try to get item info from client cache
-  -- NOTE: In vanilla 1.12/TurtleWoW, GetItemInfo returns the item string as
-  -- second value (e.g. "item:21682:0:0:0"), NOT a formatted hyperlink.
-  -- We must build the hyperlink ourselves from the name.
-  local itemName, itemStringRaw, itemQuality = GetItemInfo(itemId)
-  local itemLink
-  if itemName then
-    -- Build proper hyperlink from name
-    local colorCode = "|cffa335ee"  -- epic purple default
-    if itemQuality == 3 then colorCode = "|cff0070dd"      -- rare blue
-    elseif itemQuality == 2 then colorCode = "|cff1eff00"   -- uncommon green
-    elseif itemQuality == 5 then colorCode = "|cffff8000"   -- legendary orange
-    end
-    itemLink = string.format("%s|Hitem:%d:0:0:0|h[%s]|h|r", colorCode, itemId, itemName)
-  end
-  if not itemName then
-    -- Item not cached. Query server by creating a tooltip, then retry after delay.
-    if not sepgp._testTooltip then
-      sepgp._testTooltip = CreateFrame("GameTooltip", "SepgpTestItemTooltip", nil, "GameTooltipTemplate")
-    end
-    sepgp._testTooltip:SetOwner(WorldFrame, "ANCHOR_NONE")
-    sepgp._testTooltip:SetHyperlink("item:" .. itemId .. ":0:0:0")
-    -- Read name from tooltip line 1
-    local ttName = SepgpTestItemTooltipTextLeft1 and SepgpTestItemTooltipTextLeft1:GetText()
-    if ttName and ttName ~= "" and ttName ~= "Retrieving item information" then
-      itemName = ttName
-    end
-    if not itemName then
-      -- Server hasn't responded yet. Schedule retry in 1 second.
-      self:defaultPrint("Fetching item data from server... retrying in 1 second.")
-      self:ScheduleEvent("sepgpTestItemRetry", function()
-        sepgp:startTestWithItem(itemIdStr)
-      end, 1)
-      return
-    end
-    -- Build proper item link with real name (5-field vanilla format for clickable chat links)
-    itemLink = string.format("|cffa335ee|Hitem:%d:0:0:0|h[%s]|h|r", itemId, itemName)
-  end
-  local off_price = math.floor(price * (sepgp_discount or 0.25))
-
-  -- Clear any existing bids
-  self:clearBidsQuiet()
-  -- Set up bid item
-  sepgp.bid_item = {}
-  sepgp.bid_item.link = itemString
-  sepgp.bid_item.linkFull = itemLink
-  local extractedName = self:extractItemName(itemLink)
-  self:writeDebugLog(string.format("TEST_EXTRACT | itemLink=%s | extracted=%s | itemName=%s", tostring(itemLink), tostring(extractedName), tostring(itemName)))
-  sepgp.bid_item.name = extractedName or itemName
-  sepgp.bid_item.price = price
-  sepgp.bid_item.off_price = off_price
-  sepgp.test_gp_cost = price
-
-  -- Start bid timer
-  self:ScheduleEvent("shootyepgpBidTimeout", self.clearBids, 300, self)
-  running_bid = true
-
-  -- Announce to raid (use full hyperlink for clickable item link in chat log)
-  local displayName = sepgp.bid_item.name or itemName
-  SendChatMessage(string.format("[EPGP] TEST - Bids open: %s (GP: %d / OS: %d) - Whisper me MS, FLEX, OS, or TM!", sepgp.bid_item.linkFull or displayName, price, off_price), "RAID_WARNING")
-  self:ScheduleEvent("shootyepgpBidMsg2", function()
-    SendChatMessage("[EPGP] MS = Main Spec, FLEX = MS but willing to pass, OS = Off Spec, TM = Transmog (0 GP), PASS = withdraw", "RAID")
-  end, 1.5)
-  self:addonMessage("BID;CLEAR;0", "RAID")
-  local bidName = sepgp.bid_item.name or ""
-  local bidLink = sepgp.bid_item.linkFull or ""
-  self:addonMessage(string.format("BID;ITEM;%s;%s;%d;%s;%s", itemString, self._playerName, price, bidName, bidLink), "RAID")
-  self:ShowBidPopup(itemLink, displayName, price, self._playerName)
-  -- Auto-start the countdown, same as a real bid opening.
-  sepgp_bids:bidCountdown()
-
-  self:defaultPrint(string.format("Test started: %s (ID: %d, GP: %d, OS: %d)", itemLink or displayName, itemId, price, off_price))
-  self:defaultPrint("Use /bowepgp testbid ms|os|tm <Name> to simulate bids, /bowepgp testend to resolve.")
-  self:writeDebugLog(string.format("TEST_START | itemId=%d | %s | price=%d | os=%d", itemId, displayName, price, off_price))
-end
-
---------------------------
--- Feature 1: Bid Sync
---------------------------
-function sepgp:handleBidSync(message, sender, channel)
-  -- Parse BID messages: BID;TYPE;args...
-  local parts = {}
-  for part in string.gfind(message, "([^;]+)") do
-    table.insert(parts, part)
-  end
-  if table.getn(parts) < 3 then return end
-
-  local bid_type = parts[2] -- MS, OS, CLEAR, ITEM
-
-  if bid_type == "CLEAR" then
-    sepgp._lastBidRound = nil
-    -- Only clear on non-ML clients; ML manages bid_item locally
-    if not sepgp:lootMaster() then
-      sepgp.bid_item = {}
-      sepgp.bids_main = {}
-      sepgp.bids_flex = {}
-      sepgp.bids_off = {}
-      sepgp.bids_tm = {}
-      sepgp:HideBidPopup()
-    end
-    return
-  end
-
-  if bid_type == "ITEM" then
-    -- ML already set bid_item locally; only process on non-ML clients
-    if sepgp:lootMaster() then
-      -- ML: just show the popup, don't overwrite bid_item (price would be lost)
-      local mlName = parts[4] or sender
-      local gpCost = parts[5] or "?"
-      local mlCopies = sepgp.bid_item and tonumber(sepgp.bid_item.copies) or 1
-      local mlShown = (sepgp.bid_item and sepgp.bid_item.name) or ""
-      if mlCopies > 1 then mlShown = mlShown .. string.format(" x%d", mlCopies) end
-      sepgp:ShowBidPopup(sepgp.bid_item and sepgp.bid_item.linkFull, mlShown, gpCost, mlName)
-      return
-    end
-    -- Format: BID;ITEM;itemString;mlName;gpCost;displayName;fullLink
-    local itemString = parts[3]
-    local mlName = parts[4] or sender
-    local gpCost = parts[5] or "?"
-    local mlDisplayName = parts[6]  -- transmitted from ML
-    local mlFullLink = parts[7]     -- transmitted from ML
-    -- Same round already on screen (periodic re-send from the ML): ignore it,
-    -- so it doesn't pop back up after the raider closed it or reset their bid.
-    -- A whispered copy (the raider asked for it) always shows.
-    local roundId = tonumber(parts[9])
-    if roundId and roundId == sepgp._lastBidRound and channel ~= "WHISPER" then
-      return
-    end
-    sepgp._lastBidRound = roundId
-    if itemString and itemString ~= "" then
-      sepgp.bid_item.link = itemString
-      -- Store ML's transmitted price so bid window shows correct GP
-      local mlPrice = tonumber(gpCost)
-      if mlPrice then
-        sepgp.bid_item.price = mlPrice
-        sepgp.bid_item.off_price = math.floor(mlPrice * (sepgp_discount or 0.25))
-      end
-      -- Try to get the item name and color from the item cache
-      local itemName, itemLink, itemQuality = GetItemInfo(itemString)
-      if itemName and itemLink then
-        local _, _, itemColor, _, displayName = string.find(itemLink, "^(|c%x+)|H(.+)|h(%[.+%])")
-        if itemColor and displayName then
-          sepgp.bid_item.linkFull = itemLink
-          sepgp.bid_item.name = string.format("%s%s|r", itemColor, displayName)
-        else
-          -- Vanilla/TurtleWoW GetItemInfo returns a plain "item:..." string,
-          -- not a colored hyperlink, so build the rarity color from quality.
-          local qc = itemQuality and ITEM_QUALITY_COLORS[itemQuality]
-          if qc and qc.hex then
-            sepgp.bid_item.name = qc.hex .. itemName .. "|r"
-          elseif mlDisplayName and mlDisplayName ~= "" then
-            sepgp.bid_item.name = mlDisplayName
-          else
-            sepgp.bid_item.name = itemName
-          end
-          if mlFullLink and mlFullLink ~= "" then
-            itemLink = mlFullLink
-          elseif qc and qc.hex then
-            itemLink = string.format("%s|H%s|h[%s]|h|r", qc.hex, itemString, itemName)
-          end
-          sepgp.bid_item.linkFull = itemLink
-        end
-      else
-        -- Item not in client cache. Use ML's transmitted name and link.
-        if mlDisplayName and mlDisplayName ~= "" then
-          sepgp.bid_item.name = mlDisplayName
-        else
-          sepgp.bid_item.name = itemString
-        end
-        if mlFullLink and mlFullLink ~= "" then
-          sepgp.bid_item.linkFull = mlFullLink
-          itemLink = mlFullLink
-        else
-          itemLink = nil
-        end
-      end
-      -- The officer table stays master-looter-only now; non-ML raiders get
-      -- the merged bid popup below instead.
-      -- Show the raider bid popup with item, GP cost, and ML name
-      sepgp:ShowBidPopup(itemLink or itemString, sepgp.bid_item.name, gpCost, mlName)
-      if sepgp.StopBidTimer then sepgp:StopBidTimer() end
-      local dur = tonumber(parts[8])
-      if dur and dur > 0 and sepgp.StartBidTimer then sepgp:StartBidTimer(dur) end
-    end
-    return
-  end
-
-  if bid_type == "CLOSED" then
-    if sepgp.StopBidTimer then sepgp:StopBidTimer("Closed") end
-    return
-  end
-
-  -- Handle PASS sync from master looter
-  if bid_type == "PASS" then
-    if self:lootMaster() then return end
-    local pass_name = parts[3]
-    if pass_name then
-      local function removeBidSync(list)
-        for i = table.getn(list), 1, -1 do
-          if list[i][1] == pass_name then
-            table.remove(list, i)
-          end
-        end
-      end
-      removeBidSync(sepgp.bids_main)
-      removeBidSync(sepgp.bids_flex)
-      removeBidSync(sepgp.bids_off)
-      removeBidSync(sepgp.bids_tm)
-      self:UpdateBidPopupList()
-    end
-    return
-  end
-
-  -- Handle TM sync (only name and class, no PR)
-  if bid_type == "TM" and table.getn(parts) >= 4 then
-    if self:lootMaster() then return end
-    local bidder_name = parts[3]
-    local bidder_class = parts[4]
-    table.insert(sepgp.bids_tm, {bidder_name, bidder_class})
-    self:UpdateBidPopupList()
-    return
-  end
-
-  if (bid_type == "MS" or bid_type == "OS" or bid_type == "FLEX") and table.getn(parts) >= 7 then
-    local bidder_name = parts[3]
-    local bidder_class = parts[4]
-    local bidder_ep = tonumber(parts[5]) or 0
-    local bidder_gp = tonumber(parts[6]) or 0
-    local bidder_pr = tonumber(parts[7]) or 0
-    local bidder_main = parts[8] -- may be nil
-
-    -- Don't duplicate if we already have this bid (master looter has it locally)
-    if self:lootMaster() then return end
-
-    local entry
-    if bidder_main and bidder_main ~= "" then
-      entry = {bidder_name, bidder_class, bidder_ep, bidder_gp, bidder_pr, bidder_main}
-    else
-      entry = {bidder_name, bidder_class, bidder_ep, bidder_gp, bidder_pr}
-    end
-
-    if bid_type == "MS" then
-      table.insert(sepgp.bids_main, entry)
-    elseif bid_type == "FLEX" then
-      table.insert(sepgp.bids_flex, entry)
-    else
-      table.insert(sepgp.bids_off, entry)
-    end
-    self:UpdateBidPopupList()
-    return
-  end
-end
+-- (moved to bidsync.lua)
 
 ------------------------------
 -- Feature 3: Loot Display
@@ -3444,6 +2668,7 @@ sepgp._announcedLoot = sepgp._announcedLoot or {}
 local ANNOUNCE_MEMORY_SECONDS = 900
 
 function sepgp:onLootOpened()
+  if sepgp.IsSoftResMode and sepgp:IsSoftResMode() then return end -- loot is rolled for (rolls.lua)
   if not UnitInRaid("player") then return end
   if not (self:lootMaster() and admin()) then return end
 
@@ -3528,7 +2753,7 @@ function sepgp:onLootOpened()
 end
 
 ----------------------------------------------
--- Phase 1: Utility Functions
+-- Utility Functions
 ----------------------------------------------
 
 -- Extract displayable item name from an item link string.
@@ -3781,794 +3006,12 @@ function sepgp:setupPopupTooltip(dialog)
   self:writeDebugLog("POPUP_TOOLTIP | " .. tostring(itemLink))
 end
 
-----------------------------------------------
--- Phase 4: Fully Automatic Loot Resolution (no popup, no manual confirm)
-----------------------------------------------
--- AutoResolveLoot(data) is the single entry point: pre-computes the
--- resolution plan (analyzeLootResolution: MS > FLEX > OS, TM mule
--- routed/awarded first, DE fallback for unclaimed items) and immediately
--- executes it -- GP charge, winner announce, TM roll, DE assignment,
--- raid chat, officer chat, loot history, advance queue. No frame, no
--- Confirm/Remind Later/Cancel buttons -- there is nothing left to confirm.
--- Callers: sepgp_bids's countdown (bids.lua), endBidNow, endTestBid, and
--- showNextLootPopup (organic loot captured via WoW's master loot UI).
-local sepgp_resolution_data = nil
-local sepgp_resolution_plan = nil
+-- (moved to lootresolve.lua)
 
--- 2026-04-06: Shared TM roll function. Single source of truth for TM winners.
--- Idempotent: if winners are already rolled for the current bid_item.link,
--- returns them unchanged. Otherwise rolls fresh, stores in sepgp.tm_winner /
--- sepgp.tm_winner2 / sepgp.tm_roll_id, and returns them.
---
--- WHY: Previously rollAndAnnounceTM (bids.lua) and analyzeLootResolution
--- both rolled independently with separate math.random calls, producing
--- different TM winners between raid chat and officer chat for the same bid.
--- This function makes both code paths use one and only one roll.
---
--- The roll is tied to bid_item.link via tm_roll_id so a new bid invalidates
--- the previous roll automatically.
-function sepgp:rollTmWinners()
-  local tmCount = table.getn(self.bids_tm)
-  if tmCount == 0 then
-    self.tm_winner = nil
-    self.tm_winner2 = nil
-    self.tm_roll_id = nil
-    return nil, nil
-  end
-
-  local currentRollId = (self.bid_item and self.bid_item.link) or "no-bid"
-  -- If already rolled for this bid AND winner count matches what we'd produce, reuse.
-  if self.tm_winner and self.tm_roll_id == currentRollId then
-    -- For 1 bidder: tm_winner2 must be nil. For 2+ bidders: tm_winner2 must be set.
-    if (tmCount == 1 and self.tm_winner2 == nil) or
-       (tmCount >= 2 and self.tm_winner2 ~= nil) then
-      return self.tm_winner, self.tm_winner2
-    end
-  end
-
-  -- Fresh roll
-  if tmCount == 1 then
-    self.tm_winner = self.bids_tm[1][1]
-    self.tm_winner2 = nil
-  else
-    local roll1 = math.random(1, tmCount)
-    self.tm_winner = self.bids_tm[roll1][1]
-    local remaining = {}
-    for i = 1, tmCount do
-      if i ~= roll1 then table.insert(remaining, self.bids_tm[i]) end
-    end
-    if table.getn(remaining) > 0 then
-      local roll2 = math.random(1, table.getn(remaining))
-      self.tm_winner2 = remaining[roll2][1]
-    else
-      self.tm_winner2 = nil
-    end
-  end
-
-  -- 2026-04-06: DE-aware swap. If this is a TM-only scenario (no MS/FLEX/OS
-  -- winner) AND tm_winner is a disenchanter while tm_winner2 isn't, swap them
-  -- so the DE-capable player ends up LAST in the chain. Doing the swap here
-  -- (instead of only in analyzeLootResolution) ensures the raid chat
-  -- announcements show the SAME order as the officer chat post-confirm.
-  self.tm_swapped = false
-  local hasGpWinner = (table.getn(self.bids_main) > 0) or
-                      (table.getn(self.bids_flex) > 0) or
-                      (table.getn(self.bids_off) > 0)
-  if not hasGpWinner and self.tm_winner and self.tm_winner2 then
-    local w1De = self:isDisenchanter(self.tm_winner)
-    local w2De = self:isDisenchanter(self.tm_winner2)
-    if w1De and not w2De then
-      local tmp = self.tm_winner
-      self.tm_winner = self.tm_winner2
-      self.tm_winner2 = tmp
-      self.tm_swapped = true
-      self:writeDebugLog("TM_ROLL | SWAPPED for DE: " .. self.tm_winner2 .. " moved to last")
-    end
-  end
-
-  self.tm_roll_id = currentRollId
-  self:writeDebugLog(string.format("TM_ROLL | id=%s | tm1=%s | tm2=%s",
-    tostring(currentRollId), tostring(self.tm_winner), tostring(self.tm_winner2)))
-  return self.tm_winner, self.tm_winner2
-end
-
--- Compute resolution plan from current bid state + popup data.
--- Returns a table describing who wins, GP cost, TM chain, DE, warnings.
-function sepgp:analyzeLootResolution(data)
-  local plan = {
-    itemLink = data[self.loot_index.item],
-    itemDisplayName = self:extractItemName(data[self.loot_index.item]),
-    gpCost = data[self.loot_index.price] or 0,
-    osPrice = data[self.loot_index.off_price] or 0,
-    bidsMs = {},    -- sorted copies
-    bidsFlex = {},
-    bidsOs = {},
-    bidsTm = {},
-    winner = nil,   -- {name, specType, gpCost}
-    tm1 = nil,      -- first TM winner (gets from ML, transmogs)
-    tm2 = nil,      -- second TM winner (gets trade, optional)
-    route = {},     -- array of step strings
-    warnings = {},
-    swapped = false,
-    noDE = false,
-    scenario = "",  -- description tag for debug log
-  }
-
-  -- Shallow-copy bid arrays
-  for i = 1, table.getn(self.bids_main) do table.insert(plan.bidsMs, self.bids_main[i]) end
-  for i = 1, table.getn(self.bids_flex) do table.insert(plan.bidsFlex, self.bids_flex[i]) end
-  for i = 1, table.getn(self.bids_off) do table.insert(plan.bidsOs, self.bids_off[i]) end
-  for i = 1, table.getn(self.bids_tm) do table.insert(plan.bidsTm, self.bids_tm[i]) end
-
-  -- Sort by PR (index 5) descending
-  local pr_sort = function(a, b)
-    local pa, pb = (a[5] or 0), (b[5] or 0)
-    if pa ~= pb then return pa > pb end
-    return tostring(a[1]) < tostring(b[1])
-  end
-  table.sort(plan.bidsMs, pr_sort)
-  table.sort(plan.bidsFlex, pr_sort)
-  table.sort(plan.bidsOs, pr_sort)
-
-  -- Determine the GP winner (MS > FLEX > OS)
-  if table.getn(plan.bidsMs) > 0 then
-    plan.winner = { name = plan.bidsMs[1][1], specType = "MS", gpCost = plan.gpCost, pr = plan.bidsMs[1][5] }
-  elseif table.getn(plan.bidsFlex) > 0 then
-    plan.winner = { name = plan.bidsFlex[1][1], specType = "FLEX", gpCost = plan.gpCost, pr = plan.bidsFlex[1][5] }
-  elseif table.getn(plan.bidsOs) > 0 then
-    plan.winner = { name = plan.bidsOs[1][1], specType = "OS", gpCost = plan.osPrice, pr = plan.bidsOs[1][5] }
-  end
-
-  -- 2026-04-06: Use shared rollTmWinners() for single source of truth.
-  -- Previously this had its own math.random calls separate from rollAndAnnounceTM,
-  -- producing inconsistent TM winner names between raid chat and officer chat.
-  local tmCount = table.getn(plan.bidsTm)
-  if tmCount > 0 then
-    self:rollTmWinners()
-    plan.tm1 = self.tm_winner
-    plan.tm2 = self.tm_winner2
-  end
-
-  -- Build item route based on scenario
-  if plan.winner and plan.tm1 then
-    -- Scenario: MS/FLEX/OS winner + TM mule
-    plan.scenario = "WINNER+TM"
-    table.insert(plan.route, "1. Master loot to: " .. plan.tm1 .. " (TM - 0 GP)")
-    table.insert(plan.route, "2. " .. plan.tm1 .. " transmogs, trades to " .. plan.winner.name)
-    table.insert(plan.route, ">> " .. plan.winner.name .. " receives item (" .. plan.winner.specType .. " - " .. plan.winner.gpCost .. " GP)")
-  elseif plan.winner and not plan.tm1 then
-    -- Scenario: Direct MS/FLEX/OS winner, no TM
-    plan.scenario = "WINNER_NOTM"
-    table.insert(plan.route, "1. Master loot to: " .. plan.winner.name .. " (" .. plan.winner.specType .. " - " .. plan.winner.gpCost .. " GP)")
-  elseif not plan.winner and plan.tm1 and plan.tm2 then
-    -- Scenario: TM only, 2 bidders
-    -- 2026-04-06: rollTmWinners() now does the DE-swap internally so the raid
-    -- chat announcements and the officer chat post-confirm see the same order.
-    -- plan.tm1 and plan.tm2 here are already in final (post-swap) order.
-    plan.scenario = "TM2"
-    local tm1 = plan.tm1
-    local tm2 = plan.tm2
-    local tm1De = self:isDisenchanter(tm1)
-    local tm2De = self:isDisenchanter(tm2)
-    if self.tm_swapped then
-      plan.swapped = true
-      table.insert(plan.warnings, "ORDER SWAPPED: " .. tm2 .. " has DE, moved to last position")
-    end
-    table.insert(plan.route, "1. Master loot to: " .. tm1 .. " (TM - 0 GP)")
-    table.insert(plan.route, "2. " .. tm1 .. " transmogs, trades to " .. tm2)
-    if tm2De then
-      table.insert(plan.route, ">> " .. tm2 .. " transmogs, disenchants after [DE]")
-    else
-      table.insert(plan.route, ">> " .. tm2 .. " transmogs, item destroyed (no DE available)")
-      plan.noDE = true
-      table.insert(plan.warnings, "NO DE: No disenchanter in chain. Item will be lost.")
-    end
-  elseif not plan.winner and plan.tm1 and not plan.tm2 then
-    -- Scenario: TM only, 1 bidder
-    plan.scenario = "TM1"
-    local tm1 = plan.tm1
-    if self:isDisenchanter(tm1) then
-      table.insert(plan.route, "1. Master loot to: " .. tm1 .. " (TM - 0 GP)")
-      table.insert(plan.route, ">> " .. tm1 .. " transmogs, disenchants after [DE]")
-    else
-      -- Find a DE player from roster to trade to
-      local dePlayer = nil
-      if sepgp_de_roster then
-        for name, v in pairs(sepgp_de_roster) do
-          if v == true and name ~= tm1 then
-            dePlayer = name
-            break
-          end
-        end
-      end
-      if dePlayer then
-        table.insert(plan.route, "1. Master loot to: " .. tm1 .. " (TM - 0 GP)")
-        table.insert(plan.route, "2. " .. tm1 .. " transmogs, trades to " .. dePlayer .. " [DE]")
-        table.insert(plan.route, ">> " .. dePlayer .. " disenchants")
-        plan.dePlayer = dePlayer
-      else
-        table.insert(plan.route, "1. Master loot to: " .. tm1 .. " (TM - 0 GP)")
-        table.insert(plan.route, ">> " .. tm1 .. " transmogs (no DE assigned)")
-        plan.noDE = true
-        table.insert(plan.warnings, "NO DE: No disenchanter available. Assign one via /deadd.")
-      end
-    end
-  else
-    -- Scenario: No bids at all, straight DE
-    plan.scenario = "NOBIDS_DE"
-    -- Banker or disenchanter (see GetNoBidRecipient)
-    local dePlayer, kind = self:GetNoBidRecipient()
-    if dePlayer then
-      table.insert(plan.route, "1. Master loot to: " .. dePlayer .. " [" .. kind .. "]")
-      plan.dePlayer = dePlayer
-      plan.noBidKind = kind
-    else
-      table.insert(plan.route, "1. No banker or disenchanter set. Click Cancel and set one.")
-      plan.noDE = true
-      table.insert(plan.warnings, "NO DE/BANKER: set one via /deadd or /banker before resolving.")
-    end
-  end
-
-  return plan
-end
-
-
--- Build the item's loot-data record, run analyzeLootResolution on it, and
--- resolve it immediately via ResolveLootConfirm. data only needs to carry
--- item/price info (time, item, bind, price, off_price) -- ResolveLootConfirm
--- fills in the looter name/color from the plan's actual winner once it's
--- computed, so it's always accurate even though nothing was "clicked".
-function sepgp:AutoResolveLoot(data)
-  if not data then return end
-  if data._gp_charged then return end
-  sepgp_resolution_data = data
-  sepgp_resolution_plan = self:analyzeLootResolution(data)
-  self:ResolveLootConfirm()
-end
-
--- Execute the resolution: GP charge, winner announce, raid/officer chat,
--- advance queue. Uses the plan AutoResolveLoot just computed.
--- Master-loot an item straight from the open loot window to a player.
--- Returns true only if the give was sent; otherwise prints what is wrong
--- (nothing is charged by the caller in that case).
-function sepgp:GiveLootTo(itemLink, playerName)
-  if not (itemLink and playerName) then return false end
-  local _, _, wantId = string.find(itemLink, "item:(%d+)")
-  if not wantId then return false end
-  local nSlots = GetNumLootItems and GetNumLootItems() or 0
-  if nSlots == 0 then
-    self:defaultPrint(string.format("NOT AWARDED (%s): loot window is closed. Open the corpse loot and click Award again.", itemLink))
-    return false
-  end
-  self._usedSlots = self._usedSlots or {}
-  local slot = nil
-  for i = 1, nSlots do
-    if not self._usedSlots[i] then
-      local link = GetLootSlotLink(i)
-      if link then
-        local _, _, id = string.find(link, "item:(%d+)")
-        if id == wantId then slot = i; break end
-      end
-    end
-  end
-  if not slot then
-    self:defaultPrint(string.format("NOT AWARDED (%s): item is not in the open loot window. Open the right corpse and click Award again.", itemLink))
-    return false
-  end
-  local cand = nil
-  for i = 1, 40 do
-    local n = GetMasterLootCandidate(i)
-    if n and string.lower(n) == string.lower(playerName) then cand = i; break end
-  end
-  if not cand then
-    self:defaultPrint(string.format("NOT AWARDED (%s): %s is out of range / not eligible for this loot. Get them closer and click Award again.", itemLink, playerName))
-    return false
-  end
-  self._usedSlots[slot] = true
-  GiveMasterLoot(slot, cand)
-  return true, slot, wantId
-end
-
--- Gives the item and WAITS to see what the game does. cb(true) only when the
--- slot really emptied; cb(false) (with a message saying why) if the item is
--- still in the loot window after ~2s (bags full, out of range, ...).
-local giveWatch = CreateFrame("Frame")
-giveWatch.active = false
-giveWatch:RegisterEvent("UI_ERROR_MESSAGE")
-giveWatch:SetScript("OnEvent", function()
-  if this.active and arg1 then this.lastErr = arg1 end
-end)
-giveWatch:SetScript("OnUpdate", function()
-  if not this.active then return end
-  this.t = this.t + arg1
-  local n = GetNumLootItems and GetNumLootItems() or 0
-  local cleared = false
-  if n == 0 then
-    cleared = true
-  else
-    local link = GetLootSlotLink(this.slot)
-    local id = nil
-    if link then local _, _, i = string.find(link, "item:(%d+)"); id = i end
-    if id ~= this.wantId then cleared = true end
-  end
-  if cleared and not (n == 0 and this.lastErr) then
-    this.active = false
-    sepgp:defaultPrint(string.format("Item sent to %s: %s", this.player, this.link or "item"))
-    this.cb(true)
-  elseif this.t > 2 or (cleared and this.lastErr) then
-    this.active = false
-    local err = this.lastErr
-    if err and string.find(string.lower(err), "full") then
-      sepgp:defaultPrint(string.format("NOT AWARDED (%s): %s's bags are full. Ask them to free a slot, then click Award again.", this.link or "item", this.player))
-    elseif err then
-      sepgp:defaultPrint(string.format("NOT AWARDED (%s): the game refused the give (%s). Fix it and click Award again.", this.link or "item", err))
-    else
-      sepgp:defaultPrint(string.format("NOT AWARDED (%s): the item stayed in the loot window (%s may be out of range or have full bags). Fix it and click Award again.", this.link or "item", this.player))
-    end
-    this.cb(false)
-  end
-end)
-
-function sepgp:GiveLootToAsync(itemLink, playerName, cb)
-  local ok, slot, wantId = self:GiveLootTo(itemLink, playerName)
-  if not ok then cb(false) return end
-  giveWatch.slot, giveWatch.wantId, giveWatch.player = slot, wantId, playerName
-  giveWatch.link = itemLink
-  giveWatch.cb, giveWatch.t, giveWatch.lastErr = cb, 0, nil
-  giveWatch.active = true
-end
-
-function sepgp:ResolveLootConfirm(keepBids)
-  local data = sepgp_resolution_data
-  local plan = sepgp_resolution_plan
-  if not data or not plan then return end
-  if data._gp_charged then
-    self:defaultPrint("This item has already been resolved.")
-    return
-  end
-
-  -- No name was clicked to get here -- fill in the loot-history "Looter"
-  -- fields from the plan's real winner (or TM mule / DE player / self as
-  -- last resort) so the history entry still shows someone sensible.
-  if not data[self.loot_index.player] or data[self.loot_index.player] == "" then
-    local looter = (plan.winner and plan.winner.name) or plan.tm1 or plan.dePlayer or self._playerName
-    local class = self:resolveLooterClass(looter)
-    local color = "|cffFFFFFF" .. looter .. "|r"
-    if class then
-      local BC = AceLibrary("Babble-Class-2.2")
-      color = "|c" .. (BC and BC:GetHexColor(class) or "ffFFFFFF") .. looter .. "|r"
-    end
-    data[self.loot_index.player] = looter
-    data[self.loot_index.player_c] = color
-  end
-
-  local itemDisplayName = plan.itemDisplayName
-  local officer = UnitName("player")
-
-  -- Cancel bid timer
-  if self:IsEventScheduled("shootyepgpBidTimeout") then
-    self:CancelScheduledEvent("shootyepgpBidTimeout")
-  end
-
-  if plan.winner then
-    -- Scenario: WINNER (+optional TM mule)
-    local winnerName = plan.winner.name
-    local specType = plan.winner.specType  -- "MS", "FLEX", or "OS"
-    local specTypeFull = specType
-    if specType == "MS" then specTypeFull = "Main Spec"
-    elseif specType == "OS" then specTypeFull = "Off Spec"
-    elseif specType == "FLEX" then specTypeFull = "Flex" end
-    local gpCost = plan.winner.gpCost
-
-    local routeInfo = nil
-    if plan.tm1 then
-      routeInfo = string.format("TM: %s - Route: %s(TM) -> %s(%s)", plan.tm1, plan.tm1, winnerName, specType)
-    end
-
-    -- Charge GP (writes officer note + sends [EPGP-AUDIT] to officer chat)
-    self:givename_gp(winnerName, gpCost, plan.itemLink or itemDisplayName, specTypeFull, routeInfo)
-    data._gp_charged = true
-
-    -- Announce winner to /raid. Use plan.itemLink (the real |Hitem:..|h
-    -- hyperlink) here, not itemDisplayName -- extractItemName() strips the
-    -- |H..|h markup along with keeping the color, so itemDisplayName is
-    -- colored text but not an actual clickable/hoverable item link.
-    self:announceWinner(winnerName, specTypeFull, plan.itemLink or itemDisplayName, gpCost)
-
-    -- Trade instruction if TM mule is involved
-    if plan.tm1 then
-      SendChatMessage(string.format("[EPGP] Transmog: %s - Trade to %s (%s, %d GP) within 10 min - %s", plan.tm1, winnerName, specType, gpCost, plan.itemLink or "item"), "RAID")
-      -- Track pending trade
-      sepgp:trackPendingTrade(plan.tm1, winnerName, itemDisplayName, specType, plan.itemLink)
-    end
-
-    data[self.loot_index.action] = (specType == "MS" and self.VARS.msgp) or (specType == "OS" and self.VARS.osgp) or self.VARS.flexgp
-    self:writeDebugLog(string.format("RESOLUTION_CONFIRM | WINNER | %s | %s | %d GP | %s | tm=%s",
-      winnerName, specType, gpCost, itemDisplayName or "?", plan.tm1 or "none"))
-
-  elseif plan.tm1 and plan.tm2 then
-    -- Scenario: TM2 (two TM winners, no GP)
-    data._gp_charged = true
-    local tm1 = plan.tm1
-    local tm2 = plan.tm2
-    local tm2De = self:isDisenchanter(tm2)
-    local deTag = tm2De and (" - DE: " .. tm2) or ""
-    local raidMsg, auditMsg
-    if tm2De then
-      raidMsg = string.format("[EPGP] Transmog (0 GP): %s -> trades to %s (TM+DE) - %s", tm1, tm2, plan.itemLink or "item")
-      auditMsg = string.format("[EPGP-AUDIT] %s: %s (0 GP) - TM: %s, %s%s - Route: %s(TM) -> %s(TM+DE)",
-        officer, plan.itemLink or itemDisplayName or "?", tm1, tm2, deTag, tm1, tm2)
-    else
-      raidMsg = string.format("[EPGP] Transmog (0 GP): %s -> trades to %s (NO DE) - %s", tm1, tm2, plan.itemLink or "item")
-      auditMsg = string.format("[EPGP-AUDIT] %s: %s (0 GP) - TM: %s, %s - Route: %s(TM) -> %s(TM) - NO DE",
-        officer, plan.itemLink or itemDisplayName or "?", tm1, tm2, tm1, tm2)
-    end
-    SendChatMessage(raidMsg, "RAID")
-    self:adminSay(auditMsg)
-    data[self.loot_index.action] = self.VARS.tmgp
-    self:writeDebugLog(string.format("RESOLUTION_CONFIRM | TM2 | tm1=%s tm2=%s de=%s swapped=%s | %s",
-      tm1, tm2, tostring(tm2De), tostring(plan.swapped), itemDisplayName or "?"))
-
-  elseif plan.tm1 and not plan.tm2 then
-    -- Scenario: TM1 (one TM winner)
-    data._gp_charged = true
-    local tm1 = plan.tm1
-    if self:isDisenchanter(tm1) then
-      -- Self-DE
-      SendChatMessage(string.format("[EPGP] Transmog (0 GP): %s (TM+DE) - %s", tm1, plan.itemLink or "item"), "RAID")
-      self:adminSay(string.format("[EPGP-AUDIT] %s: %s (0 GP) - TM+DE: %s", officer, plan.itemLink or itemDisplayName or "?", tm1))
-      self:writeDebugLog(string.format("RESOLUTION_CONFIRM | TM1_SELFDE | %s | %s", tm1, itemDisplayName or "?"))
-    elseif plan.dePlayer then
-      -- Trade to DE player
-      SendChatMessage(string.format("[EPGP] Transmog (0 GP): %s -> trade to %s for DE - %s", tm1, plan.dePlayer, plan.itemLink or "item"), "RAID")
-      self:adminSay(string.format("[EPGP-AUDIT] %s: %s (0 GP) - TM: %s - DE: %s - Route: %s(TM) -> %s(DE)",
-        officer, plan.itemLink or itemDisplayName or "?", tm1, plan.dePlayer, tm1, plan.dePlayer))
-      -- Track pending trade
-      sepgp:trackPendingTrade(tm1, plan.dePlayer, itemDisplayName, "DE", plan.itemLink)
-      self:writeDebugLog(string.format("RESOLUTION_CONFIRM | TM1_DETRADE | %s -> %s | %s", tm1, plan.dePlayer, itemDisplayName or "?"))
-    else
-      -- No DE assigned
-      SendChatMessage(string.format("[EPGP] Transmog only (0 GP) - %s - %s", tm1, plan.itemLink or "item"), "RAID")
-      self:adminSay(string.format("[EPGP-AUDIT] %s: %s (0 GP) - TM: %s (no DE assigned)", officer, plan.itemLink or itemDisplayName or "?", tm1))
-      self:writeDebugLog(string.format("RESOLUTION_CONFIRM | TM1_NODE | %s | %s", tm1, itemDisplayName or "?"))
-    end
-    data[self.loot_index.action] = self.VARS.tmgp
-
-  else
-    -- Scenario: No bids, straight to DE (or bank)
-    data._gp_charged = true
-    if plan.dePlayer then
-      local kindTxt = (plan.noBidKind == "bank") and "the bank" or "disenchant"
-      local kindTag = (plan.noBidKind == "bank") and "Bank" or "DE"
-      SendChatMessage(string.format("[EPGP] No bids - %s sent to %s: %s", plan.itemLink or (itemDisplayName and self:stripColors(itemDisplayName)) or "item", kindTxt, plan.dePlayer), "RAID")
-      self:adminSay(string.format("[EPGP-AUDIT] %s: %s -> %s (%s)", officer, plan.itemLink or itemDisplayName or "?", kindTag, plan.dePlayer))
-      self:writeDebugLog(string.format("RESOLUTION_CONFIRM | NOBIDS_DE | %s | %s", plan.dePlayer, itemDisplayName or "?"))
-    else
-      self:adminSay(string.format("[EPGP-AUDIT] %s: %s -> Bank (no bids, no DE)", officer, plan.itemLink or itemDisplayName or "?"))
-      self:writeDebugLog(string.format("RESOLUTION_CONFIRM | NOBIDS_BANK | %s", itemDisplayName or "?"))
-    end
-    data[self.loot_index.action] = self.VARS.bankde
-  end
-
-  -- Clear bids and advance queue (multi-copy: keep bids until the last copy)
-  if not keepBids then self:clearBidsQuiet() end
-  self:refreshPRTablets()
-  local update = data[self.loot_index.update] ~= nil
-  -- 2026-04-07 v4.23: Trace log immediately before addOrUpdateLoot so we
-  -- can verify the flow reaches this point if loot history comes up empty.
-  self:writeDebugLog(string.format("RESOLUTION_CONFIRM_INSERT | %s | action=%s | sepgp_looted size before=%d",
-    data[self.loot_index.item] or "?",
-    tostring(data[self.loot_index.action] or "?"),
-    table.getn(sepgp_looted or {})))
-  self:addOrUpdateLoot(data, update)
-  self:writeDebugLog(string.format("RESOLUTION_CONFIRM_INSERTED | %s | sepgp_looted size after=%d",
-    data[self.loot_index.item] or "?",
-    table.getn(sepgp_looted or {})))
-  sepgp_resolution_data = nil
-  sepgp_resolution_plan = nil
-  if not keepBids then self:advanceLootQueue() end
-  sepgp_loot:Refresh()
-end
-
--- Multi-copy resolution (e.g. 2x T2 legs, one bidding round): runs the normal
--- single-item resolution once per copy. After each copy the winner (and the
--- transmog mule used) is removed from the pool, so copy 2 goes to the next
--- bidder in line (MS > FLEX > OS, then PR).
-local function removeBidByName(list, name)
-  if not name then return end
-  for i = table.getn(list), 1, -1 do
-    if list[i][1] == name then table.remove(list, i) end
-  end
-end
-
--- Award button engine. For each copy: master-loot it first, WAIT for the game
--- to confirm the slot emptied, and only then charge GP / announce. If a give
--- fails nothing is charged for that copy and onDone(copiesDone) is called so
--- the ML can fix the problem and retry.
--- fixedOrder = true for multi-copy drops (TM order was shuffled once).
-function sepgp:ResolveMultiLoot(baseData, copies, fixedOrder, onDone)
-  copies = tonumber(copies) or 1
-  local k = 0
-  local step
-  step = function()
-    k = k + 1
-    if k > copies then
-      if onDone then onDone(copies) end
-      return
-    end
-    local d = {}
-    for i, v in pairs(baseData) do d[i] = v end
-    d._gp_charged = nil
-    local isLast = (k == copies)
-    if fixedOrder then
-      local tmN = table.getn(sepgp.bids_tm)
-      if tmN > 0 then
-        sepgp.tm_winner = sepgp.bids_tm[1][1]
-        sepgp.tm_winner2 = sepgp.bids_tm[2] and sepgp.bids_tm[2][1] or nil
-        sepgp.tm_roll_id = (sepgp.bid_item and sepgp.bid_item.link) or "no-bid"
-      else
-        sepgp.tm_winner, sepgp.tm_winner2, sepgp.tm_roll_id = nil, nil, nil
-      end
-    end
-    local plan = sepgp:analyzeLootResolution(d)
-    local function finish()
-      sepgp_resolution_data = d
-      sepgp_resolution_plan = plan
-      sepgp:ResolveLootConfirm(not isLast)
-      if not isLast then
-        if plan.winner then
-          removeBidByName(sepgp.bids_main, plan.winner.name)
-          removeBidByName(sepgp.bids_flex, plan.winner.name)
-          removeBidByName(sepgp.bids_off, plan.winner.name)
-        end
-        removeBidByName(sepgp.bids_tm, plan.tm1)
-        if plan.scenario == "TM2" then removeBidByName(sepgp.bids_tm, plan.tm2) end
-        sepgp.tm_winner, sepgp.tm_winner2, sepgp.tm_roll_id = nil, nil, nil
-      end
-      step()
-    end
-    local recipient = plan.tm1 or (plan.winner and plan.winner.name) or plan.dePlayer
-    if recipient then
-      sepgp._popupShownLinks = sepgp._popupShownLinks or {}
-      sepgp._popupShownLinks[plan.itemLink] = GetTime()
-      sepgp:GiveLootToAsync(plan.itemLink, recipient, function(ok)
-        if ok then finish() elseif onDone then onDone(k - 1) end
-      end)
-    else
-      finish()
-    end
-  end
-  step()
-end
-
-----------------
--- Loot Tracker
-----------------
--- /script DEFAULT_CHAT_FRAME:AddMessage("\124cffa335ee\124Hitem:16864:0:0:0:0:0:0:0:0\124h[Belt of Might]\124h\124r");
--- test: "You receive loot: \124cffa335ee\124Hitem:16866:0:0:0\124h[Helm of Might]\124h\124r."
--- test: /run sepgp:captureLoot("Raerlas receives loot: \124cffa335ee\124Hitem:16846:0:0:0\124h[Giantstalker's Helmet]\124h\124r.")
--- test: /run sepgp:captureLoot("You receive loot: \124cffa335ee\124Hitem:16864:0:0:0\124h[Belt of Might]\124h\124r.")
-sepgp.loot_index = {
-  time=1,
-  player=2,
-  player_c=3,
-  item=4,
-  bind=5,
-  price=6,
-  off_price=7,
-  action=8,
-  update=9
-}
-function sepgp:captureLoot(message)
-  if not (UnitInRaid("player") and self:lootMaster() and admin()) then return end
-  local who,what,amount,player,itemLink
-  who,what,amount = DF:Deformat(message,LOOT_ITEM_MULTIPLE)
-  if (amount) then -- skip multiples / stacks
-  else
-    player, itemLink = DF:Deformat(message,LOOT_ITEM)
-  end
-  who,what,amount = YOU, DF:Deformat(message,LOOT_ITEM_SELF_MULTIPLE)
-  if (amount) then -- skip multiples / stacks
-  else
-    if not (player and itemLink) then
-      player, itemLink = YOU, DF:Deformat(message,LOOT_ITEM_SELF)
-    end
-  end
-  if not (player and itemLink) then return end
-  self:processLoot(player,itemLink,"chat")
-end
-
-function sepgp:GiveMasterLoot(slot, index)
-  if LootSlotIsItem(slot) then
-    local texture, itemname, quantity, quality = GetLootSlotInfo(slot)
-    if quantity == 1 and quality >= 3 then -- not a stack and rare or higher
-      local itemLink = GetLootSlotLink(slot)
-      local player = GetMasterLootCandidate(index)
-      if not (player and itemLink) then return end
-      self:processLoot(player,itemLink,"masterloot")
-    end
-  end
-end
-
-function sepgp:findLootReminder(itemLink)
-  for i,data in ipairs(sepgp_looted) do
-    if data[self.loot_index.item] == itemLink and data[self.loot_index.action] == self.VARS.reminder then
-      return data
-    end
-  end
-end
-
--- ===================== Trade tracking (TM holder -> real winner / DE) =====================
--- A pending trade is created when a bid is resolved. It is cleared when the person
--- who gave OR received the item sees "Trade complete." and tells the raid (TRADEDONE).
--- If nothing arrives within 10 minutes, officers get the TRADE ALERT.
-sepgp._pendingTrades = sepgp._pendingTrades or {}
-sepgp._tradeSeq = sepgp._tradeSeq or 0
-
-local function tradeItemName(s)
-  if not s then return "" end
-  s = string.gsub(s, "|c%x%x%x%x%x%x%x%x", "")
-  s = string.gsub(s, "|H[^|]*|h", "")
-  s = string.gsub(s, "|h", "")
-  s = string.gsub(s, "|r", "")
-  s = string.gsub(s, "[%[%]]", "")
-  return s
-end
-
-function sepgp:adminSayLink(msg)
-  -- like adminSay but keeps real item links clickable in officer chat
-  SendChatMessage(string.format("BoW-EPGP: %s", msg), "OFFICER")
-end
-
-function sepgp:trackPendingTrade(from, to, item, specType, link)
-  if not (from and to) then return end
-  self._pendingTrades = self._pendingTrades or {}
-  self._tradeSeq = (self._tradeSeq or 0) + 1
-  local entry = {
-    from = from, to = to, item = item, link = link, specType = specType,
-    time = GetTime(), eventId = "sepgpTradeTimeout_" .. self._tradeSeq,
-  }
-  table.insert(self._pendingTrades, entry)
-  self:ScheduleEvent(entry.eventId, function()
-    local list = sepgp._pendingTrades
-    for i = 1, table.getn(list) do
-      if list[i] == entry then
-        table.remove(list, i)
-        local itemTxt = entry.link or entry.item or "item"
-        if entry.specType == "DE" then
-          sepgp:adminSayLink(string.format("[EPGP] TRADE TIMEOUT: %s -> %s for DE of %s (10 min expired)", entry.from, entry.to, itemTxt))
-        else
-          sepgp:adminSayLink(string.format("[EPGP] TRADE TIMEOUT: %s -> %s for %s (10 min expired)", entry.from, entry.to, itemTxt))
-        end
-        sepgp:writeDebugLog(string.format("TRADE_TIMEOUT | %s -> %s | %s", entry.from, entry.to, itemTxt))
-        return
-      end
-    end
-  end, 600)
-end
-
-function sepgp:completePendingTrade(from, to, itemName)
-  local list = self._pendingTrades
-  if (not list) or table.getn(list) == 0 or (not from) or (not to) then return false end
-  local lf, lt = string.lower(from), string.lower(to)
-  local ln = string.lower(tradeItemName(itemName))
-  local found
-  for i = 1, table.getn(list) do
-    local e = list[i]
-    if string.lower(e.from) == lf and string.lower(e.to) == lt then
-      local en = string.lower(tradeItemName(e.item))
-      if ln == "" or en == "" or en == ln then
-        found = i
-        break
-      end
-    end
-  end
-  if not found then return false end
-  local e = table.remove(list, found)
-  self:CancelScheduledEvent(e.eventId)
-  local what = (e.specType == "DE") and "for disenchant" or (e.specType and ("as " .. e.specType) or "")
-  self:adminSayLink(string.format("[TRADE COMPLETE] %s gave %s to %s %s - done %.1f min after the award", e.from, e.link or e.item or "the item", e.to, what, (GetTime() - e.time) / 60))
-  self:writeDebugLog(string.format("TRADE_DONE | %s -> %s | %s", e.from, e.to, e.item or "?"))
-  return true
-end
-
-function sepgp:clearPendingTradesFor(name)
-  local list = self._pendingTrades or {}
-  local ln = string.lower(name or "")
-  local n, i = 0, 1
-  while i <= table.getn(list) do
-    local e = list[i]
-    if string.lower(e.from) == ln or string.lower(e.to) == ln then
-      table.remove(list, i)
-      self:CancelScheduledEvent(e.eventId)
-      n = n + 1
-    else
-      i = i + 1
-    end
-  end
-  return n
-end
-
-function sepgp:listPendingTrades()
-  local list = self._pendingTrades or {}
-  if table.getn(list) == 0 then
-    self:defaultPrint("No pending trades.")
-    return
-  end
-  for i = 1, table.getn(list) do
-    local e = list[i]
-    self:defaultPrint(string.format("Pending: %s -> %s | %s | %.1f min ago", e.from, e.to, e.link or e.item or "?", (GetTime() - e.time) / 60))
-  end
-end
-
-function sepgp:handleTradeDone(message, sender)
-  local _, _, giver, receiver, item = string.find(message, "^TRADEDONE;([^;]+);([^;]+);(.*)$")
-  if not (giver and receiver) then return end
-  local ls = string.lower(sender or "")
-  if ls ~= string.lower(giver) and ls ~= string.lower(receiver) then return end
-  self:completePendingTrade(giver, receiver, item)
-end
-
-function sepgp:reportTradeDone(giver, receiver, itemLink)
-  local name = tradeItemName(itemLink)
-  self:completePendingTrade(giver, receiver, name)
-  if GetNumRaidMembers() > 0 then
-    self:addonMessage(string.format("TRADEDONE;%s;%s;%s", giver, receiver, name), "RAID")
-  end
-end
-
--- Watches OUR OWN trades (works for any raider with the addon, not only the officer).
-local tradeSnap = { partner = nil, live = nil, final = nil, done = false }
-
-local function tradeTakeSnapshot()
-  local snap = { mine = {}, theirs = {} }
-  for id = 1, 6 do
-    local l = GetTradePlayerItemLink(id)
-    if l then table.insert(snap.mine, l) end
-    local t = GetTradeTargetItemLink(id)
-    if t then table.insert(snap.theirs, t) end
-  end
-  tradeSnap.live = snap
-end
-
-local function tradeOnComplete()
-  if tradeSnap.done then return end
-  local src = tradeSnap.final or tradeSnap.live
-  if (not src) or (not tradeSnap.partner) then return end
-  tradeSnap.done = true
-  local me = sepgp._playerName
-  for i = 1, table.getn(src.mine) do
-    sepgp:reportTradeDone(me, tradeSnap.partner, src.mine[i])
-  end
-  for i = 1, table.getn(src.theirs) do
-    sepgp:reportTradeDone(tradeSnap.partner, me, src.theirs[i])
-  end
-end
-
-local tradeWatcher = CreateFrame("Frame")
-tradeWatcher:RegisterEvent("TRADE_SHOW")
-tradeWatcher:RegisterEvent("TRADE_ACCEPT_UPDATE")
-tradeWatcher:RegisterEvent("TRADE_PLAYER_ITEM_CHANGED")
-tradeWatcher:RegisterEvent("TRADE_TARGET_ITEM_CHANGED")
-tradeWatcher:RegisterEvent("UI_INFO_MESSAGE")
-tradeWatcher:RegisterEvent("CHAT_MSG_SYSTEM")
-tradeWatcher:SetScript("OnEvent", function()
-  if event == "TRADE_SHOW" then
-    tradeSnap.partner = UnitName("NPC") or UnitName("target")
-    tradeSnap.live, tradeSnap.final, tradeSnap.done = nil, nil, false
-    tradeTakeSnapshot()
-  elseif event == "TRADE_ACCEPT_UPDATE" then
-    tradeTakeSnapshot()
-    if arg1 == 1 and arg2 == 1 then tradeSnap.final = tradeSnap.live end
-  elseif event == "TRADE_PLAYER_ITEM_CHANGED" or event == "TRADE_TARGET_ITEM_CHANGED" then
-    tradeTakeSnapshot()
-  elseif event == "UI_INFO_MESSAGE" or event == "CHAT_MSG_SYSTEM" then
-    if arg1 == (ERR_TRADE_COMPLETE or "Trade complete.") then tradeOnComplete() end
-  end
-end)
--- =================== end trade tracking ===================
+-- (moved to trade.lua)
 
 function sepgp:tradeLoot(playerState,targetState)
+  if sepgp.IsSoftResMode and sepgp:IsSoftResMode() then return end -- loot is rolled for (rolls.lua)
   if not (UnitInRaid("player") and self:lootMaster() and admin()) then return end
   if (playerState ~= nil and targetState ~= nil) and playerState == 1 and targetState == 1 then
     local itemLink
@@ -4711,7 +3154,7 @@ function sepgp:processLoot(player,itemLink,source)
       self:writeDebugLog("PROCESS_LOOT_SKIP | award window pending | " .. tostring(itemLink))
       return
     end
-    -- 2026-04-06 v4.22: skip queueing if a popup was already shown for
+    -- Skip queueing if a popup was already shown for
     -- this exact item link via the bid window winner click within the
     -- last 60 seconds. Prevents the loot capture chain from creating a
     -- duplicate popup when the officer assigns the loot via WoW's
@@ -4779,14 +3222,14 @@ function sepgp:processLoot(player,itemLink,source)
     local timestamp = date("%b/%d %H:%M:%S")
     local data = {[self.loot_index.time]=timestamp,[self.loot_index.player]=player,[self.loot_index.player_c]=player_color,[self.loot_index.item]=itemLink,[self.loot_index.bind]=bind,[self.loot_index.price]=price,[self.loot_index.off_price]=off_price}
     self:writeDebugLog(string.format("PROCESS_LOOT | %s | %s | price=%s | os=%s | source=%s", player, itemLink or "?", tostring(price), tostring(off_price), source or "?"))
-    -- Phase 2: Queue loot instead of showing popup immediately.
+    -- Queue loot instead of showing popup immediately.
     -- Each item gets its own self-contained data entry. No globals overwritten.
     self:queueLootPopup(data)
   end
 end
 
 ----------------------------------------------
--- Phase 2: Loot Queue System
+-- Loot Queue System
 ----------------------------------------------
 -- FIFO queue for loot popups. Each item's data is self-contained.
 -- Popups process one at a time. Next popup shows when current is resolved.
@@ -4811,17 +3254,8 @@ function sepgp:showNextLootPopup()
   table.remove(self._lootQueue, 1)
   self._lootQueueActive = true
   self:writeDebugLog(string.format("QUEUE_SHOW | %s | %s | remaining=%d", data[self.loot_index.player], data[self.loot_index.item] or "?", table.getn(self._lootQueue)))
-  -- Phase 4: Auto-resolve immediately, no popup. Fall back to the legacy
-  -- StaticPopup only if that compatibility flag is explicitly set.
-  if sepgp_useLegacyPopup then
-    local dialog = StaticPopup_Show("SHOOTY_EPGP_AUTO_GEARPOINTS", data[self.loot_index.player_c], data[self.loot_index.item], data)
-    if dialog then
-      dialog.data = data
-      sepgp:setupPopupTooltip(dialog)
-    end
-  else
-    self:AutoResolveLoot(data)
-  end
+  -- Auto-resolve immediately, no popup.
+  self:AutoResolveLoot(data)
 end
 
 -- Called after any resolution (auto or legacy popup) to advance the queue.
@@ -4973,11 +3407,13 @@ end
 admin = function()
   return (CanEditOfficerNote() --[[and CanEditPublicNote()]])
 end
+sepgp._isAdmin = admin -- for the split-out files
 
 sanitizeNote = function(prefix,epgp,postfix)
-  -- reserve 12 chars for the epgp pattern {xxxxx:yyyy} max public/officernote = 31
+  -- officer notes hold at most 31 chars: keep the whole {EP:GP} block and
+  -- clip the rest of the note to whatever room is left
   local remainder = string.format("%s%s",prefix,postfix)
-  local clip = math.min(31-12,string.len(remainder))
+  local clip = math.max(0, math.min(31-string.len(epgp),string.len(remainder)))
   local prepend = string.sub(remainder,1,clip)
   return string.format("%s%s",prepend,epgp)
 end
@@ -5018,7 +3454,7 @@ StaticPopupDialogs["SHOOTY_EPGP_CONFIRM_RESET"] = {
   hideOnEscape = 1
 }
 
--- 2026-04-02: Guard flag prevents double-click on loot popup menu items.
+-- Guard flag prevents double-click on loot popup menu items.
 -- WHY: The loot popup is the SOLE place where GP is charged (bid window only
 --   announces winners). Each popup's data table carries a _gp_charged flag
 --   to prevent double-charging. Set AFTER GP is applied so errors before
@@ -5039,7 +3475,7 @@ local sepgp_auto_gp_menu = {
       -- If MS bids exist, charge the top MS bidder (not the looter/TM holder)
       local actual_name
       if table.getn(sepgp.bids_main) > 0 then
-        table.sort(sepgp.bids_main, function(a,b) return a[5] > b[5] end)
+        table.sort(sepgp.bids_main, sepgp.bidSort)
         actual_name = sepgp.bids_main[1][1]
       else
         local player = data[sepgp.loot_index.player]
@@ -5048,7 +3484,7 @@ local sepgp_auto_gp_menu = {
       local itemLink = data[sepgp.loot_index.item]
       local itemDisplayName = sepgp:extractItemName(itemLink)
       -- Build routeInfo if TM bids exist (paper trail for officer chat)
-      -- 2026-04-06: Use shared rollTmWinners() helper instead of inline math.random
+      -- Use shared rollTmWinners() helper instead of inline math.random
       local routeInfo = nil
       if table.getn(sepgp.bids_tm) > 0 then
         sepgp:rollTmWinners()
@@ -5087,10 +3523,10 @@ local sepgp_auto_gp_menu = {
       -- If OS bids exist, charge the top OS bidder (not the looter/TM holder)
       local actual_name
       if table.getn(sepgp.bids_off) > 0 then
-        table.sort(sepgp.bids_off, function(a,b) return a[5] > b[5] end)
+        table.sort(sepgp.bids_off, sepgp.bidSort)
         actual_name = sepgp.bids_off[1][1]
       elseif table.getn(sepgp.bids_flex) > 0 then
-        table.sort(sepgp.bids_flex, function(a,b) return a[5] > b[5] end)
+        table.sort(sepgp.bids_flex, sepgp.bidSort)
         actual_name = sepgp.bids_flex[1][1]
       else
         local player = data[sepgp.loot_index.player]
@@ -5099,7 +3535,7 @@ local sepgp_auto_gp_menu = {
       local itemLink = data[sepgp.loot_index.item]
       local itemDisplayName = sepgp:extractItemName(itemLink)
       -- Build routeInfo if TM bids exist (paper trail for officer chat)
-      -- 2026-04-06: Use shared rollTmWinners() helper instead of inline math.random
+      -- Use shared rollTmWinners() helper instead of inline math.random
       local routeInfo = nil
       if table.getn(sepgp.bids_tm) > 0 then
         sepgp:rollTmWinners()
@@ -5145,17 +3581,17 @@ local sepgp_auto_gp_menu = {
       local spec_type = nil
       local gp_cost = 0
       if table.getn(sepgp.bids_main) > 0 then
-        table.sort(sepgp.bids_main, function(a,b) return a[5] > b[5] end)
+        table.sort(sepgp.bids_main, sepgp.bidSort)
         real_winner = sepgp.bids_main[1][1]
         spec_type = "Main Spec"
         gp_cost = data[sepgp.loot_index.price] or 0
       elseif table.getn(sepgp.bids_flex) > 0 then
-        table.sort(sepgp.bids_flex, function(a,b) return a[5] > b[5] end)
+        table.sort(sepgp.bids_flex, sepgp.bidSort)
         real_winner = sepgp.bids_flex[1][1]
         spec_type = "Flex"
         gp_cost = data[sepgp.loot_index.price] or 0
       elseif table.getn(sepgp.bids_off) > 0 then
-        table.sort(sepgp.bids_off, function(a,b) return a[5] > b[5] end)
+        table.sort(sepgp.bids_off, sepgp.bidSort)
         real_winner = sepgp.bids_off[1][1]
         spec_type = "Off Spec"
         gp_cost = data[sepgp.loot_index.off_price] or 0
@@ -5165,7 +3601,7 @@ local sepgp_auto_gp_menu = {
       local itemDisplayName = sepgp:extractItemName(itemLink)
 
       if real_winner and gp_cost > 0 then
-        -- Phase 3: Build route string for enhanced officer chat
+        -- Build route string for enhanced officer chat
         local routeInfo = string.format("TM: %s - Route: %s(TM) -> %s(%s)", tm_holder, tm_holder, real_winner, spec_type)
         sepgp:givename_gp(real_winner, gp_cost, itemLink or itemDisplayName, spec_type, routeInfo)
         data._gp_charged = true
@@ -5176,7 +3612,7 @@ local sepgp_auto_gp_menu = {
         -- Use dash instead of pipe to avoid ChatThrottleLib "invalid escape code" from aux-addons
         SendChatMessage(string.format("[EPGP] Transmog: %s - Trade to %s (%s, %d GP) within 10 min - %s", tm_holder, real_winner, spec_type, gp_cost, itemLink or "item"), "RAID")
         sepgp:writeDebugLog(string.format("TM_RAID_MSG | holder=%s winner=%s spec=%s GP=%d", tm_holder, real_winner, spec_type, gp_cost))
-        -- Phase 5: Track pending trade
+        -- Track pending trade
         sepgp:trackPendingTrade(tm_holder, real_winner, itemDisplayName, spec_type, itemLink)
         sepgp:writeDebugLog(string.format("POPUP_ACTION | TM+%s | holder=%s | winner=%s | %d GP | %s | %s", spec_type, tm_holder, real_winner, gp_cost, itemDisplayName or "?", routeInfo))
       else
@@ -5291,12 +3727,12 @@ local sepgp_auto_gp_menu = {
       if sepgp:IsEventScheduled("shootyepgpBidTimeout") then
         sepgp:CancelScheduledEvent("shootyepgpBidTimeout")
       end
-      running_bid = false
+      sepgp._runningBid = false
       sepgp:clearBidsQuiet()
       data[sepgp.loot_index.action] = sepgp.VARS.bankde
       local update = data[sepgp.loot_index.update] ~= nil
       sepgp:addOrUpdateLoot(data,update)
-      -- Phase 3: Post DE to officer chat for tracking
+      -- Post DE to officer chat for tracking
       sepgp:adminSay(string.format("[EPGP-AUDIT] %s: %s -> DE (%s)", UnitName("player"), itemLink or itemDisplayName or "?", player))
       StaticPopup_Hide("SHOOTY_EPGP_AUTO_GEARPOINTS")
       sepgp:advanceLootQueue()
@@ -5320,7 +3756,7 @@ StaticPopupDialogs["SHOOTY_EPGP_AUTO_GEARPOINTS"] = {
       if sepgp:IsEventScheduled("shootyepgpBidTimeout") then
         sepgp:CancelScheduledEvent("shootyepgpBidTimeout")
       end
-      running_bid = false
+      sepgp._runningBid = false
       data[sepgp.loot_index.action] = sepgp.VARS.reminder
       local update = data[sepgp.loot_index.update] ~= nil
       sepgp:addOrUpdateLoot(data,update)

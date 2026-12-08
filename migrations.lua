@@ -19,7 +19,7 @@ function sepgp:v2tov3()
   sepgp_dbver = 3
 end
 
--- 2026-04-02: v3 to v4 migration (no-op).
+-- v3 to v4 migration (no-op).
 -- WHY: Version 4.x has no DB schema changes vs 3.x. All changes are code-only
 --   (bid window GP removal, double-click guard, etc). But the migration code
 --   at BoW-EPGP.lua:748 calls sepgp["v3tov4"](sepgp) when major_ver=4 and

@@ -258,19 +258,46 @@ local function startRequest(manual)
   end)
 end
 
+-- Anyone in the channel can offer to answer, and the requester cannot check
+-- guild membership across guilds, so a received list is sanity-checked:
+-- real-looking names, known classes, GP at least base GP, sane EP. Rows that
+-- fail are dropped; a list that is mostly bad is not used at all.
+local BC = AceLibrary("Babble-Class-2.2")
+local MAX_ROWS, MAX_EP = 1000, 100000
+local function validRow(n, c, ep, gp, x)
+  if not (n and string.find(n, "^%a+$") and string.len(n) >= 2 and string.len(n) <= 12) then return false end
+  if not (c and (BC:HasTranslation(c) or BC:HasReverseTranslation(c))) then return false end
+  if not (ep and gp and ep <= MAX_EP and gp >= sepgp.VARS.basegp and gp <= MAX_EP) then return false end
+  if x and not (string.find(x, "^%a+$") and string.len(x) <= 12) then return false end
+  return true
+end
+sepgp._extValidRow = validRow -- tests
+
 local function commit(req, sender)
-  local rows = {}
+  local rows, bad = {}, 0
   for seq = 1, req.total do
     local chunk = req.chunks[seq] or ""
     for row in string.gfind(chunk, "([^,|]+)") do
       local _, _, n, c, ep, gp, x = string.find(row, "^([^:]+):([^:]+):(%d+):(%d+):([^:]*)$")
       if n then
         if x == "-" or x == "" then x = nil end
-        table.insert(rows, {n, c, tonumber(ep), math.max(1, tonumber(gp)), x})
+        ep, gp = tonumber(ep), tonumber(gp)
+        if validRow(n, c, ep, gp, x) and table.getn(rows) < MAX_ROWS then
+          table.insert(rows, {n, c, ep, gp, x})
+        else
+          bad = bad + 1
+        end
+      else
+        bad = bad + 1
       end
     end
   end
   req.done = true
+  if bad > table.getn(rows) then
+    say(string.format("%s sent a standings list that does not look right (%d bad entries) - kept the last saved list.", sender, bad))
+    finish(req)
+    return
+  end
   if table.getn(rows) == 0 then
     -- never replace a good saved list with an unreadable one
     local sample = string.gsub(string.sub(req.chunks[1] or "", 1, 70), "|", "/")

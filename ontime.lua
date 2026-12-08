@@ -28,34 +28,49 @@ local BZ = AceLibrary and AceLibrary:HasInstance("Babble-Zone-2.2") and AceLibra
 --         matches wins.
 -- zone  = the zone name used in BossAwards.lua; the EP is the most common
 --         "ep" among the bosses of that zone.
--- zones = where a raider must be standing at award time to count as on time
---         (the raid zone plus the usual meeting spot outside). Use
---         "/bowepgpontime check" to see the zone names the game reports.
+-- zones = where a raider must be standing at award time to count as on time:
+--         the raid, the zones around it and the dungeons there (e.g. UBRS for
+--         a fire resistance buff before BWL). Use "/bowepgpontime check" to
+--         see the zone names the game reports.
 ---------------------------------------------------------------------------
+-- Blackrock Mountain and everything around it: raiders often go into UBRS or
+-- BRD for a fire resistance buff (or attunement) right before MC/BWL.
+local BLACKROCK = { "Molten Core", "Blackwing Lair", "Blackrock Mountain", "Blackrock Spire",
+  "Upper Blackrock Spire", "Lower Blackrock Spire", "Blackrock Depths",
+  "Searing Gorge", "Burning Steppes" }
+
+local function with(list, more)
+  local out = {}
+  for _, z in ipairs(list) do table.insert(out, z) end
+  for _, z in ipairs(more or {}) do table.insert(out, z) end
+  return out
+end
+
 SEPGP_ONTIME_RAIDS = {
   { keys = { "molten core", "mc" },
     zone = "Molten Core",
-    zones = { "Molten Core", "Blackrock Mountain" } },
+    zones = with(BLACKROCK) },
 
   { keys = { "onyxia", "ony" },
     zone = "Onyxia's Lair",
-    zones = { "Onyxia's Lair", "Dustwallow Marsh" } },
+    zones = { "Onyxia's Lair", "Dustwallow Marsh", "The Barrens", "Wailing Caverns", "Razorfen Kraul" } },
 
   { keys = { "blackwing lair", "bwl" },
     zone = "Blackwing Lair",
-    zones = { "Blackwing Lair", "Blackrock Mountain" } },
+    zones = with(BLACKROCK) },
 
   { keys = { "emerald sanctum", "es" },
     zone = "Emerald Sanctum",
-    zones = { "Emerald Sanctum", "Hyjal", "Mount Hyjal" } },
+    zones = { "Emerald Sanctum", "Hyjal", "Mount Hyjal", "Winterspring", "Felwood", "Moonglade", "Azshara" } },
 
   { keys = { "temple of ahnqiraj", "ahnqiraj temple", "aq40", "aq 40", "taq" },
     zone = "Temple of Ahn'Qiraj",
-    zones = { "Ahn'Qiraj", "Temple of Ahn'Qiraj", "Ahn'Qiraj Temple", "Silithus" } },
+    zones = { "Ahn'Qiraj", "Temple of Ahn'Qiraj", "Ahn'Qiraj Temple", "Ruins of Ahn'Qiraj",
+      "Silithus", "Un'Goro Crater", "Tanaris", "Zul'Farrak" } },
 
   { keys = { "naxxramas", "naxx" },
     zone = "Naxxramas",
-    zones = { "Naxxramas", "Eastern Plaguelands" } },
+    zones = { "Naxxramas", "Eastern Plaguelands", "Western Plaguelands", "Stratholme", "Scholomance" } },
 
   { keys = { "timbermaw hold", "timbermaw", "tmh" },
     zone = "Timbermaw Hold",
@@ -63,8 +78,10 @@ SEPGP_ONTIME_RAIDS = {
 
   { keys = { "kara40", "kara 40", "karazhan 40", "upper karazhan", "upper kara", "tower of karazhan" },
     zone = "Tower of Karazhan",
-    zones = { "Tower of Karazhan", "Karazhan", "Deadwind Pass" } },
+    zones = { "Tower of Karazhan", "Karazhan", "Karazhan Crypt", "Lower Karazhan Halls",
+      "Deadwind Pass", "Swamp of Sorrows", "Duskwood" } },
 }
+
 
 OT.prompt = nil   -- what the popup is currently asking about
 OT.done   = nil   -- alias of sepgp_ontime_done once loaded
@@ -133,8 +150,10 @@ local function inZone(cfg, z)
   return false
 end
 
-local function zoneText(cfg)
-  return table.concat(cfg.zones, " / ")
+-- short form for chat and the popup; "/bowepgpontime check" lists every zone
+local function zoneText(cfg, full)
+  if full then return table.concat(cfg.zones, " / ") end
+  return (cfg.zone or cfg.zones[1]) .. " and nearby zones"
 end
 
 local function calendarEvents()
@@ -147,6 +166,14 @@ end
 local function markDone(id)
   sepgp_ontime_done = sepgp_ontime_done or {}
   sepgp_ontime_done[id] = time()
+end
+
+-- Tell the other officers' clients this raid's on-time EP is handled, so a
+-- new master looter does not offer (or auto-award) it again. Sent to the raid
+-- and to the guild: an officer who joins the raid later only hears the guild.
+local function shareDone(id)
+  SendAddonMessage(PREFIX, "DONE;" .. id, "RAID")
+  if IsInGuild() then SendAddonMessage(PREFIX, "DONE;" .. id, "GUILD") end
 end
 
 local function isDone(id)
@@ -199,6 +226,7 @@ function OT:Award(p)
   end
 
   local given, skipped = 0, {}
+  sepgp:historyBegin("EP", "On time: " .. (p.title or "raid"))
   for i = 1, GetNumRaidMembers() do
     local name, rank, subgroup, level, class, fileName, zone, online = GetRaidRosterInfo(i)
     if name then
@@ -210,6 +238,7 @@ function OT:Award(p)
       end
     end
   end
+  sepgp:historyEnd()
 
   local line = string.format("On-time EP: %d EP to %d raiders in %s (%s).", p.ep, given, zoneText(p.cfg), p.title)
   sepgp:simpleSay(line)
@@ -311,7 +340,7 @@ function OT:Check()
 
   -- one award per calendar raid, even across ML changes (see CHAT_MSG_ADDON below)
   markDone(f.id)
-  SendAddonMessage(PREFIX, "DONE;" .. f.id, "RAID")
+  shareDone(f.id)
 
   local p = { id = f.id, title = f.ev.title or "Raid", cfg = f.cfg, ep = ep }
   if sepgp_ontime_auto then
@@ -335,7 +364,10 @@ ev:RegisterEvent("CHAT_MSG_ADDON")
 ev:RegisterEvent("PLAYER_LOGIN")
 ev:SetScript("OnEvent", function()
   if event == "CHAT_MSG_ADDON" then
-    if arg1 == PREFIX and arg4 ~= UnitName("player") then
+    -- only from the raid (old clients) or an officer, so nobody else can
+    -- block a raid's on-time EP
+    if arg1 == PREFIX and arg4 ~= UnitName("player")
+       and (sepgp:inRaid(arg4) or sepgp:isOfficerSender(arg4)) then
       local _, _, id = string.find(arg2 or "", "^DONE;(.+)$")
       if id then markDone(id) end
     end
@@ -374,12 +406,13 @@ SlashCmdList["SEPGPONTIME"] = function(msg)
     if not ep then say("No boss EP found in BossAwards.lua for " .. f.cfg.zone .. ".") return end
     if OT.prompt then return end
     markDone(f.id)
+    shareDone(f.id)
     OT:Show({ id = f.id, title = f.ev.title or "Raid", cfg = f.cfg, ep = ep })
 
   elseif msg == "check" then
     local f = findEvent(false)
     if not f then say("No matching raid found in RaidCalendar.") return end
-    say(string.format("%s -> zones: %s", f.ev.title or "?", zoneText(f.cfg)))
+    say(string.format("%s -> zones: %s", f.ev.title or "?", zoneText(f.cfg, true)))
     for i = 1, GetNumRaidMembers() do
       local name, _, _, level, _, _, zone, online = GetRaidRosterInfo(i)
       if name then
@@ -424,4 +457,28 @@ SlashCmdList["SEPGPONTIME"] = function(msg)
   end
 end
 
-OT.Command = SlashCmdList["SEPGPONTIME"]  -- used by the minimap menu
+OT.Command = SlashCmdList["SEPGPONTIME"]  -- used by the window's Points tab
+
+-- One line for the window: the nearest RaidCalendar raid and its on-time EP state.
+function OT:Summary()
+  local events = calendarEvents()
+  if not events then return nil end
+  local now, best, bestId, bestCfg = time(), nil, nil, nil
+  for id, e in pairs(events) do
+    local st = tonumber(e.startTime)
+    local cfg = st and matchRaid(e.title)
+    if cfg and (st - now) > -86400 and (st - now) < 7 * 86400 then
+      if not best or math.abs(st - now) < math.abs(tonumber(best.startTime) - now) then
+        best, bestId, bestCfg = e, id, cfg
+      end
+    end
+  end
+  if not best then return "No raid on the calendar in the next 7 days" end
+  local st = tonumber(best.startTime)
+  local state
+  if isDone(bestId) then state = "|cff7bd88fhandled|r"
+  elseif (st - now) < -GRACE then state = "expired"
+  elseif st > now then state = "in " .. fmtDiff(st - now)
+  else state = "|cffffd100pending|r" end
+  return string.format("%s %s · %s EP · %s", best.title or bestCfg.zone, date("%H:%M", st), tostring(epFor(bestCfg) or "?"), state)
+end

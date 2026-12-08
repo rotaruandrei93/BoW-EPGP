@@ -14,7 +14,7 @@ sepgp_bids = sepgp:NewModule("sepgp_bids", "AceDB-2.0", "AceEvent-2.0")
 -- more Toggle/Refresh/OnTooltipUpdate/click-to-award UI on this module.
 
 -- Roll TM bidders and announce result. Called when ANY winner is chosen.
--- 2026-04-06: Now delegates to sepgp:rollTmWinners() for the actual roll.
+-- Now delegates to sepgp:rollTmWinners() for the actual roll.
 -- Previously this function had its own math.random calls separate from
 -- analyzeLootResolution, producing inconsistent TM winner names between
 -- raid chat and officer chat for the same bid. Now both code paths share

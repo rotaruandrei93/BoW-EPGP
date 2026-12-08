@@ -1,4 +1,289 @@
 [![Join our Discord](https://img.shields.io/badge/Discord-Join%20our%20server-5865F2?logo=discord&logoColor=white)](https://discord.gg/XDMJVczNcY)
+[![Tests](https://github.com/rotaruandrei93/bow-epgp/actions/workflows/tests.yml/badge.svg)](https://github.com/rotaruandrei93/bow-epgp/actions/workflows/tests.yml)
 
 # BoW-EPGP
-Blades of Wrynn (BOW) Guild Helper addon for EPGP loot system designed for Capycraft
+Blades of Wrynn (BOW) Guild Helper addon for the EPGP loot system, designed for Capycraft (WoW 1.12).
+
+## Install
+
+Download `BoW-EPGP-vX.Y.zip` from the
+[Releases](https://github.com/rotaruandrei93/bow-epgp/releases) page and unzip
+it into `Interface/AddOns`, so you get `Interface/AddOns/BoW-EPGP/BoW-EPGP.toc`.
+(GitHub's green "Code → Download ZIP" button gives a folder called
+`bow-epgp-main`; rename it to `BoW-EPGP` or WoW won't load it.)
+
+**Everyone in the guild should run the same version.** Settings sync and bid
+windows only work properly between up-to-date copies.
+
+## How it works
+
+- **EP** (effort points) are earned for raiding: boss kills, on-time EP, manual awards.
+- **GP** (gear points) are charged when you win an item.
+- **PR = EP / GP.** The highest PR wins. Decay periodically shrinks EP and GP
+  so old points matter less.
+- Everything is stored in the **officer notes** as `{EP:GP}`, e.g. `{120:45}`.
+  Your rank must be able to *view* officer notes to see standings, and must be
+  able to *edit* them to award points (officer).
+
+## The window
+
+Click the **minimap icon** (or type `/bowepgp window`) to open the BoW-EPGP
+window. Drag its title to move it; Esc closes it.
+
+| Tab | Who | What |
+|---|---|---|
+| **Standings** | everyone | Everyone's EP, GP and PR, highest first, and **Att.**: raid nights with raid EP out of the last 10 in the log. Click a column header to sort by it (again to flip, a third time for PR order). Search, *In raid only*, class filter, *Group by class*. Your row is highlighted. Right-click a name for their history or loot (officers: Give EP / Give GP). Officers: **Alts** links an alt to its main. |
+| **Points** | officers | EP to the raid (reason presets for the bosses of the zone you are in), EP or GP to one player with a reason, boss-kill and on-time EP status, and the **Standby** list. |
+| **EP/GP Log** | everyone | Every EP/GP change. Filter by player, EP, GP or *Loot only* (items and what was paid). Officers get **Undo** and **Move** on each award. |
+| **Loot** | officers | The loot list: item, winner, bid and GP. Pending trades, clear list. |
+| **Raid night** | officers | A night's summary: bosses killed (when, how many wipes), who left early, each EP award, each item and its GP, and who missed on-time EP. At the top of the night list: *Attendance report* (nights attended, who missed the last 3) and *Loot report* (4 or 8 weeks: items, GP and nights per player, and dry spells). **Select all**, Ctrl+C, paste into Discord. **Wanted tonight**: this raid's items on raiders' wishlists, and who wants each. **Raid addon check**: who in the raid has BoW-EPGP and which version. |
+| **Soft-res** | everyone | Loot mode (auto / EPGP / soft-reserve), roll time, import soft-reserves from raidres.fly.dev, who reserved what (grey = not in the raid). Warns when the import is for another raid and lists raiders who reserved nothing; **Remind** whispers them. |
+| **Wishlist** | everyone | Find items by name and keep a list of what you want. When one is up for bids, your bid window says so and the master looter's bid list marks you. Entering a raid tells you which of your items can drop there. Officers: right-click an item to set its GP price and priority note for the guild (shown in gold). |
+| **Settings** | everyone | Your own options, for this character: animations (on/off, speed, pause at low frame rate, and each kind on its own), toasts and how long they stay, the "You won" banner, its time and sound, and the minimap glow. **Preview** buttons for the bid window, the banner and a toast; **Defaults**. |
+| **Guild config** | officers | Raid tier, offspec %, minimum EP, decay %, alts, alts EP %, online-only raid EP, bid timer, announce channel, boss/on-time auto. **Save and push to guild**. **Check officers**: which online officers have the same guild settings as you, and whose are newer. |
+| **Decay & Backups** | officers | Decay (shows when it last ran) and **Preview** (everyone's EP, GP and PR after it; who would fall below minimum EP), reset (Guild Master), **Inactive players** (points but no raid EP for 4/8/12 weeks: Reset or Make alt), the last 5 backups with **Restore**, **Back up now**, **Note space** (officer notes close to the 31-character limit), **As text** (copy everyone's EP/GP for Discord, or paste one back as a backup). |
+
+The window opens on the tab you used last and remembers the Standings class
+filter and sort.
+
+Minimap icon: **hover** shows your EP, GP, PR, your place in the raid and your
+last change; **click** opens the window; **Shift+Click** opens the EP/GP Log;
+**right-click** is a menu. Officers get three submenus: **Tabs**, **Raid** (bid
+window, pending trades, undo my last award, addon check, wanted tonight) and
+**Tools** (rehearse, self-check, errors). Raiders get a short list: their tabs,
+the bid window and, after an error, **Errors**. `/bowepgp minimap` shows the icon again after hiding it.
+
+## For raiders
+
+- `/bowepgp show` – the Standings tab. Your own row is highlighted.
+- When the master looter opens bids, a **bid window** appears: click
+  **MS / FLEX / OS / TM / PASS**, or whisper the master looter one of those
+  words. Each button shows what it costs. The window lists bidders by
+  priority (MS, FLEX, OS, TM) and, within each, highest PR first – that is
+  the order the item is awarded in. Once you bid, the buttons fold into
+  "Your bid" with your place in line and a **Change** button. When bidding
+  closes, the master looter gets the winner, the GP and who is next in line,
+  with **Award**, **Reopen** and **Cancel**, in the same window.
+- `/bowepgp bid` – bring the bid window back if you closed it.
+- `/bowepgp want <shift-click an item>` – add it to your wishlist (again to
+  remove it; no item lists it). The minimap menu has **My loot** and
+  **Wishlist**.
+- In the bid window, `won 2` next to a bidder = items they won tonight, and
+  *below min EP* = under the guild's minimum EP (they lose to everyone who
+  reaches it). Under the costs: the officers' priority note, who won the item
+  last and how many the guild has, what you wear in that slot (hover it for
+  its tooltip), and your PR now and if you win it.
+- `/bowepgp history` – every EP and GP change on your points: when, how much,
+  for which boss or item, and which officer gave it. `/bowepgp history Name`
+  for someone else.
+- Priority: **MS** (main spec, full GP) > **FLEX** (main spec but willing to
+  pass, full GP) > **OS** (off spec, reduced GP) > **TM** (transmog only, 0 GP,
+  random roll).
+- If a **Minimum EP** is set, bidders who reach it always win over those who
+  don't, whatever their PR.
+
+## Soft-reserve raids (instead of RollFor)
+
+In **Zul'Gurub**, **Ruins of Ahn'Qiraj** and **Lower Karazhan** loot is
+rolled for, not bid on. BoW-EPGP switches to *soft-reserve mode* there by
+itself: no EPGP loot list, bids, GP prompts, trade tracking or boss-kill EP.
+Lower and Upper Karazhan are both in the zone *Tower of Karazhan*: the last
+boss targeted there decides (Lower Kara boss = soft-reserve, Upper Kara boss
+= EPGP); before any boss, a raid of 10 or fewer counts as Lower Kara.
+`/bowepgp mode sr | epgp | auto` (or the Soft-res tab) sets it by hand.
+**Remove the RollFor addon**: BoW-EPGP does its job now.
+
+- **Import**: on raidres.fly.dev copy the export string, paste it in the
+  **Soft-res** tab, **Import**. The tab lists who reserved what and who isn't
+  in the raid.
+- **Master looter**: open a corpse. The loot is listed in raid chat with who
+  reserved each item, and the roll window shows **Roll** / **Raid roll** per item.
+  - Reserved by as many players as there are copies (or fewer): they get it.
+  - Reserved by more: only they `/roll`; SR+ is added; more reserves = more rolls.
+  - Not reserved: `/roll` (MS) beats `/roll 99` (OS) beats `/roll 98` (TMOG).
+  - Hard-reserved items are not rolled.
+  - The roll ends after the roll time ("Stopping rolls in 3, 2, 1") or when
+    everyone has rolled. A tie for the last copy is rolled again by the tied
+    players. Nobody rolled: **Raid roll** picks a random raider.
+  - **Award to Name** gives the item from the loot window.
+- **Raiders** get a roll popup for each roll: the item, whether they reserved
+  it, buttons for **MS** / **OS** / **TMOG** (or one **Roll** for
+  soft-reservers and tied players), a countdown, the rolls that count and the
+  winner. It needs BoW-EPGP on the raider's side; typing `/roll` still works.
+- **Misspelled names**: a reservation made as "Zoe" counts for the raider
+  "Zoë" when the names are close and the raider reserved nothing (matched by
+  itself; a weaker likeness is only suggested). Fix one by hand on the
+  Soft-res tab (*Reserved as* ... *counts for raider* ... **Match**, or
+  **Unmatch**) or with `/bowepgp srmatch <reserved name> <raider>`.
+- **Auto-loot** (master looter): items below the loot threshold that aren't
+  bind-on-pickup or quest items, and items on the zone's list, go to you
+  without asking. Reserved items never do. Hold Shift while opening a corpse
+  to skip it. `/rfal add <item>`, `/rfal remove <item>`, `/rfal` to list.
+- **Loot method** (raid leader): targeting a living boss turns master loot on;
+  once its corpse is empty it goes back to group loot.
+- Each of these can be turned off on the Soft-res tab.
+- Slash commands (as in RollFor): `/rf <item> [2x] [seconds]`, `/rr <item>`
+  (raid roll), `/fr` (finish now), `/cr` (cancel), `/rfal`.
+- Rolled loot shows in the **Raid night** summary.
+
+## Mains, alts and players from other guilds
+
+Officers set these up in the **officer note**:
+
+| Tag | On which character | Meaning |
+|---|---|---|
+| `{Mainname}` | the alt | This alt belongs to *Mainname*. With **Enable Alts** on, the alt bids with and earns for its main's EPGP (at the **Alts EP %**). |
+| `{X:Name}` | a low-level "banker" alt in the guild | Holds the EPGP of *Name*, a main who is in another guild. |
+
+An alt that wins on its main's points is announced as `Main(Alt)`.
+
+Both can be set from **Standings → Alts**: type the alt and the main. If the
+main is in the guild the alt gets `{Main}`; if not, the alt becomes the
+banker for that main and gets `{X:Main}`.
+
+**Change main** (same dialog, or `/bowepgp changemain <old> <new>`): when a
+player makes another character their main, the new main takes over the EP and
+GP, and the old main and its alts become alts of the new one. The new main
+must not have points of its own. A backup is saved first; the move is two log
+entries (EP and GP) that Undo takes back (the alt tags stay).
+
+## For officers
+
+Officers are ranks that can edit officer notes.
+
+**Awarding**
+- The window's **Points** tab: EP to the whole raid, EP/GP to one player.
+  Guild config, decay and backups have their own tabs. (`/bowepgp` lists the
+  slash commands, which all still work.)
+- Raid-wide and boss-kill EP skip **offline** raid members by default (they are
+  listed in officer chat). Turn off **Raid EP: online only** to include them.
+- Award amounts are whole numbers; decimals are rounded (1.5 → 2).
+- Every change is announced in officer chat as `[EPGP-AUDIT] ...`.
+- **Standby**: add players who are ready to come but not in the raid (Points
+  tab, or `/bowepgp standby Name`; **Add online** adds every online level 60
+  main who isn't in the raid). With *Gets raid EP* on, every raid-wide
+  EP award (boss kills included, on-time EP not) also goes to them; **Give EP
+  to standby** pays them alone.
+- **Alts** (Standings tab): type the alt and the main, **Link**; it writes
+  `{Main}` into the alt's officer note. **Unlink** takes it out.
+
+**EP/GP log and undo**
+- Every EP and GP change is logged: who got it (alts and banker alts
+  included), how much, for what (boss, item and spec, on time, manual) and which
+  officer did it. Decay, reset, restore and import are logged too.
+- The **EP/GP Log** tab (`/bowepgp log`, or Shift+Click the icon), newest
+  first. Type a name in **Player** to see one player only; hover a row for the
+  item or the list of players.
+- **Undo** on a row takes it back (asks first; works for raid EP too, taking it
+  back from everyone who got it). **Move** on an item's GP is for when the
+  winner gave the item to someone else: the winner is refunded, the new owner
+  is charged and the loot list is updated.
+- `/bowepgp undo` – undo the newest award you made.
+- Undo adds an opposite entry; nothing is deleted. If a decay ran in between,
+  the full amount is still taken back (the confirmation warns you).
+- The log is shared: each award is sent to the guild's addon users, and a
+  client that was offline catches up on the last 14 days from an online
+  officer when it logs in. Only entries from officers are accepted.
+
+**Decay, reset and backups**
+- Decay asks for confirmation and warns if it already ran in the last 3 days.
+- Before every decay, reset and restore, a copy of everyone's EP/GP is saved
+  (the last 5 are kept). `/bowepgp backup` saves one now,
+  `/bowepgp backups` lists them, `/bowepgp restore <n>` puts one back
+  (asks first, and saves the current values before restoring).
+
+**Boss and on-time EP**
+- `/bowepgpboss auto | popup | now | test` – boss-kill EP from `BossAwards.lua`
+  (edit that file for your amounts). `now` awards the boss you are targeting.
+- `/bowepgpontime status | now | check | auto | reset | test` – on-time EP for
+  raids planned in the RaidCalendar addon.
+
+**Loot**
+- Open bids (as master looter or raid leader) by posting the item link in
+  raid chat or raid warning with a bid word, e.g. `[Item] MS/OS` or
+  `[Item] bid`. Add `x2` for two copies (it is also detected from the open
+  loot window). Lines with "roll" are ignored; "Random Roll [Item]" marks an
+  item as rolled for, so it is not charged or sent to the bank.
+- When the timer ends, the award window shows who gets each copy; **Award**
+  master-loots it and only charges GP once the game confirms the give.
+- Items nobody bids on go to the disenchanter or banker:
+  `/deadd Name`, `/deremove Name`, `/delist`, `/banker Name` (`/banker clear`),
+  `/nobid banker` or `/nobid de` (who gets unbid items first).
+- Transmog: the TM winner gets the item first and must trade it on; pending
+  trades are tracked (`/bowepgp trades`) and officers are alerted after 10 minutes.
+- **Rehearse** alone, out of a raid: `/bowepgp rehearse [item]` (or the
+  minimap menu). You are the master looter; a few guild members bid on their
+  own and you bid in the window; then the award box (Award, Reopen, Cancel)
+  and a free roll in the roll popup. Nothing is said in chat, sent to other
+  addons, given or charged. `/bowepgp rehearse stop` ends it.
+- Practise in a raid: `/bowepgp test [gp]`, `/bowepgp testbid ms Name`,
+  `/bowepgp testend`, `/bowepgp testitem <itemId>`.
+- `/bowepgp raidcheck` – who in the raid has BoW-EPGP, and which version.
+- **Item price and priority**: right-click an item on the Wishlist tab, or
+  `/bowepgp item <item>` (dialog), `/bowepgp item <item> <GP or -> [note]`.
+  The price replaces the price list's (it is not scaled by raid tier); `-`
+  goes back to the list. Shared with the guild's addon users; a client that
+  was offline gets what it missed from an online officer at login.
+
+**Attendance**: raid nights with raid EP. Standby EP on a raid night counts as
+being there. The boss log (kills, wipes, who was in the raid at each kill) is
+kept by every client for 60 days.
+
+**Guild settings** (raid tier, decay %, offspec %, minimum EP, alts, alts EP %)
+are pushed to the whole guild when an officer changes them. Clients only accept
+them from officers, and only if they are newer than what they already have.
+
+## Animations
+
+The window and dialogs fade and slide in, the gold line under the tabs slides
+to the tab you pick, lists glide when you scroll, and buttons ease their
+highlight. On the Standings tab a row whose EP/GP just changed glows green (PR
+up) or red (PR down) while its numbers count to the new value. The bid window
+slides down with a flash of the item's colour, and its border pulses red in
+the last 5 seconds.
+
+- **Toasts**: while the window is open, BoW-EPGP's messages also show for a few
+  seconds in its bottom-right corner (they still go to chat).
+- **You won**: when the raid announcement says you won an item, a banner with
+  the item slides in at the top of the screen, with a sound
+  (Settings tab: Legendary by default, Loot drop, the game's coin sounds and
+  Jackpot, or your
+  own `win.wav` in the addon's `Sounds` folder; `/bowepgp winsound off` mutes
+  it). Click it to close it.
+- **Minimap icon glow**: the icon glows while something needs you (pending
+  trades for officers, a bid window you haven't answered, a new error); its
+  tooltip says what. The tooltip's last change is green or red.
+- The **Settings** tab turns each of these on or off for this character, sets
+  the speed (slow, normal, fast), how long toasts and the banner stay, and the
+  frame rate under which animations pause (15 FPS by default).
+  `/bowepgp animations off` turns them all off.
+
+## When something goes wrong
+
+- `/bowepgp errors` (or **Errors** in the minimap menu) – the last 20 Lua errors
+  from BoW-EPGP, with where they happened, as text you can select and copy
+  (Ctrl+C). Send that text instead of a screenshot. Errors are caught as they
+  happen; BugSack or the game's error window still show them as usual.
+- `/bowepgp selfcheck` – opens every tab and dialog of the window and the bid
+  window, then reports errors, text that is cut off, and buttons that run past
+  their window's edge or sit on top of each other. The result is also in the
+  Errors window, to copy.
+
+## Development
+
+The offline tests load the real addon (and its Ace2 libraries) against a small
+emulation of the WoW 1.12 API:
+
+```sh
+sudo apt-get install lua5.1   # once
+sh tests/run.sh
+```
+
+GitHub Actions runs the same on every push and pull request.
+
+To release: bump `## Version` in `BoW-EPGP.toc`, add a section to
+`CHANGELOG.md`, then push a matching tag (e.g. `git tag v5.1 && git push
+origin v5.1`). The Release workflow runs the tests and publishes the zip. Lua 5.1 is used
+because it still has the Lua 5.0 functions the 1.12 client provides
+(`table.getn`, `string.gfind`, ...); don't use Lua 5.1-only features such as
+`#`, `%`, `select` or `string.match` in the addon.
