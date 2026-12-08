@@ -164,6 +164,56 @@ test("free roll: MS beats OS beats TMOG; rolls from outside the raid don't count
   done()
 end)
 
+test("transmog first: the best TMOG roller gets the item, then trades it to the winner", function()
+  zg()
+  wow.loot = { ITEM }
+  R:OnLootOpened()
+  R:Start(ITEM)
+  wow.roll("Bob", 91, 1, 100)     -- MS: wins
+  wow.roll("Alice", 79, 1, 98)    -- TMOG
+  wow.roll("Carl", 75, 1, 98)     -- TMOG, lower
+  R:FinishNow()
+  local w = R.result.winners[1]
+  eq(w.name, "Bob") eq(w.tm, "Alice", "TMOG first") eq(w.tmRoll, 79)
+  ok(wow.said("^Alice %(TMOG 79%) gets it first for the appearance, then trades it to Bob%.$"), "announced")
+  -- master looter's window: Award goes to the TMOG roller
+  R:Refresh()
+  local f = R.frame
+  ok(string.find(f.award.label:GetText(), "Award to Alice %(TMOG%)"), f.award.label:GetText())
+  click(f.award)
+  eq(wow.given[1][1], "Alice", "given to the TMOG roller")
+  ok(wow.said("^Alice: transmog .*Soul Corrupter.*, then trade it to Bob%.$"), "trade reminder")
+  -- raiders' popup: winner and who gets it first
+  local sent
+  for _, m in ipairs(wow.addon) do if string.find(m[2], "^ROLL;W;") then sent = m[2] end end
+  ok(sent and string.find(sent, "Bob:91:MS:Alice$"), tostring(sent))
+  done()
+end)
+
+test("transmog first: nobody else rolled TMOG, or the TMOG roll won, or several copies", function()
+  zg()
+  R:Start(ITEM)
+  wow.roll("Bob", 91, 1, 100)
+  wow.roll("Carl", 40, 1, 99)
+  R:FinishNow()
+  eq(R.result.winners[1].tm, nil, "no TMOG roll: straight to the winner")
+  R.result = nil
+  R:Start(ITEM)
+  wow.roll("Alice", 79, 1, 98)
+  wow.roll("Carl", 75, 1, 98)
+  R:FinishNow()
+  eq(R.result.winners[1].name, "Alice") eq(R.result.winners[1].tm, nil, "a TMOG win has nobody in front")
+  R.result = nil
+  R:Start(ITEM, 2)
+  wow.roll("Bob", 91, 1, 100)
+  wow.roll("Carl", 50, 1, 99)
+  wow.roll("Alice", 79, 1, 98)
+  R:FinishNow()
+  eq(R.result.winners[1].name, "Bob") eq(R.result.winners[1].tm, "Alice")
+  eq(R.result.winners[2].name, "Carl") eq(R.result.winners[2].tm, nil, "only one TMOG roller")
+  done()
+end)
+
 test("soft-reserve roll: only reservers, SR+ added, ends when all rolled", function()
   zg()
   SR:Import(EXPORT)
@@ -505,6 +555,14 @@ test("raider popup: free roll buttons, live rolls, the winner", function()
   eq(f.buttons[1]:IsShown(), false, "no buttons after")
   wow.advance(11)
   ok(not f:IsShown(), "closes by itself")
+  -- transmog first: the popup says who gets it before the winner
+  addonMsg(S, "Lead", "RAID")
+  addonMsg("ROLL;W;NORMAL;" .. ITEM .. ";Alice:91:MS:Bob", "Lead", "RAID")
+  eq(f.result:GetText(), "Alice wins with 91\n|cffa8a8a8Bob gets it first (TMOG), then trades it to Alice|r")
+  addonMsg(S, "Lead", "RAID")
+  addonMsg("ROLL;W;NORMAL;" .. ITEM .. ";Alice:91:MS:Officer", "Lead", "RAID")
+  ok(string.find(f.result:GetText(), "You get it first %(TMOG%), then trade it to Alice"), f.result:GetText())
+  wow.advance(11)
   -- turned off
   sepgp_roll_popup = false
   addonMsg(S, "Lead", "RAID")

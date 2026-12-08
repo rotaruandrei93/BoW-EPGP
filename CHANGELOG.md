@@ -7,6 +7,12 @@
   ...") no longer runs into the "Your bid" box below it, and the "Your bid" box
   grows when its status needs two lines. The PR line and "Waiting for the
   master looter" are also shorter, so they usually fit on one line.
+- Loot rolls (soft-reserve raids): when an item is won with MS, OS or SR and
+  someone else rolled TMOG, the best TMOG roller now gets it first for the
+  appearance and trades it to the winner, as in EPGP raids. It's announced in
+  raid chat, Award gives it to that player ("Award to X (TMOG)"), and the
+  raiders' roll popup shows who gets it first. With several copies, TMOG
+  rollers are matched to the winners in order.
 - Bid window: solid background with pfUI (pfUI's panel transparency let the
   game world show through behind the text).
 
