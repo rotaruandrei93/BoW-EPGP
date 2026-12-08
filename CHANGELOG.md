@@ -158,6 +158,10 @@ and 5.1 clients do not fully work together.
   red X like the other dialogs. One failing animation can no longer freeze
   the others half-way (a window could stay see-through); the self-check now
   also reports cut-off one-line text.
+- "You won" sounds to choose from in Settings (picking one plays it, **Play**
+  plays it again): BoW-EPGP's own Fanfare (default), Victory, Chime and Coins
+  (in `Sounds\`), or the game's Level up, Quest done, City bell, Ready check
+  and Raid warning. `/bowepgp winsound <name>` too.
 
 **Changes**
 - Officers (ranks that can edit officer notes) can change and push guild

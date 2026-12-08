@@ -184,7 +184,7 @@ function F:Won(link, detail)
   b.shine:SetVertexColor(qc.r, qc.g, qc.b)
   A:Tween(b.shine, "alpha", 0.9, 0, A:Dur("windows", 0.9), function(t, v) t:SetAlpha(v) end)
   A:Tween(b, "border", { 1, 0.82, 0 }, { qc.r, qc.g, qc.b }, A:Dur("windows", 1.2), function(f, c) f:SetBackdropBorderColor(c[1], c[2], c[3], 1) end)
-  if A:Pref("sound") then PlaySoundFile("Sound\\Interface\\LevelUp.wav") end
+  if A:Pref("sound") then self:PlayWinSound() end
   return b
 end
 
@@ -208,12 +208,52 @@ ev:RegisterEvent("CHAT_MSG_RAID")
 ev:RegisterEvent("CHAT_MSG_RAID_LEADER")
 ev:SetScript("OnEvent", function() F:OnRaidMessage(arg1) end)
 
+-- the sounds the banner can play: BoW-EPGP's own (Sounds\), and a few of
+-- the game's
+local OWN = "Interface\\AddOns\\BoW-EPGP\\Sounds\\"
+F.SOUNDS = {
+  { "fanfare", "Fanfare", file = OWN .. "win_fanfare.wav" },
+  { "victory", "Victory", file = OWN .. "win_victory.wav" },
+  { "chime", "Chime", file = OWN .. "win_chime.wav" },
+  { "coins", "Coins", file = OWN .. "win_coins.wav" },
+  { "levelup", "Level up (game)", file = "Sound\\Interface\\LevelUp.wav" },
+  { "quest", "Quest done (game)", kit = "igQuestListComplete" },
+  { "bell", "City bell (game)", file = "Sound\\Doodad\\BellTollAlliance.wav" },
+  { "readycheck", "Ready check (game)", file = "Sound\\Interface\\ReadyCheck.wav" },
+  { "raidwarning", "Raid warning (game)", file = "Sound\\Interface\\RaidWarning.wav" },
+}
+
+function F:Sound(key)
+  for _, s in ipairs(self.SOUNDS) do if s[1] == key then return s end end
+  return self.SOUNDS[1]
+end
+
+-- key: which one (default: the chosen one)
+function F:PlayWinSound(key)
+  local s = self:Sound(key or A:Pref("winSound"))
+  if s.kit then PlaySound(s.kit) else PlaySoundFile(s.file) end
+  return s
+end
+
+-- /bowepgp winsound on | off | <name>
 function F:SoundCommand(v)
   v = string.lower(v or "")
-  if v == "on" then A:SetPref("sound", true)
+  local named
+  for _, s in ipairs(self.SOUNDS) do if s[1] == v then named = s end end
+  if named then
+    A:SetPref("winSound", named[1])
+    A:SetPref("sound", true)
+    self:PlayWinSound()
+  elseif v == "on" then A:SetPref("sound", true)
   elseif v == "off" then A:SetPref("sound", false)
   else A:SetPref("sound", not A:Pref("sound")) end
-  sepgp:defaultPrint(A:Pref("sound") and "A sound plays when you win an item." or "No sound when you win an item.")
+  if A:Pref("sound") then
+    local names = {}
+    for _, s in ipairs(self.SOUNDS) do table.insert(names, s[1]) end
+    sepgp:defaultPrint(string.format("Win sound: %s. Others: /bowepgp winsound <%s>.", self:Sound(A:Pref("winSound"))[2], table.concat(names, " | ")))
+  else
+    sepgp:defaultPrint("No sound when you win an item.")
+  end
   if UI.Refresh then UI:Refresh("prefs") end
 end
 

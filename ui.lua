@@ -2464,7 +2464,7 @@ function UI.builders.prefs(p)
     return c
   end
   -- a small dropdown after a checkbox's label, or after a text
-  local function pick(parent, after, width, list, key, fmt)
+  local function pick(parent, after, width, list, key, fmt, picked)
     local d
     d = dropdown(parent, width, function()
       local out = {}
@@ -2474,7 +2474,7 @@ function UI.builders.prefs(p)
         table.insert(out, { text = label, value = value, checked = A:Pref(key) == value })
       end
       return out
-    end, function(v) A:SetPref(key, v) p:Refresh() end)
+    end, function(v) A:SetPref(key, v) p:Refresh() if picked then picked(v) end end)
     d:SetPoint("LEFT", after, "RIGHT", 8, 0)
     d.key, d.list, d.fmt = key, list, fmt
     return d
@@ -2508,7 +2508,14 @@ function UI.builders.prefs(p)
   local toastS = pick(raidc, toasts.labelText, 60, TOAST_S, "toastSeconds", "%d s")
   local banner = opt(raidc, "\"You won\" banner, shown for", "banner", -150)
   local bannerS = pick(raidc, banner.labelText, 60, BANNER_S, "bannerSeconds", "%d s")
-  opt(raidc, "Play a sound with it", "sound", -176, true).sub = "banner"
+  local sound = opt(raidc, "With a sound", "sound", -176, true)
+  sound.sub = "banner"
+  -- which sound: picking one plays it
+  local soundList = {}
+  for _, s in ipairs(sepgp_fx.SOUNDS) do table.insert(soundList, { s[1], s[2] }) end
+  local soundPick = pick(raidc, sound.labelText, 140, soundList, "winSound", nil, function(v) sepgp_fx:PlayWinSound(v) end)
+  local play = button(raidc, "Play", function() sepgp_fx:PlayWinSound() end)
+  play:SetPoint("LEFT", soundPick, "RIGHT", 6, 0)
   opt(raidc, "Minimap icon glows when something needs you", "glow", -210)
 
   local note = text(p, "GameFontDisableSmall", 0.66, 0.66, 0.66)
@@ -2540,7 +2547,7 @@ function UI.builders.prefs(p)
     say("Settings back to their defaults.")
   end)
   reset:SetPoint("BOTTOMRIGHT", p, "BOTTOMRIGHT", 0, 0)
-  p.master, p.speed, p.fps, p.toastS, p.bannerS = master, speed, fps, toastS, bannerS
+  p.master, p.speed, p.fps, p.toastS, p.bannerS, p.soundPick, p.play = master, speed, fps, toastS, bannerS, soundPick, play
   p.previews = { bid = pb, won = pw, toast = pt, reset = reset }
 
   local function label(d)
@@ -2564,7 +2571,10 @@ function UI.builders.prefs(p)
       if c.sub and not A:Pref(c.sub) then on = false end
       enable(c, on)
     end
-    for _, d in ipairs({ speed, fps, toastS, bannerS }) do d:SetLabel(label(d)) end
+    for _, d in ipairs({ speed, fps, toastS, bannerS, soundPick }) do d:SetLabel(label(d)) end
+    local withSound = A:Pref("banner") and A:Pref("sound")
+    soundPick:SetEnabledState(withSound)
+    play:SetEnabledState(withSound)
     speed:SetEnabledState(animOn)
     fps:SetEnabledState(animOn and A:Pref("lowfps"))
     toastS:SetEnabledState(A:Pref("toasts"))

@@ -444,6 +444,53 @@ test("timer bar: fills up, blends its colour, glows at the end, drains and fades
   wow.advance(1)
 end)
 
+test("win sounds: a choice of sounds, picking one plays it", function()
+  on()
+  local played = {}
+  local psf, ps = PlaySoundFile, PlaySound
+  PlaySoundFile = function(f) table.insert(played, f) end
+  PlaySound = function(k) table.insert(played, "kit:" .. k) end
+  ok(table.getn(F.SOUNDS) >= 8, "several")
+  -- the default is BoW-EPGP's own fanfare, in the addon's folder
+  F:Won("|cffa335ee|Hitem:18814:0:0:0|h[Choker of the Firelord]|h|r", "MS")
+  eq(played[1], "Interface\\AddOns\\BoW-EPGP\\Sounds\\win_fanfare.wav")
+  -- every own sound file is in the addon
+  for _, s in ipairs(F.SOUNDS) do
+    if s.file and string.find(s.file, "BoW%-EPGP") then
+      local path = string.gsub(string.gsub(s.file, "^Interface\\AddOns\\BoW%-EPGP\\", ""), "\\", "/")
+      ok(io.open((arg[1] or ".") .. "/" .. path, "rb"), "file " .. path)
+    end
+  end
+  -- the Settings tab: pick one, it plays
+  UI:Open("prefs")
+  local p = UI.pages.prefs
+  this = p.soundPick p.soundPick.__scripts.OnClick()
+  local menu = BoWEPGPMenu
+  ok(menu, "menu")
+  played = {}
+  -- pick "Quest done (game)" as the menu would
+  for _, s in ipairs(F.SOUNDS) do if s[1] == "quest" then A:SetPref("winSound", "quest") F:PlayWinSound("quest") end end
+  eq(played[1], "kit:igQuestListComplete")
+  p:Refresh()
+  eq(p.soundPick.label:GetText(), "Quest done (game)")
+  played = {}
+  this = p.play p.play.__scripts.OnClick()
+  eq(played[1], "kit:igQuestListComplete", "Play button")
+  -- slash command by name
+  played = {}
+  F:SoundCommand("chime")
+  eq(A:Pref("winSound"), "chime")
+  eq(played[1], "Interface\\AddOns\\BoW-EPGP\\Sounds\\win_chime.wav")
+  ok(wow.said("Win sound: Chime"))
+  F:SoundCommand("off")
+  played = {}
+  F:Won("x", "MS")
+  eq(table.getn(played), 0, "off: silent")
+  PlaySoundFile, PlaySound = psf, ps
+  UI.frame:Hide()
+  wow.advance(10)
+end)
+
 test("the self-check still passes with animations on", function()
   on()
   local r = sepgp_diag:SelfCheck()

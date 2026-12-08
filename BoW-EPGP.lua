@@ -332,10 +332,10 @@ local admincmd, membercmd = {type = "group", handler = sepgp, args = {
     winsound = {
       type = "text",
       name = "Sound when you win",
-      desc = "Play a sound with the \"You won\" banner (on or off).",
+      desc = "The sound with the \"You won\" banner: on, off, or one of fanfare, victory, chime, coins, levelup, quest, bell, readycheck, raidwarning.",
       get = function() return sepgp_anim:Pref("sound") and "on" or "off" end,
       set = function(v) sepgp_fx:SoundCommand(v) end,
-      usage = "on | off",
+      usage = "on | off | <sound>",
       order = 89,
     },
     selfcheck = {
@@ -504,10 +504,10 @@ local admincmd, membercmd = {type = "group", handler = sepgp, args = {
     winsound = {
       type = "text",
       name = "Sound when you win",
-      desc = "Play a sound with the \"You won\" banner (on or off).",
+      desc = "The sound with the \"You won\" banner: on, off, or one of fanfare, victory, chime, coins, levelup, quest, bell, readycheck, raidwarning.",
       get = function() return sepgp_anim:Pref("sound") and "on" or "off" end,
       set = function(v) sepgp_fx:SoundCommand(v) end,
-      usage = "on | off",
+      usage = "on | off | <sound>",
       order = 89,
     },
     selfcheck = {

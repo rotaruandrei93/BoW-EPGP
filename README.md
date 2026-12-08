@@ -247,7 +247,8 @@ countdown and pulses the border red. When bidding closes the bar drains away.
   seconds in its bottom-right corner (they still go to chat).
 - **You won**: when the raid announcement says you won an item, a banner with
   the item slides in at the top of the screen, with a sound
-  (`/bowepgp winsound off` mutes it). Click it to close it.
+  (pick it on the Settings tab: Fanfare, Victory, Chime, Coins or one of the
+  game's; `/bowepgp winsound off` mutes it). Click it to close it.
 - **Minimap icon glow**: the icon glows while something needs you (pending
   trades for officers, a bid window you haven't answered, a new error); its
   tooltip says what. The tooltip's last change is green or red.
