@@ -587,6 +587,51 @@ function SR:Absent()
   return out
 end
 
+---------------------------------------------------------------------------
+-- Checks after an import
+---------------------------------------------------------------------------
+-- the soft-reserves are for another raid than the one you are in?
+-- returns the raid they are for, or nil when they match (or can't tell)
+function SR:WrongRaid()
+  local s = store()
+  local zone = (GetRealZoneText and GetRealZoneText()) or ""
+  if not (s.instances and s.instances[1]) or not self:ZoneIsSR(zone) then return nil end
+  local function same(a, b)
+    if a == b then return true end
+    -- Lower Karazhan is in the zone Tower of Karazhan
+    return string.find(a, "Karazhan", 1, true) and string.find(b, "Karazhan", 1, true) and true or false
+  end
+  for _, inst in ipairs(s.instances) do
+    if type(inst) == "string" and same(inst, zone) then return nil end
+  end
+  return tostring(s.instances[1])
+end
+
+-- raiders who reserved nothing (and aren't matched to a reservation)
+function SR:NoReserve()
+  local s = store()
+  if not s.players then return {} end
+  local matched = {}
+  for _, m in pairs(self:Matches()) do matched[m.name] = true end
+  local out = {}
+  for n in pairs(raidNames()) do
+    if not s.players[n] and not matched[n] then table.insert(out, n) end
+  end
+  table.sort(out)
+  return out
+end
+
+-- whisper raiders who reserved nothing
+function SR:Remind()
+  local who = self:NoReserve()
+  local s = store()
+  local id = s.raid and (" Raid ID: " .. s.raid .. ".") or ""
+  for _, n in ipairs(who) do
+    SendChatMessage("You haven't soft-reserved anything yet on raidres.fly.dev." .. id .. " Reserve before the first boss.", "WHISPER", nil, n)
+  end
+  return table.getn(who)
+end
+
 -- /bowepgp srmatch <reserved> <raider> | /bowepgp srmatch <reserved> (undo)
 function SR:MatchCommand(v)
   local _, _, a, b = string.find(v or "", "^%s*(%S+)%s*(%S*)")

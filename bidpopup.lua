@@ -169,6 +169,27 @@ function sepgp:CreateBidPopup()
   gpText:SetWidth(INNER)
   f.gpText = gpText
 
+  -- who got this item before (EP/GP log), and what you wear in its slot
+  local history = text(f, "GameFontHighlightSmall", 0.66, 0.66, 0.66, "LEFT")
+  history:SetWidth(INNER)
+  f.historyText = history
+  local equipped = CreateFrame("Button", nil, f)
+  equipped:SetWidth(INNER) equipped:SetHeight(14)
+  local eqText = text(equipped, "GameFontHighlightSmall", 0.66, 0.66, 0.66, "LEFT")
+  eqText:SetAllPoints(equipped)
+  equipped.text = eqText
+  equipped:SetScript("OnEnter", function()
+    local l = this.links and this.links[1]
+    local _, _, ref = string.find(l or "", "(item:[%-%d:]+)")
+    if ref then
+      GameTooltip:SetOwner(this, "ANCHOR_BOTTOM")
+      GameTooltip:SetHyperlink(ref)
+      GameTooltip:Show()
+    end
+  end)
+  equipped:SetScript("OnLeave", function() GameTooltip:Hide() end)
+  f.equipped = equipped
+
   -- Bid buttons, each with its cost under the keyword
   local buttonBar = CreateFrame("Frame", nil, f)
   buttonBar:SetWidth(INNER) buttonBar:SetHeight(34)
@@ -301,6 +322,11 @@ function sepgp:LayoutBidPopup()
     frame:Show()
     y = y + h + (gap or 8)
   end
+  -- info lines under the costs
+  y = y - 2
+  if (f.historyText:GetText() or "") ~= "" then place(f.historyText, 12, 2) else f.historyText:Hide() end
+  if (f.equipped.text:GetText() or "") ~= "" then place(f.equipped, 12, 2) else f.equipped:Hide() end
+  y = y + 2
 
   local award = f.awardSection and f.awardSection:IsShown()
   local showButtons = (not award) and (not f.closed) and (f.changing or not f.currentBid)
@@ -361,7 +387,8 @@ function sepgp:UpdateBidPopupList()
       local mine = (e[1] == myName)
       local row = { name = e[1], class = e[2], mine = mine,
         wins = sepgp_insights and sepgp_insights:RecentWins(e[1]) or 0,
-        wants = sepgp.bid_wants and sepgp.bid_wants[e[1]] }
+        wants = sepgp.bid_wants and sepgp.bid_wants[e[1]],
+        lowEP = hasPR and (tonumber(sepgp_minep) or 0) > 0 and (tonumber(e[3]) or 0) < tonumber(sepgp_minep) }
       if hasPR then
         n = n + 1
         row.num = n
@@ -397,6 +424,7 @@ function sepgp:UpdateBidPopupList()
       local tags = {}
       if l.tag then table.insert(tags, l.tag) end
       if l.wants then table.insert(tags, "|cff7bd88fwishlist|r") end
+      if l.lowEP then table.insert(tags, "|cffff8a6abelow min EP|r") end
       row.tag:SetText(table.concat(tags, "  "))
       row.pr:SetText((l.wins > 0 and string.format("|cffa8a8a8won %d|r   ", l.wins) or "") .. l.pr)
       row.num:Show() row.name:Show() row.tag:Show() row.pr:Show()
@@ -469,6 +497,21 @@ function sepgp:ShowBidPopup(itemLink, itemName, gpCost, mlName)
   f.wanted = sepgp_wishMod and sepgp_wishMod:OnBidItem(itemLink) or nil
   if f.wanted then typeText = typeText .. "  ·  |cff7bd88fon your wishlist|r" end
   f.itemSub:SetText(typeText)
+
+  -- the item's past, and your current item for that slot
+  local I = sepgp_insights
+  local hist = I and itemLink and I:ItemHistory(itemLink)
+  f.historyText:SetText(hist and hist.text or (itemLink and "|cffa8a8a8Never handed out before (in the EP/GP log)|r" or ""))
+  local worn, equippable = {}, false
+  if I and itemLink then worn, equippable = I:Equipped(itemLink) end
+  f.equipped.links = worn
+  if table.getn(worn) > 0 then
+    f.equipped.text:SetText("You wear: " .. table.concat(worn, ", "))
+  elseif equippable then
+    f.equipped.text:SetText("You wear: |cffa8a8a8nothing in that slot|r")
+  else
+    f.equipped.text:SetText("")
+  end
 
   -- costs
   local gp, osgp = costs(gpCost)

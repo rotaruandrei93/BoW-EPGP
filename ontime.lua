@@ -480,5 +480,5 @@ function OT:Summary()
   elseif (st - now) < -GRACE then state = "expired"
   elseif st > now then state = "in " .. fmtDiff(st - now)
   else state = "|cffffd100pending|r" end
-  return string.format("%s %s · %s EP · %s", best.title or bestCfg.zone, date("%H:%M", st), tostring(epFor(bestCfg) or "?"), state)
+  return string.format("%s %s Â· %s EP Â· %s", best.title or bestCfg.zone, date("%H:%M", st), tostring(epFor(bestCfg) or "?"), state)
 end

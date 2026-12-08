@@ -70,6 +70,8 @@ local function itemString(link)
   return s
 end
 
+local function pct(v) return tostring(math.floor((v or 0) * 100 + 0.5)) end
+
 local function ago(t)
   local d = time() - (t or 0)
   if d < 3600 then return string.format("%d min ago", math.floor(d / 60)) end
@@ -398,13 +400,28 @@ local function list(parent, columns, nrows, decorate)
   L.rows, L.data, L.offset = {}, {}, 0
   L.nrows, L.maxRows = nrows, nrows
   local x = 6
+  L.headers = {}
   for i, col in ipairs(columns) do
-    local h = text(L, "GameFontNormalSmall", 1, 0.72, 0.3, col.justify or "LEFT")
-    h:SetPoint("TOPLEFT", L, "TOPLEFT", x, 0)
-    h:SetWidth(col.width)
+    -- a header is a button: L.onHeaderClick(i), when set, sorts by it
+    local hb = CreateFrame("Button", nil, L)
+    hb:SetPoint("TOPLEFT", L, "TOPLEFT", x, 2)
+    hb:SetWidth(col.width) hb:SetHeight(16)
+    local h = text(hb, "GameFontNormalSmall", 1, 0.72, 0.3, col.justify or "LEFT")
+    h:SetAllPoints(hb)
     h:SetText(string.upper(col.title or ""))
+    hb.text, hb.title, hb.index = h, string.upper(col.title or ""), i
+    hb:SetScript("OnClick", function() if L.onHeaderClick then L.onHeaderClick(this.index) end end)
+    hb:SetScript("OnEnter", function() if L.onHeaderClick then this.text:SetTextColor(1, 0.9, 0.6) end end)
+    hb:SetScript("OnLeave", function() this.text:SetTextColor(1, 0.72, 0.3) end)
+    L.headers[i] = hb
     col.x = x
     x = x + col.width + 8
+  end
+  -- mark the sorted column with an arrow
+  function L:MarkSorted(i, desc)
+    for j, hb in ipairs(self.headers) do
+      hb.text:SetText(hb.title .. ((j == i) and (desc and " v" or " ^") or ""))
+    end
   end
   local line = L:CreateTexture(nil, "ARTWORK")
   line:SetTexture(0.2, 0.2, 0.23, 1)
@@ -622,12 +639,19 @@ function UI:Footer()
   self.who:SetText("You: " .. classText(me, UnitClass("player")) .. " · " .. (admin() and "officer" or "raider"))
 end
 
+-- remembered between sessions: last tab, Standings class filter and sort
+function UI:State()
+  if type(sepgp_ui_state) ~= "table" then sepgp_ui_state = {} end
+  return sepgp_ui_state
+end
+
 function UI:ShowTab(key)
   self:Create()
   local tab
   for _, t in ipairs(TABS) do if t.key == key then tab = t end end
   if not tab or (tab.officer and not admin()) then key = "standings" end
   self.current = key
+  self:State().tab = key
   for k, b in pairs(self.tabButtons) do
     if k == key then
       b.bgColor = { 0.16, 0.14, 0.06 }
@@ -657,8 +681,9 @@ function UI:Open(key)
   self:LayoutTabs()
   self:Footer()
   f:Show()
-  self:ShowTab(key or self.current or "standings")
-  if key == "standings" or (not key and (self.current or "standings") == "standings") then
+  key = key or self.current or self:State().tab or "standings"
+  self:ShowTab(key)
+  if key == "standings" then
     if sepgp.extRemote then sepgp.extRemote:OnOpen() end
   end
 end
@@ -739,12 +764,18 @@ function UI.builders.standings(p)
     p:Refresh()
   end)
   raidOnly:SetPoint("LEFT", find, "RIGHT", 10, 0)
-  p.classFilter = nil
+  local state = UI:State()
+  p.classFilter = state.classFilter
+  p.sortBy, p.sortDesc = state.sortBy, state.sortDesc
   local cls = dropdown(p, 110, function()
     local out = { { text = "All classes", value = false, checked = not p.classFilter } }
     for _, c in ipairs(CLASSES) do table.insert(out, { text = c, value = c, checked = p.classFilter == c }) end
     return out
-  end, function(v) p.classFilter = v or nil p:Refresh() end)
+  end, function(v)
+    p.classFilter = v or nil
+    UI:State().classFilter = p.classFilter
+    p:Refresh()
+  end)
   cls:SetPoint("LEFT", raidOnly, "RIGHT", 90, 0)
   local group = checkbox(p, "Group by class", function(_, v)
     sepgp_groupbyclass = v
@@ -770,6 +801,21 @@ function UI.builders.standings(p)
   local note = text(p, "GameFontDisableSmall", 0.66, 0.66, 0.66)
   note:SetPoint("BOTTOMLEFT", p, "BOTTOMLEFT", 0, 0)
   p.list, p.find, p.note = L, find, note
+  -- click a header to sort by it, again to flip, a third time for PR order
+  local SORT_KEYS = { "name", "class", "ep", "gp", "pr", "att", "item" }
+  L.onHeaderClick = function(i)
+    local key = SORT_KEYS[i]
+    if p.sortBy ~= key then
+      p.sortBy, p.sortDesc = key, (key ~= "name" and key ~= "class" and key ~= "item")
+    elseif p.sortDesc == (key ~= "name" and key ~= "class" and key ~= "item") then
+      p.sortDesc = not p.sortDesc
+    else
+      p.sortBy, p.sortDesc = nil, nil
+    end
+    local st = UI:State()
+    st.sortBy, st.sortDesc = p.sortBy, p.sortDesc
+    p:Refresh()
+  end
 
   L.onClick = function(row, item, mouse)
     if mouse ~= "RightButton" then return end
@@ -804,14 +850,29 @@ function UI.builders.standings(p)
         local label = classText(shown, class)
         if ext then label = label .. " |cffa8a8a8(" .. name .. ")|r" end
         local mine = (name == me) or (main and name == main) or (ext == me)
-        table.insert(data, { name = ext or name, cells = { label, "|cffa8a8a8" .. (class or "") .. "|r",
+        local a = att[ext or name] or att[name] or 0
+        table.insert(data, { name = ext or name, class = class or "", ep = ep or 0, gp = gp or 0, pr = pr or 0, att = a,
+          item = items[ext or name] or items[name] or "", cells = { label, "|cffa8a8a8" .. (class or "") .. "|r",
           tostring(ep), tostring(gp), "|cffffd100" .. string.format("%.2f", pr or 0) .. "|r",
           attText(att[ext or name] or att[name] or 0, nights), items[ext or name] or items[name] or "" },
           bg = mine and { 1, 0.82, 0, 0.12 } or nil, link = items[ext or name] or items[name] })
       end
     end
+    local key, desc = self.sortBy, self.sortDesc
+    if key then
+      -- stable: ties keep the PR order
+      for i, d in ipairs(data) do d.order = i end
+      table.sort(data, function(x, y)
+        local a, b = x[key], y[key]
+        if key == "item" then a, b = string.gsub(a, "^.-%[", ""), string.gsub(b, "^.-%[", "") end
+        if a ~= b then if desc then return a > b end return a < b end
+        return x.order < y.order
+      end)
+    end
+    local cols = { name = 1, class = 2, ep = 3, gp = 4, pr = 5, att = 6, item = 7 }
+    self.list:MarkSorted(key and cols[key], desc)
     self.list:SetData(data)
-    self.note:SetText(string.format("%d players. Your row is highlighted. Att. = raid nights with raid EP, of the last %d in the log.%s", table.getn(data), nights,
+    self.note:SetText(string.format("%d players. Your row is highlighted. Att. = nights with raid EP, of the last %d.%s Click a header to sort.", table.getn(data), nights,
       admin() and " Right-click a name: Give EP, Give GP, history." or " Right-click a name for their history."))
   end
   L.onEnter = function(row, item)
@@ -989,6 +1050,16 @@ function UI.builders.points(p)
   sbRemove:SetPoint("LEFT", sbAdd, "RIGHT", 6, 0)
   local sbClear = button(sb, "Clear", function() SB:Clear() p:Refresh() end, true)
   sbClear:SetPoint("LEFT", sbRemove, "RIGHT", 6, 0)
+  local sbOnline = button(sb, "Add online", function()
+    local n = 0
+    for _, name in ipairs(sepgp_toolsMod:OnlineNotInRaid()) do
+      if not SB:Has(name) and SB:Add(name) then n = n + 1 end
+    end
+    say(n > 0 and string.format("%d online guild members added to standby.", n) or "Nobody online to add: every level 60 main online is in the raid or on standby.")
+    p:Refresh()
+  end)
+  sbOnline:SetPoint("LEFT", sbClear, "RIGHT", 6, 0)
+  p.sbOnline = sbOnline
   local sbInclude = checkbox(sb, "Gets raid EP", function(_, v)
     sepgp_standby_raid_ep = v
     p:Refresh()
@@ -1235,6 +1306,7 @@ function UI.builders.raidnight(p)
       table.insert(out, { text = n.label, value = n.key, checked = p.night == n.key })
     end
     if table.getn(out) == 0 then table.insert(out, { text = "No raid nights in the log yet", value = false }) end
+    table.insert(out, 1, { text = "Attendance report", value = "attendance", checked = p.night == "attendance" })
     return out
   end, function(v) if v then p.night = v p:Refresh() end end)
   pick:SetPoint("LEFT", nl, "RIGHT", 6, 0)
@@ -1246,6 +1318,9 @@ function UI.builders.raidnight(p)
   sel:SetPoint("LEFT", pick, "RIGHT", 10, 0)
   hint:SetPoint("LEFT", sel, "RIGHT", 8, 0)
   hint:SetText("then Ctrl+C to copy (for Discord)")
+  local check = button(p, "Raid addon check", function() UI:RaidCheck() end)
+  check:SetPoint("TOPRIGHT", p, "TOPRIGHT", 0, 0)
+  p.raidCheck = check
 
   local bg = card(p)
   bg:SetPoint("TOPLEFT", p, "TOPLEFT", 0, -32)
@@ -1282,8 +1357,14 @@ function UI.builders.raidnight(p)
     end
     local label = self.night
     for _, n in ipairs(I:Nights(20)) do if n.key == self.night then label = n.label end end
+    local lines
+    if self.night == "attendance" then
+      label = "Attendance report"
+      lines = sepgp_toolsMod:AttendanceLines(3)
+    else
+      lines = I:Summary(self.night)
+    end
     pick:SetLabel(label)
-    local lines = I:Summary(self.night)
     self.text = table.concat(lines, "\n")
     self.box:SetText(self.text)
     self.box:SetHeight(math.max(300, table.getn(lines) * 14 + 20))
@@ -1405,6 +1486,147 @@ function UI:OpenAlts()
 end
 
 ---------------------------------------------------------------------------
+-- Report dialogs: a list in its own small window (raid check, decay
+-- preview, note space). o = { key=, title=, columns=, rows=function() ->
+-- list data, note=function() -> text, buttons={ {label, fn} }, width= }
+---------------------------------------------------------------------------
+UI.reports = {}
+
+function UI:Report(o)
+  local f = self.reports[o.key]
+  if not f then
+    local w = o.width or 460
+    f = CreateFrame("Frame", "BoWEPGPReport_" .. o.key, UIParent)
+    f:SetWidth(w) f:SetHeight(o.height or 380)
+    f:SetPoint("CENTER", UIParent, "CENTER", 0, 0)
+    f:SetFrameStrata("DIALOG")
+    f:EnableMouse(true)
+    f:SetMovable(true)
+    f:RegisterForDrag("LeftButton")
+    f:SetScript("OnDragStart", function() this:StartMoving() end)
+    f:SetScript("OnDragStop", function() this:StopMovingOrSizing() end)
+    flat(f, 0.03, 0.03, 0.04, 0.97, 0.29, 0.29, 0.32)
+    table.insert(UISpecialFrames, "BoWEPGPReport_" .. o.key)
+    local t = text(f, "GameFontNormal")
+    t:SetPoint("TOPLEFT", f, "TOPLEFT", 12, -10)
+    t:SetText(o.title)
+    local close = closeButton(f)
+    close:SetPoint("TOPRIGHT", f, "TOPRIGHT", -8, -8)
+    local prev = close
+    f.buttons = {}
+    for i = table.getn(o.buttons or {}), 1, -1 do
+      local spec = o.buttons[i]
+      local b = button(f, spec[1], function() spec[2](f) f:Refresh() end)
+      b:SetHeight(20)
+      b:SetPoint("RIGHT", prev, "LEFT", -6, 0)
+      prev = b
+      f.buttons[i] = b
+    end
+    local L = list(f, o.columns, 20)
+    L:SetPoint("TOPLEFT", f, "TOPLEFT", 10, -38)
+    L:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -10, 40)
+    local note = text(f, "GameFontDisableSmall", 0.66, 0.66, 0.66)
+    note:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 12, 8)
+    note:SetWidth(w - 24) note:SetHeight(28) note:SetJustifyH("LEFT")
+    if note.SetJustifyV then note:SetJustifyV("BOTTOM") end
+    f.list, f.note, f.o = L, note, o
+    function f:Refresh()
+      self.list:SetData(self.o.rows())
+      self.note:SetText(self.o.note and self.o.note() or "")
+    end
+    self.reports[o.key] = f
+  end
+  f:Show()
+  f:Refresh()
+  return f
+end
+
+local STATE_TEXT = {
+  none = "|cffff8a6aNo BoW-EPGP|r", old = "|cffffd100Old version|r", offline = "|cffa8a8a8Offline|r",
+  waiting = "|cffa8a8a8Waiting|r", ok = "|cff7bd88fOK|r",
+}
+
+-- who in the raid has the addon, and which version
+function UI:RaidCheck()
+  local T = sepgp_toolsMod
+  if not T:RaidCheck() then return end
+  local f = self:Report({ key = "raidcheck", title = "Raid addon check", width = 420,
+    columns = { { title = "Name", width = 140 }, { title = "Version", width = 90 }, { title = "", width = 130 } },
+    buttons = { { "Check again", function() T:RaidCheck() end } },
+    rows = function()
+      local out = {}
+      for _, r in ipairs(T:CheckRows()) do
+        table.insert(out, { cells = { classText(r.name, r.class), r.version or "-", STATE_TEXT[r.state] } })
+      end
+      return out
+    end,
+    note = function()
+      local n, without, old = 0, 0, 0
+      for _, r in ipairs(T:CheckRows()) do
+        n = n + 1
+        if r.state == "none" then without = without + 1 elseif r.state == "old" then old = old + 1 end
+      end
+      if T.check and GetTime() - T.check.at < T.WAIT then return "Asking the raid..." end
+      return string.format("%d in the raid: %d without the addon, %d on an older version.", n, without, old)
+    end })
+  T.onChange = function() if f:IsShown() then f:Refresh() end end
+  -- refresh once more when the wait is over (no answer = no addon)
+  f.wait = T.WAIT + 0.1
+  f:SetScript("OnUpdate", function()
+    if not this.wait then return end
+    this.wait = this.wait - (arg1 or 0)
+    if this.wait <= 0 then this.wait = nil this:Refresh() end
+  end)
+  return f
+end
+
+-- everyone's EP, GP and PR after the next decay
+function UI:DecayPreview()
+  local T = sepgp_toolsMod
+  return self:Report({ key = "decay", title = "Decay preview", width = 560,
+    columns = { { title = "Name", width = 130 }, { title = "EP", width = 80, justify = "RIGHT" },
+      { title = "GP", width = 80, justify = "RIGHT" }, { title = "PR", width = 100, justify = "RIGHT" },
+      { title = "", width = 100 } },
+    rows = function()
+      local out = {}
+      for _, r in ipairs(T:DecayPreview()) do
+        table.insert(out, { cells = { classText(r.name, r.class),
+          string.format("%d |cffa8a8a8>|r %d", r.ep, r.ep2), string.format("%d |cffa8a8a8>|r %d", r.gp, r.gp2),
+          string.format("%.2f |cffa8a8a8>|r |cffffd100%.2f|r", r.pr, r.pr2),
+          r.belowMin and "|cffff8a6aBelow min EP|r" or "" },
+          bg = r.belowMin and { 1, 0.3, 0.2, 0.1 } or nil })
+      end
+      return out
+    end,
+    note = function()
+      local n = 0
+      for _, r in ipairs(T:DecayPreview()) do if r.belowMin then n = n + 1 end end
+      return string.format("Decay of %s%%, nothing changed yet. Minimum EP is %d: %d would fall below it.",
+        pct(1 - (sepgp_decay or sepgp.VARS.decay)), sepgp_minep or 0, n)
+    end })
+end
+
+-- officer notes close to the 31-character limit
+function UI:NoteSpace()
+  local T = sepgp_toolsMod
+  return self:Report({ key = "notes", title = "Officer note space", width = 440,
+    columns = { { title = "Name", width = 110 }, { title = "Officer note", width = 210 }, { title = "Left", width = 50, justify = "RIGHT" } },
+    rows = function()
+      local out = {}
+      for _, r in ipairs(T:NoteSpace()) do
+        local c = r.left <= 1 and "ff8a6a" or "ffd100"
+        table.insert(out, { cells = { r.name, r.note, string.format("|cff%s%d|r", c, r.left) } })
+      end
+      return out
+    end,
+    note = function()
+      local n = table.getn(T:NoteSpace())
+      if n == 0 then return string.format("Every officer note has more than %d characters free.", T.NOTE_WARN) end
+      return string.format("%d notes have %d or fewer of 31 characters left. EP and GP grow a digit as they rise; shorten the free text.", n, T.NOTE_WARN)
+    end })
+end
+
+---------------------------------------------------------------------------
 -- Soft-res: loot mode, the soft-reserve import, and who reserved what
 ---------------------------------------------------------------------------
 function UI.builders.softres(p)
@@ -1457,7 +1679,7 @@ function UI.builders.softres(p)
   flat(box, 0.02, 0.02, 0.03, 1, 0.27, 0.27, 0.29)
   box:SetHeight(22)
   box:SetPoint("TOPLEFT", a, "TOPLEFT", 12, -30)
-  box:SetPoint("RIGHT", a, "RIGHT", -150, 0)
+  box:SetPoint("RIGHT", a, "RIGHT", -250, 0)
   box:SetScript("OnEscapePressed", function() this:ClearFocus() end)
   -- select what's there, so a paste replaces it instead of adding to it
   box:SetScript("OnEditFocusGained", function() this:HighlightText() end)
@@ -1476,6 +1698,11 @@ function UI.builders.softres(p)
   imp:SetPoint("LEFT", box, "RIGHT", 6, 0)
   local clr = button(a, "Clear", function() SR:Clear() p:Refresh() end, true)
   clr:SetPoint("LEFT", imp, "RIGHT", 6, 0)
+  local remind = button(a, "Remind", function()
+    local n = SR:Remind()
+    say(n > 0 and string.format("Whispered %d raiders who haven't soft-reserved.", n) or "Everyone in the raid has soft-reserved.")
+  end)
+  remind:SetPoint("LEFT", clr, "RIGHT", 6, 0)
   local info = text(a, "GameFontHighlightSmall", 0.66, 0.66, 0.66, "LEFT")
   info:SetPoint("TOPLEFT", a, "TOPLEFT", 12, -56)
   info:SetWidth(W - 28 - 24)
@@ -1521,6 +1748,7 @@ function UI.builders.softres(p)
   note:SetPoint("BOTTOMLEFT", p, "BOTTOMLEFT", 0, 0)
   note:SetText("Grey = not in the raid. Master looter: open a corpse to list and roll its loot. /rf, /rr, /fr, /cr, /rfal.")
   p.mode, p.box, p.import, p.clear, p.list, p.info, p.secs, p.announce = mode, box, imp, clr, L, info, secs, announce
+  p.remind = remind
   p.autoLoot, p.autoMaster, p.autoGroup, p.popup = autoLoot, autoMaster, autoGroup, popup
   p.resName, p.raider, p.match, p.unmatch, p.matched = resName, raider, match, unmatch, matched
 
@@ -1545,13 +1773,26 @@ function UI.builders.softres(p)
       local i = SR:Info()
       local s = string.format("%d players%s, imported %s.", i.players, i.zone and (" in " .. i.zone) or "",
         date("%b %d %H:%M", i.at or time()))
+      local wrong = SR:WrongRaid()
+      if wrong then s = s .. "  |cffff4040These are for " .. wrong .. ", not " .. (GetRealZoneText() or "?") .. "!|r" end
       if GetNumRaidMembers() > 0 then
         local away = SR:Absent()
-        if table.getn(away) > 0 then s = s .. "  |cffff8a6aNot in the raid: " .. table.concat(away, ", ") .. "|r" end
+        -- a few names, then a count, so the line stays one line
+        local function few(t)
+          if table.getn(t) <= 5 then return table.concat(t, ", ") end
+          return table.concat(t, ", ", 1, 4) .. string.format(" and %d more", table.getn(t) - 4)
+        end
+        if table.getn(away) > 0 then s = s .. "  |cffff8a6aNot in the raid: " .. few(away) .. "|r" end
+        local none = SR:NoReserve()
+        if table.getn(none) > 0 then s = s .. "  |cffffd100No reserve: " .. few(none) .. "|r" end
       end
+      remind:SetLabel(string.format("Remind (%d)", table.getn(SR:NoReserve())))
+      remind:SetEnabledState(table.getn(SR:NoReserve()) > 0)
       self.info:SetText(s)
     else
       self.info:SetText("No soft-reserves imported. Without them, every item is a free roll (MS / OS / TMOG).")
+      remind:SetLabel("Remind")
+      remind:SetEnabledState(false)
     end
   end
 end
@@ -1568,7 +1809,6 @@ local function tierName(v)
   return v or "?"
 end
 
-local function pct(v) return tostring(math.floor((v or 0) * 100 + 0.5)) end
 
 function UI.builders.settings(p)
   p.keepEdits = true -- roster updates must not wipe what is being typed
@@ -1610,6 +1850,22 @@ function UI.builders.settings(p)
   info:SetWidth(W - 230) info:SetJustifyH("LEFT")
   local save = button(p, "Save and push to guild", function() p:Save() end)
   save:SetPoint("TOPRIGHT", raid, "BOTTOMRIGHT", 0, -12)
+  -- do the other officers have the same settings?
+  local oc = card(p)
+  oc:SetPoint("TOPLEFT", prices, "BOTTOMLEFT", 0, -58)
+  oc:SetPoint("BOTTOMRIGHT", p, "BOTTOMRIGHT", 0, 0)
+  local ot = text(oc, "GameFontNormal") ot:SetPoint("TOPLEFT", oc, "TOPLEFT", 12, -10) ot:SetText("Officers' settings")
+  local officers = text(oc, "GameFontHighlightSmall", 0.81, 0.81, 0.81, "LEFT")
+  officers:SetPoint("TOPLEFT", ot, "BOTTOMLEFT", 0, -6)
+  officers:SetWidth(W - 28 - 24) officers:SetHeight(40)
+  if officers.SetJustifyV then officers:SetJustifyV("TOP") end
+  local ask = button(oc, "Check officers", function()
+    sepgp_toolsMod:QueryOfficers()
+    officers:SetText(sepgp_toolsMod:OfficersText())
+  end)
+  ask:SetPoint("TOPRIGHT", oc, "TOPRIGHT", -12, -8)
+  sepgp_toolsMod.onSettings = function() if p:IsShown() then officers:SetText(sepgp_toolsMod:OfficersText()) end end
+  p.officers, p.askOfficers = officers, ask
   p.tier, p.chan = tier, chan
   p.boxes = { offspec = offspec, minep = minep, decay = decay, altpct = altpct, timer = timer,
     alts = alts, online = online, boss = boss, ontime = ontime }
@@ -1630,6 +1886,7 @@ function UI.builders.settings(p)
     local last = sepgp_settings_ts and tonumber(sepgp_settings_ts)
     info:SetText("Raid tier, decay, offspec price, minimum EP and alts are pushed to the whole guild."
       .. (last and last > 0 and ("  Last change: " .. date("%b/%d %H:%M", last) .. ".") or ""))
+    self.officers:SetText(sepgp_toolsMod:OfficersText())
   end
 
   local function num(box, lo, hi, what)
@@ -1687,6 +1944,9 @@ function UI.builders.backups(p)
   dsub:SetText("A backup is saved first. You will be asked to confirm.")
   local decay = button(a, "Decay", function() sepgp:requestDecay() end)
   decay:SetPoint("TOPLEFT", dsub, "BOTTOMLEFT", 0, -10)
+  local preview = button(a, "Preview", function() UI:DecayPreview() end)
+  preview:SetPoint("LEFT", decay, "RIGHT", 6, 0)
+  p.decay, p.preview = decay, preview
   local rule = a:CreateTexture(nil, "ARTWORK")
   rule:SetTexture(0.15, 0.15, 0.17, 1) rule:SetHeight(1)
   rule:SetPoint("TOPLEFT", a, "TOPLEFT", 12, -130) rule:SetPoint("TOPRIGHT", a, "TOPRIGHT", -12, -130)
@@ -1705,6 +1965,9 @@ function UI.builders.backups(p)
     p:Refresh()
   end)
   now:SetPoint("TOPRIGHT", b, "TOPRIGHT", -12, -8)
+  local space = button(b, "Note space", function() UI:NoteSpace() end)
+  space:SetPoint("RIGHT", now, "LEFT", -6, 0)
+  p.noteSpace = space
   p.slots = {}
   for i = 1, 5 do
     local s = CreateFrame("Frame", nil, b)
@@ -1873,6 +2136,8 @@ function UI:MenuItems()
   if officer then
     add(string.format("Pending trades (%d)", table.getn(sepgp._pendingTrades or {})), function() sepgp:listPendingTrades() end)
     add("Undo my last award", function() sepgp:undoLast() end)
+    add("Raid addon check", function() UI:RaidCheck() end)
+    add("Rehearse a bid (no raid)", function() sepgp_rehearsal:Start() end)
   end
   sep()
   add("Hide minimap icon", function()

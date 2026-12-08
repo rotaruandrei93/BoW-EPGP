@@ -324,7 +324,16 @@ function GiveMasterLoot(slot, cand)
   table.insert(wow.given, { who, wow.loot[slot] })
   wow.loot[slot] = false   -- slot emptied (stays numbered, like the client)
 end
-function GetItemInfo() end
+-- wow.items[id] = { name, link, quality, minLevel, type, subType, stack, equipLoc, texture }
+wow.items = {}
+function GetItemInfo(ref)
+  local _, _, id = string.find(tostring(ref or ""), "(%d+)")
+  local it = id and wow.items[tonumber(id)]
+  if it then return unpack(it) end
+end
+-- wow.equipped[slot] = link
+wow.equipped = {}
+function GetInventoryItemLink(unit, slot) if unit == "player" then return wow.equipped[slot] end end
 -- /roll: recorded; tests deliver the system message themselves (wow.roll)
 wow.rolled = {}
 function RandomRoll(lo, hi) table.insert(wow.rolled, { lo, hi }) end

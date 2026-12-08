@@ -103,6 +103,73 @@ function I:RecentWins(name)
   return table.getn(self:Wins(name, time() - self.RECENT))
 end
 
+local function itemId(s)
+  local _, _, id = string.find(s or "", "item:(%d+)")
+  return id
+end
+
+local function agoText(t)
+  local d = math.floor((time() - t) / 86400)
+  if d < 1 then return "today" end
+  if d < 2 then return "yesterday" end
+  if d < 14 then return d .. " days ago" end
+  if d < 60 then return math.floor(d / 7) .. " weeks ago" end
+  return math.floor(d / 30) .. " months ago"
+end
+
+-- Who got this item before, from the EP/GP log (charges not undone):
+-- { count=, last=name, t=, text="Last won by X, 2 weeks ago · 3 in the guild" }
+-- nil when it was never charged (the log keeps about four months).
+function I:ItemHistory(link)
+  local id = itemId(link)
+  local plain = self:PlainItem(link)
+  local l = log()
+  local count, last, lastT = 0, nil, nil
+  for i = table.getn(l), 1, -1 do
+    local e = l[i]
+    if e.kind == "GP" and e.item and e.item ~= "" and not e.undoOf and not e.undone then
+      local same = id and itemId(e.item) == id or (not id and self:PlainItem(e.item) == plain)
+      if same then
+        for _, r in ipairs(e.rows) do
+          if (r[2] or 0) >= 0 then
+            count = count + 1
+            if not last then last, lastT = r[3] or r[1], e.t end
+            break
+          end
+        end
+      end
+    end
+  end
+  if count == 0 then return nil end
+  return { count = count, last = last, t = lastT,
+    text = string.format("Last won by %s, %s · %d in the guild", last, agoText(lastT), count) }
+end
+
+-- inventory slots for an item's equip location ("INVTYPE_FINGER" -> 11, 12)
+local EQUIP_SLOTS = {
+  INVTYPE_HEAD = { 1 }, INVTYPE_NECK = { 2 }, INVTYPE_SHOULDER = { 3 }, INVTYPE_BODY = { 4 },
+  INVTYPE_CHEST = { 5 }, INVTYPE_ROBE = { 5 }, INVTYPE_WAIST = { 6 }, INVTYPE_LEGS = { 7 },
+  INVTYPE_FEET = { 8 }, INVTYPE_WRIST = { 9 }, INVTYPE_HAND = { 10 }, INVTYPE_FINGER = { 11, 12 },
+  INVTYPE_TRINKET = { 13, 14 }, INVTYPE_CLOAK = { 15 }, INVTYPE_WEAPON = { 16, 17 },
+  INVTYPE_SHIELD = { 17 }, INVTYPE_2HWEAPON = { 16 }, INVTYPE_WEAPONMAINHAND = { 16 },
+  INVTYPE_WEAPONOFFHAND = { 17 }, INVTYPE_HOLDABLE = { 17 }, INVTYPE_RANGED = { 18 },
+  INVTYPE_RANGEDRIGHT = { 18 }, INVTYPE_THROWN = { 18 }, INVTYPE_RELIC = { 18 }, INVTYPE_TABARD = { 19 },
+}
+I.EQUIP_SLOTS = EQUIP_SLOTS
+
+-- what you wear in that item's slot(s): { link1, link2 } (may be empty)
+function I:Equipped(link)
+  local _, _, ref = string.find(link or "", "(item:[%-%d:]+)")
+  if not ref then return {} end
+  local _, _, _, _, _, _, _, equipLoc = GetItemInfo(ref)
+  local out = {}
+  for _, slot in ipairs(EQUIP_SLOTS[equipLoc or ""] or {}) do
+    local l = GetInventoryItemLink("player", slot)
+    if l then table.insert(out, l) end
+  end
+  return out, EQUIP_SLOTS[equipLoc or ""] ~= nil
+end
+
 -- "[Ashkandi]" from a full item link (chat/Discord friendly)
 function I:PlainItem(s)
   if not s then return "" end

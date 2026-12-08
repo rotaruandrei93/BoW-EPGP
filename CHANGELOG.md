@@ -31,6 +31,7 @@ and 5.1 clients do not fully work together.
   Searing Gorge); they used to miss out.
 - A long officer note no longer pushes the end of the {EP:GP} block past the
   31-character limit once EP reaches six digits.
+- The "·" in the on-time EP summary showed as a broken character.
 
 **New**
 - **Soft-reserve raids built in (replaces RollFor)**: soft-reserve mode by
@@ -58,6 +59,25 @@ and 5.1 clients do not fully work together.
   lit after the mouse leaves them; the close button matches the bid window's;
   lists never run past the bottom of the window.
 - The bid and roll windows' countdown is a glowing bar.
+- **Raid addon check** (Raid night tab, minimap menu, `/bowepgp raidcheck`):
+  who in the raid has BoW-EPGP, which version, and who has none.
+- **Rehearsal** (`/bowepgp rehearse [item]`, minimap menu): an officer plays
+  master looter alone, out of a raid, through a bid with fake bidders from the
+  guild, the award box and the roll popup. Nothing is said in chat or charged.
+- Bid window: who won the item before and when ("Last won by X, 2 weeks ago ·
+  3 in the guild"), what you wear in that slot, and *below min EP* next to
+  bidders under the minimum EP.
+- Soft-res tab: warns when the import is for a different raid, lists raiders
+  who reserved nothing, and **Remind** whispers them.
+- **Decay preview** (Decay & Backups): everyone's EP, GP and PR after the next
+  decay, flagging who would fall below the minimum EP.
+- **Note space** (Decay & Backups): officer notes close to the 31-character limit.
+- **Attendance report** (Raid night tab, in the night list): nights attended
+  and who missed the last 3, ready to paste into Discord.
+- Standings: click a column header to sort (by attendance too).
+- Standby: **Add online** adds the online level 60 mains who aren't in the raid.
+- Settings: **Check officers** shows which officers' guild settings match yours.
+- The window remembers its last tab, the Standings class filter and sort.
 - Soft-reserve import reads the export even with other text left in the box,
   and clicking the box selects its text so a paste replaces it.
 - Redesigned bid window in the main window's style: the item with its icon,

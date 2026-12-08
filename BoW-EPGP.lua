@@ -320,6 +320,22 @@ local admincmd, membercmd = {type = "group", handler = sepgp, args = {
       usage = "<reserved name> [raider]",
       order = 34,
     },
+    rehearse = {
+      type = "text",
+      name = "Rehearse a bid",
+      desc = "Play master looter alone, out of a raid: a bid with fake bidders from the guild, the award box, then a roll. Nothing is said in chat or charged. Usage: /bowepgp rehearse [item]; /bowepgp rehearse stop",
+      get = function() return "" end,
+      set = function(v) sepgp_rehearsal:Start(v) end,
+      usage = "[item] | stop",
+      order = 35,
+    },
+    raidcheck = {
+      type = "execute",
+      name = "Raid addon check",
+      desc = "Who in the raid has BoW-EPGP, and which version.",
+      func = function() sepgp_ui:RaidCheck() end,
+      order = 36,
+    },
     want = {
       type = "text",
       name = "Wishlist",
@@ -1051,6 +1067,29 @@ function sepgp:addonComms(prefix,message,channel,sender)
   if prefix ~= self.VARS.prefix then return end -- we don't care for messages from other addons
   if sender == self._playerName then return end -- we don't care for messages from ourselves
 
+  -- Raid addon check (tools.lua): anyone in the raid asks / answers
+  local T = sepgp_toolsMod
+  if T and string.sub(message, 1, 5) == "VERQ;" then
+    if self:inRaid(sender) then T:OnQuery(sender) end
+    return
+  end
+  if T and string.sub(message, 1, 5) == "VERA;" then
+    if self:inRaid(sender) then T:OnAnswer(sender, string.sub(message, 6)) end
+    return
+  end
+  -- Officers comparing guild settings (tools.lua)
+  if T and string.sub(message, 1, 5) == "SETQ;" then
+    if admin() and self:isOfficerSender(sender) then T:Answer() end
+    return
+  end
+  if T and string.sub(message, 1, 9) == "SETSTATE;" then
+    if self:isOfficerSender(sender) then
+      local _, _, what, ts = string.find(message, "^SETSTATE;([^;]*);(%d+)")
+      if what then T:Record(sender, what, ts) end
+    end
+    return
+  end
+
   -- Feature 1: Handle bid sync messages from master looter (guild OR raid authority,
   -- so external-guild raiders get the bid window too)
   local bid_prefix = string.sub(message, 1, 4)
@@ -1132,6 +1171,7 @@ function sepgp:addonComms(prefix,message,channel,sender)
       -- ignored, so an officer's change is not undone by someone (e.g. the
       -- GM logging in) still holding the previous values.
       local s_ok = self:isOfficerSender(sender)
+      if s_ok and sepgp_toolsMod then sepgp_toolsMod:Record(sender, what, amount) end
       if s_ok and amount < (sepgp_settings_ts or 0) then
         s_ok = false
         -- the sender is behind: answer with ours so they catch up
