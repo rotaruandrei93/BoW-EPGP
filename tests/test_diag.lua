@@ -76,6 +76,8 @@ test("layout checks: cut-off text, past the edge, overlapping buttons", function
   child(win, fake("Button", 350, 430, 200, 180, { name = "Wide" }))
   -- a one-line text with a fixed size, too long
   region(win, fake("FontString", 10, 110, 150, 136, { text = "A long sentence that does not fit", sw = 260 }))
+  -- a list cell: one line, cut off with "..." in the game
+  region(win, fake("FontString", 10, 120, 120, 102, { text = "Stormbringer (other guild)", sw = 156 }))
   -- fine: fits, a hidden button outside, a scroll child taller than the window
   child(win, fake("Button", 10, 90, 100, 80, { name = "Fine" }))
   child(win, fake("Button", 500, 600, 100, 80, { name = "Hidden", hidden = true }))
@@ -92,7 +94,8 @@ test("layout checks: cut-off text, past the edge, overlapping buttons", function
   ok(string.find(all, '"A long sentence that does not fit" is cut off', 1, true), all)
   ok(not string.find(all, "Fine") and not string.find(all, "Hidden"), all)
   ok(not string.find(all, "a frame runs past"), "the scroll child is exempt: " .. all)
-  eq(table.getn(out), 4, all)
+  ok(string.find(all, '"Stormbringer (other guild)" is cut off', 1, true), all)
+  eq(table.getn(out), 5, all)
 end)
 
 test("self-check opens every tab and dialog without errors and puts the window back", function()

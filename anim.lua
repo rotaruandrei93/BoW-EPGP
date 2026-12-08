@@ -100,6 +100,12 @@ local function lerp(a, b, p)
 end
 A.lerp = lerp
 
+-- one failing animation must not stop the others: it ends, its error is
+-- kept (/bowepgp errors), the rest carry on
+function A.failed(err)
+  if sepgp_diag and sepgp_diag.Record then pcall(sepgp_diag.Record, sepgp_diag, "BoW-EPGP animation: " .. tostring(err)) end
+end
+
 local driver = CreateFrame("Frame")
 driver:Hide()
 driver:SetScript("OnUpdate", function() A:Step(arg1 or 0.03) end)
@@ -113,15 +119,16 @@ function A:Tween(obj, key, from, to, dur, apply, done, easing)
   local per = self.tweens[obj]
   if per then per[key] = nil if next(per) == nil then self.tweens[obj] = nil end end
   if not self:Enabled() or not dur or dur <= 0 then
-    apply(obj, to, 1)
-    if done then done(obj) end
+    local okRun, err = pcall(apply, obj, to, 1)
+    if not okRun then A.failed(err) elseif done then done(obj) end
     wake()
     return
   end
+  local okRun, err = pcall(apply, obj, from, 0)
+  if not okRun then A.failed(err) wake() return end
   per = self.tweens[obj] or {}
   self.tweens[obj] = per
   per[key] = { from = from, to = to, dur = dur, t = 0, apply = apply, done = done, ease = easing or self.ease.out }
-  apply(obj, from, 0)
   wake()
 end
 
@@ -169,31 +176,53 @@ function A:Finish()
   wake()
 end
 
+local failed = A.failed
+
 function A:Step(dt)
   if not self:Enabled() then self:Finish() return end
-  local finished = {}
+  -- work on a copy: an animation may start or stop others while it runs
+  local todo, finished = {}, {}
   for obj, per in pairs(self.tweens) do
-    for key, tw in pairs(per) do
+    for key, tw in pairs(per) do table.insert(todo, { obj, key, tw }) end
+  end
+  for _, it in ipairs(todo) do
+    local obj, key, tw = it[1], it[2], it[3]
+    local per = self.tweens[obj]
+    if per and per[key] == tw then
       tw.t = tw.t + dt
       local p = tw.t / tw.dur
       if p >= 1 then p = 1 end
-      tw.apply(obj, lerp(tw.from, tw.to, tw.ease(p)), p)
+      local okRun, err = pcall(tw.apply, obj, lerp(tw.from, tw.to, tw.ease(p)), p)
+      if not okRun then failed(err) p = 1 end
       if p >= 1 then
         per[key] = nil
-        table.insert(finished, { obj, tw })
+        if next(per) == nil then self.tweens[obj] = nil end
+        if okRun then table.insert(finished, { obj, tw }) end
       end
     end
-    if next(per) == nil then self.tweens[obj] = nil end
   end
+  local loops = {}
   for obj, per in pairs(self.loops) do
-    for _, lp in pairs(per) do
+    for key, lp in pairs(per) do table.insert(loops, { obj, key, lp }) end
+  end
+  for _, it in ipairs(loops) do
+    local obj, key, lp = it[1], it[2], it[3]
+    local per = self.loops[obj]
+    if per and per[key] == lp then
       lp.t = lp.t + dt
-      lp.fn(obj, lp.t)
+      local okRun, err = pcall(lp.fn, obj, lp.t)
+      if not okRun then
+        failed(err)
+        per[key] = nil
+        if next(per) == nil then self.loops[obj] = nil end
+      end
     end
   end
-  -- `done` may start new tweens: only after the loop over the table
   for _, f in ipairs(finished) do
-    if f[2].done then f[2].done(f[1]) end
+    if f[2].done then
+      local okRun, err = pcall(f[2].done, f[1])
+      if not okRun then failed(err) end
+    end
   end
   wake()
 end
@@ -225,7 +254,13 @@ function A:Open(frame, dy, feature)
   frame:Show()
   feature = feature or "windows"
   local dur = self:Dur(feature, self.OPEN)
-  self:Tween(frame, "alpha", from, 1, dur, alpha)
+  -- at the end: fully opaque, and the background colour set again (the
+  -- game can lose a backdrop's own alpha while its frame fades)
+  self:Tween(frame, "alpha", from, 1, dur, alpha, function(f)
+    f:SetAlpha(1)
+    local c = f.flatBg
+    if c and f.SetBackdropColor then f:SetBackdropColor(c[1], c[2], c[3], c[4]) end
+  end)
   dy = dy or self.SLIDE
   local slides = dur > 0 and (feature ~= "windows" or self:On("slide"))
   local a = (not closing) and slides and dy ~= 0 and anchor(frame)

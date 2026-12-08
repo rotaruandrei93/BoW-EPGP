@@ -137,7 +137,7 @@ function D:Inspect(root, what, out)
         size = size or 12
         if f:GetObjectType() == "Button" and f.label == r and sw > (f:GetWidth() or 0) - 4 then
           add(string.format('the button text "%s" is wider than its button', string.sub(r:GetText(), 1, 40)))
-        elseif w > 0 and h > 0 and h < size * 3 and sw > w + TOL and math.ceil(sw / w) * size > h + TOL then
+        elseif w > 0 and h > 0 and h < size * 3 and sw > w + TOL and math.ceil(sw / w) > math.max(1, math.floor(h / size)) then
           add(string.format('"%s" is cut off (%d px of text in %d px)', string.sub(r:GetText(), 1, 40), sw, w))
         end
         if rl and not inScroll then

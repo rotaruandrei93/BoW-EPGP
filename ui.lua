@@ -94,6 +94,7 @@ end
 local function flat(frame, r, g, b, a, br, bg, bb)
   frame:SetBackdrop(FLAT)
   frame:SetBackdropColor(r, g, b, a or 1)
+  frame.flatBg = { r, g, b, a or 1 }
   frame:SetBackdropBorderColor(br or 0.18, bg or 0.18, bb or 0.2, 1)
 end
 
@@ -227,47 +228,125 @@ local function glowBar(parent, height)
   spark:SetBlendMode("ADD")
   spark:SetWidth(18) spark:SetHeight((height or 8) * 3)
   spark:SetPoint("CENTER", fill, "RIGHT", 0, 0)
+  -- a soft glow above and below the bar: the last seconds
+  local haloT = bar:CreateTexture(nil, "BACKGROUND")
+  haloT:SetTexture(WHITE) haloT:SetBlendMode("ADD")
+  haloT:SetPoint("BOTTOMLEFT", fill, "TOPLEFT", 0, 0)
+  haloT:SetPoint("BOTTOMRIGHT", fill, "TOPRIGHT", 0, 0)
+  haloT:SetHeight(6)
+  local haloB = bar:CreateTexture(nil, "BACKGROUND")
+  haloB:SetTexture(WHITE) haloB:SetBlendMode("ADD")
+  haloB:SetPoint("TOPLEFT", fill, "BOTTOMLEFT", 0, 0)
+  haloB:SetPoint("TOPRIGHT", fill, "BOTTOMRIGHT", 0, 0)
+  haloB:SetHeight(6)
+  haloT:SetAlpha(0) haloB:SetAlpha(0)
   bar.fill, bar.gloss, bar.pulse, bar.spark, bar.sheenL, bar.sheenR = fill, gloss, pulse, spark, sheenL, sheenR
-  bar.progress, bar.t = 1, 0
+  bar.haloT, bar.haloB = haloT, haloB
+  bar.progress, bar.display, bar.t, bar.halo = 1, 1, 0, 0
 
-  function bar:SetColor(r, g, b)
-    self.color = { r, g, b }
+  -- the colour shown now (SetColor sets where it is heading)
+  local function paint(self, c)
+    local r, g, b = c[1], c[2], c[3]
+    self.cur = { r, g, b }
     fill:SetGradient("HORIZONTAL", r * 0.35, g * 0.35, b * 0.35, r, g, b)
     pulse:SetVertexColor(r, g, b)
+    haloT:SetGradientAlpha("VERTICAL", r, g, b, 0.55, r, g, b, 0)
+    haloB:SetGradientAlpha("VERTICAL", r, g, b, 0, r, g, b, 0.55)
+  end
+  function bar:SetColor(r, g, b)
+    self.color = { r, g, b }
+    if not self.cur or not A:On("shine") then paint(self, self.color) end
+  end
+  -- the width drawn: `display` eases towards `progress`
+  local function draw(self, p)
+    self.display = p
+    fill:SetWidth(math.max(1, (self:GetWidth() or 1) * p))
+    if p <= 0.001 then spark:Hide() else spark:Show() end
   end
   function bar:SetProgress(p)
-    p = math.max(0, math.min(1, p or 0))
-    self.progress = p
-    local w = math.max(1, (self:GetWidth() or 1) * p)
-    fill:SetWidth(w)
-    if p <= 0 then spark:Hide() else spark:Show() end
+    self.progress = math.max(0, math.min(1, p or 0))
+    if not A:On("shine") then draw(self, self.progress) end
   end
+  function bar:SetUrgent(on) self.urgent = on and true or nil end
+  -- a new countdown: the bar fills up, instead of appearing full
+  function bar:Begin()
+    A:Stop(self, "finish")
+    if self.animClosing or not self:IsShown() then A:Open(self, 0) end
+    self:SetAlpha(1)
+    self.urgent = nil
+    self.progress = 1
+    if A:On("shine") then draw(self, 0) else draw(self, 1) end
+  end
+  -- the countdown is over: the bar drains, then fades out
+  function bar:Finish()
+    if not self:IsShown() then return end
+    self.urgent = nil
+    self:SetProgress(0)
+    A:Tween(self, "finish", 0, 1, A:Dur("shine", 0.35), function() end, function(b) A:Close(b) end)
+  end
+
   bar:SetScript("OnUpdate", function()
-    this.t = this.t + (arg1 or 0.03)
-    -- shine off: a still bar
-    if not A:On("shine") then
+    local dt = arg1 or 0.03
+    this.t = this.t + dt
+    local live = A:On("shine")
+    if not live then
+      if this.display ~= this.progress then draw(this, this.progress) end
+      if this.color and this.cur ~= this.color then paint(this, this.color) end
       pulse:SetAlpha(0) spark:SetAlpha(1) sheenL:Hide() sheenR:Hide()
+      haloT:SetAlpha(this.urgent and 0.6 or 0) haloB:SetAlpha(this.urgent and 0.6 or 0)
       return
     end
-    local w = (this:GetWidth() or 1) * this.progress
+    -- width: follows the time, catches up quickly after a jump
+    local d = this.display or this.progress
+    if math.abs(this.progress - d) > 0.001 then
+      d = d + (this.progress - d) * math.min(1, dt * 7 / (A:Pref("speed") or 1))
+      if math.abs(this.progress - d) <= 0.001 then d = this.progress end
+      draw(this, d)
+    end
+    -- colour: blends towards the new one
+    local c, to = this.cur, this.color
+    if c and to and (math.abs(c[1] - to[1]) + math.abs(c[2] - to[2]) + math.abs(c[3] - to[3]) > 0.005) then
+      local k = math.min(1, dt * 5)
+      paint(this, { c[1] + (to[1] - c[1]) * k, c[2] + (to[2] - c[2]) * k, c[3] + (to[3] - c[3]) * k })
+    end
+    local w = (this:GetWidth() or 1) * this.display
     -- pulse, faster near the end, fastest and brightest in the last seconds
-    local speed = this.urgent and 14 or ((this.progress < 0.25) and 9 or 4)
-    local amp = this.urgent and 0.22 or 0.12
+    local speed = this.urgent and 12 or ((this.display < 0.25) and 7 or 3.5)
+    local amp = this.urgent and 0.2 or 0.1
     pulse:SetAlpha(amp + amp * math.sin(this.t * speed))
-    spark:SetAlpha(0.7 + 0.3 * math.sin(this.t * speed))
-    -- sheen runs left to right once a second and a half
-    local x = math.mod(this.t * 120, w + 60) - 28
-    if w > 30 and x > 0 and x + 28 < w then
+    spark:SetAlpha(0.75 + 0.25 * math.sin(this.t * speed))
+    -- the glow around it eases in and out with the last seconds
+    local haloTo = this.urgent and (0.55 + 0.45 * math.sin(this.t * 10)) or 0
+    this.halo = this.halo + (haloTo - this.halo) * math.min(1, dt * 8)
+    haloT:SetAlpha(this.halo) haloB:SetAlpha(this.halo)
+    -- sheen: runs left to right, fading in at the start and out at the edge
+    if w > 24 then
+      local x = math.mod(this.t * 110, w + 40) - 28
+      local k = math.max(0, math.min(1, (x + 14) / w))
+      local a = math.sin(k * 3.14159)
       sheenL:ClearAllPoints()
-      sheenL:SetPoint("LEFT", this, "LEFT", x, 0)
+      sheenL:SetPoint("LEFT", this, "LEFT", math.max(0, math.min(w - 28, x)), 0)
+      sheenL:SetAlpha(a) sheenR:SetAlpha(a)
       sheenL:Show() sheenR:Show()
     else
       sheenL:Hide() sheenR:Hide()
     end
   end)
-  function bar:SetUrgent(on) self.urgent = on and true or nil end
   bar:SetColor(1, 0.82, 0)
   return bar
+end
+
+-- the countdown colour for `rem` seconds left: gold, then orange from 10 s,
+-- red at the end, blended
+function UI.TimerColor(rem)
+  local lerp = A.lerp
+  if rem >= 10 then return 1, 0.82, 0 end
+  if rem >= 5 then
+    local k = (10 - rem) / 5
+    return 1, lerp(0.82, 0.54, k), lerp(0, 0.3, k)
+  end
+  local k = math.max(0, (5 - rem) / 5)
+  return 1, lerp(0.54, 0.25, k), lerp(0.3, 0.25, k)
 end
 
 -- shared with the bid window (bidpopup.lua, awardwindow.lua)
@@ -1761,12 +1840,13 @@ end
 ---------------------------------------------------------------------------
 -- Alts: link an alt to its main ({Main} in the alt's officer note)
 ---------------------------------------------------------------------------
+local ALTS_W = 440
 function UI:OpenAlts()
   if not admin() then say("Linking alts is for officers.") return end
   local f = self.altsFrame
   if not f then
     f = CreateFrame("Frame", "BoWEPGPAltsFrame", UIParent)
-    f:SetWidth(380) f:SetHeight(440)
+    f:SetWidth(ALTS_W) f:SetHeight(440)
     f:SetPoint("CENTER", UIParent, "CENTER", 0, 0)
     f:SetFrameStrata("DIALOG")
     f:EnableMouse(true)
@@ -1779,8 +1859,8 @@ function UI:OpenAlts()
     local t = text(f, "GameFontNormal")
     t:SetPoint("TOPLEFT", f, "TOPLEFT", 12, -10)
     t:SetText("Alts")
-    local close = button(f, "Close", function() f:Hide() end)
-    close:SetPoint("TOPRIGHT", f, "TOPRIGHT", -8, -6)
+    local close = closeButton(f)
+    close:SetPoint("TOPRIGHT", f, "TOPRIGHT", -8, -8)
     local alt = editbox(f, 120)
     labelled(f, "Alt", alt, 12, -34)
     local main = editbox(f, 120)
@@ -1806,7 +1886,7 @@ function UI:OpenAlts()
     move:SetPoint("TOPLEFT", f, "TOPLEFT", 272, -102)
     local planText = text(f, "GameFontDisableSmall", 0.66, 0.66, 0.66)
     planText:SetPoint("TOPLEFT", f, "TOPLEFT", 12, -130)
-    planText:SetWidth(356) planText:SetJustifyH("LEFT")
+    planText:SetWidth(ALTS_W - 24) planText:SetJustifyH("LEFT")
     function plan()
       if (oldMain:GetText() or "") == "" or (newMain:GetText() or "") == "" then
         planText:SetText("The new main takes over the EP and GP; the old main becomes their alt.")
@@ -1823,7 +1903,8 @@ function UI:OpenAlts()
       move:SetEnabledState(pl and true or false)
     end
     f.oldMain, f.newMain, f.move, f.planText, f.plan = oldMain, newMain, move, planText, plan
-    local L = list(f, { { title = "Alt", width = 110 }, { title = "Main", width = 110 }, { title = "", width = 90, justify = "RIGHT" } },
+    -- Main: a name and " (other guild)" on one line
+    local L = list(f, { { title = "Alt", width = 110 }, { title = "Main", width = 190 }, { title = "", width = 70, justify = "RIGHT" } },
       12, function(row)
         row.unlink = button(row, "Unlink", function() sepgp:unlinkAlt(row.item.alt) f:Refresh() end, true)
         row.unlink:SetHeight(16)
@@ -1833,7 +1914,7 @@ function UI:OpenAlts()
     L:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -10, 40)
     local note = text(f, "GameFontDisableSmall", 0.66, 0.66, 0.66, "LEFT")
     note:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 12, 10)
-    note:SetWidth(380 - 24)
+    note:SetWidth(ALTS_W - 24)
     note:SetText("Writes {Main} into the alt's note. A main in another guild: {X:Main}, the alt holds their points.")
     f.alt, f.main, f.link, f.list = alt, main, link, L
     function f:Refresh()
@@ -2352,6 +2433,16 @@ local FPS = { 10, 15, 20, 25, 30 }
 local TOAST_S = { 3, 4, 6, 8 }
 local BANNER_S = { 4, 6, 8, 10 }
 
+local previewTimer = CreateFrame("Frame")
+previewTimer:Hide()
+previewTimer:SetScript("OnUpdate", function()
+  if UI.previewEnds and GetTime() >= UI.previewEnds then
+    UI.previewEnds = nil
+    this:Hide()
+    if not sepgp._runningBid then sepgp:StopBidTimer() end
+  end
+end)
+
 function UI.builders.prefs(p)
   local cw = (W - 28 - 14) / 2
   local move, raidc = card(p, "Animations"), card(p, "Raid and loot")
@@ -2430,9 +2521,11 @@ function UI.builders.prefs(p)
       return
     end
     sepgp:ShowBidPopup(SAMPLE_ITEM, "[Choker of the Firelord]", 50, UnitName("player"))
-    -- the last-seconds pulse for a moment
-    sepgp:SetBidPopupUrgent(true)
-    A:Tween(p, "urgentPreview", 0, 1, 3, function() end, function() sepgp:SetBidPopupUrgent(false) end)
+    -- a short countdown to see the bar; at the end it drains, without
+    -- closing bidding (no award buttons for a sample item)
+    sepgp:StartBidTimer(12)
+    UI.previewEnds = GetTime() + 12.3
+    previewTimer:Show()
   end)
   pb:SetPoint("BOTTOMLEFT", p, "BOTTOMLEFT", 0, 0)
   local pw = button(p, "Preview \"You won\"", function() sepgp_fx:Won(SAMPLE_ITEM, "MS  ·  50 GP") end)

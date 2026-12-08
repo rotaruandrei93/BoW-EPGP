@@ -150,6 +150,14 @@ and 5.1 clients do not fully work together.
   the item's hover area.
 - The "You won" banner showed behind the window; a dropdown's text moved to
   the middle after it was clicked.
+- Timer bar (bid and roll windows): fills up when bidding opens, blends from
+  gold to orange to red instead of jumping, a sheen that fades in and out,
+  a glow around it and a blinking countdown in the last 5 seconds, and it
+  drains and fades out when bidding closes.
+- Alts dialog wider (names with "(other guild)" no longer cut off), with the
+  red X like the other dialogs. One failing animation can no longer freeze
+  the others half-way (a window could stay see-through); the self-check now
+  also reports cut-off one-line text.
 
 **Changes**
 - Officers (ranks that can edit officer notes) can change and push guild
