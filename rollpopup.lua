@@ -243,7 +243,7 @@ end
 
 function P:Show()
   local f = self:Frame()
-  if sepgp_anim then sepgp_anim:Open(f, -18) else f:Show() end
+  if sepgp_anim then sepgp_anim:Open(f, -18, "bidflash") else f:Show() end
   self:Refresh()
 end
 

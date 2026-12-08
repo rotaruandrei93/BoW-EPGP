@@ -12,8 +12,9 @@
 --       fn(obj, nil) once when animations are off (show the still state).
 --   A:Open(frame), A:Close(frame, done)   fade (and slide) in and out.
 --
--- Off: /bowepgp animations off (per character), and on their own while the
--- frame rate is below A.LOW_FPS. Everything then jumps to its end state.
+-- Off: the Settings tab (each kind on its own, speed) or /bowepgp animations
+-- off (per character), and on their own while the frame rate is low.
+-- Everything then jumps to its end state.
 -- Loaded before ui.lua. WoW 1.12 / Lua 5.0 compatible.
 
 local A = { tweens = {}, loops = {} }
@@ -24,10 +25,59 @@ A.OPEN = 0.16   -- seconds
 A.CLOSE = 0.12
 A.SLIDE = 8     -- pixels
 
+-- the options (Settings tab), per character in sepgp_anim_prefs; a missing
+-- one is its default. sepgp_anim_off is the main switch.
+A.DEFAULTS = {
+  speed = 1,            -- durations x this: 1.6 slow, 1 normal, 0.6 fast
+  lowfps = true, fps = 15,
+  windows = true,       -- windows and dialogs fade in and out
+  slide = true,         -- ... and slide as they open
+  tabs = true,          -- the tab underline slides, pages fade in
+  scroll = true,        -- lists and text boxes glide
+  hover = true,         -- buttons and rows ease their highlight
+  press = true,         -- buttons sink when pressed
+  shine = true,         -- timer bars pulse and shine
+  changes = true,       -- Standings: changed rows glow and count up
+  bidflash = true,      -- bid / roll window slides in, item colour flash
+  urgent = true,        -- bid window pulses red in the last 5 seconds
+  toasts = true, toastSeconds = 4,
+  banner = true, bannerSeconds = 6, sound = true,
+  glow = true,          -- minimap icon glows when something needs you
+}
+
+function A:Prefs()
+  if type(sepgp_anim_prefs) ~= "table" then sepgp_anim_prefs = {} end
+  return sepgp_anim_prefs
+end
+function A:Pref(k)
+  local v = self:Prefs()[k]
+  if v == nil then return self.DEFAULTS[k] end
+  return v
+end
+function A:SetPref(k, v)
+  self:Prefs()[k] = v
+  if v == false then self:Finish() end
+end
+function A:Reset()
+  sepgp_anim_prefs = {}
+  sepgp_anim_off = nil
+end
+
 function A:Enabled()
   if sepgp_anim_off then return false end
-  if GetFramerate and (GetFramerate() or 60) < self.LOW_FPS then return false end
+  if self:Pref("lowfps") and GetFramerate and (GetFramerate() or 60) < (self:Pref("fps") or self.LOW_FPS) then return false end
   return true
+end
+
+-- one kind of animation on?
+function A:On(feature)
+  return self:Enabled() and (not feature or self:Pref(feature) ~= false)
+end
+
+-- its duration at the chosen speed; 0 (jump to the end) when it is off
+function A:Dur(feature, seconds)
+  if not self:On(feature) then return 0 end
+  return seconds * (self:Pref("speed") or 1)
 end
 
 A.ease = {
@@ -161,8 +211,9 @@ local function anchor(f)
   return { p, rel, rp, x or 0, y or 0 }
 end
 
--- show `frame` with a short fade, sliding up `dy` pixels (default A.SLIDE)
-function A:Open(frame, dy)
+-- show `frame` with a short fade, sliding up `dy` pixels (default A.SLIDE);
+-- feature: the option it follows (default "windows")
+function A:Open(frame, dy, feature)
   if not frame then return end
   local closing = frame.animClosing
   frame.animClosing = nil
@@ -172,12 +223,15 @@ function A:Open(frame, dy)
   local from = closing and (frame:GetAlpha() or 0) or 0
   frame:SetAlpha(from)
   frame:Show()
-  self:Tween(frame, "alpha", from, 1, self.OPEN, alpha)
+  feature = feature or "windows"
+  local dur = self:Dur(feature, self.OPEN)
+  self:Tween(frame, "alpha", from, 1, dur, alpha)
   dy = dy or self.SLIDE
-  local a = (not closing) and dy ~= 0 and anchor(frame)
+  local slides = dur > 0 and (feature ~= "windows" or self:On("slide"))
+  local a = (not closing) and slides and dy ~= 0 and anchor(frame)
   if a then
     frame.animHome = a
-    self:Tween(frame, "slide", a[5] - dy, a[5], self.OPEN, function(f, y)
+    self:Tween(frame, "slide", a[5] - dy, a[5], dur, function(f, y)
       f:ClearAllPoints()
       f:SetPoint(a[1], a[2], a[3], a[4], y)
     end)
@@ -185,7 +239,7 @@ function A:Open(frame, dy)
 end
 
 -- hide `frame` after a short fade; done() once hidden
-function A:Close(frame, done)
+function A:Close(frame, done, feature)
   if not frame then return end
   if not frame:IsShown() then if done then done(frame) end return end
   if frame.animClosing then return end
@@ -197,7 +251,7 @@ function A:Close(frame, done)
   end
   self:Stop(frame, "slide")
   frame.animClosing = true
-  self:Tween(frame, "alpha", frame:GetAlpha() or 1, 0, self.CLOSE, alpha, function(f)
+  self:Tween(frame, "alpha", frame:GetAlpha() or 1, 0, self:Dur(feature or "windows", self.CLOSE), alpha, function(f)
     f.animClosing = nil
     f:Hide()
     f:SetAlpha(1)
@@ -218,9 +272,11 @@ function A:Command(v)
   if v == "on" then self:SetOff(false)
   elseif v == "off" then self:SetOff(true)
   else self:SetOff(not sepgp_anim_off) end
+  local fps = self:Pref("fps") or self.LOW_FPS
   sepgp:defaultPrint(sepgp_anim_off and "Animations are off." or
-    ("Animations are on" .. ((GetFramerate and (GetFramerate() or 60) < self.LOW_FPS) and
-      " (paused while your frame rate is under " .. self.LOW_FPS .. ")." or ".")))
+    ("Animations are on" .. ((self:Pref("lowfps") and GetFramerate and (GetFramerate() or 60) < fps) and
+      " (paused while your frame rate is under " .. fps .. ")." or ".")))
+  if sepgp_ui and sepgp_ui.Refresh then sepgp_ui:Refresh("prefs") end
 end
 
--- GLOBALS: sepgp, sepgp_anim, sepgp_anim_off
+-- GLOBALS: sepgp, sepgp_anim, sepgp_anim_off, sepgp_anim_prefs

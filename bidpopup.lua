@@ -567,12 +567,12 @@ function sepgp:ShowBidPopup(itemLink, itemName, gpCost, mlName)
   if not A then f:Show() return end
   -- slides down from the top of the screen; the item's colour flashes on
   -- the icon and the window's border, then settles
-  A:Open(f, -18)
+  A:Open(f, -18, "bidflash")
   local q = qc or { r = 0.64, g = 0.21, b = 0.93 }
   f.iconFlash:SetVertexColor(q.r, q.g, q.b)
-  A:Tween(f.iconFlash, "alpha", 0.8, 0, 0.7, function(t, v) t:SetAlpha(v) end)
+  A:Tween(f.iconFlash, "alpha", 0.8, 0, A:Dur("bidflash", 0.7), function(t, v) t:SetAlpha(v) end)
   if not A:Busy(f, "urgent") then
-    A:Tween(f, "border", { q.r, q.g, q.b }, { 0.29, 0.29, 0.32 }, 1.0, function(w, c)
+    A:Tween(f, "border", { q.r, q.g, q.b }, { 0.29, 0.29, 0.32 }, A:Dur("bidflash", 1.0), function(w, c)
       w:SetBackdropBorderColor(c[1], c[2], c[3], 1)
     end)
   end
@@ -583,6 +583,7 @@ function sepgp:SetBidPopupUrgent(on)
   local f = sepgp_bid_popup
   local A = sepgp_anim
   if not (f and A) then return end
+  if on and not A:On("urgent") then on = false end
   if f.timerFill and f.timerFill.SetUrgent then f.timerFill:SetUrgent(on) end
   if on then
     if A:Busy(f, "urgent") then return end

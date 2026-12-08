@@ -222,10 +222,10 @@ test("minimap: click opens the window, Shift+Click the log, menu fits the role",
     return t
   end
   local o = texts()
-  ok(o["Points"] and o["Settings"] and o["Undo my last award"], "officer entries")
+  ok(o["Points"] and o["Settings"] and o["Guild config"] and o["Undo my last award"], "officer entries")
   wow.canEditOfficerNote = nil
   local r = texts()
-  ok(not r["Points"] and not r["Settings"] and r["My EP/GP history"], "raider entries")
+  ok(not r["Points"] and not r["Guild config"] and r["Settings"] and r["My EP/GP history"], "raider entries")
   wow.canEditOfficerNote = 1
 end)
 

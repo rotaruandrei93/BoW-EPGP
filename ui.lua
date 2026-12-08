@@ -6,7 +6,8 @@
 --   Points           officers   EP to the raid, EP/GP to one player, boss/on-time EP
 --   EP/GP Log        everyone   history.lua's log; officers can Undo / Move
 --   Loot             officers   this raid's loot list
---   Settings         officers   guild settings, pushed on Save
+--   Settings         everyone   this character's own options (animations)
+--   Guild config     officers   guild settings, pushed on Save
 --   Decay & Backups  officers   decay, reset, backups
 --
 -- The minimap icon (FuBarPlugin) opens it: click = window, Shift+Click = log,
@@ -37,7 +38,8 @@ local TABS = {
   { key = "raidnight", label = "Raid night",      officer = true },
   { key = "wishlist",  label = "Wishlist" },
   { key = "softres",   label = "Soft-res" },
-  { key = "settings",  label = "Settings",        officer = true },
+  { key = "prefs",     label = "Settings" },
+  { key = "settings",  label = "Guild config",    officer = true },
   { key = "backups",   label = "Decay & Backups", officer = true },
 }
 UI.tabs = TABS
@@ -98,7 +100,7 @@ end
 -- a button's backdrop colour, eased from the colour it has now
 function UI.FadeBg(b, to, dur)
   local from = b.curBg or b.bgColor or to
-  A:Tween(b, "bg", { from[1], from[2], from[3] }, { to[1], to[2], to[3] }, dur, function(f, c)
+  A:Tween(b, "bg", { from[1], from[2], from[3] }, { to[1], to[2], to[3] }, A:Dur("hover", dur), function(f, c)
     f.curBg = c
     f:SetBackdropColor(c[1], c[2], c[3], 1)
   end)
@@ -113,6 +115,7 @@ end
 
 function UI.Press(b, down)
   if not b.label or (b.pressed and true or false) == (down and true or false) then return end
+  if down and not A:On("press") then return end
   b.pressed = down and true or nil
   b.label:ClearAllPoints()
   if down then b.label:SetPoint("CENTER", b, "CENTER", 1, -1)
@@ -227,6 +230,11 @@ local function glowBar(parent, height)
   end
   bar:SetScript("OnUpdate", function()
     this.t = this.t + (arg1 or 0.03)
+    -- shine off: a still bar
+    if not A:On("shine") then
+      pulse:SetAlpha(0) spark:SetAlpha(1) sheenL:Hide() sheenR:Hide()
+      return
+    end
     local w = (this:GetWidth() or 1) * this.progress
     -- pulse, faster near the end, fastest and brightest in the last seconds
     local speed = this.urgent and 14 or ((this.progress < 0.25) and 9 or 4)
@@ -429,7 +437,7 @@ end
 -- a list row's background, eased
 function UI.FadeRow(row, to, dur)
   local from = row.curBg or row.base or { 1, 1, 1, 0 }
-  A:Tween(row, "bg", { from[1], from[2], from[3], from[4] or 0 }, { to[1], to[2], to[3], to[4] or 0 }, dur, function(r, c)
+  A:Tween(row, "bg", { from[1], from[2], from[3], from[4] or 0 }, { to[1], to[2], to[3], to[4] or 0 }, A:Dur("hover", dur), function(r, c)
     r.curBg = c
     r.bg:SetTexture(c[1], c[2], c[3], c[4])
   end)
@@ -437,7 +445,7 @@ end
 
 -- a ScrollFrame glides to `to`
 function UI.ScrollTo(sf, to)
-  A:Tween(sf, "scroll", sf:GetVerticalScroll() or 0, to, 0.14, function(f, v) f:SetVerticalScroll(v) end)
+  A:Tween(sf, "scroll", sf:GetVerticalScroll() or 0, to, A:Dur("scroll", 0.14), function(f, v) f:SetVerticalScroll(v) end)
 end
 
 local function list(parent, columns, nrows, decorate)
@@ -531,7 +539,7 @@ local function list(parent, columns, nrows, decorate)
     local from = L.target or L.offset
     local to = math.max(0, math.min(max, from - (arg1 or 0) * 3))
     L.target = to
-    A:Tween(L, "scroll", L.offset, to, 0.12, function(l, v, done)
+    A:Tween(L, "scroll", L.offset, to, A:Dur("scroll", 0.12), function(l, v, done)
       v = math.floor(v + 0.5)
       if done >= 1 then v = to l.target = nil end
       if v ~= l.offset then l.offset = v sb:SetValue(v) l:Render() end
@@ -664,6 +672,20 @@ end
 function UI:LayoutTabs()
   local x = 14
   local officer = admin()
+  -- tabs a little narrower if they don't all fit on one row
+  local shown, textW = 0, 0
+  for _, t in ipairs(TABS) do
+    if officer or not t.officer then
+      shown = shown + 1
+      textW = textW + (self.tabButtons[t.key].label:GetStringWidth() or 60)
+    end
+  end
+  local room = W - 28 - (shown - 1) * 4
+  local pad = math.max(8, math.min(20, math.floor((room - textW) / math.max(1, shown))))
+  for _, t in ipairs(TABS) do
+    local b = self.tabButtons[t.key]
+    b:SetWidth(math.max(40, (b.label:GetStringWidth() or 60) + pad))
+  end
   for _, t in ipairs(TABS) do
     local b = self.tabButtons[t.key]
     if t.officer and not officer then
@@ -738,7 +760,7 @@ function UI:ShowTab(key)
   page:Show()
   self.shownPage = key
   -- the new tab's content fades in
-  if changed then A:Tween(page, "alpha", 0, 1, 0.15, function(f, v) f:SetAlpha(v) end) end
+  if changed then A:Tween(page, "alpha", 0, 1, A:Dur("tabs", 0.15), function(f, v) f:SetAlpha(v) end) end
   if page.Refresh then page:Refresh() end
   UI:CloseMenu()
 end
@@ -759,7 +781,7 @@ function UI:MoveUnderline(key)
     A:Stop(u, "move")
     apply(u, { x, w })
   else
-    A:Tween(u, "move", self.underlineAt, { x, w }, 0.18, apply, nil, A.ease.inout)
+    A:Tween(u, "move", self.underlineAt, { x, w }, A:Dur("tabs", 0.18), apply, nil, A.ease.inout)
   end
 end
 
@@ -989,19 +1011,20 @@ function UI.builders.standings(p)
       end
     end
     for _, d in ipairs(data) do d.change = self.changes[d.name] end
+    if not A:On("changes") then self.changes = {} end
     if next(self.changes) then A:Loop(self, "glow", function(pg, t) pg:Glow(t == nil) end) end
   end
   -- still: animations off, show the end state
   function p:Glow(still)
     local now, any = GetTime(), false
     for name, c in pairs(self.changes) do
-      if still or now - c.t >= GLOW then self.changes[name] = nil else any = true end
+      if still or now - c.t >= GLOW * (A:Pref("speed") or 1) then self.changes[name] = nil else any = true end
     end
     for _, row in ipairs(self.list.rows) do
       local item = row.item
       local c = item and row:IsShown() and self.changes[item.name]
       if c then
-        local k = (now - c.t) / GLOW
+        local k = (now - c.t) / (GLOW * (A:Pref("speed") or 1))
         local base = row.base or { 1, 1, 1, 0 }
         local g = c.up and { 0.3, 0.85, 0.4 } or { 0.95, 0.3, 0.3 }
         local a = 0.35 * (1 - k)
@@ -2305,6 +2328,143 @@ local TIERS = { { "T1", "T1 (Molten Core)" }, { "T2", "T2 (Blackwing Lair)" },
   { "T2.5", "T2.5 (Ahn'Qiraj)" }, { "T3", "T3 (Naxxramas)" } }
 local CHANNELS = { "PARTY", "RAID", "GUILD", "OFFICER" }
 
+---------------------------------------------------------------------------
+-- Settings: this character's own options (everyone)
+---------------------------------------------------------------------------
+local SAMPLE_ITEM = "|cffa335ee|Hitem:18814:0:0:0|h[Choker of the Firelord]|h|r"
+local SPEEDS = { { 1.6, "Slow" }, { 1, "Normal" }, { 0.6, "Fast" } }
+local FPS = { 10, 15, 20, 25, 30 }
+local TOAST_S = { 3, 4, 6, 8 }
+local BANNER_S = { 4, 6, 8, 10 }
+
+function UI.builders.prefs(p)
+  local cw = (W - 28 - 14) / 2
+  local move, raidc = card(p, "Animations"), card(p, "Raid and loot")
+  move:SetPoint("TOPLEFT", p, "TOPLEFT", 0, 0)
+  move:SetWidth(cw) move:SetHeight(306)
+  raidc:SetPoint("TOPLEFT", move, "TOPRIGHT", 14, 0)
+  raidc:SetWidth(cw) raidc:SetHeight(306)
+  p.opts = {}
+  -- an option: a checkbox for A:Pref(key); motion = greyed out while the
+  -- animations are off
+  local function opt(parent, label, key, y, indent, motion)
+    local c = checkbox(parent, label, function(_, v)
+      A:SetPref(key, v)
+      p:Refresh()
+    end)
+    c:SetPoint("TOPLEFT", parent, "TOPLEFT", indent and 30 or 10, y)
+    c.key, c.motion = key, motion
+    table.insert(p.opts, c)
+    return c
+  end
+  -- a small dropdown after a checkbox's label, or after a text
+  local function pick(parent, after, width, list, key, fmt)
+    local d
+    d = dropdown(parent, width, function()
+      local out = {}
+      for _, v in ipairs(list) do
+        local value = type(v) == "table" and v[1] or v
+        local label = type(v) == "table" and v[2] or string.format(fmt, v)
+        table.insert(out, { text = label, value = value, checked = A:Pref(key) == value })
+      end
+      return out
+    end, function(v) A:SetPref(key, v) p:Refresh() end)
+    d:SetPoint("LEFT", after, "RIGHT", 8, 0)
+    d.key, d.list, d.fmt = key, list, fmt
+    return d
+  end
+
+  -- Animations
+  local master = checkbox(move, "Animations", function(_, v)
+    A:SetOff(not v)
+    p:Refresh()
+  end)
+  master:SetPoint("TOPLEFT", move, "TOPLEFT", 10, -32)
+  local speedL = text(move, "GameFontHighlightSmall")
+  speedL:SetPoint("TOPLEFT", move, "TOPLEFT", 36, -64)
+  speedL:SetText("Speed")
+  local speed = pick(move, speedL, 90, SPEEDS, "speed")
+  local low = opt(move, "Pause while the frame rate is under", "lowfps", -88, true, true)
+  local fps = pick(move, low.labelText, 70, FPS, "fps", "%d FPS")
+  opt(move, "Windows fade in and out", "windows", -114, true, true)
+  opt(move, "... and slide as they open", "slide", -138, true, true).sub = "windows"
+  opt(move, "Tabs: the gold line slides, pages fade in", "tabs", -162, true, true)
+  opt(move, "Lists and text boxes scroll smoothly", "scroll", -186, true, true)
+  opt(move, "Buttons and rows ease their highlight", "hover", -210, true, true)
+  opt(move, "Buttons sink when pressed", "press", -234, true, true)
+  opt(move, "Timer bars pulse and shine", "shine", -258, true, true)
+
+  -- Raid and loot
+  opt(raidc, "Standings: changed rows glow and count up", "changes", -32, nil, true)
+  opt(raidc, "Bid window slides in with the item's colour", "bidflash", -58, nil, true)
+  opt(raidc, "Bid window pulses red in the last 5 seconds", "urgent", -84, nil, true)
+  local toasts = opt(raidc, "Messages as toasts in this window, for", "toasts", -118)
+  local toastS = pick(raidc, toasts.labelText, 60, TOAST_S, "toastSeconds", "%d s")
+  local banner = opt(raidc, "\"You won\" banner, shown for", "banner", -150)
+  local bannerS = pick(raidc, banner.labelText, 60, BANNER_S, "bannerSeconds", "%d s")
+  opt(raidc, "Play a sound with it", "sound", -176, true).sub = "banner"
+  opt(raidc, "Minimap icon glows when something needs you", "glow", -210)
+
+  local note = text(p, "GameFontDisableSmall", 0.66, 0.66, 0.66)
+  note:SetPoint("TOPLEFT", move, "BOTTOMLEFT", 0, -12)
+  note:SetText("For this character only. Animations pause by themselves when the frame rate drops, if ticked.")
+  -- try them
+  local pb = button(p, "Preview bid window", function()
+    if sepgp._runningBid or (sepgp.bid_item and sepgp.bid_item.linkFull) then
+      say("A bid is open: no preview now.")
+      return
+    end
+    sepgp:ShowBidPopup(SAMPLE_ITEM, "[Choker of the Firelord]", 50, UnitName("player"))
+    -- the last-seconds pulse for a moment
+    sepgp:SetBidPopupUrgent(true)
+    A:Tween(p, "urgentPreview", 0, 1, 3, function() end, function() sepgp:SetBidPopupUrgent(false) end)
+  end)
+  pb:SetPoint("BOTTOMLEFT", p, "BOTTOMLEFT", 0, 0)
+  local pw = button(p, "Preview \"You won\"", function() sepgp_fx:Won(SAMPLE_ITEM, "MS  ·  50 GP") end)
+  pw:SetPoint("LEFT", pb, "RIGHT", 6, 0)
+  local pt = button(p, "Preview toast", function()
+    sepgp_fx:Toast("This is a toast: BoW-EPGP's messages show here for a few seconds.", true)
+  end)
+  pt:SetPoint("LEFT", pw, "RIGHT", 6, 0)
+  local reset = button(p, "Defaults", function()
+    A:Reset()
+    p:Refresh()
+    say("Settings back to their defaults.")
+  end)
+  reset:SetPoint("BOTTOMRIGHT", p, "BOTTOMRIGHT", 0, 0)
+  p.master, p.speed, p.fps, p.toastS, p.bannerS = master, speed, fps, toastS, bannerS
+  p.previews = { bid = pb, won = pw, toast = pt, reset = reset }
+
+  local function label(d)
+    local v = A:Pref(d.key)
+    for _, x in ipairs(d.list) do
+      if type(x) == "table" and x[1] == v then return x[2] end
+    end
+    return d.fmt and string.format(d.fmt, v) or tostring(v)
+  end
+  local function enable(c, on)
+    if on then c:Enable() else c:Disable() end
+    c.labelText:SetAlpha(on and 1 or 0.4)
+  end
+  function p:Refresh()
+    local animOn = not sepgp_anim_off
+    master:SetChecked(animOn)
+    for _, c in ipairs(self.opts) do
+      c:SetChecked(A:Pref(c.key) and true or false)
+      local on = true
+      if c.motion and not animOn then on = false end
+      if c.sub and not A:Pref(c.sub) then on = false end
+      enable(c, on)
+    end
+    for _, d in ipairs({ speed, fps, toastS, bannerS }) do d:SetLabel(label(d)) end
+    speed:SetEnabledState(animOn)
+    fps:SetEnabledState(animOn and A:Pref("lowfps"))
+    toastS:SetEnabledState(A:Pref("toasts"))
+    bannerS:SetEnabledState(A:Pref("banner"))
+    speedL:SetAlpha(animOn and 1 or 0.4)
+  end
+end
+
 local function tierName(v)
   for _, t in ipairs(TIERS) do if t[1] == v then return t[2] end end
   return v or "?"
@@ -2644,7 +2804,8 @@ function UI:MenuItems()
       item("Raid night", function() UI:Open("raidnight") end),
       item("Soft-res", function() UI:Open("softres") end),
       item("Wishlist", function() UI:Open("wishlist") end),
-      item("Settings", function() UI:Open("settings") end),
+      item("Settings", function() UI:Open("prefs") end),
+      item("Guild config", function() UI:Open("settings") end),
       item("Decay & Backups", function() UI:Open("backups") end),
     } })
     table.insert(items, { text = "Raid", sub = {
@@ -2658,7 +2819,6 @@ function UI:MenuItems()
       item("Rehearse a bid (no raid)", function() sepgp_rehearsal:Start() end),
       item("Self-check", function() sepgp_diag:SelfCheckCommand() end),
       item(errors > 0 and string.format("Errors (%d)", errors) or "Errors", function() UI:Errors() end),
-      item(sepgp_anim_off and "Animations: off" or "Animations: on", function() sepgp_anim:Command() end),
     } })
   else
     add("Standings", function() UI:Open("standings") end)
@@ -2666,10 +2826,10 @@ function UI:MenuItems()
     add("My loot", function() UI:OpenLog(UnitName("player"), "LOOT") end)
     add("Wishlist", function() UI:Open("wishlist") end)
     add("Soft-res", function() UI:Open("softres") end)
+    add("Settings", function() UI:Open("prefs") end)
     sep()
     add("Show bid window", function() sepgp:RequestBidPopup() end)
     if errors > 0 then add(string.format("Errors (%d)", errors), function() UI:Errors() end) end
-    add(sepgp_anim_off and "Animations: off" or "Animations: on", function() sepgp_anim:Command() end)
   end
   sep()
   add("Hide minimap icon", function()

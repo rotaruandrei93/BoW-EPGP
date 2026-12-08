@@ -5,7 +5,7 @@
 --     window's bottom-right corner for a few seconds. The chat line stays.
 --   * "You won" banner: when the raid announcement says you won an item, a
 --     banner with the item slides in at the top of the screen (with a sound,
---     /bowepgp winsound off to mute it). Click it to close it.
+--     /bowepgp winsound off or the Settings tab mutes it). Click to close.
 --   * Minimap icon glow: the icon glows while something needs you (pending
 --     trades for officers, a bid window you haven't answered, a new error).
 --     Its tooltip says what.
@@ -46,7 +46,9 @@ local ticker = CreateFrame("Frame")
 ticker:Hide()
 ticker:SetScript("OnUpdate", function() F:Tick() end)
 
-function F:Toast(msg)
+-- force: show it even with toasts turned off (the Settings preview)
+function F:Toast(msg, force)
+  if not force and not A:Pref("toasts") then return end
   if not (UI.frame and UI.frame:IsShown() and not UI.frame.animClosing) then return end
   msg = tostring(msg or "")
   if msg == "" then return end
@@ -76,7 +78,8 @@ function F:Layout()
       f:ClearAllPoints()
       f:SetPoint("BOTTOMRIGHT", UI.frame, "BOTTOMRIGHT", -14, v)
     end
-    if t.y then A:Tween(t, "y", t.y, to, 0.15, put) else A:Stop(t, "y") put(t, to - 6) A:Tween(t, "y", to - 6, to, 0.15, put) end
+    local d = A:Dur("windows", 0.15)
+    if t.y then A:Tween(t, "y", t.y, to, d, put) else A:Stop(t, "y") put(t, to - 6) A:Tween(t, "y", to - 6, to, d, put) end
     y = y + (t:GetHeight() or 20) + 4
   end
 end
@@ -100,7 +103,7 @@ function F:Tick()
   for i = table.getn(self.toasts), 1, -1 do
     local t = self.toasts[i]
     if not open then self:Drop(t, true)
-    elseif now - t.born >= self.TOAST_SECONDS and not t.animClosing then self:Drop(t) end
+    elseif now - t.born >= (A:Pref("toastSeconds") or self.TOAST_SECONDS) and not t.animClosing then self:Drop(t) end
   end
   if table.getn(self.toasts) == 0 then ticker:Hide() end
 end
@@ -156,7 +159,7 @@ local function banner()
   return b
 end
 
--- link: the item; detail: e.g. "MS · 50 GP"
+-- link: the item; detail: e.g. "MS · 50 GP" (also the Settings preview)
 function F:Won(link, detail)
   local b = banner()
   local _, _, ref = string.find(link or "", "(item:[%-%d:]+)")
@@ -172,22 +175,22 @@ function F:Won(link, detail)
   b.sub:SetText(detail or "")
   local w = math.max(b.title:GetStringWidth() or 0, b.item:GetStringWidth() or 0, b.sub:GetStringWidth() or 0)
   b:SetWidth(math.max(260, w + 84))
-  b.hideAt = GetTime() + self.BANNER_SECONDS
+  b.hideAt = GetTime() + (A:Pref("bannerSeconds") or self.BANNER_SECONDS)
   if b:IsShown() and not b.animClosing then b:Hide() end
   b:ClearAllPoints()
   b:SetPoint("TOP", UIParent, "TOP", 0, -120)
   A:Open(b, -24)
   b.shine:SetVertexColor(qc.r, qc.g, qc.b)
-  A:Tween(b.shine, "alpha", 0.9, 0, 0.9, function(t, v) t:SetAlpha(v) end)
-  A:Tween(b, "border", { 1, 0.82, 0 }, { qc.r, qc.g, qc.b }, 1.2, function(f, c) f:SetBackdropBorderColor(c[1], c[2], c[3], 1) end)
-  if not sepgp_win_sound_off then PlaySoundFile("Sound\\Interface\\LevelUp.wav") end
+  A:Tween(b.shine, "alpha", 0.9, 0, A:Dur("windows", 0.9), function(t, v) t:SetAlpha(v) end)
+  A:Tween(b, "border", { 1, 0.82, 0 }, { qc.r, qc.g, qc.b }, A:Dur("windows", 1.2), function(f, c) f:SetBackdropBorderColor(c[1], c[2], c[3], 1) end)
+  if A:Pref("sound") then PlaySoundFile("Sound\\Interface\\LevelUp.wav") end
   return b
 end
 
 -- "[EPGP] Name won [Item] (MS) - Awarded 50 GP - PR: ..." (an alt: Main(Alt))
 function F:OnRaidMessage(msg)
   local _, _, who, link, spec, rest = string.find(msg or "", "^%[EPGP%] (%S+) won (.-) %(([%a ]+)%)(.*)$")
-  if not who then return end
+  if not who or not A:Pref("banner") then return end
   local me = UnitName("player")
   local _, _, alt = string.find(who, "%((.-)%)$")
   if who ~= me and alt ~= me then return end
@@ -206,10 +209,11 @@ ev:SetScript("OnEvent", function() F:OnRaidMessage(arg1) end)
 
 function F:SoundCommand(v)
   v = string.lower(v or "")
-  if v == "on" then sepgp_win_sound_off = nil
-  elseif v == "off" then sepgp_win_sound_off = true
-  else sepgp_win_sound_off = (not sepgp_win_sound_off) or nil end
-  sepgp:defaultPrint(sepgp_win_sound_off and "No sound when you win an item." or "A sound plays when you win an item.")
+  if v == "on" then A:SetPref("sound", true)
+  elseif v == "off" then A:SetPref("sound", false)
+  else A:SetPref("sound", not A:Pref("sound")) end
+  sepgp:defaultPrint(A:Pref("sound") and "A sound plays when you win an item." or "No sound when you win an item.")
+  if UI.Refresh then UI:Refresh("prefs") end
 end
 
 ---------------------------------------------------------------------------
@@ -258,7 +262,7 @@ function F:UpdateGlow()
   local owner = sepgp.minimapFrame
   if not (owner and owner.CreateTexture) then return end
   local g = glowFor(owner)
-  local need = table.getn(self:Attention()) > 0
+  local need = A:Pref("glow") and table.getn(self:Attention()) > 0
   if need and not g:IsShown() then
     g:Show()
     A:Loop(g, "pulse", function(t, tm)
@@ -287,4 +291,4 @@ function UI:Errors()
   return f
 end
 
--- GLOBALS: sepgp, sepgp_fx, sepgp_anim, sepgp_ui, sepgp_diag, sepgp_bid_popup, sepgp_win_sound_off
+-- GLOBALS: sepgp, sepgp_fx, sepgp_anim, sepgp_ui, sepgp_diag, sepgp_bid_popup

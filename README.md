@@ -39,7 +39,8 @@ window. Drag its title to move it; Esc closes it.
 | **Raid night** | officers | A night's summary: bosses killed (when, how many wipes), who left early, each EP award, each item and its GP, and who missed on-time EP. At the top of the night list: *Attendance report* (nights attended, who missed the last 3) and *Loot report* (4 or 8 weeks: items, GP and nights per player, and dry spells). **Select all**, Ctrl+C, paste into Discord. **Wanted tonight**: this raid's items on raiders' wishlists, and who wants each. **Raid addon check**: who in the raid has BoW-EPGP and which version. |
 | **Soft-res** | everyone | Loot mode (auto / EPGP / soft-reserve), roll time, import soft-reserves from raidres.fly.dev, who reserved what (grey = not in the raid). Warns when the import is for another raid and lists raiders who reserved nothing; **Remind** whispers them. |
 | **Wishlist** | everyone | Find items by name and keep a list of what you want. When one is up for bids, your bid window says so and the master looter's bid list marks you. Entering a raid tells you which of your items can drop there. Officers: right-click an item to set its GP price and priority note for the guild (shown in gold). |
-| **Settings** | officers | Raid tier, offspec %, minimum EP, decay %, alts, alts EP %, online-only raid EP, bid timer, announce channel, boss/on-time auto. **Save and push to guild**. **Check officers**: which online officers have the same guild settings as you, and whose are newer. |
+| **Settings** | everyone | Your own options, for this character: animations (on/off, speed, pause at low frame rate, and each kind on its own), toasts and how long they stay, the "You won" banner, its time and sound, and the minimap glow. **Preview** buttons for the bid window, the banner and a toast; **Defaults**. |
+| **Guild config** | officers | Raid tier, offspec %, minimum EP, decay %, alts, alts EP %, online-only raid EP, bid timer, announce channel, boss/on-time auto. **Save and push to guild**. **Check officers**: which online officers have the same guild settings as you, and whose are newer. |
 | **Decay & Backups** | officers | Decay (shows when it last ran) and **Preview** (everyone's EP, GP and PR after it; who would fall below minimum EP), reset (Guild Master), **Inactive players** (points but no raid EP for 4/8/12 weeks: Reset or Make alt), the last 5 backups with **Restore**, **Back up now**, **Note space** (officer notes close to the 31-character limit), **As text** (copy everyone's EP/GP for Discord, or paste one back as a backup). |
 
 The window opens on the tab you used last and remembers the Standings class
@@ -152,7 +153,7 @@ Officers are ranks that can edit officer notes.
 
 **Awarding**
 - The window's **Points** tab: EP to the whole raid, EP/GP to one player.
-  Settings, decay and backups have their own tabs. (`/bowepgp` lists the
+  Guild config, decay and backups have their own tabs. (`/bowepgp` lists the
   slash commands, which all still work.)
 - Raid-wide and boss-kill EP skip **offline** raid members by default (they are
   listed in officer chat). Turn off **Raid EP: online only** to include them.
@@ -249,9 +250,10 @@ the last 5 seconds.
 - **Minimap icon glow**: the icon glows while something needs you (pending
   trades for officers, a bid window you haven't answered, a new error); its
   tooltip says what. The tooltip's last change is green or red.
-- `/bowepgp animations off` (or **Animations** in the minimap menu) turns them
-  off for this character. They also pause by themselves while your frame rate
-  is under 15.
+- The **Settings** tab turns each of these on or off for this character, sets
+  the speed (slow, normal, fast), how long toasts and the banner stay, and the
+  frame rate under which animations pause (15 FPS by default).
+  `/bowepgp animations off` turns them all off.
 
 ## When something goes wrong
 

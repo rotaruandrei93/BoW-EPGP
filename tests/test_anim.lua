@@ -223,9 +223,9 @@ test("You won: a banner for your own win, not for someone else's", function()
   ok(not b:IsShown(), "click closes it")
   -- the sound can be turned off
   F:SoundCommand("off")
-  ok(sepgp_win_sound_off)
+  ok(not sepgp_anim:Pref("sound"))
   F:SoundCommand("on")
-  ok(not sepgp_win_sound_off)
+  ok(sepgp_anim:Pref("sound"))
   wow.player.name = "Officer"
 end)
 
@@ -277,6 +277,90 @@ test("minimap icon glows while something needs you", function()
   wow.advance(1.1)
   ok(not F.glowing, "seen")
   sepgp.minimapFrame = nil
+end)
+
+test("Settings tab: every option, for raiders too, and each one works", function()
+  on()
+  wow.canEditOfficerNote = nil
+  UI:Open("prefs")
+  eq(UI.current, "prefs", "raiders have it")
+  local p = UI.pages.prefs
+  local byKey = {}
+  for _, c in ipairs(p.opts) do byKey[c.key] = c end
+  for _, k in ipairs({ "lowfps", "windows", "slide", "tabs", "scroll", "hover", "press", "shine",
+      "changes", "bidflash", "urgent", "toasts", "banner", "sound", "glow" }) do
+    ok(byKey[k], "option " .. k)
+  end
+  local function click(c, v) c:SetChecked(v) this = c c.__scripts.OnClick() end
+  -- one kind off: that kind jumps, the others still move
+  click(byKey.windows, false)
+  eq(A:Pref("windows"), false)
+  ok(not byKey.slide:IsEnabled() or byKey.slide.labelText:GetAlpha() < 1, "slide greyed out")
+  local f = UI:Errors()
+  f:Hide() f = UI:Errors()
+  eq(f:GetAlpha(), 1, "no fade")
+  f:Hide()
+  ok(A:Dur("tabs", 1) > 0, "tabs still on")
+  click(byKey.windows, true)
+  -- speed
+  A:SetPref("speed", 0.6)
+  ok(near(A:Dur("tabs", 1), 0.6), "fast")
+  p:Refresh()
+  eq(p.speed.label:GetText(), "Fast")
+  -- frame rate threshold
+  local fr = GetFramerate
+  GetFramerate = function() return 18 end
+  A:SetPref("fps", 20)
+  ok(not A:Enabled(), "paused under 20")
+  A:SetPref("lowfps", false)
+  ok(A:Enabled(), "pausing turned off")
+  GetFramerate = fr
+  -- main switch greys out the motion options, not the toasts / banner
+  click(p.master, false)
+  ok(sepgp_anim_off, "off")
+  eq(byKey.hover.labelText:GetAlpha(), 0.4)
+  eq(byKey.toasts.labelText:GetAlpha(), 1)
+  click(p.master, true)
+  ok(not sepgp_anim_off)
+  -- toasts off, and their time
+  click(byKey.toasts, false)
+  sepgp:defaultPrint("quiet")
+  eq(table.getn(F.toasts), 0, "no toast")
+  click(byKey.toasts, true)
+  A:SetPref("toastSeconds", 8)
+  sepgp:defaultPrint("longer")
+  wow.advance(5)
+  eq(table.getn(F.toasts), 1, "still there after 5 s")
+  wow.advance(4)
+  eq(table.getn(F.toasts), 0)
+  -- banner off
+  click(byKey.banner, false)
+  wow.player.name = "Bob"
+  wow.fire("CHAT_MSG_RAID", "[EPGP] Bob won [X] (MS) - PR: 1.00 (EP: 1 / GP: 1)", "Officer")
+  ok(not (F.banner and F.banner:IsShown()), "no banner")
+  wow.player.name = "Officer"
+  -- glow off
+  sepgp.minimapFrame = CreateFrame("Button")
+  sepgp._pendingTrades = { {} }
+  wow.canEditOfficerNote = 1
+  click(byKey.glow, false)
+  wow.advance(1.1)
+  ok(not F.glowing, "no glow")
+  sepgp._pendingTrades, sepgp.minimapFrame = {}, nil
+  -- previews and defaults
+  this = p.previews.won p.previews.won.__scripts.OnClick()
+  ok(F.banner:IsShown(), "banner preview")
+  this = p.previews.toast p.previews.toast.__scripts.OnClick()
+  ok(table.getn(F.toasts) >= 1, "toast preview")
+  this = p.previews.bid p.previews.bid.__scripts.OnClick()
+  ok(SepgpBidPopup:IsShown() and A:Busy(SepgpBidPopup, "urgent"), "bid preview pulses")
+  wow.advance(3.5)
+  ok(not A:Busy(SepgpBidPopup, "urgent"), "for a moment")
+  sepgp:HideBidPopup()
+  this = p.previews.reset p.previews.reset.__scripts.OnClick()
+  ok(A:Pref("glow") and A:Pref("speed") == 1 and A:Pref("toastSeconds") == 4, "defaults")
+  UI.frame:Hide()
+  wow.advance(10)
 end)
 
 test("the self-check still passes with animations on", function()

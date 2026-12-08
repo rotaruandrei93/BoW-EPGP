@@ -106,7 +106,7 @@ and 5.1 clients do not fully work together.
   OS / TM with your row highlighted and your place in line, and for the
   master looter an award box naming the winner, the GP and who is next.
 - The BoW-EPGP window: one window with tabs (Standings, Points, EP/GP Log,
-  Loot, Settings, Decay & Backups) instead of the long minimap drop-down and
+  Loot, Guild config, Decay & Backups) instead of the long minimap drop-down and
   the separate list windows. Raiders see Standings and the EP/GP Log.
 - Minimap icon: click opens the window, Shift+Click the EP/GP Log, right-click
   a short menu; the tooltip shows your EP, GP, PR and place in the raid.
@@ -128,8 +128,11 @@ and 5.1 clients do not fully work together.
 - Toasts for BoW-EPGP messages while the window is open, a "You won" banner
   with a sound (`/bowepgp winsound`), and a glowing minimap icon when
   something needs you.
-- `/bowepgp animations on | off` (also in the minimap menu); paused below 15
-  FPS. New per-character saved variables `sepgp_anim_off`, `sepgp_win_sound_off`.
+- A **Settings** tab for everyone with all of these options, per character:
+  each kind of animation, speed, the frame rate they pause under, toast and
+  banner times, sound, minimap glow, previews and defaults. The officers' tab
+  is now **Guild config**. `/bowepgp animations on | off` too. New
+  per-character saved variables `sepgp_anim_off`, `sepgp_anim_prefs`.
 
 **Finding problems**
 - `/bowepgp errors`: the last 20 BoW-EPGP Lua errors with where they happened,

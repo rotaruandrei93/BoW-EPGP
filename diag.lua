@@ -194,7 +194,7 @@ function D:SelfCheck()
   local checked = 0
   -- the tabs
   try("open the window", function() UI:Open() end)
-  for _, key in ipairs({ "standings", "points", "log", "loot", "raidnight", "softres", "wishlist", "settings", "backups" }) do
+  for _, key in ipairs({ "standings", "points", "log", "loot", "raidnight", "softres", "wishlist", "prefs", "settings", "backups" }) do
     local tab
     for _, t in ipairs(UI.tabs or {}) do if t.key == key then tab = t end end
     if officer or not (tab and tab.officer) then
