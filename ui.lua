@@ -268,14 +268,14 @@ local function glowBar(parent, height)
     if not A:On("shine") then draw(self, self.progress) end
   end
   function bar:SetUrgent(on) self.urgent = on and true or nil end
-  -- a new countdown: the bar fills up, instead of appearing full
+  -- a new countdown: starts full and drops from the first moment
   function bar:Begin()
     A:Stop(self, "finish")
     if self.animClosing or not self:IsShown() then A:Open(self, 0) end
     self:SetAlpha(1)
     self.urgent = nil
     self.progress = 1
-    if A:On("shine") then draw(self, 0) else draw(self, 1) end
+    draw(self, 1)
   end
   -- the countdown is over: the bar drains, then fades out
   function bar:Finish()
@@ -2513,7 +2513,7 @@ function UI.builders.prefs(p)
   -- which sound: picking one plays it
   local soundList = {}
   for _, s in ipairs(sepgp_fx.SOUNDS) do table.insert(soundList, { s[1], s[2] }) end
-  local soundPick = pick(raidc, sound.labelText, 140, soundList, "winSound", nil, function(v) sepgp_fx:PlayWinSound(v) end)
+  local soundPick = pick(raidc, sound.labelText, 130, soundList, "winSound", nil, function(v) sepgp_fx:PlayWinSound(v) end)
   local play = button(raidc, "Play", function() sepgp_fx:PlayWinSound() end)
   play:SetPoint("LEFT", soundPick, "RIGHT", 6, 0)
   opt(raidc, "Minimap icon glows when something needs you", "glow", -210)

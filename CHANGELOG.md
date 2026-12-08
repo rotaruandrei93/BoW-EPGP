@@ -150,7 +150,7 @@ and 5.1 clients do not fully work together.
   the item's hover area.
 - The "You won" banner showed behind the window; a dropdown's text moved to
   the middle after it was clicked.
-- Timer bar (bid and roll windows): fills up when bidding opens, blends from
+- Timer bar (bid and roll windows): starts full and drops, blends from
   gold to orange to red instead of jumping, a sheen that fades in and out,
   a glow around it and a blinking countdown in the last 5 seconds, and it
   drains and fades out when bidding closes.
@@ -158,10 +158,11 @@ and 5.1 clients do not fully work together.
   red X like the other dialogs. One failing animation can no longer freeze
   the others half-way (a window could stay see-through); the self-check now
   also reports cut-off one-line text.
-- "You won" sounds to choose from in Settings (picking one plays it, **Play**
-  plays it again): BoW-EPGP's own Fanfare (default), Victory, Chime and Coins
-  (in `Sounds\`), or the game's Level up, Quest done, City bell, Ready check
-  and Raid warning. `/bowepgp winsound <name>` too.
+- "You won" sound to choose from in Settings (picking one plays it, **Play**
+  plays it again), all the game's own: Quest complete (default), Battleground
+  ready, Level up, Raid warning, Ready check, Loot coins, Auction house, Quest
+  accepted, City bell, Shay's bell, Whisper, Map ping.
+  `/bowepgp winsound <name>` too.
 
 **Changes**
 - Officers (ranks that can edit officer notes) can change and push guild

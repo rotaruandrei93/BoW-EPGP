@@ -208,19 +208,21 @@ ev:RegisterEvent("CHAT_MSG_RAID")
 ev:RegisterEvent("CHAT_MSG_RAID_LEADER")
 ev:SetScript("OnEvent", function() F:OnRaidMessage(arg1) end)
 
--- the sounds the banner can play: BoW-EPGP's own (Sounds\), and a few of
--- the game's
-local OWN = "Interface\\AddOns\\BoW-EPGP\\Sounds\\"
+-- the sounds the banner can play: the game's own (kit = a PlaySound name
+-- the game's interface uses, file = a sound file in the game's data)
 F.SOUNDS = {
-  { "fanfare", "Fanfare", file = OWN .. "win_fanfare.wav" },
-  { "victory", "Victory", file = OWN .. "win_victory.wav" },
-  { "chime", "Chime", file = OWN .. "win_chime.wav" },
-  { "coins", "Coins", file = OWN .. "win_coins.wav" },
-  { "levelup", "Level up (game)", file = "Sound\\Interface\\LevelUp.wav" },
-  { "quest", "Quest done (game)", kit = "igQuestListComplete" },
-  { "bell", "City bell (game)", file = "Sound\\Doodad\\BellTollAlliance.wav" },
-  { "readycheck", "Ready check (game)", file = "Sound\\Interface\\ReadyCheck.wav" },
-  { "raidwarning", "Raid warning (game)", file = "Sound\\Interface\\RaidWarning.wav" },
+  { "quest", "Quest complete", kit = "igQuestListComplete" },
+  { "bgready", "Battleground ready", kit = "PVPTHROUGHQUEUE" },
+  { "levelup", "Level up", file = "Sound\\Interface\\LevelUp.wav" },
+  { "raidwarning", "Raid warning", kit = "RaidWarning" },
+  { "readycheck", "Ready check", kit = "ReadyCheck" },
+  { "coins", "Loot coins", kit = "LOOTWINDOWCOINSOUND" },
+  { "auction", "Auction house", kit = "AuctionWindowOpen" },
+  { "questadded", "Quest accepted", kit = "QUESTADDED" },
+  { "bell", "City bell", file = "Sound\\Doodad\\BellTollAlliance.wav" },
+  { "shaysbell", "Shay's bell", file = "Sound\\Spells\\ShaysBell.wav" },
+  { "whisper", "Whisper", kit = "TellMessage" },
+  { "mapping", "Map ping", kit = "MapPing" },
 }
 
 function F:Sound(key)

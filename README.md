@@ -239,16 +239,16 @@ The window and dialogs fade and slide in, the gold line under the tabs slides
 to the tab you pick, lists glide when you scroll, and buttons ease their
 highlight. On the Standings tab a row whose EP/GP just changed glows green (PR
 up) or red (PR down) while its numbers count to the new value. The bid window
-slides down with a flash of the item's colour; its timer bar fills up, blends
-from gold to red as time runs out, and in the last 5 seconds glows, blinks the
+slides down with a flash of the item's colour; its timer bar starts full and
+drops, blending from gold to red as time runs out, and in the last 5 seconds glows, blinks the
 countdown and pulses the border red. When bidding closes the bar drains away.
 
 - **Toasts**: while the window is open, BoW-EPGP's messages also show for a few
   seconds in its bottom-right corner (they still go to chat).
 - **You won**: when the raid announcement says you won an item, a banner with
   the item slides in at the top of the screen, with a sound
-  (pick it on the Settings tab: Fanfare, Victory, Chime, Coins or one of the
-  game's; `/bowepgp winsound off` mutes it). Click it to close it.
+  (pick one of the game's sounds on the Settings tab, Quest complete by
+  default; `/bowepgp winsound off` mutes it). Click it to close it.
 - **Minimap icon glow**: the icon glows while something needs you (pending
   trades for officers, a bid window you haven't answered, a new error); its
   tooltip says what. The tooltip's last change is green or red.

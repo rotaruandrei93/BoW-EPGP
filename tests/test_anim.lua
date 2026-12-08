@@ -400,7 +400,7 @@ test("Settings tab: every option, for raiders too, and each one works", function
   wow.advance(10)
 end)
 
-test("timer bar: fills up, blends its colour, glows at the end, drains and fades out", function()
+test("timer bar: starts full, blends its colour, glows at the end, drains and fades out", function()
   on()
   local UI_ = sepgp_ui
   -- colours: gold, orange at 10 s, red at the end, blended in between
@@ -411,10 +411,9 @@ test("timer bar: fills up, blends its colour, glows at the end, drains and fades
   local bar = SepgpBidPopup.timerFill
   sepgp:StartBidTimer(20)
   ok(bar:IsShown(), "shown")
-  eq(bar.display, 0, "starts empty")
-  wow.advance(0.1)
-  ok(bar.display > 0 and bar.display < 1, "filling up: " .. bar.display)
+  eq(bar.display, 1, "starts full: pressure from the first second")
   wow.advance(1)
+  ok(bar.display < 1, "dropping")
   ok(math.abs(bar.display - bar.progress) < 0.01, "caught up with the time")
   wow.advance(12)
   ok(bar.cur[2] < 0.82 and bar.cur[2] > 0.25, "orange by now")
@@ -427,7 +426,7 @@ test("timer bar: fills up, blends its colour, glows at the end, drains and fades
   ok(bar.display < 0.2, "draining: " .. bar.display)
   wow.advance(0.6)
   ok(not bar:IsShown(), "then gone")
-  -- a new countdown while it fades: back, filling up again
+  -- a new countdown while it fades: back, full again
   sepgp:StartBidTimer(20)
   ok(bar:IsShown() and bar:GetAlpha() >= 0, "back")
   wow.advance(1)
@@ -451,15 +450,11 @@ test("win sounds: a choice of sounds, picking one plays it", function()
   PlaySoundFile = function(f) table.insert(played, f) end
   PlaySound = function(k) table.insert(played, "kit:" .. k) end
   ok(table.getn(F.SOUNDS) >= 8, "several")
-  -- the default is BoW-EPGP's own fanfare, in the addon's folder
+  -- the default: the game's quest-complete sound; only the game's sounds
   F:Won("|cffa335ee|Hitem:18814:0:0:0|h[Choker of the Firelord]|h|r", "MS")
-  eq(played[1], "Interface\\AddOns\\BoW-EPGP\\Sounds\\win_fanfare.wav")
-  -- every own sound file is in the addon
-  for _, s in ipairs(F.SOUNDS) do
-    if s.file and string.find(s.file, "BoW%-EPGP") then
-      local path = string.gsub(string.gsub(s.file, "^Interface\\AddOns\\BoW%-EPGP\\", ""), "\\", "/")
-      ok(io.open((arg[1] or ".") .. "/" .. path, "rb"), "file " .. path)
-    end
+  eq(played[1], "kit:igQuestListComplete")
+  for _, snd in ipairs(F.SOUNDS) do
+    ok(snd.kit or (snd.file and string.find(snd.file, "^Sound\\")), "a game sound: " .. snd[2])
   end
   -- the Settings tab: pick one, it plays
   UI:Open("prefs")
@@ -468,20 +463,20 @@ test("win sounds: a choice of sounds, picking one plays it", function()
   local menu = BoWEPGPMenu
   ok(menu, "menu")
   played = {}
-  -- pick "Quest done (game)" as the menu would
-  for _, s in ipairs(F.SOUNDS) do if s[1] == "quest" then A:SetPref("winSound", "quest") F:PlayWinSound("quest") end end
-  eq(played[1], "kit:igQuestListComplete")
+  -- pick "Battleground ready" as the menu would
+  A:SetPref("winSound", "bgready") F:PlayWinSound("bgready")
+  eq(played[1], "kit:PVPTHROUGHQUEUE")
   p:Refresh()
-  eq(p.soundPick.label:GetText(), "Quest done (game)")
+  eq(p.soundPick.label:GetText(), "Battleground ready")
   played = {}
   this = p.play p.play.__scripts.OnClick()
-  eq(played[1], "kit:igQuestListComplete", "Play button")
+  eq(played[1], "kit:PVPTHROUGHQUEUE", "Play button")
   -- slash command by name
   played = {}
-  F:SoundCommand("chime")
-  eq(A:Pref("winSound"), "chime")
-  eq(played[1], "Interface\\AddOns\\BoW-EPGP\\Sounds\\win_chime.wav")
-  ok(wow.said("Win sound: Chime"))
+  F:SoundCommand("levelup")
+  eq(A:Pref("winSound"), "levelup")
+  eq(played[1], "Sound\\Interface\\LevelUp.wav")
+  ok(wow.said("Win sound: Level up"))
   F:SoundCommand("off")
   played = {}
   F:Won("x", "MS")
