@@ -2876,6 +2876,42 @@ function UI:NoteSpace()
     end })
 end
 
+-- officer notes against the EP/GP log (guard.lua)
+function UI:CheckNotes()
+  local G = sepgp_guard
+  if not G:Checkpoint() then G:Mark() end
+  local function result() local r, why, e = G:Compare() return r, why, e end
+  return self:Report({ key = "checknotes", title = "Officer notes against the log", width = 470,
+    columns = { { title = "Name", width = 110 }, { title = "Note", width = 75, justify = "RIGHT" },
+      { title = "Log says", width = 75, justify = "RIGHT" }, { title = "Difference", width = 170 } },
+    buttons = { { "Start again from now", function() G:Mark() end } },
+    rows = function()
+      local out = {}
+      local r = result()
+      for _, x in ipairs(r and r.rows or {}) do
+        local d = {}
+        if x.ep ~= x.lep then table.insert(d, string.format("%+d EP", x.ep - x.lep)) end
+        if x.gp ~= x.lgp then table.insert(d, string.format("%+d GP", x.gp - x.lgp)) end
+        table.insert(out, { name = x.name, cells = { x.name, x.ep .. ":" .. x.gp, x.lep .. ":" .. x.lgp,
+          "|cffff8a6a" .. table.concat(d, ", ") .. "|r" } })
+      end
+      return out
+    end,
+    note = function()
+      local r, why, e = result()
+      if why == "everyone" then
+        return string.format("%s on %s changed everyone's points after the starting point. Start again from now.",
+          e.reason or "A decay", date("%b %d", e.t))
+      elseif not r then
+        return "No officer notes to check yet."
+      elseif table.getn(r.rows) == 0 then
+        return string.format("Every note matches the log since %s (%d awards).", r.since, r.entries)
+      end
+      return string.format("%d notes don't match the log since %s: changed by hand, or an award missing from your log. "
+        .. "Their EP/GP Log shows what was given.", table.getn(r.rows), r.since)
+    end })
+end
+
 ---------------------------------------------------------------------------
 -- Soft-res: loot mode, the soft-reserve import, and who reserved what
 ---------------------------------------------------------------------------
@@ -3856,6 +3892,9 @@ function UI.builders.backups(p)
   local space = button(b, "Note space", function() UI:NoteSpace() end)
   space:SetPoint("RIGHT", now, "LEFT", -6, 0)
   p.noteSpace = space
+  local check = button(b, "Check notes", function() UI:CheckNotes() end)
+  check:SetPoint("RIGHT", asText, "LEFT", -6, 0)
+  p.checkNotes = check
   p.slots = {}
   for i = 1, 5 do
     local s = CreateFrame("Frame", nil, b)

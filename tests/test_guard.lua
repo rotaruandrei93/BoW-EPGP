@@ -3,6 +3,8 @@
 dofile((arg[1] or ".") .. "/tests/lib.lua")
 
 local H = sepgp_historyMod
+local UI = sepgp_ui
+local function click(b) this = b b.__scripts.OnClick() end
 local n = 0
 -- another officer's award reaching us on the shared log
 local function logged(by, kind, name, delta)
@@ -102,6 +104,50 @@ test("a decay from another officer: notes aren't judged", function()
   wow.advance(9)
   eq(note("Alice"), "{99:45}")
   ok(not said("Check the EP/GP Log"), "quiet")
+end)
+
+test("Check notes: notes against the log since the starting point", function()
+  guild()
+  sepgp_checkpoint = nil
+  local G = sepgp_guard
+  G:Mark()
+  sepgp:givename_ep("Alice", 15)
+  sepgp:givename_gp("Alice", 5)
+  local r = G:Compare()
+  eq(table.getn(r.rows), 0, "all match")
+  eq(r.entries, 2)
+  -- a hand edit
+  wow.find("Alice").officernote = "{130:55}"
+  sepgp:rosterChanged()
+  r = G:Compare()
+  eq(table.getn(r.rows), 1)
+  eq(r.rows[1].name, "Alice")
+  eq(r.rows[1].ep, 130) eq(r.rows[1].lep, 115) eq(r.rows[1].lgp, 55)
+  -- the window lists it
+  local f = UI:CheckNotes()
+  ok(string.find(f.note:GetText(), "1 notes don't match"), f.note:GetText())
+  -- start again: matches from here
+  click(f.buttons[1])
+  eq(table.getn(G:Compare().rows), 0)
+  f:Hide()
+end)
+
+test("Check notes: a decay starts it again; another officer's says so until then", function()
+  guild()
+  sepgp_checkpoint = nil
+  local G = sepgp_guard
+  G:Mark()
+  local t0 = G:Checkpoint().t
+  sepgp:decay_epgp_v3()                                 -- ours: a new starting point soon
+  wow.advance(3)
+  ok(G:Checkpoint().t >= t0)
+  eq(table.getn(G:Compare().rows), 0, "matches after our decay")
+  -- another officer's decay: noticed, then a new starting point
+  wow.now = wow.now + 1
+  local tt = time() + 5
+  H:receive(string.format("H;Bossman:%d:7;%d;Bossman;NOTE;;0;;;Decay 10%%", tt, tt), "Bossman")
+  local r, why = G:Compare()
+  eq(why, "everyone")
 end)
 
 runTests()

@@ -69,15 +69,30 @@ function G:Wrote(name, before, after)
   ticker:Show()
 end
 
--- history.lua: an entry from another officer
-function G:Logged(e)
-  if not e or e.by == UnitName("player") then return end
+-- a log note that changes everyone's points (not an alt link)
+local function everyone(e)
+  if e.kind ~= "NOTE" then return false end
+  local r = e.reason or ""
+  return (string.find(r, "^Decay") or string.find(r, "^Reset") or string.find(r, "^Restored")
+    or string.find(r, "^Imported")) and true or false
+end
+G.everyone = everyone
+
+-- history.lua: an entry, ours (mine) or from another officer
+function G:Logged(e, mine)
+  if not e then return end
   if e.t and time() - e.t > 120 then return end      -- old news from a catch-up
-  if e.kind == "NOTE" then
-    -- decay, reset, restore, import: every note changes; don't judge these
+  if everyone(e) then
+    -- decay, reset, restore, import: every note changes; don't judge these,
+    -- and check the notes against the log from here on (once the roster
+    -- shows it, for another officer's)
     self.watch = {}
+    self.markAt = GetTime() + (mine and 2 or 20)
+    if not mine and GuildRoster then GuildRoster() end
+    ticker:Show()
     return
   end
+  if mine or e.by == UnitName("player") then return end
   if e.kind ~= "EP" and e.kind ~= "GP" then return end
   for _, r in ipairs(e.rows or {}) do
     local key = string.lower(r[1] or "")
@@ -149,6 +164,9 @@ end
 
 function G:Tick()
   local now, any = GetTime(), false
+  if self.markAt then
+    if now >= self.markAt then self.markAt = nil self:Mark() else any = true end
+  end
   for key, w in pairs(self.watch) do
     if now >= w.checkAt then
       if self:Check(key, w) and self.watch[key] == w then self.watch[key] = nil end
@@ -164,5 +182,69 @@ function G:Tick()
 end
 
 function G:Reset()
-  self.watch, self.remote = {}, {}
+  self.watch, self.remote, self.markAt = {}, {}, nil
+end
+
+---------------------------------------------------------------------------
+-- Notes against the log: from a starting point (everyone's EP/GP, saved
+-- after each decay, reset, restore or import, or when first asked), add up
+-- the log; whose note says something else was changed outside BoW-EPGP, or
+-- lost. Saved per guild in sepgp_checkpoint.
+---------------------------------------------------------------------------
+local function guildKey() return (GetGuildInfo("player")) or "?" end
+
+function G:Mark()
+  sepgp_checkpoint = type(sepgp_checkpoint) == "table" and sepgp_checkpoint or {}
+  local notes, n = {}, 0
+  for i = 1, GetNumGuildMembers(1) do
+    local name = GetGuildRosterInfo(i)
+    local ep, gp = epgp(sepgp:currentOfficerNote(i))
+    if name and ep then notes[name] = { ep, gp } n = n + 1 end
+  end
+  if n == 0 then return end
+  -- the entries of this very second are in the notes already
+  local now, seen = time(), {}
+  for _, e in ipairs(sepgp_historyMod:store()) do if e.t >= now then seen[e.id] = true end end
+  sepgp_checkpoint[guildKey()] = { t = now, date = date("%Y-%m-%d %H:%M"), notes = notes, seen = seen }
+  return sepgp_checkpoint[guildKey()]
+end
+
+function G:Checkpoint()
+  return type(sepgp_checkpoint) == "table" and sepgp_checkpoint[guildKey()] or nil
+end
+
+-- { rows = { {name=, ep=, gp=, lep=, lgp=} }, since =, entries = } or
+-- nil and why ("none": no starting point yet; "everyone": a decay or the
+-- like since, by another officer, before ours was saved)
+function G:Compare()
+  local cp = self:Checkpoint()
+  if not cp then return nil, "none" end
+  local base = sepgp.VARS.basegp
+  local want, entries = {}, 0
+  for name, v in pairs(cp.notes) do want[string.lower(name)] = { v[1], v[2] } end
+  for _, e in ipairs(sepgp_historyMod:store()) do
+    if e.t > cp.t or (e.t == cp.t and not (cp.seen and cp.seen[e.id])) then
+      if everyone(e) then return nil, "everyone", e end
+      if e.kind == "EP" or e.kind == "GP" then
+        entries = entries + 1
+        for _, r in ipairs(e.rows or {}) do
+          local key = string.lower(r[1] or "")
+          local w = want[key] or { 0, base }
+          want[key] = w
+          if e.kind == "EP" then w[1] = math.max(0, w[1] + r[2]) else w[2] = math.max(base, w[2] + r[2]) end
+        end
+      end
+    end
+  end
+  local rows = {}
+  for i = 1, GetNumGuildMembers(1) do
+    local name = GetGuildRosterInfo(i)
+    local ep, gp = epgp(sepgp:currentOfficerNote(i))
+    local w = name and ep and want[string.lower(name)]
+    if w and (w[1] ~= ep or w[2] ~= gp) then
+      table.insert(rows, { name = name, ep = ep, gp = gp, lep = w[1], lgp = w[2] })
+    end
+  end
+  table.sort(rows, function(a, b) return a.name < b.name end)
+  return { rows = rows, since = cp.date, entries = entries }
 end
