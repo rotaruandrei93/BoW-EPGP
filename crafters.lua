@@ -48,6 +48,16 @@ function CR.keyOf(link)
   if kind == "spell" or kind == "enchant" or kind == "s" or kind == "e" then return "s:" .. id end
 end
 
+-- a recipe the window gives no link for (Turtle WoW's own recipes can come
+-- without one): a key made from its name, in the spells' range far above
+-- any real spell, so older versions take it and its name like an enchant's
+function CR.nameKey(name)
+  if not name or name == "" then return nil end
+  local h = 0
+  for i = 1, string.len(name) do h = math.mod(h * 31 + string.byte(name, i), 1000000) end
+  return "s:" .. (9000000 + h)
+end
+
 function CR:Name(key)
   local d = self:DB()
   local _, _, kind, id = string.find(key or "", "^(%a):(%d+)$")
@@ -92,7 +102,7 @@ function CR:Scan(isCraft)
     local name, kind = info(i)
     if name and kind ~= "header" then
       -- what it makes; an enchant has no item, its recipe link is a spell
-      local key = CR.keyOf(itemLink and itemLink(i)) or CR.keyOf(recipeLink and recipeLink(i))
+      local key = CR.keyOf(itemLink and itemLink(i)) or CR.keyOf(recipeLink and recipeLink(i)) or CR.nameKey(name)
       if key then
         found[key] = true
         if string.sub(key, 1, 1) == "s" or not d.names[key] then d.names[key] = name end
@@ -135,14 +145,20 @@ CR.OPENS = { Alchemy = "Alchemy", Blacksmithing = "Blacksmithing", Engineering =
   Cooking = "Cooking", ["First Aid"] = "First Aid", Mining = "Smelting",
   Jewelcrafting = "Jewelcrafting", Survival = "Survival" }
 
+CR.GATHER = { Herbalism = true, Skinning = true, Fishing = true, Lockpicking = true }
+
 -- my professions that have a window: { name, spell, rank, craft }
 function CR:MySkills()
   local list = {}
   if not (GetNumSkillLines and GetSkillLineInfo) then return list end
+  local section
   for i = 1, GetNumSkillLines() or 0 do
     local name, header, _, rank = GetSkillLineInfo(i)
-    if name and not header and CR.OPENS[name] then
-      table.insert(list, { name = name, spell = CR.OPENS[name], rank = rank or 0 })
+    if header then section = name
+    elseif name and (CR.OPENS[name] or ((section == "Professions" or section == "Secondary Skills")
+        and not CR.GATHER[name])) then
+      -- (one Turtle WoW added: its window opens with a spell of its name)
+      table.insert(list, { name = name, spell = CR.OPENS[name] or name, rank = rank or 0 })
     end
   end
   return list
@@ -336,8 +352,13 @@ function CR:All(filter, prof)
   return out
 end
 
+-- every crafting profession, Turtle WoW's own too, listed even before
+-- anyone has sent theirs
+CR.ALL_PROFS = { "Alchemy", "Blacksmithing", "Cooking", "Enchanting", "Engineering", "First Aid",
+  "Jewelcrafting", "Leatherworking", "Mining", "Survival", "Tailoring" }
 function CR:Professions()
   local set, out = {}, {}
+  for _, pr in ipairs(CR.ALL_PROFS) do set[pr] = true table.insert(out, pr) end
   for _, e in ipairs(self:All()) do if not set[e.prof] then set[e.prof] = true table.insert(out, e.prof) end end
   table.sort(out, function(a, b)
     if (a == "Other") ~= (b == "Other") then return b == "Other" end
