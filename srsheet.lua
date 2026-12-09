@@ -278,8 +278,10 @@ function SS:Apply(s)
   local items, players = self:Table(s)
   local hr = {}
   for id in pairs(s.hr or {}) do hr[id] = true end
+  -- names matched by hand stay matched when the same sheet is used again
+  local old = type(sepgp_softres) == "table" and sepgp_softres.sheet == s.id and sepgp_softres or {}
   sepgp_softres = { items = items, players = players, hr = hr, at = time(), raid = s.id, sheet = s.id,
-    instances = { s.zone } }
+    instances = { s.zone }, manual = old.manual, noauto = old.noauto }
   self.applied = s.id
   if sepgp_ui and sepgp_ui.RefreshSoon then sepgp_ui:RefreshSoon() end
   return true
@@ -454,6 +456,9 @@ function SS:OnMessage(msg, sender)
 end
 
 function SS:Changed()
+  -- the sheet in use for the rolls follows its picks
+  local a = self:Applied()
+  if a then self:Apply(a) end
   if sepgp_ui and sepgp_ui.IsShown and sepgp_ui:IsShown("calendar") then sepgp_ui:RefreshSoon() end
 end
 

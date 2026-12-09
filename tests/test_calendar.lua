@@ -227,4 +227,32 @@ test("RaidCalendar's Discord link and roles are taken over once", function()
   RaidCalendarDB = nil
 end)
 
+test("the Soft-res tab uses a local SR sheet, and follows its picks", function()
+  fresh()
+  local s = SS:New("MC", { per = 1, plus = 10, raidAt = time() + 3600 })
+  sr("K;" .. s.id .. ";" .. time() .. ";17076", "Alice")
+  UI:Open("softres")
+  local p = UI.pages.softres
+  ok(string.find(p.localSR.label:GetText(), "local SR"), "not used yet")
+  -- the dropdown lists the sheets; pick this one
+  local items
+  local was = UI.OpenMenu
+  UI.OpenMenu = function(_, _, list) items = list end
+  this = p.localSR p.localSR.__scripts.OnClick()
+  UI.OpenMenu = was
+  ok(items and string.find(items[1].text, "Molten Core"), "the sheet is listed: " .. tostring(items and items[1].text))
+  ok(string.find(items[table.getn(items)].text, "New sheet"), "and a new one")
+  items[1].func()
+  ok(sepgp_softresMod:HasData(), "the rolls use it")
+  eq(sepgp_softres.items[17076][1].name, "Alice", "Alice's pick")
+  ok(string.find(p.info:GetText(), "local SR sheet"), "says where from")
+  ok(string.find(p.localSR.label:GetText(), "Local: Molten Core"), p.localSR.label:GetText())
+  -- a name matched by hand stays, and a new pick shows up
+  sepgp_softresMod:Match("Alice", "Bob")
+  sr("K;" .. s.id .. ";" .. (time() + 1) .. ";18814", "Bob")
+  ok(sepgp_softres.items[18814], "Bob's new pick is in")
+  eq(sepgp_softres.manual.Alice, "Bob", "the match kept")
+  UI.frame:Hide()
+end)
+
 runTests()

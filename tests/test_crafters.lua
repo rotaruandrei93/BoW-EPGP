@@ -178,4 +178,35 @@ test("the Guild tab: Crafters and Attunements", function()
   UI.frame:Hide()
 end)
 
+test("one row per recipe: the item and its spell merged; professions guessed", function()
+  fresh()
+  ProfesjonellDB = { ["i:14152"] = { Alice = true }, ["s:18457"] = { Bob = true }, ["s:13890"] = { Bob = true } }
+  ProfesjonellConfig = { nameCache = { ["s:18457"] = "Robe of the Archmage", ["s:13890"] = "Enchant Boots - Minor Speed" } }
+  CR:ImportOld()
+  local all = CR:All()
+  eq(table.getn(all), 2, "two recipes, not three")
+  local robe, boots
+  for _, e in ipairs(all) do if e.key == "i:14152" then robe = e elseif e.key == "s:13890" then boots = e end end
+  ok(robe and table.getn(robe.who) == 2, "the robe: the item's row, both crafters")
+  eq(boots and boots.prof, "Enchanting", "guessed from the name")
+  eq(CR:Professions()[table.getn(CR:Professions())], "Other", "Other last")
+  ProfesjonellDB, ProfesjonellConfig = nil, nil
+end)
+
+test("the Guild tab: a side menu with icons, counts and the bank's gold", function()
+  fresh()
+  wow.fire("CHAT_MSG_ADDON", "BoWGB", "S;Banky;1;1;" .. time() .. "~10000~2589:0:40", "GUILD", "Banky")
+  UI:Open("gbank")
+  local p = UI.pages.gbank
+  this = p.tabs.crafters p.tabs.crafters.__scripts.OnClick()
+  eq(p.view, "crafters", "chosen from the menu")
+  ok(p.tabs.crafters.stripe.__shown and not p.tabs.alts.stripe.__shown, "the chosen one is marked")
+  eq(p.title:GetText(), "Crafters", "the header")
+  eq(p.tabs.alts.badge:GetText(), "1", "one bank alt")
+  ok(string.find(p.gold:GetText(), "1g"), "the bank's gold")
+  this = p.tabs.alts p.tabs.alts.__scripts.OnClick()
+  ok(p.lists.alts.data[1].icon, "items have icons")
+  UI.frame:Hide()
+end)
+
 runTests()

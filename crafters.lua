@@ -163,28 +163,62 @@ function CR:ByName(name)
 end
 
 -- every recipe: { {key, name, prof, who = {names}} }, found by text and profession
+-- a profession for a recipe saved without one (an old Profesjonell list),
+-- from its name; nil when the name doesn't tell
+local GUESS = {
+  { "^Enchant ", "Enchanting" }, { "^Lesser Wizard Oil", "Enchanting" }, { "Wizard Oil$", "Enchanting" },
+  { "Mana Oil$", "Enchanting" }, { "^Transmute", "Alchemy" }, { "^Elixir ", "Alchemy" }, { "^Flask ", "Alchemy" },
+  { "Potion$", "Alchemy" }, { "Elixir$", "Alchemy" }, { "^Smelt ", "Mining" }, { "Bandage$", "First Aid" },
+  { "Scope$", "Engineering" }, { "Dummy$", "Engineering" }, { "Bomb$", "Engineering" }, { "Explosive", "Engineering" },
+  { "Sharpening Stone$", "Blacksmithing" }, { "Weightstone$", "Blacksmithing" }, { "Armor Kit$", "Leatherworking" },
+  { "Bolt of ", "Tailoring" }, { "Cloth Bag$", "Tailoring" },
+}
+function CR.guess(name)
+  for _, g in ipairs(GUESS) do if string.find(name or "", g[1]) then return g[2] end end
+end
+
+-- every recipe the guild knows: { {key, name, prof, who = {names}} }. The
+-- same recipe saved as the item and as the spell (an old Profesjonell list
+-- has both) is one row: the item's.
 function CR:All(filter, prof)
   local byKey = {}
   filter = filter and string.lower(filter) or ""
   for name, c in pairs(self:DB().chars) do
     if self:InGuild(name) then
       for key, p in pairs(c.recipes or {}) do
-        if not prof or prof == p then
-          local e = byKey[key]
-          if not e then e = { key = key, prof = p, who = {} } byKey[key] = e end
-          table.insert(e.who, name)
-        end
+        local e = byKey[key]
+        if not e then e = { key = key, prof = p, who = {}, has = {} } byKey[key] = e end
+        if e.prof == "Other" and p ~= "Other" then e.prof = p end
+        if not e.has[name] then e.has[name] = true table.insert(e.who, name) end
       end
     end
   end
-  local out = {}
+  -- one row per name, the item's key first
+  local byName = {}
   for _, e in pairs(byKey) do
     e.name = self:Name(e.key)
+    local n = string.lower(e.name)
+    local same = byName[n]
+    if not same then byName[n] = e
+    else
+      local keep, drop = same, e
+      if string.sub(e.key, 1, 1) == "i" and string.sub(same.key, 1, 1) ~= "i" then keep, drop = e, same end
+      for _, w in ipairs(drop.who) do
+        if not keep.has[w] then keep.has[w] = true table.insert(keep.who, w) end
+      end
+      if keep.prof == "Other" and drop.prof ~= "Other" then keep.prof = drop.prof end
+      byName[n] = keep
+    end
+  end
+  local out = {}
+  for _, e in pairs(byName) do
+    if e.prof == "Other" then e.prof = CR.guess(e.name) or "Other" end
+    e.has = nil
     local hit = filter == "" or string.find(string.lower(e.name), filter, 1, true)
     if not hit then
       for _, w in ipairs(e.who) do if string.find(string.lower(w), filter, 1, true) then hit = true end end
     end
-    if hit then table.sort(e.who) table.insert(out, e) end
+    if hit and (not prof or prof == e.prof) then table.sort(e.who) table.insert(out, e) end
   end
   table.sort(out, function(a, b) if a.name ~= b.name then return a.name < b.name end return a.key < b.key end)
   return out
@@ -192,10 +226,11 @@ end
 
 function CR:Professions()
   local set, out = {}, {}
-  for _, c in pairs(self:DB().chars) do
-    for _, p in pairs(c.recipes or {}) do if not set[p] then set[p] = true table.insert(out, p) end end
-  end
-  table.sort(out)
+  for _, e in ipairs(self:All()) do if not set[e.prof] then set[e.prof] = true table.insert(out, e.prof) end end
+  table.sort(out, function(a, b)
+    if (a == "Other") ~= (b == "Other") then return b == "Other" end
+    return a < b
+  end)
   return out
 end
 

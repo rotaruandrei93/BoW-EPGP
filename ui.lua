@@ -3475,7 +3475,7 @@ function UI.builders.softres(p)
   flat(box, 0.02, 0.02, 0.03, 1, 0.27, 0.27, 0.29)
   box:SetHeight(22)
   box:SetPoint("TOPLEFT", a, "TOPLEFT", 12, -30)
-  box:SetPoint("RIGHT", a, "RIGHT", -250, 0)
+  box:SetPoint("RIGHT", a, "RIGHT", -430, 0)
   box:SetScript("OnEscapePressed", function() this:ClearFocus() end)
   -- select what's there, so a paste replaces it instead of adding to it
   box:SetScript("OnEditFocusGained", function() this:HighlightText() end)
@@ -3494,7 +3494,29 @@ function UI.builders.softres(p)
     end
     p:Refresh()
   end)
-  imp:SetPoint("LEFT", box, "RIGHT", 6, 0)
+  -- or the guild's own SR sheets (Calendar tab): pick one, the rolls use it
+  -- and follow its picks
+  local SS = sepgp_srsheet
+  local localSR = dropdown(a, 166, function()
+    local out = {}
+    local cur = SS:Applied()
+    for _, s in ipairs(SS:List()) do
+      table.insert(out, { text = string.format("%s %s (%d)", date("%b %d", s.raidAt or time()), s.title or s.zone or "?", SS:Count(s)),
+        value = s.id, checked = cur and cur.id == s.id })
+    end
+    if table.getn(out) == 0 then table.insert(out, { text = "No local SR sheet yet", title = true }) end
+    table.insert(out, { text = "New sheet (Calendar tab)...", value = "new" })
+    return out
+  end, function(v)
+    if v == "new" then sepgp_ui:Open("calendar") return end
+    local s = SS:Get(v)
+    if not s then return end
+    SS:Apply(s)
+    say(string.format("Soft-reserves from the local SR sheet %s: %d players.", s.title or s.zone or "?", SS:Count(s)))
+    p:Refresh()
+  end)
+  localSR:SetPoint("LEFT", box, "RIGHT", 6, 0)
+  imp:SetPoint("LEFT", localSR, "RIGHT", 6, 0)
   local clr = button(a, "Clear", function() SR:Clear() p:Refresh() end, true)
   clr:SetPoint("LEFT", imp, "RIGHT", 6, 0)
   local remind = button(a, "Remind", function()
@@ -3507,7 +3529,7 @@ function UI.builders.softres(p)
   info:SetWidth(W - 28 - 24)
   local hint = text(a, "GameFontDisableSmall", 0.66, 0.66, 0.66, "RIGHT")
   hint:SetPoint("TOPRIGHT", a, "TOPRIGHT", -12, -12)
-  hint:SetText("Paste the export from raidres.fly.dev (Ctrl+V), then Import")
+  hint:SetText("Paste a raidres.fly.dev export (Ctrl+V) and Import, or use a local SR sheet")
 
   -- misspelled names: a reservation counts for the raider it was meant for
   local fixL = text(a, "GameFontDisableSmall", 0.66, 0.66, 0.66)
@@ -3547,12 +3569,14 @@ function UI.builders.softres(p)
   note:SetPoint("BOTTOMLEFT", p, "BOTTOMLEFT", 0, 0)
   note:SetText("Grey = not in the raid. Master looter: open a corpse to list and roll its loot. /rf, /rr, /fr, /cr, /rfal.")
   p.mode, p.box, p.import, p.clear, p.list, p.info, p.secs, p.announce = mode, box, imp, clr, L, info, secs, announce
-  p.remind = remind
+  p.remind, p.localSR = remind, localSR
   p.autoLoot, p.autoMaster, p.autoGroup, p.popup = autoLoot, autoMaster, autoGroup, popup
   p.resName, p.raider, p.match, p.unmatch, p.matched = resName, raider, match, unmatch, matched
 
   function p:Refresh()
     mode:SetLabel(SR:ModeText())
+    local sheet = sepgp_srsheet:Applied()
+    self.localSR:SetLabel(sheet and ("Local: " .. (sheet.title or sheet.zone or "?")) or "Use a local SR sheet")
     secs:SetText(tostring(R:Seconds()))
     announce:SetChecked(sepgp_roll_announce ~= false)
     autoLoot:SetChecked(sepgp_autoloot ~= false)
@@ -3570,7 +3594,10 @@ function UI.builders.softres(p)
     self.list:SetData(data)
     if SR:HasData() then
       local i = SR:Info()
-      local s = string.format("%d players%s, imported %s.", i.players, i.zone and (" in " .. i.zone) or "",
+      local sheet = sepgp_srsheet:Applied()
+      local s = sheet and string.format("%d players%s, from the local SR sheet (follows its picks).", i.players,
+          i.zone and (" in " .. i.zone) or "")
+        or string.format("%d players%s, imported %s.", i.players, i.zone and (" in " .. i.zone) or "",
         date("%b %d %H:%M", i.at or time()))
       local wrong = SR:WrongRaid()
       if wrong then s = s .. "  |cffff4040These are for " .. wrong .. ", not " .. (GetRealZoneText() or "?") .. "!|r" end

@@ -97,6 +97,25 @@
 - Speaks Attunely's messages, so players with either addon see each other.
   Attunely's saved data comes over once.
 
+**Guild tab: a side menu**
+- The Guild tab's views are a menu on the left, like Settings: each with its
+  icon and a count (bank alts, requests waiting, posts, crafters). The
+  chosen one gets a stripe and its icon pops; the view fades in.
+- Under the menu: the bank alts' gold and the requests waiting.
+- Each view has a header (its icon, title and a line about it); item lists
+  show each item's icon, Crafters a profession icon for recipes that make no
+  item; Attunements names in class colours.
+- The bottom buttons no longer touch (Whisper on Boards sat on the row above).
+- Crafters: a recipe saved twice by Profesjonell (the item and its spell) is
+  one row; recipes it saved without a profession get one from their name
+  where it tells (Enchant ..., ... Potion, ... Scope), Other last.
+
+**Soft-res tab: Local SR**
+- **Use a local SR sheet** next to Import: pick one of the guild's SR sheets
+  (Calendar tab) and the rolls use it instead of a raidres export. It
+  follows the sheet: a pick made later is in the rolls too, and names
+  matched by hand stay matched. **New sheet** opens the Calendar tab.
+
 **Calendar tab: Resets** (TurtleCalendar's features; MIT, credited)
 - **Raids** / **Resets** at the top of the Calendar tab.
 - Raid resets for your realm (40-man raids, Onyxia, Lower Karazhan, ZG and
