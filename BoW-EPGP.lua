@@ -3174,6 +3174,11 @@ end
 
 function sepgp:addOrUpdateLoot(data,update)
   if not (update) then
+    -- the zone, for the Loot tab's nights ("Thu Dec 05 · Molten Core")
+    if data[self.loot_index.zone] == nil and GetRealZoneText then
+      local z = GetRealZoneText()
+      if z and z ~= "" then data[self.loot_index.zone] = z end
+    end
     table.insert(sepgp_looted,data)
   end
 end

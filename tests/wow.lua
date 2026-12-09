@@ -193,7 +193,7 @@ function ipairs(t, i)
   return ipairs51(t)
 end
 function GetTime() return wow.now end
-function time() return wow.time end
+function time(t) if t then return os.time(t) end return wow.time end
 date = os.date
 function GetLocale() return "enUS" end
 function GetBuildInfo() return "1.12.1", "5875", "Sep 19 2006", 11200 end

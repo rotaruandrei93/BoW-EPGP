@@ -593,7 +593,8 @@ sepgp.loot_index = {
   price=6,
   off_price=7,
   action=8,
-  update=9
+  update=9,
+  zone=10   -- where it dropped (new entries only)
 }
 function sepgp:captureLoot(message)
   if sepgp.IsSoftResMode and sepgp:IsSoftResMode() then return end -- loot is rolled for (rolls.lua)

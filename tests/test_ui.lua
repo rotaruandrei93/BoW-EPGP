@@ -282,7 +282,48 @@ test("Loot tab lists the loot with the GP charged", function()
   d[sepgp.loot_index.action] = sepgp.VARS.osgp
   sepgp_looted = { d }
   UI:Open("loot")
-  ok(anyRow(UI.pages.loot, "Thunderfury.*Offspec GP | 12$"), "row: " .. tostring(cellsOf(UI.pages.loot)[1]))
+  local lp = UI.pages.loot
+  ok(lp.list.data[1].header and string.find(lp.list.data[1].cells[2], "1 item · 12 GP"), "day: " .. tostring(cellsOf(lp)[1]))
+  ok(anyRow(lp, "Thunderfury.*OS|r | .*12"), "row: " .. tostring(cellsOf(lp)[2]))
+  ok(string.find(lp.sumText:GetText(), "OS|r 1"), lp.sumText:GetText())
+  -- find and the bid filter
+  lp.find:SetText("alice") lp:Refresh()
+  eq(table.getn(lp.list.data), 0, "nobody called Alice")
+  ok(lp.empty.__shown, "says nothing matches")
+  lp.find:SetText("") lp.bidFilter = "MS" lp:Refresh()
+  eq(table.getn(lp.list.data), 0, "no MS")
+  lp.bidFilter = "OS" lp:Refresh()
+  eq(table.getn(lp.list.data), 2, "the OS one")
+  lp.bidFilter = nil
+  -- two nights: the night's weekday and zone, a D/E tag, "to trade"
+  local thisYear = tonumber(date("%Y", time()))
+  local function at(m, dd, hm) return string.format("%s/%02d %s:00", m, dd, hm) end
+  local a = lootData(SWORD, 50)
+  a[sepgp.loot_index.player] = "Alice" a[sepgp.loot_index.action] = sepgp.VARS.msgp
+  a[sepgp.loot_index.time] = at("Jan", 2, "21:10")
+  sepgp:addOrUpdateLoot(a)
+  local b = lootData(SWORD, 50)
+  b[sepgp.loot_index.player] = "Bob" b[sepgp.loot_index.action] = sepgp.VARS.bankde
+  b[sepgp.loot_index.time] = at("Jan", 1, "20:00")
+  b[sepgp.loot_index.zone] = "Blackwing Lair"
+  sepgp_looted = { a, b }
+  sepgp._pendingTrades = { { to = "Alice", link = SWORD } }
+  lp:Refresh()
+  local heads = {}
+  for _, it in ipairs(lp.list.data) do if it.header then table.insert(heads, it.cells[2]) end end
+  eq(table.getn(heads), 2, "two nights")
+  local wd = date("%a", time({ year = thisYear, month = 1, day = 2, hour = 12 }))
+  if time({ year = thisYear, month = 1, day = 2, hour = 12 }) > time() + 86400 then
+    wd = date("%a", time({ year = thisYear - 1, month = 1, day = 2, hour = 12 }))
+  end
+  ok(string.find(heads[1], wd .. " Jan 02.-Molten Core · 1 item · 50 GP"), heads[1])
+  ok(string.find(heads[2], "Jan 01.-Blackwing Lair · 1 item · 0 GP"), heads[2])
+  ok(anyRow(lp, "Alice.-to trade.-MS"), "to trade: " .. tostring(cellsOf(lp)[2]))
+  ok(anyRow(lp, "Bob.-D/E"), "the D/E tag")
+  ok(string.find(lp.sumText:GetText(), "D/E|r 1"), lp.sumText:GetText())
+  sepgp._pendingTrades = nil
+  sepgp_looted = {} lp:Refresh()
+  ok(lp.empty.__shown and string.find(lp.empty:GetText(), "No loot yet"), "empty")
   UI.frame:Hide()
 end)
 
