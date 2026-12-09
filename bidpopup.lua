@@ -129,10 +129,12 @@ function sepgp:CreateBidPopup()
   f:EnableMouse(true)
   if f.SetClampedToScreen then f:SetClampedToScreen(true) end
   f:RegisterForDrag("LeftButton")
-  -- where you drag it is kept; docked, how far you moved it from its dock
-  -- spot is kept (that dock's own). Settings > Windows can lock it in place
+  -- where you drag it is kept. Docked, it's locked to the dock (Settings >
+  -- Docking); unlocked, how far you moved it from its dock spot is kept
+  -- (that dock's own). Settings > Windows can lock it in place anywhere
   f:SetScript("OnDragStart", function()
     if pref("bidLock") then return end
+    if this.docked and pref("bidDockLock") ~= false then return end
     this.dragFrom = { this:GetLeft(), this:GetBottom() }
     this:StartMoving() this.dragging = true
   end)
@@ -703,8 +705,7 @@ end
 --                 pfUI hides it (no chat in it, a meter like DPSMate there),
 --                 and a hidden frame can't say where it is. With no chat
 --                 panel at all: above pfUI's info bar on that side.
---   custom        your own spot, any UI (the bottom right corner, or a
---                 spot set in an older version); drag the window to move it
+--   (custom, an own spot from older versions, is gone: it floats)
 local function ratio(f)
   return (f.GetEffectiveScale and f:GetEffectiveScale() or 1) / (UIParent:GetEffectiveScale() or 1)
 end
@@ -713,13 +714,6 @@ local function sized(f)
 end
 function sepgp:BidDockArea()
   local where = pref("bidDock")
-  if where == "custom" then
-    local st = sepgp_ui and sepgp_ui.State and sepgp_ui:State()
-    local r = st and st.bidDockRect
-    if type(r) == "table" and r[4] then return { anchor = UIParent, x = r[1], y = r[2], w = r[3], h = r[4] } end
-    -- not set yet: the bottom right corner
-    return { anchor = UIParent, x = (UIParent:GetWidth() or 1024) - 420, y = 40, w = 400, h = 200 }
-  end
   if (where ~= "right" and where ~= "left") or type(pfUI) ~= "table" then return nil end
   local chat = sized(type(pfUI.chat) == "table" and pfUI.chat[where])
     or sized(getglobal(where == "right" and "pfChatRight" or "pfChatLeft"))
@@ -797,7 +791,7 @@ function sepgp:PlaceBidPopup()
     f.dockFitH = f:GetHeight() or 200
     -- (moved by dragging: kept per dock)
     local st = sepgp_ui and sepgp_ui.State and sepgp_ui:State()
-    local sh = st and type(st.bidDockShift) == "table" and st.bidDockShift[pref("bidDock")]
+    local sh = pref("bidDockLock") == false and st and type(st.bidDockShift) == "table" and st.bidDockShift[pref("bidDock")]
     local dx, dy = 0, 0
     if type(sh) == "table" then dx, dy = tonumber(sh[1]) or 0, tonumber(sh[2]) or 0 end
     local x = a.x + a.w / 2 + dx

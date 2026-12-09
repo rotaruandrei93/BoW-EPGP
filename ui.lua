@@ -3254,7 +3254,7 @@ local STYLE_TEXT = {
   slim = "One bar: the item, your bid and place, the five bid buttons with their cost and the countdown. Click another button to change your bid.",
 }
 local DOCKS = { { "off", "Off (it floats)" }, { "right", "pfUI: right chat panel" }, { "left", "pfUI: left chat panel" },
-  { "custom", "My own spot" } }
+}
 local DOCK_ALIGN = { { "bottom", "Bottom" }, { "top", "Top" } }
 local DOCK_STYLES = { { "compact", "Compact (fits a dock)" }, { "slim", "Slim bar" }, { "same", "As outside the dock" } }
 
@@ -3466,10 +3466,10 @@ function UI.builders.prefs(p)
   opt(bc, "Your PR if you win", "infoPR", -198, nil, nil, COL2).onChange = bidChanged
   opt(bc, "\"on your wishlist\"", "infoWish", -220, nil, nil, COL2).onChange = bidChanged
   opt(bc, "Where you'd stand", "infoStand", -242, nil, nil, COL2).onChange = bidChanged
-  grey(bc, "To have it pop up in a chat panel or a spot of your own: Docking.", 14, -282)
+  grey(bc, "To have it pop up in a pfUI chat panel: Docking.", 14, -282)
 
   -- Docking: where the bid window pops up, and how big it is there
-  local dc = section("dock", "Docking", 290)
+  local dc = section("dock", "Docking", 316)
   local dock = at(pick(dc, lbl(dc, "Dock the bid window", 12, -40), 170, DOCKS, "bidDock", nil, bidChanged), dc, -40)
   local dockText = grey(dc, "", 12, -62)
   lbl(dc, "Size in the dock", 12, -104)
@@ -3479,9 +3479,11 @@ function UI.builders.prefs(p)
   local dockAlign = at(pick(dc, alignL, 110, DOCK_ALIGN, "bidDockAlign", nil, bidChanged), dc, -136)
   local dsL = lbl(dc, "Style in the dock", 12, -168)
   local dockStyle = at(pick(dc, dsL, 170, DOCK_STYLES, "bidDockStyle", nil, bidChanged), dc, -168)
-  local dockState = grey(dc, "", 12, -206)
+  local dockLock = opt(dc, "Lock it to the dock (unticked: drag it to move it from there)", "bidDockLock", -200)
+  dockLock.onChange = bidChanged
+  local dockState = grey(dc, "", 12, -234)
   p.dockStyle, p.dsL = dockStyle, dsL
-  p.dockSize, p.dockAlign, p.dockState = dockSize, dockAlign, dockState
+  p.dockSize, p.dockAlign, p.dockState, p.dockLock = dockSize, dockAlign, dockState, dockLock
 
   -- Colours: one of background, border or accent, picked on a colour
   -- wheel or from presets; the opacity
@@ -3822,17 +3824,18 @@ function UI.builders.prefs(p)
     inRaid:SetAlpha(animOn and 1 or 0.4)
     styleText:SetText(STYLE_TEXT[A:Pref("bidStyle")] or STYLE_TEXT.normal)
     local hasPf = pfUI and true or false
+    -- (My own spot is gone: it floats instead)
+    if A:Pref("bidDock") == "custom" then A:SetPref("bidDock", "off") end
     local where = A:Pref("bidDock")
     local docked = where ~= "off"
-    if where == "custom" then
-      dockText:SetText("It pops up in a spot of your own: at first the bottom right corner. Drag the bid window to move it there.")
-    elseif docked and not hasPf then
-      dockText:SetText("|cffff8a6aThat needs pfUI. Without it, pick My own spot.|r")
+    if docked and not hasPf then
+      dockText:SetText("|cffff8a6aThat needs pfUI: without it, it floats.|r")
     elseif docked then
-      dockText:SetText("It pops up in pfUI's " .. where .. " chat panel (or where it would be, if the panel has no chat: next to a meter like DPSMate). Drag it to move it from there; Windows > Put back in place undoes that.")
+      dockText:SetText("It pops up in pfUI's " .. where .. " chat panel (or where it would be, if the panel has no chat: next to a meter like DPSMate).")
     else
-      dockText:SetText("It pops up where you last dragged it. Dock it in a pfUI chat panel, or in a spot of your own (any UI).")
+      dockText:SetText("It pops up where you last dragged it. Dock it in a pfUI chat panel instead.")
     end
+    dockLock:SetAlpha(docked and 1 or 0.4)
     dockSize:SetEnabledState(docked)
     dockAlign:SetEnabledState(docked)
     alignL:SetAlpha(docked and 1 or 0.4)

@@ -282,7 +282,11 @@ test("scale, and docking in a pfUI chat panel", function()
   ok(math.abs(k - 236 / 300) < 0.01, "fits the panel's width: " .. k)
   ok(math.abs(x * k - 120) < 0.01, "its middle")
   ok(math.abs(y * k - (17 + 3 + 2)) < 0.01, "above pfUI's info bar: " .. y * k)
-  -- dragged while docked: moved from its dock spot, and kept
+  -- docked: locked to the dock (the default)
+  this = f f.__scripts.OnDragStart()
+  ok(not f.dragging, "locked to the dock")
+  -- unlocked: dragged while docked, moved from its dock spot, and kept
+  sepgp_anim:SetPref("bidDockLock", false)
   f.GetLeft, f.GetBottom = function() return 100 end, function() return 10 end
   this = f f.__scripts.OnDragStart()
   f.GetLeft, f.GetBottom = function() return 80 end, function() return 60 end
@@ -297,11 +301,20 @@ test("scale, and docking in a pfUI chat panel", function()
   sepgp:ResetBidPopupPlace()
   pt, rel, rp, x2, y2 = f:GetPoint(1)
   ok(math.abs(x2 - x) < 0.01 and math.abs(y2 - y) < 0.01, "back in the dock")
+  -- locked again: the move is ignored, it sits in its dock
+  sepgp_ui:State().bidDockShift = { right = { -20, 50 } }
+  sepgp_anim:SetPref("bidDockLock", true)
+  sepgp:PlaceBidPopup()
+  pt, rel, rp, x2, y2 = f:GetPoint(1)
+  ok(math.abs(x2 - x) < 0.01 and math.abs(y2 - y) < 0.01, "locked: in the dock")
+  sepgp_ui:State().bidDockShift = nil
+  sepgp_anim:SetPref("bidDockLock", false)
   -- locked: not dragged
   sepgp_anim:SetPref("bidLock", true)
   this = f f.__scripts.OnDragStart()
   ok(not f.dragging, "locked")
   sepgp_anim:SetPref("bidLock", false)
+  sepgp_anim:SetPref("bidDockLock", true)
   -- taller than the dock: as tall as the dock instead
   local realH = f.GetHeight
   f.GetHeight = function() return 400 end
@@ -336,16 +349,12 @@ test("scale, and docking in a pfUI chat panel", function()
   pfUI = { panel = { right = bar } }
   local a = sepgp:BidDockArea()
   ok(a.anchor == bar and a.y == 20 and a.h == 180, "above the bar")
-  -- your own spot, any UI: the bottom right corner at first, or a spot
-  -- set in an older version
+  -- My own spot (older versions) is gone: it floats
   pfUI = nil
   sepgp_anim:SetPref("bidDock", "custom")
-  sepgp:PlaceBidPopup()
-  ok(f.docked, "docked in the corner")
   sepgp_ui:State().bidDockRect = { 100, 300, 320, 120 }
   sepgp:PlaceBidPopup()
-  pt, rel, rp, x, y = f:GetPoint(1)
-  ok(rel == UIParent and math.abs(x * f:GetScale() - 260) < 0.01, "its middle")
+  ok(not f.docked, "an own spot floats")
   sepgp_anim:SetPref("bidDock", "off")
   sepgp_ui:State().bidDockRect = nil
   sepgp:PlaceBidPopup()
@@ -372,12 +381,13 @@ test("Settings: a sidebar of sections, for raiders too", function()
   eq(sepgp_ui:State().prefsSection, "bid", "remembered")
   eq(p.style.label:GetText(), "Normal")
   eq(p.popScale.valueText:GetText(), "100%")
-  -- Docking: a pfUI panel needs pfUI; your own spot doesn't
+  -- Docking: a pfUI panel needs pfUI; My own spot (older versions) is gone
   sepgp_anim:SetPref("bidDock", "right") p:Refresh()
   ok(string.find(p.dockText:GetText(), "needs pfUI"), "no pfUI: " .. p.dockText:GetText())
   ok(string.find(p.dockState:GetText(), "No dock found"), p.dockState:GetText())
+  eq(p.dockLock:GetChecked() and true or false, true, "locked to the dock by default")
   sepgp_anim:SetPref("bidDock", "custom") p:Refresh()
-  ok(string.find(p.dockState:GetText(), "Dock found: 400 x 200"), p.dockState:GetText())
+  eq(sepgp_anim:Pref("bidDock"), "off", "own spot: floats")
   eq(p.dockStyle.label:GetText(), "Compact (fits a dock)")
   eq(p.dockSize.valueText:GetText(), "100% of its width")
   sepgp_anim:SetPref("bidDock", "off") p:Refresh()
