@@ -1211,6 +1211,38 @@ end
 -- grows by `extra`, eased, its left edge staying where it is
 local widenLater
 -- done(): once it has its new width
+-- How tall a text is drawn: a label (no width of its own) is one line a
+-- row; a text that wraps is measured by the client, or else estimated
+function UI.TextHeight(fs)
+  local _, size = fs:GetFont()
+  size = tonumber(size) or 12
+  if not fs.sepgpWidth then
+    local _, nl = string.gsub(fs:GetText() or "", "\n", "")
+    return (nl + 1) * (size + 2)
+  end
+  local h = fs:GetHeight()
+  if h and h > 2 then return h end
+  return sepgp_textHeight and sepgp_textHeight(fs) or (size + 2)
+end
+
+-- The window grows taller by `extra` (a Settings section that needs more
+-- room at a big text size), its top left staying where it is; 0: back
+function UI:Grow(extra)
+  local f = self.frame
+  extra = math.max(0, math.floor((extra or 0) + 0.5))
+  if not f or (self.extraH or 0) == extra then return end
+  self.extraH = extra
+  if not A:Busy(f, "slide") then
+    local l, t = f:GetLeft(), f:GetTop()
+    if l and t then
+      f:ClearAllPoints()
+      f:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", l, t)
+    end
+  end
+  f:SetHeight(H + extra)
+  if self.content then self.content:SetHeight(H - 106 + extra) end
+end
+
 -- Lays a settings card out again for the text size: a text that wraps onto
 -- more lines than it was given room for pushes everything under it down,
 -- and the card's section grows by as much. Only what is anchored by its
@@ -1241,7 +1273,7 @@ function UI:Reflow(card)
         if items[j].flowY < o.flowY - 1 then below = items[j].flowY break end
       end
       local room = below and (o.flowY - below - 3)
-      local h = sepgp_textHeight(o)
+      local h = UI.TextHeight(o)
       if room and h > room then table.insert(pushes, { o.flowY, h - room }) end
     end
   end
@@ -1363,6 +1395,8 @@ function UI:ShowTab(key)
   self:State().tab = key
   -- the Settings preview only goes with the Settings tab
   if key ~= "prefs" and sepgp_preview then sepgp_preview:Hide() end
+  -- and so does the room a Settings section may need
+  if key ~= "prefs" then self:Grow(0) end
   local changed = self.shownPage ~= key
   self:PaintTabs(key)
   self:MoveUnderline(key)
@@ -3059,7 +3093,7 @@ function UI.builders.prefs(p)
     p.section = key
     UI:State().prefsSection = key
     for k, s in pairs(p.sections) do if k == key then s:Show() else s:Hide() end end
-    UI:Reflow(p.cards[key])
+    p:Fit()
     -- its animated preview, on the right (preview.lua)
     if sepgp_preview and p:IsVisible() then sepgp_preview:Show(key) end
     p:PaintSections()
@@ -3075,6 +3109,16 @@ function UI.builders.prefs(p)
     end
   end
   p.ShowSection = function(_, key) showSection(key) end
+  -- lays the shown section out again and makes the window tall enough for
+  -- it and the buttons under it (back when Settings closes)
+  function p:Fit()
+    local c = p.cards[p.section]
+    if not c then return end
+    UI:Reflow(c)
+    local s = p.sections[p.section]
+    local need = (s:GetHeight() or 0) + 40 - (H - 106)
+    if p:IsVisible() then UI:Grow(need) end
+  end
 
   -- the sidebar
   local y = 0
@@ -3100,8 +3144,14 @@ function UI.builders.prefs(p)
   end)
   showPreview:SetPoint("TOPLEFT", side, "BOTTOMLEFT", -2, -10)
   p.showPreview = showPreview
-  p:SetScript("OnShow", function() if sepgp_preview then sepgp_preview:Show(p.section) end end)
-  p:SetScript("OnHide", function() if sepgp_preview then sepgp_preview:Hide() end end)
+  p:SetScript("OnShow", function()
+    if sepgp_preview then sepgp_preview:Show(p.section) end
+    p:Fit()
+  end)
+  p:SetScript("OnHide", function()
+    if sepgp_preview then sepgp_preview:Hide() end
+    UI:Grow(0)
+  end)
 
   -- an option: a checkbox for A:Pref(key); motion = greyed out while the
   -- animations are off
@@ -3518,7 +3568,7 @@ function UI.builders.prefs(p)
     c.labelText:SetAlpha(on and 1 or 0.4)
   end
   function p:Refresh()
-    UI:Reflow(p.cards[p.section])
+    p:Fit()
     local animOn = not sepgp_anim_off
     master:SetChecked(animOn)
     for _, c in ipairs(self.opts) do

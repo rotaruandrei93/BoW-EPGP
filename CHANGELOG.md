@@ -23,7 +23,9 @@
 - Text size back at exactly 100% now applies (it stayed at the size before).
 - Changing the text size no longer cuts labels off, and a description that
   wraps onto more lines pushes the settings under it down instead of
-  running into them.
+  running into them. At a big text size the window grows taller for the
+  section, so nothing runs over the buttons under it (back when you leave
+  Settings).
 - Dropdown lists open above the bid window and the roll popup (they were
   hidden behind them).
 - **Sounds**: a sound when the bid window pops up (off by default; any of the

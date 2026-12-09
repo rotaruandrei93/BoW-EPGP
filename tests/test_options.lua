@@ -459,7 +459,7 @@ test("settings: a text that wraps onto more lines pushes what's under it down", 
   label:SetText("BoW-EPGP windows")
   label.GetHeight = function() return 14 end
   local grey = card:CreateFontString()
-  grey:SetPoint("TOPLEFT", card, "TOPLEFT", 12, -58) grey.flowWrap = true
+  grey:SetPoint("TOPLEFT", card, "TOPLEFT", 12, -58) grey.flowWrap = true grey.sepgpWidth = 200
   grey:SetText("This window, the master looter's roll window and the other windows. Applied when you let go.")
   grey.GetHeight = function() return 42 end      -- three lines at a bigger text size
   local slider = CreateFrame("Slider", nil, card)
@@ -484,6 +484,24 @@ test("settings: a text that wraps onto more lines pushes what's under it down", 
   eq(UI:Reflow(card), 0)
   _, _, _, _, y = next:GetPoint(1)
   eq(y, -92)
+end)
+
+test("settings: the window grows for a section that needs more room, and back", function()
+  setup({})
+  UI:Open("standings")
+  local f = UI.frame
+  local hs = {}
+  f.SetHeight = function(self, v) table.insert(hs, v) end
+  UI:ShowTab("prefs")
+  local p = UI.pages.prefs
+  p:ShowSection("windows")
+  local s = p.sections.windows
+  s.GetHeight = function() return 500 end
+  p:Fit()
+  eq(hs[table.getn(hs)], 500 + 40 + 106, "taller")
+  UI:ShowTab("standings")
+  eq(hs[table.getn(hs)], 500, "back")
+  f:Hide()
 end)
 
 runTests()
