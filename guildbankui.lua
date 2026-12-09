@@ -427,6 +427,196 @@ function UI.builders.gbank(p)
 
   local selBg = function() local a = UI:Accent() return { a[1], a[2], a[3], 0.16 } end
 
+  -- each view fills its rows in its own function (the client's Lua allows
+  -- a function 32 upvalues)
+  p.fills = {}
+  p.fills.alts = function(rows, q, officer)
+    local alts = GB:Alts()
+    local parts = {}
+    for _, a in ipairs(alts) do
+      if not p.alt or p.alt == a.name then
+        table.insert(parts, string.format("%s: %d items, %s, %s%s", a.name, a.count, GB.money(a.gold), when(a.at),
+          a.relayedBy and (" (passed on by " .. a.relayedBy .. ")") or ""))
+      end
+    end
+    info:SetText(table.getn(alts) == 0 and
+      "No bank alt has sent its bags yet. On the bank alt: tick \"This character is a bank alt\", then open its bank."
+      or table.concat(parts, "  ·  "))
+    p.selItem = nil
+    for _, e in ipairs(GB:Stock(q, p.alt)) do
+      local on = {}
+      for name, n in pairs(e.alts) do table.insert(on, name .. " " .. n) end
+      table.sort(on)
+      local r = { key = e.key, id = e.id, suffix = e.suffix, icon = itemIcon(e.id),
+        cells = { (GB.linkOf(e.id, e.suffix)), tostring(e.count), table.concat(on, ", ") } }
+      if p.sel == e.key then r.bg = selBg() p.selItem = e end
+      table.insert(rows, r)
+    end
+    selL:SetText(p.selItem and ("Ask for: " .. GB.linkOf(p.selItem.id, p.selItem.suffix)) or "|cff808080Click an item to ask for it|r")
+    altDrop:SetLabel(p.alt or "All bank alts")
+    ask:SetEnabledState(p.selItem ~= nil)
+    isBank:SetChecked(GB:IsBankAlt())
+    if officer and p.alt then forget:Show() else forget:Hide() end
+    if GB:IsBankAlt() then sendNow:Show() else sendNow:Hide() end
+    sendNow:ClearAllPoints()
+    if forget:IsShown() then sendNow:SetPoint("RIGHT", forget, "LEFT", -6, 0)
+    else sendNow:SetPoint("BOTTOMRIGHT", c, "BOTTOMRIGHT", 0, 0) end
+  end
+  p.fills.vault = function(rows, q, officer)
+    local stock, v = GB:VaultStock(q)
+    if v then
+      info:SetText(string.format("Turtle WoW's guild bank, read by %s %s. Open it at a banker to bring this up to date.", v.by or "?", when(v.at)))
+    elseif GB.HasVault() then
+      info:SetText("Open the guild bank at a banker once: its contents show here, and an officer's copy goes to the guild.")
+    else
+      info:SetText("No guild bank seen yet. (Turtle WoW's guild bank: an officer opens it once and everyone sees it here.)")
+    end
+    for _, e in ipairs(stock) do
+      table.insert(rows, { key = e.key, id = e.id, suffix = e.suffix, icon = itemIcon(e.id), cells = { (GB.linkOf(e.id, e.suffix)), tostring(e.count) } })
+    end
+  end
+  p.fills.requests = function(rows, q, officer)
+    local all = GB:Requests()
+    local pending = 0
+    for _, r in ipairs(all) do
+      local id, suffix = sepgp_gbank.unkey(r.item)
+      if r.status == "pending" then pending = pending + 1 end
+      if q == "" or string.find(string.lower(GB.nameOf(id, suffix) .. " " .. (r.by or "")), string.lower(q), 1, true) then
+        local row = { key = r.id, id = id, suffix = suffix, icon = itemIcon(id),
+          tip = (r.note and r.note ~= "") and { "Note: " .. r.note } or nil,
+          cells = { date("%b %d %H:%M", r.at or 0), r.by or "?", (GB.linkOf(id, suffix)), tostring(r.qty or 1), r.alt or "?",
+            "|cff" .. (STATUS_COLOR[r.status] or "ffffff") .. r.status .. "|r" .. (r.by2 and (" · " .. r.by2) or "") } }
+        if p.sel == r.id then row.bg = selBg() end
+        table.insert(rows, row)
+      end
+    end
+    info:SetText(pending > 0 and (pending .. " waiting for an officer.") or "No requests waiting. Ask for items on Bank alts.")
+    local sel = p.sel and GB:DB().requests[p.sel]
+    for _, b in ipairs({ approve, deny, done }) do
+      if officer then b:Show() b:SetEnabledState(sel ~= nil) else b:Hide() end
+    end
+    reqHint:SetText(officer and "Click a request, then answer. The raider is whispered." or "Officers answer requests; you get a whisper.")
+  end
+  p.fills.boards = function(rows, q, officer)
+    info:SetText("What the guild bank sells, and what it wants (with a reward). Click one and Whisper the officer who posted it.")
+    for _, kind in ipairs({ "sell", "want" }) do
+      for _, e in ipairs(GB:Board(kind)) do
+        local id, suffix = sepgp_gbank.unkey(e.item)
+        if q == "" or string.find(string.lower(GB.nameOf(id, suffix)), string.lower(q), 1, true) then
+          local row = { key = e.id, id = id, suffix = suffix, icon = itemIcon(id),
+            cells = { kind == "sell" and "|cff40ff40For sale|r" or "|cffffd100Wanted|r", (GB.linkOf(id, suffix)),
+              tostring(e.qty), GB.money(e.price), e.by or "?", when(e.at) } }
+          if p.sel == e.id then row.bg = selBg() end
+          table.insert(rows, row)
+        end
+      end
+    end
+    local sel = p.sel and GB:DB().board[p.sel]
+    for _, f in ipairs({ boardItem, bq, bp, sell, want }) do if officer then f:Show() else f:Hide() end end
+    for _, f in ipairs({ itemL, bqL, bpL }) do if officer then f:Show() else f:Hide() end end
+    whisper:SetEnabledState(sel ~= nil and sel.by ~= UnitName("player"))
+    if sel and sel.by == UnitName("player") then takeDown:Show() else takeDown:Hide() end
+    boardHint:SetText(officer and "Shift+click an item into the box, then For sale or Wanted." or "")
+  end
+  p.fills.templates = function(rows, q, officer)
+    local vt = GB:VaultTabs()
+    local tabName = "Tab " .. p.tab
+    for _, t in ipairs(vt) do if t.tab == p.tab then tabName = t.name end end
+    tabDrop:SetLabel(p.tab .. ". " .. tabName)
+    active:SetChecked(GB:IsActive(p.tab))
+    local open = GB:VaultOpen()
+    local short = 0
+    for _, s in ipairs(GB:Shortfall()) do short = short + 1 end
+    info:SetText(open and string.format("The guild bank is open. %d slot(s) below their template in the tabs to restock.", short)
+      or "Open the guild bank at a banker to restock. Templates are kept per guild.")
+    for _, r in ipairs(GB:TemplateRows(p.tab)) do
+      local have
+      if open then
+        local it = GB:VaultItem(p.tab, r.slot)
+        if it and GB.vaultId(it) == r.id then have = tonumber(it.count) or 1
+        elseif it then have = -1
+        else have = 0 end
+      end
+      local state = ""
+      if have == -1 then state = "|cffff6a6aholds another item|r"
+      elseif have and have < r.count then state = "|cffffd100short " .. (r.count - have) .. "|r"
+      elseif have then state = "|cff40ff40full|r" end
+      local row = { key = tostring(r.slot), id = r.id, icon = itemIcon(r.id),
+        cells = { tostring(r.slot), (GB.linkOf(r.id)), tostring(r.count), have and (have >= 0 and tostring(have) or "?") or "-", state } }
+      if p.sel == tostring(r.slot) then row.bg = selBg() end
+      table.insert(rows, row)
+    end
+    restock:SetLabel(GB.restock and "Stop" or "Restock")
+    restock:SetEnabledState(open or GB.restock ~= nil)
+    copy:SetEnabledState(open)
+    clearSlot:SetEnabledState(p.sel ~= nil)
+    tHint:SetText(sepgp_gbankster and "Or edit them in the guild bank window: its Templates tab (drag items onto the slots; right-click a tab to turn it on)."
+      or "Shift+click a guild bank slot or a bag item to fill these (no Slot = the next free one). Restock fills the ticked tabs from your bags and bank.")
+  end
+  p.fills.crafters = function(rows, q, officer)
+    local all = CR:All(q, p.prof)
+    local chars = 0
+    for _ in pairs(CR:DB().chars) do chars = chars + 1 end
+    info:SetText(table.getn(all) .. " recipes from " .. chars .. " characters. Open a profession window to add yours; \"?prof item\" in guild chat asks.")
+    p.selCraft = nil
+    for _, e in ipairs(all) do
+      local who = e.who
+      local isItem = string.sub(e.key, 1, 1) == "i"
+      local row = { key = e.key, id = tonumber(string.sub(e.key, 3)),
+        icon = isItem and itemIcon(tonumber(string.sub(e.key, 3))) or profIcon(e.prof),
+        cells = { (CR:Link(e.key) or ("|cff71d5ff" .. e.name .. "|r")), e.prof, table.concat(who, ", ") } }
+      if string.sub(e.key, 1, 1) ~= "i" then row.id = nil end
+      if p.sel == e.key then row.bg = selBg() p.selCraft = e end
+      table.insert(rows, row)
+    end
+    profDrop:SetLabel(p.prof or "All professions")
+    craftSel:SetText(p.selCraft and ((CR:Link(p.selCraft.key) or p.selCraft.name) .. ": " .. table.concat(p.selCraft.who, ", ")) or "|cff808080Click a recipe|r")
+    askCraft:SetEnabledState(p.selCraft ~= nil)
+    if officer then purge:Show() forgetC:Show() forgetC:SetEnabledState(p.selCraft ~= nil) else purge:Hide() forgetC:Hide() end
+  end
+  p.fills.attunes = function(rows, q, officer)
+    local names = {}
+    p.classOf = p.classOf or {}
+    if p.who == "raid" then
+      for i = 1, GetNumRaidMembers() do local n = GetRaidRosterInfo(i) if n then table.insert(names, n) end end
+    else
+      for i = 1, GetNumGuildMembers(true) do
+        local n, _, _, _, class, _, _, _, online = GetGuildRosterInfo(i)
+        if n and (p.who == "guild" or online) then table.insert(names, n) end
+        if n then p.classOf[n] = class end
+      end
+    end
+    table.sort(names)
+    p.attNames = {}
+    local have, missing = 0, 0
+    for _, n in ipairs(names) do
+      if q == "" or string.find(string.lower(n), string.lower(q), 1, true) then
+        table.insert(p.attNames, n)
+        local d, t = AT:Of(n)
+        local cells = { p.classOf[n] and K.classText(n, p.classOf[n]) or n }
+        for _, rd in ipairs(AT.RAIDS) do
+          if not d or d[rd.key] == nil then table.insert(cells, "|cff808080?|r")
+          elseif d[rd.key] then table.insert(cells, "|cff40ff40Yes|r")
+          else table.insert(cells, "|cffff6a6aNo|r") end
+        end
+        table.insert(cells, n == UnitName("player") and "you" or (t and K.ago(t) or "no data"))
+        if d then have = have + 1 if not d[p.aRaid] then missing = missing + 1 end end
+        local row = { key = n, cells = cells, alpha = d and 1 or 0.6 }
+        if p.sel == n then row.bg = selBg() p.selName = n end
+        table.insert(rows, row)
+      end
+    end
+    if not p.sel then p.selName = nil end
+    local rd = AT:Raid(p.aRaid)
+    info:SetText(string.format("%d of %d with BoW-EPGP (or Attunely) data. %d of them not attuned to %s.",
+      have, table.getn(p.attNames), missing, rd.label))
+    whoDrop:SetLabel(p.who == "raid" and "In the raid" or (p.who == "online" and "Online" or "Guild"))
+    raidDrop:SetLabel(rd.label)
+    if officer then setAtt:Show() unsetAtt:Show() else setAtt:Hide() unsetAtt:Hide() end
+    attHint:SetText(officer and "Click a player, then mark the raid above. Their addon checks you're an officer."
+      or "Each player's own addon finds their attunements.")
+  end
+
   function p:Refresh()
     local officer = admin()
     if p.view == "templates" and not officer then p.view = "alts" end
@@ -437,192 +627,8 @@ function UI.builders.gbank(p)
     local L = lists[p.view]
     local rows = {}
 
-    if p.view == "alts" then
-      local alts = GB:Alts()
-      local parts = {}
-      for _, a in ipairs(alts) do
-        if not p.alt or p.alt == a.name then
-          table.insert(parts, string.format("%s: %d items, %s, %s%s", a.name, a.count, GB.money(a.gold), when(a.at),
-            a.relayedBy and (" (passed on by " .. a.relayedBy .. ")") or ""))
-        end
-      end
-      info:SetText(table.getn(alts) == 0 and
-        "No bank alt has sent its bags yet. On the bank alt: tick \"This character is a bank alt\", then open its bank."
-        or table.concat(parts, "  ·  "))
-      p.selItem = nil
-      for _, e in ipairs(GB:Stock(q, p.alt)) do
-        local on = {}
-        for name, n in pairs(e.alts) do table.insert(on, name .. " " .. n) end
-        table.sort(on)
-        local r = { key = e.key, id = e.id, suffix = e.suffix, icon = itemIcon(e.id),
-          cells = { (GB.linkOf(e.id, e.suffix)), tostring(e.count), table.concat(on, ", ") } }
-        if p.sel == e.key then r.bg = selBg() p.selItem = e end
-        table.insert(rows, r)
-      end
-      selL:SetText(p.selItem and ("Ask for: " .. GB.linkOf(p.selItem.id, p.selItem.suffix)) or "|cff808080Click an item to ask for it|r")
-      altDrop:SetLabel(p.alt or "All bank alts")
-      ask:SetEnabledState(p.selItem ~= nil)
-      isBank:SetChecked(GB:IsBankAlt())
-      if officer and p.alt then forget:Show() else forget:Hide() end
-      if GB:IsBankAlt() then sendNow:Show() else sendNow:Hide() end
-      sendNow:ClearAllPoints()
-      if forget:IsShown() then sendNow:SetPoint("RIGHT", forget, "LEFT", -6, 0)
-      else sendNow:SetPoint("BOTTOMRIGHT", c, "BOTTOMRIGHT", 0, 0) end
-
-    elseif p.view == "vault" then
-      local stock, v = GB:VaultStock(q)
-      if v then
-        info:SetText(string.format("Turtle WoW's guild bank, read by %s %s. Open it at a banker to bring this up to date.", v.by or "?", when(v.at)))
-      elseif GB.HasVault() then
-        info:SetText("Open the guild bank at a banker once: its contents show here, and an officer's copy goes to the guild.")
-      else
-        info:SetText("No guild bank seen yet. (Turtle WoW's guild bank: an officer opens it once and everyone sees it here.)")
-      end
-      for _, e in ipairs(stock) do
-        table.insert(rows, { key = e.key, id = e.id, suffix = e.suffix, icon = itemIcon(e.id), cells = { (GB.linkOf(e.id, e.suffix)), tostring(e.count) } })
-      end
-
-    elseif p.view == "requests" then
-      local all = GB:Requests()
-      local pending = 0
-      for _, r in ipairs(all) do
-        local id, suffix = sepgp_gbank.unkey(r.item)
-        if r.status == "pending" then pending = pending + 1 end
-        if q == "" or string.find(string.lower(GB.nameOf(id, suffix) .. " " .. (r.by or "")), string.lower(q), 1, true) then
-          local row = { key = r.id, id = id, suffix = suffix, icon = itemIcon(id),
-            tip = (r.note and r.note ~= "") and { "Note: " .. r.note } or nil,
-            cells = { date("%b %d %H:%M", r.at or 0), r.by or "?", (GB.linkOf(id, suffix)), tostring(r.qty or 1), r.alt or "?",
-              "|cff" .. (STATUS_COLOR[r.status] or "ffffff") .. r.status .. "|r" .. (r.by2 and (" · " .. r.by2) or "") } }
-          if p.sel == r.id then row.bg = selBg() end
-          table.insert(rows, row)
-        end
-      end
-      info:SetText(pending > 0 and (pending .. " waiting for an officer.") or "No requests waiting. Ask for items on Bank alts.")
-      local sel = p.sel and GB:DB().requests[p.sel]
-      for _, b in ipairs({ approve, deny, done }) do
-        if officer then b:Show() b:SetEnabledState(sel ~= nil) else b:Hide() end
-      end
-      reqHint:SetText(officer and "Click a request, then answer. The raider is whispered." or "Officers answer requests; you get a whisper.")
-
-    elseif p.view == "boards" then
-      info:SetText("What the guild bank sells, and what it wants (with a reward). Click one and Whisper the officer who posted it.")
-      for _, kind in ipairs({ "sell", "want" }) do
-        for _, e in ipairs(GB:Board(kind)) do
-          local id, suffix = sepgp_gbank.unkey(e.item)
-          if q == "" or string.find(string.lower(GB.nameOf(id, suffix)), string.lower(q), 1, true) then
-            local row = { key = e.id, id = id, suffix = suffix, icon = itemIcon(id),
-              cells = { kind == "sell" and "|cff40ff40For sale|r" or "|cffffd100Wanted|r", (GB.linkOf(id, suffix)),
-                tostring(e.qty), GB.money(e.price), e.by or "?", when(e.at) } }
-            if p.sel == e.id then row.bg = selBg() end
-            table.insert(rows, row)
-          end
-        end
-      end
-      local sel = p.sel and GB:DB().board[p.sel]
-      for _, f in ipairs({ boardItem, bq, bp, sell, want }) do if officer then f:Show() else f:Hide() end end
-      for _, f in ipairs({ itemL, bqL, bpL }) do if officer then f:Show() else f:Hide() end end
-      whisper:SetEnabledState(sel ~= nil and sel.by ~= UnitName("player"))
-      if sel and sel.by == UnitName("player") then takeDown:Show() else takeDown:Hide() end
-      boardHint:SetText(officer and "Shift+click an item into the box, then For sale or Wanted." or "")
-
-    elseif p.view == "templates" then
-      local vt = GB:VaultTabs()
-      local tabName = "Tab " .. p.tab
-      for _, t in ipairs(vt) do if t.tab == p.tab then tabName = t.name end end
-      tabDrop:SetLabel(p.tab .. ". " .. tabName)
-      active:SetChecked(GB:IsActive(p.tab))
-      local open = GB:VaultOpen()
-      local short = 0
-      for _, s in ipairs(GB:Shortfall()) do short = short + 1 end
-      info:SetText(open and string.format("The guild bank is open. %d slot(s) below their template in the tabs to restock.", short)
-        or "Open the guild bank at a banker to restock. Templates are kept per guild.")
-      for _, r in ipairs(GB:TemplateRows(p.tab)) do
-        local have
-        if open then
-          local it = GB:VaultItem(p.tab, r.slot)
-          if it and GB.vaultId(it) == r.id then have = tonumber(it.count) or 1
-          elseif it then have = -1
-          else have = 0 end
-        end
-        local state = ""
-        if have == -1 then state = "|cffff6a6aholds another item|r"
-        elseif have and have < r.count then state = "|cffffd100short " .. (r.count - have) .. "|r"
-        elseif have then state = "|cff40ff40full|r" end
-        local row = { key = tostring(r.slot), id = r.id, icon = itemIcon(r.id),
-          cells = { tostring(r.slot), (GB.linkOf(r.id)), tostring(r.count), have and (have >= 0 and tostring(have) or "?") or "-", state } }
-        if p.sel == tostring(r.slot) then row.bg = selBg() end
-        table.insert(rows, row)
-      end
-      restock:SetLabel(GB.restock and "Stop" or "Restock")
-      restock:SetEnabledState(open or GB.restock ~= nil)
-      copy:SetEnabledState(open)
-      clearSlot:SetEnabledState(p.sel ~= nil)
-      tHint:SetText(sepgp_gbankster and "Or edit them in the guild bank window: its Templates tab (drag items onto the slots; right-click a tab to turn it on)."
-        or "Shift+click a guild bank slot or a bag item to fill these (no Slot = the next free one). Restock fills the ticked tabs from your bags and bank.")
-    end
-    if p.view == "crafters" then
-      local all = CR:All(q, p.prof)
-      local chars = 0
-      for _ in pairs(CR:DB().chars) do chars = chars + 1 end
-      info:SetText(table.getn(all) .. " recipes from " .. chars .. " characters. Open a profession window to add yours; \"?prof item\" in guild chat asks.")
-      p.selCraft = nil
-      for _, e in ipairs(all) do
-        local who = e.who
-        local isItem = string.sub(e.key, 1, 1) == "i"
-        local row = { key = e.key, id = tonumber(string.sub(e.key, 3)),
-          icon = isItem and itemIcon(tonumber(string.sub(e.key, 3))) or profIcon(e.prof),
-          cells = { (CR:Link(e.key) or ("|cff71d5ff" .. e.name .. "|r")), e.prof, table.concat(who, ", ") } }
-        if string.sub(e.key, 1, 1) ~= "i" then row.id = nil end
-        if p.sel == e.key then row.bg = selBg() p.selCraft = e end
-        table.insert(rows, row)
-      end
-      profDrop:SetLabel(p.prof or "All professions")
-      craftSel:SetText(p.selCraft and ((CR:Link(p.selCraft.key) or p.selCraft.name) .. ": " .. table.concat(p.selCraft.who, ", ")) or "|cff808080Click a recipe|r")
-      askCraft:SetEnabledState(p.selCraft ~= nil)
-      if officer then purge:Show() forgetC:Show() forgetC:SetEnabledState(p.selCraft ~= nil) else purge:Hide() forgetC:Hide() end
-    
-    elseif p.view == "attunes" then
-      local names = {}
-      p.classOf = p.classOf or {}
-      if p.who == "raid" then
-        for i = 1, GetNumRaidMembers() do local n = GetRaidRosterInfo(i) if n then table.insert(names, n) end end
-      else
-        for i = 1, GetNumGuildMembers(true) do
-          local n, _, _, _, class, _, _, _, online = GetGuildRosterInfo(i)
-          if n and (p.who == "guild" or online) then table.insert(names, n) end
-          if n then p.classOf[n] = class end
-        end
-      end
-      table.sort(names)
-      p.attNames = {}
-      local have, missing = 0, 0
-      for _, n in ipairs(names) do
-        if q == "" or string.find(string.lower(n), string.lower(q), 1, true) then
-          table.insert(p.attNames, n)
-          local d, t = AT:Of(n)
-          local cells = { p.classOf[n] and K.classText(n, p.classOf[n]) or n }
-          for _, rd in ipairs(AT.RAIDS) do
-            if not d or d[rd.key] == nil then table.insert(cells, "|cff808080?|r")
-            elseif d[rd.key] then table.insert(cells, "|cff40ff40Yes|r")
-            else table.insert(cells, "|cffff6a6aNo|r") end
-          end
-          table.insert(cells, n == UnitName("player") and "you" or (t and K.ago(t) or "no data"))
-          if d then have = have + 1 if not d[p.aRaid] then missing = missing + 1 end end
-          local row = { key = n, cells = cells, alpha = d and 1 or 0.6 }
-          if p.sel == n then row.bg = selBg() p.selName = n end
-          table.insert(rows, row)
-        end
-      end
-      if not p.sel then p.selName = nil end
-      local rd = AT:Raid(p.aRaid)
-      info:SetText(string.format("%d of %d with BoW-EPGP (or Attunely) data. %d of them not attuned to %s.",
-        have, table.getn(p.attNames), missing, rd.label))
-      whoDrop:SetLabel(p.who == "raid" and "In the raid" or (p.who == "online" and "Online" or "Guild"))
-      raidDrop:SetLabel(rd.label)
-      if officer then setAtt:Show() unsetAtt:Show() else setAtt:Hide() unsetAtt:Hide() end
-      attHint:SetText(officer and "Click a player, then mark the raid above. Their addon checks you're an officer."
-        or "Each player's own addon finds their attunements.")
-    end
+    local fill = p.fills[p.view]
+    if fill then fill(rows, q, officer) end
     L:SetData(rows)
   end
 end

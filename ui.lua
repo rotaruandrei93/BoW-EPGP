@@ -4530,7 +4530,11 @@ function UI.builders.prefs(p)
     fromPick:SetLabel(p.copyFrom or (table.getn(UI:OtherChars()) > 0 and "Pick a character" or "No other character yet"))
     copyBtn:SetEnabledState(p.copyFrom and true or false)
     UI:SnapshotPrefs()
-    -- Colours: the target picked, the wheel on its colour
+    self:RefreshColorPick()
+    self:RefreshSound(animOn)
+  end
+  -- Colours: the target picked, the wheel on its colour
+  function p:RefreshColorPick()
     local t, bgc, bd = UI:Accent()
     for which, b in pairs(p.colorTargets) do
       local on = which == p.colorTarget
@@ -4541,6 +4545,8 @@ function UI.builders.prefs(p)
     end
     if p.colorTarget == "accent" then wheel:SetTo(t[1], t[2], t[3]) else wheel:SetTo(UI:ThemeColor(p.colorTarget)) end
     self:PaintColors()
+  end
+  function p:RefreshSound(animOn)
     local withSound = A:Pref("banner") and A:Pref("sound")
     soundPick:SetEnabledState(withSound)
     play:SetEnabledState(withSound)
@@ -4552,6 +4558,10 @@ function UI.builders.prefs(p)
     speedL:SetAlpha(animOn and 1 or 0.4)
     inRaid:SetAlpha(animOn and 1 or 0.4)
     styleText:SetText(STYLE_TEXT[A:Pref("bidStyle")] or STYLE_TEXT.normal)
+    self:RefreshDock()
+  end
+  -- (its own function: the client's Lua allows a function 32 upvalues)
+  function p:RefreshDock()
     local hasPf = pfUI and true or false
     -- (My own spot is gone: it floats instead)
     if A:Pref("bidDock") == "custom" then A:SetPref("bidDock", "off") end

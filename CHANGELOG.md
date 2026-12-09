@@ -1,5 +1,15 @@
 # Changelog
 
+## 5.5.5
+
+**Fixes**
+- On some game clients BoW-EPGP's main window, minimap menu and tooltip
+  didn't load at all ("ui.lua: too many upvalues (limit=32)"): the client's
+  Lua lets a function use at most 32 outside local variables, and the
+  Settings page went past it (the Calendar and Guild pages did too). They
+  are split into smaller functions, and the tests now fail on any function
+  over the limit.
+
 ## 5.5.4
 
 **The guild bank's Templates tab, in BoW-EPGP's style**

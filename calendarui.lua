@@ -802,7 +802,18 @@ function UI.builders.calendar(p)
       end
       roles:SetText(table.concat(parts, " · "))
       show(headParts, true)
-
+      self:ShowSignup(e, d, bot)
+      paintSheet((d.discordId and role) or link, sh, e)
+    else
+      title:SetText((sh.title or sh.zone or "?"))
+      sub:SetText(string.format("%s · opened by %s", date("%A %b %d %H:%M", sh.raidAt or 0), sh.by or "?"))
+      title:Show() sub:Show()
+      paintSheet(sub, sh, nil)
+    end
+  end
+  -- your sign-up to raid e (its own function: the client's Lua allows a
+  -- function 32 upvalues)
+  function p:ShowSignup(e, d, bot)
       signHead:Show()
       local su = RC:MySignup(e)
       if not d.discordId then
@@ -839,13 +850,6 @@ function UI.builders.calendar(p)
         sign:SetEnabledState(c ~= nil and not RC.pending)
         for _, b in pairs(statusBtns) do b:Show() b:SetEnabledState(not RC.pending) end
       end
-      paintSheet((d.discordId and role) or link, sh, e)
-    else
-      title:SetText((sh.title or sh.zone or "?"))
-      sub:SetText(string.format("%s · opened by %s", date("%A %b %d %H:%M", sh.raidAt or 0), sh.by or "?"))
-      title:Show() sub:Show()
-      paintSheet(sub, sh, nil)
-    end
   end
 end
 

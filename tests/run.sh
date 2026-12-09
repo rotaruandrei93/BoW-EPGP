@@ -21,6 +21,16 @@ for f in *.lua; do
     echo "  FAIL $f is not valid UTF-8"; status=1
   fi
 done
+# the game's Lua (5.0) allows a function 32 upvalues, Lua 5.1 allows 60: a
+# file over it loads here and fails in the game ("too many upvalues")
+for f in *.lua; do
+  over=$(sed '1s/^\xEF\xBB\xBF//' "$f" | $LUAC -o /dev/null -l -l - 2>/dev/null | awk '
+    /^(main|function) </ { h = $2 }
+    / upvalues?, / { n = split($0, a, ","); for (i = 1; i <= n; i++) if (a[i] ~ /upvalue/) { gsub(/[^0-9]/, "", a[i]); if (a[i] + 0 > 32) print h " has " a[i] } }')
+  if [ -n "$over" ]; then
+    echo "  FAIL $f: more than 32 upvalues (the game's limit): $over"; status=1
+  fi
+done
 [ $status -eq 0 ] && echo "  ok   all files"
 
 for t in tests/test_*.lua; do
