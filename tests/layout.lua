@@ -173,6 +173,51 @@ wow.canEditOfficerNote = 1
 UnitName = function(u) if u == "player" then return "Ironshield" end return nil end
 local UI = sepgp_ui
 
+-- sample data, so each page has rows to look at
+local function item(id, name, q) wow.items[id] = { name, string.format("|cff%s|Hitem:%d:0:0:0|h[%s]|h|r", q == 4 and "a335ee" or "1eff00", id, name), q } end
+item(14152, "Robe of the Archmage", 4) item(16901, "Stormrage Legguards", 4) item(17076, "Bonereaver's Edge", 4)
+item(2589, "Linen Cloth", 1) item(13444, "Major Mana Potion", 1) item(13446, "Major Healing Potion", 1)
+item(20725, "Nexus Crystal", 4) item(12360, "Arcanite Bar", 2) item(18562, "Elementium Ore", 4)
+pcall(function()
+  sepgp:historyBegin("EP", "Boss kill: Ragnaros")
+  for i = 2, 9 do sepgp:historyRow("EP", names[i], 2) end
+  sepgp:historyEnd()
+end)
+pcall(function() sepgp:historyRow("GP", "Alice", 120, nil, wow.items[17076][2], "MS", "won the bid") end)
+pcall(function() sepgp:historyRow("GP", "Guenhyvvar", 45, nil, wow.items[16901][2], "OS", "") end)
+pcall(function() sepgp:historyNote("Raid start: Molten Core") end)
+local bl = sepgp_bossLog:store()
+table.insert(bl, { t = time() - 3600, boss = "Nefarian", kind = "kill", raid = { "Alice", "Benji", "Zeno" } })
+table.insert(bl, { t = time() - 1800, boss = "Ragnaros", kind = "kill", raid = { "Alice", "Benji", "Toomato" } })
+-- the bank
+local GB = sepgp_gbank
+local g = GB:GuildKey()
+GB:DB().banks.Bankyalt = { items = { ["2589:0"] = 120, ["13444:0"] = 18, ["13446:0"] = 22, ["20725:0"] = 3, ["12360:0"] = 7 },
+  gold = 2345678, at = time() - 7200, guild = g }
+GB:DB().requests["Alice-1-1"] = { id = "Alice-1-1", item = "13444:0", qty = 5, alt = "Bankyalt", by = "Alice", status = "pending", at = time() - 600, note = "for Naxx", guild = g }
+GB:DB().board["b1"] = { id = "b1", kind = "W", item = "18562:0", qty = 4, price = 15000, by = "Benji", at = time() - 900, guild = g }
+-- crafters, attunements
+local CRd = sepgp_crafters:DB()
+CRd.chars.Alice = { t = time() - 300, recipes = { ["i:14152"] = "Tailoring", ["i:2589"] = "Tailoring" } }
+CRd.chars.Benji = { t = time() - 9000, recipes = { ["i:12360"] = "Alchemy", ["i:13444"] = "Alchemy", ["i:13446"] = "Alchemy" } }
+local ATd = sepgp_attune:DB()
+ATd.cache.Arameoss = { t = time() - 86400 * 3, d = { ony = true, mc = true, bwl = false, es = false, nax = false, kut = false, ksm = false } }
+ATd.cache.Lagodass = { t = time() - 3600, d = { ony = true, mc = true, bwl = true, es = true, nax = true, kut = true, ksm = false } }
+-- a raid on the calendar
+pcall(function()
+  local function fromBot(msg) wow.fire("CHAT_MSG_ADDON", "RaidCal", msg, "GUILD", "Calbot") end
+  fromBot('BSTATUS::{["player"]="Ironshield",["botName"]="Calbot",["discordBot"]="Raid Bot",["srAdmins"]={}}')
+  local start = time() + 86400
+  local ev = string.format('{["i"]="111",["tl"]="Molten Core",["s"]=%d,["et"]=%d,["le"]="Ironshield",["su"]=2,["ci"]="555",["t"]="7",["l"]=40,' ..
+    '["cl"]={{["n"]="#40",["ty"]="#41",["sc"]={{["n"]="#3"},{["n"]="#4"}}},{["n"]="#33",["ty"]="#41",["sc"]={{["n"]="#6"}}},{["n"]="#34",["ty"]="default"}},' ..
+    '["si"]={{["i"]=1,["u"]="900",["n"]="Alice",["cs"]="#33",["sp"]="#6"},{["i"]=2,["u"]="901",["n"]="Benji",["cs"]="#34"}}}', start, start + 3 * 3600)
+  fromBot('EVENTS::{["events"]={{["i"]="111",["tl"]="Molten Core",["s"]=' .. start .. ',["l"]=40}},["player"]="Ironshield"}')
+  local msg = "EVENT::" .. ev
+  local n = math.ceil(string.len(msg) / 240)
+  fromBot("CT::" .. n)
+  for i = 1, n do fromBot("C" .. i .. "::" .. string.sub(msg, (i - 1) * 240 + 1, i * 240)) end
+end)
+
 local screens = {}
 local function shot(name) table.insert(screens, name) dump(UI.frame, name) end
 

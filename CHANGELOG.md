@@ -42,7 +42,17 @@
 - Real arrows on the drop-down buttons and on the sorted column, instead
   of the letters "v" and "^" (a new picture file: restart the game).
 
+- Every page checked for alignment: the Log's Undo buttons stay in one
+  column (with or without Move beside them); the Calendar's soft-reserve
+  block lines up under the sign-up instead of running off the panel's
+  right edge when you aren't linked to Discord; Settings labels share one
+  margin, its two Bid window drop-downs are the same width and the hints
+  under the sliders use the whole row; the Boards hint no longer leaves a
+  gap where the hidden Take down button is.
+
 **Fixes**
+- Resets: the "World bosses" heading showed "|CFF8A8A8A(A 7-DAY LOCKOUT
+  EACH)|R" (its colour code turned into capitals).
 - "Preview bid window" said "A bid is open" with no bid open (a looted
   item's price was taken for a bid).
 - The Calendar kept showing a raid that was over when it was the one

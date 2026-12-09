@@ -2692,17 +2692,8 @@ function UI.builders.log(p)
     local e = item.entry
     local can = item.officer and e and H:canUndo(e)
     if can then row.undo:Show() else row.undo:Hide() end
-    if can and e.kind == "GP" and table.getn(e.rows) == 1 then
-      row.move:Show()
-    else
-      row.move:Hide()
-      row.undo:ClearAllPoints()
-      row.undo:SetPoint("RIGHT", row, "RIGHT", -2, 0)
-    end
-    if row.move:IsShown() then
-      row.undo:ClearAllPoints()
-      row.undo:SetPoint("RIGHT", row.move, "LEFT", -4, 0)
-    end
+    -- Undo keeps its column, with or without Move beside it
+    if can and e.kind == "GP" and table.getn(e.rows) == 1 then row.move:Show() else row.move:Hide() end
   end
   L.onEnter = function(row, item)
     local e = item.entry
@@ -4215,13 +4206,13 @@ function UI.builders.prefs(p)
   lbl(wc, "BoW-EPGP windows", 12, -40)
   -- (applied once you let go: the window you drag it in changes size)
   local uiScale = slide(wc, -40, "uiScale", 50, 150, 5, pctFmt, false, look, 100)
-  grey(wc, "This window, the master looter's roll window and the other BoW-EPGP windows. Applied when you let go.", 12, -58, COL2 - 24)
+  grey(wc, "This window, the master looter's roll window and the other BoW-EPGP windows. Applied when you let go.", 12, -58)
   lbl(wc, "Bid window and roll popup", 12, -92)
   local popScale = slide(wc, -92, "bidScale", 50, 150, 5, pctFmt, true, look, 100)
-  grey(wc, "The windows every raider gets for a bid or a roll. Docked, the Docking size counts instead.", 12, -110, COL2 - 24)
+  grey(wc, "The windows every raider gets for a bid or a roll. Docked, the Docking size counts instead.", 12, -110)
   lbl(wc, "Text size", 12, -144)
   local textSize = slide(wc, -144, "textSize", 80, 140, 5, pctFmt, false, look, 100)
-  grey(wc, "The text in every BoW-EPGP window, on its own: keeps lists readable in a small window.", 12, -162, COL2 - 24)
+  grey(wc, "The text in every BoW-EPGP window, on its own: keeps lists readable in a small window.", 12, -162)
   lbl(wc, "List rows", 12, -196)
   local rowH = slide(wc, -196, "listRowH", 14, 28, 1, function(v) return v .. " px" end, false, look)
   opt(wc, "Every other list row a little lighter", "listStripes", -222).onChange = look
@@ -4234,19 +4225,19 @@ function UI.builders.prefs(p)
 
   -- Bid window: style and dock
   local bc = section("bid", "Bid window", 344)
-  local style = at(pick(bc, lbl(bc, "Style", 12, -38), 130, STYLES, "bidStyle", nil, bidChanged), bc, -38)
+  local style = at(pick(bc, lbl(bc, "Style", 12, -38), 150, STYLES, "bidStyle", nil, bidChanged), bc, -38)
   local styleText = grey(bc, "", 12, -58)
   local minimized = opt(bc, "Open as the Slim bar (+ shows the whole window)", "bidMinimized", -92)
-  local autoHide = at(pick(bc, lbl(bc, "Close by itself", 14, -124), 170, AUTO_HIDE, "bidAutoHide", nil, nil), bc, -124)
+  local autoHide = at(pick(bc, lbl(bc, "Close by itself", 12, -124), 150, AUTO_HIDE, "bidAutoHide", nil, nil), bc, -124)
   opt(bc, "Ask before PASS (it closes the window)", "confirmPass", -148)
-  lbl(bc, "|cffa8a8a8Show in the bid window:|r", 14, -180)
+  lbl(bc, "|cffa8a8a8Show in the bid window:|r", 12, -180)
   opt(bc, "Item priority note", "infoPrio", -198, true).onChange = bidChanged
   opt(bc, "Who had it before", "infoHistory", -220, true).onChange = bidChanged
   opt(bc, "What you wear in that slot", "infoWorn", -242, true).onChange = bidChanged
   opt(bc, "Your PR if you win", "infoPR", -198, nil, nil, COL2).onChange = bidChanged
   opt(bc, "\"on your wishlist\"", "infoWish", -220, nil, nil, COL2).onChange = bidChanged
   opt(bc, "Where you'd stand", "infoStand", -242, nil, nil, COL2).onChange = bidChanged
-  grey(bc, "To have it pop up in a pfUI chat panel: Docking.", 14, -282)
+  grey(bc, "To have it pop up in a pfUI chat panel: Docking.", 12, -282)
   opt(bc, "BoW-EPGP's loot window in master-loot raids (in place of the game's or pfUI's)", "lootWindow", -306)
 
   -- Docking: where the bid window pops up, and how big it is there
@@ -4424,7 +4415,7 @@ function UI.builders.prefs(p)
   opt(ac, "Standings: changed rows glow and count up", "changes", -138, nil, true, COL2)
   opt(ac, "Bid window slides in with the item's colour", "bidflash", -162, nil, true, COL2)
   opt(ac, "Bid window pulses red in the last 5 seconds", "urgent", -186, nil, true, COL2)
-  grey(ac, "Animations pause by themselves when the frame rate drops, if ticked.", COL2 + 10, -222, PW - COL2 - 24)
+  grey(ac, "They pause by themselves when the frame rate drops.", COL2 + 10, -222, PW - COL2 - 24)
 
   -- Alerts
   local lc = section("alerts", "Alerts", 278)
@@ -4462,7 +4453,7 @@ function UI.builders.prefs(p)
   grey(sc, "Your own file: put a win.wav in the addon's Sounds folder.", 36, -62)
   local bidSoundList = { { "off", "Off" } }
   for _, x in ipairs(soundList) do table.insert(bidSoundList, x) end
-  local bsL = lbl(sc, "When the bid window pops up", 14, -104)
+  local bsL = lbl(sc, "When the bid window pops up", 12, -104)
   local bidSoundPick = at(pick(sc, bsL, 130, bidSoundList, "bidSound", nil, function(v)
     if v ~= "off" then sepgp_fx:PlayWinSound(v) end
   end), sc, -104)
@@ -4471,7 +4462,7 @@ function UI.builders.prefs(p)
     if v and v ~= "off" then sepgp_fx:PlayWinSound(v) end
   end)
   playBid:SetPoint("LEFT", bidSoundPick, "RIGHT", 6, 0)
-  local usL = lbl(sc, "Last 5 seconds, if you haven't bid", 14, -136)
+  local usL = lbl(sc, "Last 5 seconds, if you haven't bid", 12, -136)
   local urgentPick = at(pick(sc, usL, 130, bidSoundList, "urgentSound", nil, function(v)
     if v ~= "off" then sepgp_fx:PlayWinSound(v) end
   end), sc, -136)

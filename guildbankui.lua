@@ -549,6 +549,10 @@ function UI.builders.gbank(p)
     for _, f in ipairs({ itemL, bqL, bpL }) do if officer then f:Show() else f:Hide() end end
     whisper:SetEnabledState(sel ~= nil and sel.by ~= UnitName("player"))
     if sel and sel.by == UnitName("player") then takeDown:Show() else takeDown:Hide() end
+    -- the hint next to the last button shown (no gap for a hidden Take down)
+    boardHint:ClearAllPoints()
+    boardHint:SetPoint("LEFT", takeDown:IsShown() and takeDown or whisper, "RIGHT", 12, 0)
+    boardHint:SetPoint("RIGHT", boardHint:GetParent(), "BOTTOMRIGHT", 0, 11)
     boardHint:SetText(officer and "Shift+click an item into the box, then For sale or Wanted." or "")
   end
   p.fills.templates = function(rows, q, officer)
@@ -590,7 +594,7 @@ function UI.builders.gbank(p)
     local all = CR:All(q, p.prof)
     local chars = 0
     for _ in pairs(CR:DB().chars) do chars = chars + 1 end
-    info:SetText(table.getn(all) .. " recipes from " .. chars .. " characters. Open a profession window to add yours; \"?prof item\" in guild chat asks.")
+    info:SetText(table.getn(all) .. " recipes from " .. chars .. " characters. Yours are read and sent by themselves; \"?prof item\" in guild chat asks.")
     p.selCraft = nil
     for _, e in ipairs(all) do
       local who = e.who
