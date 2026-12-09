@@ -140,7 +140,8 @@ test("the Resets view of the Calendar tab", function()
   WC:Killed("ostarius", wow.time - DAY, true)
   UI:Open("calendar")
   local p = UI.pages.calendar
-  click(p.vResets)
+  ok(UI.tabButtons.resets.__shown, "Resets in the Raid menu")
+  UI:ShowTab("resets")
   ok(p.resets.__shown and not p.list.__shown, "the resets, not the raids")
   local found = {}
   for _, r in ipairs(p.resets.data) do found[r.key] = r end
@@ -151,7 +152,7 @@ test("the Resets view of the Calendar tab", function()
   ok(string.find(found.wbazuregos.cells[2], "can kill"), "a free one")
   ok(string.find(p.status:GetText(), "Realm"), "the realm")
   eq(UI:State().calView, "resets", "remembered")
-  click(p.vRaids)
+  UI:ShowTab("calendar")
   ok(p.list.__shown and not p.resets.__shown, "back to the raids")
 end)
 

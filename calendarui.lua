@@ -68,12 +68,10 @@ function UI.builders.calendar(p)
   -- two views: the raids (sign-ups, soft-reserves) and the resets
   local st = UI:State()
   p.view = st.calView or "raids"
-  local vRaids = button(p, "Raids", function() p.view = "raids" st.calView = "raids" p:Refresh() end)
-  vRaids:SetPoint("TOPLEFT", p, "TOPLEFT", 0, 0)
-  local vResets = button(p, "Resets", function() p.view = "resets" st.calView = "resets" p:Refresh() end)
-  vResets:SetPoint("LEFT", vRaids, "RIGHT", 4, 0)
-  local status = line(p, "GameFontHighlightSmall", 270, 0.66, 0.66, 0.66)
-  status:SetPoint("LEFT", vResets, "RIGHT", 10, 0)
+  -- (the window's side menu picks one: Calendar or Resets)
+  function p:ShowView(v) p.view = v st.calView = v end
+  local status = line(p, "GameFontHighlightSmall", 430, 0.66, 0.66, 0.66)
+  status:SetPoint("TOPLEFT", p, "TOPLEFT", 0, -6)
   local refresh = button(p, "Refresh", function()
     if not RC:DB().bot then RC:AskBot() end
     RC:RequestEvents()
@@ -274,7 +272,6 @@ function UI.builders.calendar(p)
   empty:SetWidth(IN)
 
   p.status, p.refresh, p.unlink, p.newSheet, p.list, p.card = status, refresh, unlink, newSheet, L, R
-  p.vRaids, p.vResets = vRaids, vResets
   p.title, p.sub, p.roles, p.mine, p.roleDrop, p.sign, p.statusBtns = title, sub, roles, mine, role, sign, statusBtns
   p.linkL, p.linkName, p.link = linkL, linkName, link
   p.srHead, p.rules, p.picks, p.choose, p.apply, p.lock, p.del = srHead, rules, picks, choose, apply, lock, del
@@ -352,6 +349,7 @@ function UI.builders.calendar(p)
   local WC = sepgp_worldcal
   local RS = list(p, { { title = "", width = 200 }, { title = "Next", width = 150 }, { title = "In", width = 84 },
     { title = "Your characters", width = 260 } }, 18)
+  -- (Refresh, Unlink and New SR sheet are for the raids)
   RS:SetPoint("TOPLEFT", p, "TOPLEFT", 0, -34)
   RS:SetPoint("BOTTOMRIGHT", p, "BOTTOMRIGHT", 0, 0)
   for _, row in ipairs(RS.rows) do for _, c in ipairs(row.cells) do c.sepgpTruncates = true end end
@@ -408,15 +406,14 @@ function UI.builders.calendar(p)
   end
 
   function p:Refresh()
-    K.paintViewTab(vRaids, p.view == "raids")
-    K.paintViewTab(vResets, p.view == "resets")
     if p.view == "resets" then
       L:Hide() R:Hide() RS:Show()
-      newSheet:Hide()
+      newSheet:Hide() unlink:Hide() refresh:Hide()
       status:SetText("Realm: " .. WC:Realm() .. " · times in your clock")
       return self:Resets()
     end
     RS:Hide() L:Show() R:Show()
+    refresh:Show()
     local d = RC:DB()
     local bot = d.bot
     local s

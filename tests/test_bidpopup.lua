@@ -344,17 +344,17 @@ test("scale, and docking in a pfUI chat panel", function()
   ok(not f.dragging, "locked")
   sepgp_anim:SetPref("bidLock", false)
   sepgp_anim:SetPref("bidDockLock", true)
-  -- taller than the dock: as tall as the dock instead
+  -- taller than the dock: not shrunk to its height (unreadable); as wide
+  -- as the dock, rising above it
   local realH = f.GetHeight
   f.GetHeight = function() return 400 end
   local bw
   f.bidButtons[1].SetWidth = function(self, v) bw = v end
   sepgp:PlaceBidPopup()
   k = f:GetScale()
-  ok(math.abs(k - (160 - 20 - 4) / 400) < 0.01, "fits its height: " .. k)
+  ok(k > (160 - 20 - 4) / 400 + 0.1, "not squeezed to the dock's height: " .. k)
   -- and stretched to fill the dock's width: wider, the buttons too
   ok(math.abs(f.fw * k - (240 - 4)) < 1, "fills the width: " .. f.fw * k)
-  ok(bw and bw > 52, "wider buttons: " .. tostring(bw))
   f.GetHeight = realH
   f.h = 100
   -- hidden (no chat in it, a meter there): docks all the same

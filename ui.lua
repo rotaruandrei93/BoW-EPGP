@@ -312,6 +312,61 @@ local TABS = {
 }
 UI.tabs = TABS
 
+-- The window's menus: a few at the top, each with a side menu of its pages
+-- (a page, or one view of a page: the Guild page's Vault, say). Settings
+-- has its own side menu (its sections), so none from here.
+local ICONS = "Interface\\Icons\\"
+local NAV_W, NAV_GAP = 150, 12
+local GROUPS = {
+  { key = "epgp", label = "EPGP", icon = "INV_Misc_Coin_04", entries = {
+    { key = "standings", label = "Standings", icon = "INV_Misc_Book_09" },
+    { key = "log", label = "EP/GP Log", icon = "INV_Misc_Note_02" },
+    { key = "wishlist", label = "Wishlist", icon = "INV_Scroll_03" },
+  } },
+  { key = "raid", label = "Raid", icon = "INV_Misc_Head_Dragon_01", entries = {
+    { key = "calendar", label = "Calendar", icon = "INV_Misc_PocketWatch_01", view = "raids" },
+    { key = "softres", label = "Soft-res", icon = "Spell_Holy_SealOfMight" },
+    { key = "resets", tab = "calendar", label = "Resets", icon = "Spell_Holy_BorrowedTime", view = "resets" },
+  } },
+  { key = "guild", label = "Guild", icon = "INV_Shirt_GuildTabard_01", entries = {
+    { key = "gbank", label = "Bank alts", icon = "INV_Misc_Bag_08", view = "alts" },
+    { key = "vault", tab = "gbank", label = "Vault", icon = "INV_Misc_Coin_02", view = "vault" },
+    { key = "requests", tab = "gbank", label = "Requests", icon = "INV_Letter_01", view = "requests" },
+    { key = "boards", tab = "gbank", label = "Boards", icon = "INV_Misc_Note_01", view = "boards" },
+    { key = "crafters", tab = "gbank", label = "Crafters", icon = "Trade_BlackSmithing", view = "crafters" },
+    { key = "attunes", tab = "gbank", label = "Attunements", icon = "INV_Misc_Key_01", view = "attunes" },
+  } },
+  { key = "officer", label = "Officer", icon = "INV_Crown_01", officer = true, entries = {
+    { key = "points", label = "Points", icon = "INV_Misc_Coin_01", officer = true },
+    { key = "loot", label = "Loot", icon = "INV_Misc_Bag_10", officer = true },
+    { key = "raidnight", label = "Raid night", icon = "Spell_Nature_TimeStop", officer = true },
+    { key = "templates", tab = "gbank", label = "Vault templates", icon = "INV_Misc_Gear_01", view = "templates", officer = true },
+    { key = "settings", label = "Guild config", icon = "INV_Misc_Book_11", officer = true },
+    { key = "backups", label = "Decay & Backups", icon = "INV_Misc_Book_07", officer = true },
+  } },
+  { key = "prefs", label = "Settings", icon = "INV_Misc_Wrench_01", noNav = true, entries = {
+    { key = "prefs", label = "Settings" },
+  } },
+}
+UI.groups = GROUPS
+local ENTRY, GROUP_OF = {}, {}
+for _, g in ipairs(GROUPS) do
+  for _, e in ipairs(g.entries) do
+    e.tab = e.tab or e.key
+    ENTRY[e.key] = e
+    GROUP_OF[e.key] = g
+  end
+end
+-- the menu entry for a page (and its view)
+function UI:EntryFor(key, view)
+  if ENTRY[key] and not view then return ENTRY[key] end
+  for _, g in ipairs(GROUPS) do
+    for _, e in ipairs(g.entries) do
+      if e.tab == key and (not view or e.view == view) then return e end
+    end
+  end
+end
+
 ---------------------------------------------------------------------------
 -- Small helpers
 ---------------------------------------------------------------------------
@@ -1224,14 +1279,79 @@ function UI:Create()
   who:SetPoint("RIGHT", close, "LEFT", -8, 0)
   self.who = who
 
-  local x = 14
-  for _, t in ipairs(TABS) do
-    local key = t.key
-    local b = button(f, t.label, function() UI:ShowTab(key) end)
-    b:SetHeight(24)
-    b.tab = t
-    self.tabButtons[key] = b
+  -- the menus at the top: an icon and a name
+  self.groupButtons = {}
+  for _, g in ipairs(GROUPS) do
+    local grp = g
+    local b = button(f, g.label, function() UI:ShowGroup(grp.key) end)
+    b:SetHeight(26)
+    b.group = g
+    local ic = b:CreateTexture(nil, "ARTWORK")
+    ic:SetTexture(ICONS .. g.icon)
+    ic:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+    ic:SetWidth(18) ic:SetHeight(18)
+    ic:SetPoint("LEFT", b, "LEFT", 6, 0)
+    b.icon = ic
+    b.label:ClearAllPoints()
+    b.label:SetPoint("LEFT", ic, "RIGHT", 6, 0)
+    self.groupButtons[g.key] = b
   end
+  -- the side menus: an icon, a name, a count on the right; the chosen one
+  -- has a stripe on its left
+  for _, g in ipairs(GROUPS) do
+    for _, e in ipairs(g.entries) do
+      local key = e.key
+      if g.noNav then
+        self.tabButtons[key] = self.groupButtons[g.key]
+      else
+        local b = button(f, e.label, function() UI:ShowTab(key) end)
+        b:SetWidth(NAV_W) b:SetHeight(30)
+        b.entry, b.tab = e, e
+        b.label:ClearAllPoints()
+        b.label:SetPoint("LEFT", b, "LEFT", 36, 0)
+        local holder = b:CreateTexture(nil, "BORDER")
+        holder:SetTexture(0, 0, 0, 0.8)
+        holder:SetWidth(22) holder:SetHeight(22)
+        holder:SetPoint("LEFT", b, "LEFT", 8, 0)
+        local ic = b:CreateTexture(nil, "ARTWORK")
+        ic:SetTexture(ICONS .. e.icon)
+        ic:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+        ic:SetWidth(20) ic:SetHeight(20)
+        ic:SetPoint("CENTER", holder, "CENTER", 0, 0)
+        b.icon = ic
+        local stripe = b:CreateTexture(nil, "OVERLAY")
+        stripe:SetTexture("Interface\\Buttons\\WHITE8X8")
+        stripe:SetWidth(3) stripe:SetHeight(24)
+        stripe:SetPoint("LEFT", b, "LEFT", 1, 0)
+        stripe:Hide()
+        b.stripe = stripe
+        local badge = text(b, "GameFontHighlightSmall", 0.6, 0.6, 0.6, "RIGHT")
+        badge:SetPoint("RIGHT", b, "RIGHT", -8, 0)
+        b.badge = badge
+        b:Hide()
+        self.tabButtons[key] = b
+      end
+    end
+  end
+  -- under a side menu: a few figures for that menu (UI.summaries)
+  local sum = card(f)
+  sum:SetWidth(NAV_W) sum:SetHeight(58)
+  sum:Hide()
+  local sIcon = sum:CreateTexture(nil, "ARTWORK")
+  sIcon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+  sIcon:SetWidth(26) sIcon:SetHeight(26)
+  sIcon:SetPoint("TOPLEFT", sum, "TOPLEFT", 8, -8)
+  sum.icon = sIcon
+  sum.label = text(sum, "GameFontDisableSmall", 0.66, 0.66, 0.66, "LEFT")
+  sum.label:SetPoint("TOPLEFT", sIcon, "TOPRIGHT", 8, 0)
+  sum.label:SetWidth(NAV_W - 50) sum.label:SetHeight(12) sum.label.sepgpTruncates = true
+  sum.value = text(sum, "GameFontHighlightSmall", 1, 0.82, 0, "LEFT")
+  sum.value:SetPoint("TOPLEFT", sum.label, "BOTTOMLEFT", 0, -2)
+  sum.value:SetWidth(NAV_W - 50) sum.value:SetHeight(14) sum.value.sepgpTruncates = true
+  sum.sub = text(sum, "GameFontDisableSmall", 0.66, 0.66, 0.66, "LEFT")
+  sum.sub:SetPoint("BOTTOMLEFT", sum, "BOTTOMLEFT", 8, 7)
+  sum.sub:SetWidth(NAV_W - 16) sum.sub:SetHeight(12) sum.sub.sepgpTruncates = true
+  self.summary = sum
   local rule = f:CreateTexture(nil, "ARTWORK")
   rule:SetTexture(0.23, 0.23, 0.25, 1)
   rule:SetHeight(1)
@@ -1248,6 +1368,7 @@ function UI:Create()
   -- don't)
   local content = CreateFrame("Frame", nil, f)
   content:SetPoint("TOPLEFT", f, "TOPLEFT", 14, -76)
+  self.navW = 0
   content:SetWidth(W - 28) content:SetHeight(H - 106)
   self.content = content
 
@@ -1383,39 +1504,131 @@ function UI:Widen(extra, done)
     f:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", l, t)
   end
   local dur = f:IsVisible() and A:Dur("windows", 0.22) or 0
-  A:Tween(f, "widen", from, extra, dur, function(fr, v) fr:SetWidth(W + v) end,
+  A:Tween(f, "widen", from, extra, dur, function(fr, v) fr:SetWidth(W + (UI.navW or 0) + v) end,
     function() if done then done() end end, A.ease.inout)
 end
 
 function UI:LayoutTabs()
   local x = 14
   local officer = admin()
-  -- tabs a little narrower if they don't all fit on one row
-  local shown, textW = 0, 0
-  for _, t in ipairs(TABS) do
-    if officer or not t.officer then
-      shown = shown + 1
-      textW = textW + (self.tabButtons[t.key].label:GetStringWidth() or 60)
-    end
-  end
-  local room = W - 28 - (shown - 1) * 4
-  local pad = math.max(8, math.min(20, math.floor((room - textW) / math.max(1, shown))))
-  for _, t in ipairs(TABS) do
-    local b = self.tabButtons[t.key]
-    b:SetWidth(math.max(40, (b.label:GetStringWidth() or 60) + pad))
-  end
-  for _, t in ipairs(TABS) do
-    local b = self.tabButtons[t.key]
-    if t.officer and not officer then
+  for _, g in ipairs(GROUPS) do
+    local b = self.groupButtons[g.key]
+    b:SetWidth(math.max(60, (b.label:GetStringWidth() or 40) + 42))
+    if g.officer and not officer then
       b:Hide()
     else
       b:ClearAllPoints()
-      b:SetPoint("TOPLEFT", self.frame, "TOPLEFT", x, -40)
+      b:SetPoint("TOPLEFT", self.frame, "TOPLEFT", x, -38)
       b.tabX = x
       b:Show()
-      x = x + b:GetWidth() + 4
+      x = x + b:GetWidth() + 6
     end
   end
+end
+
+-- a menu: the page last open in it
+function UI:ShowGroup(gkey)
+  local last = self:State().groupLast
+  local key = type(last) == "table" and last[gkey]
+  for _, g in ipairs(GROUPS) do
+    if g.key == gkey then
+      if not (key and ENTRY[key] and (not ENTRY[key].officer or admin())) then key = g.entries[1].key end
+    end
+  end
+  self:ShowTab(key)
+end
+
+-- the side menu of the shown menu: its entries, their counts, the figures
+-- under it; the window as wide as it needs
+function UI:LayoutNav()
+  local e = ENTRY[self.currentEntry or ""]
+  local g = e and GROUP_OF[e.key]
+  local f = self.frame
+  if not (g and f) then return end
+  local officer = admin()
+  for _, gg in ipairs(GROUPS) do
+    if not gg.noNav then
+      for _, en in ipairs(gg.entries) do self.tabButtons[en.key]:Hide() end
+    end
+  end
+  local navW = g.noNav and 0 or (NAV_W + NAV_GAP)
+  local y = 0
+  if not g.noNav then
+    for _, en in ipairs(g.entries) do
+      local b = self.tabButtons[en.key]
+      if officer or not en.officer then
+        b:ClearAllPoints()
+        b:SetPoint("TOPLEFT", f, "TOPLEFT", 14, -76 - y)
+        b:Show()
+        local badge = UI.badges[en.key]
+        local okB, txt = true, ""
+        if badge then okB, txt = pcall(badge) end
+        b.badge:SetText(okB and txt or "")
+        y = y + 34
+      end
+    end
+  end
+  local sum = self.summary
+  local fill = UI.summaries[g.key]
+  local okS, ic, label, value, sub = false
+  if fill then okS, ic, label, value, sub = pcall(fill) end
+  if okS and ic then
+    sum:ClearAllPoints()
+    sum:SetPoint("TOPLEFT", f, "TOPLEFT", 14, -76 - y - 6)
+    sum.icon:SetTexture(ICONS .. ic)
+    sum.label:SetText(label or "") sum.value:SetText(value or "") sum.sub:SetText(sub or "")
+    sum:Show()
+  else
+    sum:Hide()
+  end
+  -- the pages keep their width; the window grows by the side menu
+  self.content:ClearAllPoints()
+  self.content:SetPoint("TOPLEFT", f, "TOPLEFT", 14 + navW, -76)
+  if self.navW ~= navW then
+    self.navW = navW
+    local l, t = f:GetLeft(), f:GetTop()
+    if l and t and not A:Busy(f, "slide") then
+      f:ClearAllPoints()
+      f:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", l, t)
+    end
+    if not A:Busy(f, "widen") then f:SetWidth(W + navW + (self.extraW or 0)) end
+  end
+end
+
+-- the counts in the side menus and the figures under them
+UI.badges, UI.summaries = {}, {}
+local function n(x) return (x and x > 0) and tostring(x) or "" end
+UI.badges.gbank = function() return n(table.getn(sepgp_gbank:Alts())) end
+UI.badges.requests = function()
+  local k = 0
+  for _, rq in ipairs(sepgp_gbank:Requests()) do if rq.status == "pending" then k = k + 1 end end
+  return k > 0 and ("|cffffd100" .. k .. "|r") or ""
+end
+UI.badges.boards = function()
+  local k = 0
+  for _ in pairs(sepgp_gbank:DB().board) do k = k + 1 end
+  return n(k)
+end
+UI.badges.crafters = function()
+  local k = 0
+  for _ in pairs(sepgp_crafters:DB().chars) do k = k + 1 end
+  return n(k)
+end
+UI.badges.vault = function() local v = sepgp_gbank:DB().vault return (v and v.at) and "|cff40ff40•|r" or "" end
+UI.badges.calendar = function() return n(table.getn(sepgp_raidcal:Upcoming())) end
+UI.summaries.guild = function()
+  local GB = sepgp_gbank
+  local alts, total, pending = GB:Alts(), 0, 0
+  for _, a in ipairs(alts) do total = total + (a.gold or 0) end
+  for _, rq in ipairs(GB:Requests()) do if rq.status == "pending" then pending = pending + 1 end end
+  return "INV_Misc_Coin_01", "Bank alts' gold", table.getn(alts) > 0 and GB.money(total) or "|cff808080none yet|r",
+    pending > 0 and ("|cffffd100" .. pending .. "|r request(s) waiting") or "No requests waiting"
+end
+UI.summaries.raid = function()
+  local e = sepgp_raidcal:Upcoming()[1]
+  if not e then return "INV_Misc_PocketWatch_01", "Next raid", "|cff808080none planned|r", "From Discord, when linked" end
+  local t = tonumber(e.startTime) or 0
+  return "INV_Misc_PocketWatch_01", "Next raid", e.title or "?", date("%a %b %d, %H:%M", t)
 end
 
 function UI:Footer()
@@ -1447,20 +1660,33 @@ function UI:State()
   return sepgp_ui_state
 end
 
-function UI:ShowTab(key)
+function UI:ShowTab(key, view)
   self:Create()
-  local tab
-  for _, t in ipairs(TABS) do if t.key == key then tab = t end end
-  if not tab or (tab.officer and not admin()) then key = "standings" end
+  local e = self:EntryFor(key, view)
+  if not e or (e.officer and not admin()) then e = ENTRY.standings end
+  -- a page with views shown without one: the view it is on
+  if not view and not ENTRY[key] then
+    local p = self.pages[e.tab]
+    local cur = (p and p.view) or (e.tab == "gbank" and self:State().gbankView) or (e.tab == "calendar" and self:State().calView)
+    local ev = cur and self:EntryFor(e.tab, cur)
+    if ev and (not ev.officer or admin()) then e = ev end
+  end
+  key = e.tab
   self.current = key
-  self:State().tab = key
+  self.currentEntry = e.key
+  self:State().tab = e.key
+  local g = GROUP_OF[e.key]
+  local last = self:State().groupLast
+  if type(last) ~= "table" then last = {} self:State().groupLast = last end
+  last[g.key] = e.key
   -- the Settings preview only goes with the Settings tab
   if key ~= "prefs" and sepgp_preview then sepgp_preview:Hide() end
   -- and so does the room a Settings section may need
   if key ~= "prefs" then self:Grow(0) end
-  local changed = self.shownPage ~= key
-  self:PaintTabs(key)
-  self:MoveUnderline(key)
+  local changed = self.shownEntry ~= e.key
+  self:LayoutNav()
+  self:PaintTabs(e.key)
+  self:MoveUnderline(g.key)
   for k, p in pairs(self.pages) do if k ~= key then p:Hide() end end
   local page = self.pages[key]
   if not page then
@@ -1471,7 +1697,9 @@ function UI:ShowTab(key)
   end
   page:Show()
   self.shownPage = key
-  -- the new tab's content fades in
+  self.shownEntry = e.key
+  if e.view and page.ShowView then page:ShowView(e.view) end
+  -- the new page's content fades in
   if changed then A:Tween(page, "alpha", 0, 1, A:Dur("tabs", 0.15), function(f, v) f:SetAlpha(v) end) end
   if page.Refresh then page:Refresh() end
   UI:CloseMenu()
@@ -1479,28 +1707,59 @@ end
 
 -- the selected tab in the accent colour
 function UI:PaintTabs(key)
-  for k, b in pairs(self.tabButtons) do
-    if k == key then
-      local t, bg, bd = UI:Accent()
+  key = (ENTRY[key] and key) or self.currentEntry or key
+  local g = GROUP_OF[key]
+  local t, bg, bd = UI:Accent()
+  for gk, b in pairs(self.groupButtons or {}) do
+    local on = g and gk == g.key
+    if on then
       b.bgColor = bg
       UI.SetBg(b, b.bgColor) b:SetBackdropBorderColor(bd[1], bd[2], bd[3], 1)
       b.label:SetTextColor(t[1], t[2], t[3])
+      b.icon:SetVertexColor(1, 1, 1)
     else
       b.bgColor = { 0.08, 0.08, 0.09 }
       UI.SetBg(b, b.bgColor) b:SetBackdropBorderColor(0.23, 0.23, 0.25, 1)
       b.label:SetTextColor(0.8, 0.8, 0.8)
+      b.icon:SetVertexColor(0.65, 0.65, 0.65)
     end
+  end
+  for k, b in pairs(self.tabButtons) do
+    if b.entry then
+      local on = k == key
+      if on then
+        b.bgColor = bg
+        UI.SetBg(b, b.bgColor) b:SetBackdropBorderColor(bd[1], bd[2], bd[3], 1)
+        b.label:SetTextColor(t[1], t[2], t[3])
+        b.stripe:SetVertexColor(t[1], t[2], t[3], 1)
+        b.stripe:Show()
+        b.icon:SetVertexColor(1, 1, 1)
+      else
+        b.bgColor = { 0.08, 0.08, 0.09 }
+        UI.SetBg(b, b.bgColor) b:SetBackdropBorderColor(0.23, 0.23, 0.25, 1)
+        b.label:SetTextColor(0.8, 0.8, 0.8)
+        b.stripe:Hide()
+        b.icon:SetVertexColor(0.6, 0.6, 0.6)
+      end
+    end
+  end
+  -- the chosen entry's icon pops, its stripe grows in
+  local sb = self.tabButtons[key]
+  if sb and sb.entry and self.paintedEntry ~= key then
+    self.paintedEntry = key
+    A:Tween(sb.icon, "pop", 27, 20, A:Dur("tabs", 0.25), function(o, v) o:SetWidth(v) o:SetHeight(v) end)
+    A:Tween(sb.stripe, "grow", 2, 24, A:Dur("tabs", 0.2), function(o, v) o:SetHeight(v) end)
   end
 end
 
 -- the gold line slides from the tab it was under to `key`'s
 function UI:MoveUnderline(key)
-  local u, b = self.underline, self.tabButtons[key]
+  local u, b = self.underline, self.groupButtons and self.groupButtons[key]
   if not (u and b and b.tabX) then return end
   local x, w = b.tabX, b:GetWidth() or 40
   local apply = function(t, v)
     t:ClearAllPoints()
-    t:SetPoint("TOPLEFT", self.frame, "TOPLEFT", v[1], -63)
+    t:SetPoint("TOPLEFT", self.frame, "TOPLEFT", v[1], -64)
     t:SetWidth(math.max(1, v[2]))
     self.underlineAt = v
   end
@@ -1518,7 +1777,7 @@ function UI:Open(key)
   self:LayoutTabs()
   self:Footer()
   A:Open(f)
-  key = key or self.current or self:State().tab or "standings"
+  key = key or self.currentEntry or self:State().tab or "standings"
   self:ShowTab(key)
   if key == "standings" then
     if sepgp.extRemote then sepgp.extRemote:OnOpen() end
@@ -1528,9 +1787,8 @@ end
 -- the Guild tab on one of its views
 function UI:OpenGuild(view)
   self:State().gbankView = view
-  local p = self.pages and self.pages.gbank
-  if p then p.view = view p.sel = nil end
-  self:Open("gbank")
+  local e = self:EntryFor("gbank", view) or ENTRY.gbank
+  self:Open(e.key)
 end
 
 function UI:Toggle(key)
@@ -1558,7 +1816,7 @@ local soon = CreateFrame("Frame")
 soon:Hide()
 soon:SetScript("OnUpdate", function()
   this.t = (this.t or 0) - (arg1 or 0)
-  if this.t <= 0 then this:Hide() UI:Refresh() end
+  if this.t <= 0 then this:Hide() UI:Refresh() if UI.frame and UI.frame:IsShown() then UI:LayoutNav() end end
 end)
 function UI:RefreshSoon()
   if not self:IsShown() then return end

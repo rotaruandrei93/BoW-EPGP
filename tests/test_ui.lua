@@ -60,8 +60,8 @@ test("officers get all six tabs and each one opens", function()
   officerRaid()
   UI:Open()
   for _, k in ipairs({ "standings", "points", "log", "loot", "settings", "backups" }) do
-    ok(shown(k), k .. " tab shown")
     UI:ShowTab(k)
+    ok(shown(k), k .. " tab shown")
     eq(UI.current, k)
     ok(UI.pages[k].__shown, k .. " page shown")
   end

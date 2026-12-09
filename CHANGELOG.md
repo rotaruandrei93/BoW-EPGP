@@ -97,11 +97,28 @@
 - Speaks Attunely's messages, so players with either addon see each other.
   Attunely's saved data comes over once.
 
-**Guild tab: a side menu**
-- The Guild tab's views are a menu on the left, like Settings: each with its
-  icon and a count (bank alts, requests waiting, posts, crafters). The
-  chosen one gets a stripe and its icon pops; the view fades in.
-- Under the menu: the bank alts' gold and the requests waiting.
+**The window: five menus, each with a side menu**
+- Instead of twelve tabs, five menus at the top, each with its icon:
+  **EPGP** (Standings, EP/GP Log, Wishlist), **Raid** (Calendar, Soft-res,
+  Resets), **Guild** (Bank alts, Vault, Requests, Boards, Crafters,
+  Attunements), **Officer**, for officers only (Points, Loot, Raid night,
+  Vault templates, Guild config, Decay & Backups) and **Settings**.
+- Each menu's pages are a side menu on the left, like Settings: an icon, a
+  count where there's one (raids coming, bank alts, requests waiting, posts,
+  crafters), a stripe on the chosen one and its icon pops. Under it a few
+  figures: the next raid (Raid), the bank alts' gold and requests waiting
+  (Guild). A menu opens on the page last open in it.
+- The window widens by the side menu; the pages keep their size.
+
+**Fixes**
+- Master loot: **Take all** took nothing at or above the loot threshold
+  (greens, by default: Blood of Heroes in the open world, say). Those go to
+  you as a master-loot assignment now; a bind-on-pickup one is confirmed.
+- The bid window docked in a chat panel no longer shrinks to the panel's
+  height (the master looter's award box came out unreadably small): it stays
+  readable and rises above the panel.
+
+**Guild pages**
 - Each view has a header (its icon, title and a line about it); item lists
   show each item's icon, Crafters a profession icon for recipes that make no
   item; Attunements names in class colours.

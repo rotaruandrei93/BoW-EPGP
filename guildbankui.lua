@@ -73,77 +73,16 @@ function UI.builders.gbank(p)
   local A = sepgp_anim
   local st = UI:State()
   p.view = st.gbankView or "alts"
-  local SIDE = 150
-  local PX = SIDE + 14
-  local CW = W - 28 - PX   -- the content's width
+  local CW = W - 28   -- the content's width (the window's side menu picks the view)
 
-  -- the content, right of the side menu
   local c = CreateFrame("Frame", nil, p)
-  c:SetPoint("TOPLEFT", p, "TOPLEFT", PX, 0)
-  c:SetPoint("BOTTOMRIGHT", p, "BOTTOMRIGHT", 0, 0)
+  c:SetAllPoints(p)
   p.content = c
-
-  -- the side menu: icon, name, a count on the right; the chosen one gets
-  -- the accent and a stripe that grows in, its icon pops
-  local tabs = {}
-  local function choose(key)
-    if p.view ~= key and A then
-      A:Tween(c, "fade", 0.25, 1, A:Dur("fade", 0.22), function(o, v) o:SetAlpha(v) end)
-      local b = tabs[key]
-      if b then
-        A:Tween(b.icon, "pop", 28, 20, A:Dur("fade", 0.25), function(o, v) o:SetWidth(v) o:SetHeight(v) end)
-        A:Tween(b.stripe, "grow", 2, 24, A:Dur("fade", 0.2), function(o, v) o:SetHeight(v) end)
-      end
-    end
-    p.view = key st.gbankView = key p.sel = nil p:Refresh()
+  -- the window's side menu shows a view
+  function p:ShowView(key)
+    if p.view ~= key then p.sel = nil end
+    p.view = key st.gbankView = key
   end
-  local y = 0
-  for _, v in ipairs(VIEWS) do
-    local key = v.key
-    local b = button(p, v.label, function() choose(key) end)
-    b:SetWidth(SIDE) b:SetHeight(30)
-    b:SetPoint("TOPLEFT", p, "TOPLEFT", 0, -y)
-    b.label:ClearAllPoints()
-    b.label:SetPoint("LEFT", b, "LEFT", 36, 0)
-    local frame = b:CreateTexture(nil, "BORDER")
-    frame:SetTexture(0, 0, 0, 0.8)
-    frame:SetWidth(22) frame:SetHeight(22)
-    frame:SetPoint("LEFT", b, "LEFT", 8, 0)
-    local ic = b:CreateTexture(nil, "ARTWORK")
-    ic:SetTexture(ICONS .. v.icon)
-    ic:SetTexCoord(0.08, 0.92, 0.08, 0.92)
-    ic:SetWidth(20) ic:SetHeight(20)
-    ic:SetPoint("CENTER", frame, "CENTER", 0, 0)
-    b.icon = ic
-    local stripe = b:CreateTexture(nil, "OVERLAY")
-    stripe:SetTexture(WHITE)
-    stripe:SetWidth(3) stripe:SetHeight(24)
-    stripe:SetPoint("LEFT", b, "LEFT", 1, 0)
-    b.stripe = stripe
-    local badge = text(b, "GameFontHighlightSmall", 0.6, 0.6, 0.6, "RIGHT")
-    badge:SetPoint("RIGHT", b, "RIGHT", -8, 0)
-    b.badge = badge
-    b.view = v
-    tabs[key] = b
-    y = y + 34
-  end
-  -- under the menu: the bank's gold and what waits for an officer
-  local sum = K.card(p)
-  sum:SetPoint("TOPLEFT", p, "TOPLEFT", 0, -y - 6)
-  sum:SetWidth(SIDE) sum:SetHeight(58)
-  local coin = sum:CreateTexture(nil, "ARTWORK")
-  coin:SetTexture(ICONS .. "INV_Misc_Coin_01")
-  coin:SetTexCoord(0.08, 0.92, 0.08, 0.92)
-  coin:SetWidth(26) coin:SetHeight(26)
-  coin:SetPoint("TOPLEFT", sum, "TOPLEFT", 8, -8)
-  local goldL = text(sum, "GameFontDisableSmall", 0.66, 0.66, 0.66, "LEFT")
-  goldL:SetPoint("TOPLEFT", coin, "TOPRIGHT", 8, 0)
-  goldL:SetText("Bank alts' gold")
-  local gold = line(sum, "GameFontHighlightSmall", SIDE - 50, 1, 0.82, 0)
-  gold:SetPoint("TOPLEFT", goldL, "BOTTOMLEFT", 0, -2)
-  local waiting = line(sum, "GameFontDisableSmall", SIDE - 16, 0.66, 0.66, 0.66)
-  waiting:SetPoint("BOTTOMLEFT", sum, "BOTTOMLEFT", 8, 7)
-  p.gold, p.waiting = gold, waiting
 
   -- the view's header: its icon, its title, a line about it; Find on the right
   local hframe = CreateFrame("Frame", nil, c)
@@ -199,20 +138,20 @@ function UI.builders.gbank(p)
     lists[key] = L
     return L
   end
-  -- widths fit the content (CW = 588): indent + columns + gaps + scrollbar
-  mk("alts", { { title = "Item", width = 230 }, { title = "Count", width = 50, justify = "RIGHT" }, { title = "On", width = 240 } })
+  -- widths fit the page (CW = 752): indent + columns + gaps + scrollbar
+  mk("alts", { { title = "Item", width = 260 }, { title = "Count", width = 50, justify = "RIGHT" }, { title = "On", width = 374 } })
   mk("vault", { { title = "Item", width = 320 }, { title = "Count", width = 70, justify = "RIGHT" } })
-  mk("requests", { { title = "When", width = 74 }, { title = "Who", width = 80 }, { title = "Item", width = 170 },
-    { title = "Qty", width = 28, justify = "RIGHT" }, { title = "From", width = 74 }, { title = "Status", width = 76 } })
-  mk("boards", { { title = "Board", width = 56 }, { title = "Item", width = 180 }, { title = "Qty", width = 30, justify = "RIGHT" },
-    { title = "Price", width = 74, justify = "RIGHT" }, { title = "Posted by", width = 80 }, { title = "When", width = 70 } })
-  mk("crafters", { { title = "Makes", width = 220 }, { title = "Profession", width = 90 }, { title = "Known by", width = 216 } })
-  local acols = { { title = "Name", width = 100 }, indent = 0 }
-  for _, rd in ipairs(sepgp_attune.RAIDS) do table.insert(acols, { title = rd.short, width = 48, justify = "CENTER" }) end
-  table.insert(acols, { title = "Seen", width = 66 })
+  mk("requests", { { title = "When", width = 84 }, { title = "Who", width = 100 }, { title = "Item", width = 230 },
+    { title = "Qty", width = 28, justify = "RIGHT" }, { title = "From", width = 90 }, { title = "Status", width = 120 } })
+  mk("boards", { { title = "Board", width = 66 }, { title = "Item", width = 250 }, { title = "Qty", width = 30, justify = "RIGHT" },
+    { title = "Price / reward", width = 100, justify = "RIGHT" }, { title = "Posted by", width = 110 }, { title = "When", width = 90 } })
+  mk("crafters", { { title = "Makes", width = 270 }, { title = "Profession", width = 100 }, { title = "Known by", width = 310 } })
+  local acols = { { title = "Name", width = 140 }, indent = 0 }
+  for _, rd in ipairs(sepgp_attune.RAIDS) do table.insert(acols, { title = rd.short, width = 62, justify = "CENTER" }) end
+  table.insert(acols, { title = "Seen", width = 90 })
   mk("attunes", acols)
-  mk("templates", { { title = "Slot", width = 30, justify = "RIGHT" }, { title = "Item", width = 220 },
-    { title = "Want", width = 40, justify = "RIGHT" }, { title = "Have", width = 40, justify = "RIGHT" }, { title = "", width = 150 } }, -44, 92)
+  mk("templates", { { title = "Slot", width = 30, justify = "RIGHT" }, { title = "Item", width = 300 },
+    { title = "Want", width = 40, justify = "RIGHT" }, { title = "Have", width = 40, justify = "RIGHT" }, { title = "", width = 230 } }, -44, 92)
 
   -- the header's second line: per view
   local info = line(c, "GameFontHighlightSmall", CW - 44, 0.75, 0.75, 0.75)
@@ -455,55 +394,24 @@ function UI.builders.gbank(p)
   p.profDrop, p.askCraft, p.shareMine, p.purge, p.forgetC = profDrop, askCraft, shareMine, purge, forgetC
   p.whoDrop, p.raidDrop, p.postMissing, p.refreshAt, p.setAtt, p.unsetAtt = whoDrop, raidDrop, postMissing, refreshAt, setAtt, unsetAtt
 
-  p.tabs, p.find, p.lists, p.info = tabs, find, lists, info
-  -- the menu painted: the chosen one, the officers-only one, the counts
-  local function paintMenu(officer)
-    local t = UI:Accent()
-    for key, b in pairs(tabs) do
-      if b.view.officer and not officer then b:Hide() else b:Show() end
-      local on = key == p.view
-      K.paintViewTab(b, on)
-      b.stripe:SetVertexColor(t[1], t[2], t[3], 1)
-      if on then b.stripe:Show() b.icon:SetVertexColor(1, 1, 1) else b.stripe:Hide() b.icon:SetVertexColor(0.6, 0.6, 0.6) end
-    end
-    -- officers-only Templates hidden: close the gap
-    local yy = 0
-    for _, v in ipairs(VIEWS) do
-      local b = tabs[v.key]
-      if b:IsShown() then b:ClearAllPoints() b:SetPoint("TOPLEFT", p, "TOPLEFT", 0, -yy) yy = yy + 34 end
-    end
-    sum:ClearAllPoints()
-    sum:SetPoint("TOPLEFT", p, "TOPLEFT", 0, -yy - 6)
-    local alts, total = GB:Alts(), 0
-    for _, a in ipairs(alts) do total = total + (a.gold or 0) end
-    gold:SetText(table.getn(alts) > 0 and GB.money(total) or "|cff808080none yet|r")
-    local pending, posts = 0, 0
-    for _, rq in ipairs(GB:Requests()) do if rq.status == "pending" then pending = pending + 1 end end
-    for _ in pairs(GB:DB().board) do posts = posts + 1 end
-    local chars = 0
-    for _ in pairs(sepgp_crafters:DB().chars) do chars = chars + 1 end
-    tabs.alts.badge:SetText(table.getn(alts) > 0 and tostring(table.getn(alts)) or "")
-    tabs.requests.badge:SetText(pending > 0 and ("|cffffd100" .. pending .. "|r") or "")
-    tabs.boards.badge:SetText(posts > 0 and tostring(posts) or "")
-    tabs.crafters.badge:SetText(chars > 0 and tostring(chars) or "")
-    tabs.vault.badge:SetText(GB:DB().vault and GB:DB().vault.at and "|cff40ff40•|r" or "")
-    waiting:SetText(pending > 0 and ("|cffffd100" .. pending .. "|r request(s) waiting") or "No requests waiting")
-    for _, v in ipairs(VIEWS) do
-      if v.key == p.view then title:SetText(v.title) hicon:SetTexture(ICONS .. v.icon) end
-    end
-  end
+  p.find, p.lists, p.info = find, lists, info
   p.altDrop, p.selL, p.qty, p.note, p.ask, p.isBank, p.sendNow, p.forget = altDrop, selL, qty, note, ask, isBank, sendNow, forget
   p.approve, p.deny, p.given = approve, deny, done
   p.boardItem, p.bq, p.bp, p.sell, p.want, p.whisper, p.takeDown = boardItem, bq, bp, sell, want, whisper, takeDown
   p.tabDrop, p.active, p.copy, p.tItem, p.tSlot, p.tCount, p.setSlot, p.clearSlot, p.restock =
     tabDrop, active, copy, tItem, tSlot, tCount, setSlot, clearSlot, restock
+  local function paintHeader()
+    for _, v in ipairs(VIEWS) do
+      if v.key == p.view then title:SetText(v.title) hicon:SetTexture(ICONS .. v.icon) end
+    end
+  end
 
   local selBg = function() local a = UI:Accent() return { a[1], a[2], a[3], 0.16 } end
 
   function p:Refresh()
     local officer = admin()
     if p.view == "templates" and not officer then p.view = "alts" end
-    paintMenu(officer)
+    paintHeader()
     for key, L in pairs(lists) do if key == p.view then L:Show() else L:Hide() end end
     for key, fs in pairs(bottom) do for _, f in ipairs(fs) do if key == p.view then f:Show() else f:Hide() end end end
     local q = find:GetText() or ""
@@ -699,4 +607,4 @@ function UI.builders.gbank(p)
   end
 end
 
--- GLOBALS: sepgp, sepgp_ui, sepgp_anim, sepgp_gbank, sepgp_crafters, sepgp_attune, GuildBank, ChatFrame_OpenChat, DEFAULT_CHAT_FRAME
+-- GLOBALS: sepgp, sepgp_ui, sepgp_gbank, sepgp_crafters, sepgp_attune, GuildBank, ChatFrame_OpenChat, DEFAULT_CHAT_FRAME

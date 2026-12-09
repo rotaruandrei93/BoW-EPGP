@@ -46,9 +46,11 @@ test("master looter: the loot opens in BoW-EPGP's window, with GP, buttons and t
   ok(not row(3):IsShown(), "the green isn't a row")
   ok(f.smallText:IsShown() and string.find(f.smallText:GetText(), "Essence of Fire"), "below the bid line")
   ok(string.find(f.count:GetText(), "2 items · 2 left"), f.count:GetText())
-  -- Take all: the green
+  -- Take all: the green is at the loot threshold, so master loot assigns it
+  -- to me (a loot click can't take it)
   click(f.take)
-  eq(wow.looted[1], 3, "looted the green")
+  eq(wow.given[1] and wow.given[1][1], "Officer", "the green assigned to me")
+  eq(wow.looted[1], nil, "not a loot click")
   LW:Refresh()
   ok(not f.smallText:IsShown(), "gone")
   done()
@@ -220,6 +222,26 @@ test("the roll board: the item in the header never runs under the X", function()
   ok(string.find(f.sub:GetText(), "Roll · .*Soul Corrupter"), f.sub:GetText())
   R.result = nil
   f:Hide()
+end)
+
+test("Take all: coins and items under the threshold are clicked; bind-on-pickup confirmed", function()
+  masterRaid()
+  wow.loot = { ASHKANDI, "|cffffffff|Hitem:2589:0:0:0|h[Linen Cloth]|h|r" }
+  wow.lootQuality = { [2] = 1 }
+  if LW.frame then LW.frame:Hide() end
+  wow.fire("LOOT_OPENED")
+  local f = LW.frame
+  local confirmed
+  ConfirmLootSlot = function(slot) confirmed = slot end
+  click(f.take)
+  eq(wow.looted[1], 2, "the white: a loot click")
+  wow.fire("LOOT_BIND_CONFIRM", 2)
+  eq(confirmed, 2, "its bind confirmed (I asked to take it)")
+  confirmed = nil
+  wow.fire("LOOT_BIND_CONFIRM", 1)
+  eq(confirmed, nil, "not an item I didn't ask for")
+  ConfirmLootSlot = nil
+  done()
 end)
 
 runTests()

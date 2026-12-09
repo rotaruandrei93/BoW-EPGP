@@ -268,9 +268,39 @@ function LW:QueueTick()
   self:Start(nextE)
 end
 
+-- Master loot: an item at or above the loot threshold (green by default)
+-- can't be clicked off the corpse, even by the master looter, so it goes to
+-- them as an assignment; coins and anything below, a plain loot click. A
+-- bind-on-pickup item among them is confirmed: you asked to take it.
 function LW:TakeAll()
+  local threshold = (GetLootThreshold and GetLootThreshold()) or 2
+  local mine = candidates()[me()]
+  self.taking = {}
+  local blocked = 0
   for _, e in ipairs(self.small or {}) do
-    if present(e) then LootSlot(e.slot) end
+    if present(e) then
+      if not e.coin and isML() and (e.quality or 0) >= threshold then
+        if mine then
+          self.givenTo[e.slot] = me()
+          GiveMasterLoot(e.slot, mine)
+        else
+          blocked = blocked + 1
+        end
+      else
+        self.taking[e.slot] = GetTime()
+        LootSlot(e.slot)
+      end
+    end
+  end
+  if blocked > 0 then say("You can't receive master loot here (not eligible); " .. blocked .. " item(s) left.") end
+  self:Refresh()
+end
+function LW:OnBindConfirm(slot)
+  local t = self.taking and self.taking[slot]
+  if t and GetTime() - t < 5 and ConfirmLootSlot then
+    self.taking[slot] = nil
+    ConfirmLootSlot(slot)
+    if StaticPopup_Hide then StaticPopup_Hide("LOOT_BIND") end
   end
 end
 
@@ -792,12 +822,14 @@ ev:RegisterEvent("LOOT_OPENED")
 ev:RegisterEvent("LOOT_CLOSED")
 ev:RegisterEvent("LOOT_SLOT_CLEARED")
 ev:RegisterEvent("CHAT_MSG_LOOT")
+ev:RegisterEvent("LOOT_BIND_CONFIRM")
 ev:SetScript("OnEvent", function()
   if event == "LOOT_OPENED" then LW:OnOpened()
   elseif event == "LOOT_CLOSED" then LW:OnClosed()
   elseif event == "LOOT_SLOT_CLEARED" then
     if LW:Active() then LW:HideOthers() LW.hideAgain = 2 LW:Refresh() end
   elseif event == "CHAT_MSG_LOOT" then LW:OnLootMsg(arg1)
+  elseif event == "LOOT_BIND_CONFIRM" then LW:OnBindConfirm(arg1)
   end
 end)
 ev:SetScript("OnUpdate", function()

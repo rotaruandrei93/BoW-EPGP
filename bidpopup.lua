@@ -29,6 +29,7 @@ local SLIM_W, SLIM_H = 620, 44   -- the Slim bar
 local SLIM_NAME = 150            -- its item name / status column
 local SLIM_BW = 62               -- its bid buttons
 local BW, GAP = 52, 5            -- the bid buttons (Normal, Compact)
+local DOCK_MIN_SCALE = 0.95      -- docked, never smaller than this (readable)
 
 -- the chosen style: "normal", "compact" or "slim"
 local function bidStyle()
@@ -781,7 +782,11 @@ function sepgp:PlaceBidPopup()
       local fh = f:GetHeight() or 200
       scale = 1
       if fw > 0 and a.w > 8 then scale = want / fw end
-      if fh > 0 and a.h > 8 then scale = math.min(scale, (a.h - 4) / fh) end
+      -- too tall for the dock: smaller, but never too small to read (the
+      -- award box with its buttons is tall): then it rises above the dock
+      if fh > 0 and a.h > 8 and (a.h - 4) / fh < scale then
+        scale = math.max((a.h - 4) / fh, math.min(scale, DOCK_MIN_SCALE))
+      end
       scale = math.max(0.3, math.min(2, scale))
       if not normal or a.w <= 8 then break end
       local target = math.max(W, want / scale)
