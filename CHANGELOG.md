@@ -1,5 +1,46 @@
 # Changelog
 
+## 5.5
+
+**Award box** (master looter, when bidding closes)
+- The bids as a **ranked board**: place, name in class colour, bid, PR; the
+  winner lit in gold with their **PR after** the GP; items won tonight,
+  wishlist marks and the TM rollers.
+- One big **Award to Name** button, with Reopen and Cancel. **Click another
+  bidder** to award it to them instead (announced in chat). The bid list
+  below steps aside while the box is up.
+
+**Roll popup** (raiders, soft-reserve raids)
+- A badge with what the roll means for you: *You soft-reserved this · +10*,
+  free roll, or can't roll.
+- A **live leaderboard**: best roll first and lit, your row marked, the SR+
+  bonus split out, and who may roll but hasn't yet.
+
+**Soft-reserve: bank and disenchant**
+- The loot window: **Bank** on hard-reserved items, **D/E** once nobody
+  rolled, Bank / D/E in **Give**, **Roll all, one by one** and **Bank / D/E
+  the rest**.
+- A compact **roll board** next to the loot window. Nobody rolled: **Raid
+  roll**, **Bank · Name** or **D/E · Name**.
+
+**Standings**
+- **In the raid / Guild / Alts** views on one line with Group by class, the
+  class filter and Find. Alts lists each alt with its main's points.
+- **Your row pinned** above the list (click it to scroll to you).
+- Each row's place, a **PR bar**, and **Week**: the PR change over 7 days.
+- Players below minimum EP are greyed with a note, in place.
+
+**Loot tab**
+- Grouped **by night**, with the weekday, the zone, items and GP.
+- Item icons, coloured **bid tags** (MS, FLEX, OS, TM, D/E), GP in gold,
+  *to trade* on pending trades.
+- A **totals strip**, **Find** (player or item) and a bid filter.
+
+**Minimap**
+- The tooltip is a **card**: EP, GP and PR side by side, your place in the
+  raid and the guild, the week's change, a PR bar and tonight's EP / GP.
+- The menu is **grouped under headings**: Raid night, Tabs, Help.
+
 ## 5.4
 
 **A loot window of its own**

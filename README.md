@@ -32,10 +32,10 @@ window. Drag its title to move it; Esc closes it.
 
 | Tab | Who | What |
 |---|---|---|
-| **Standings** | everyone | Everyone's EP, GP and PR, highest first, and **Att.**: raid nights with raid EP out of the last 10 in the log. Click a column header to sort by it (again to flip, a third time for PR order). Search, *In raid only*, class filter, *Group by class*. Your row is highlighted. Right-click a name for their history or loot (officers: Give EP / Give GP). Officers: **Alts** links an alt to its main. |
+| **Standings** | everyone | Everyone's place, EP, GP and PR (with a PR bar), highest first; **Att.**: raid nights with raid EP out of the last 10 in the log; **Week**: the PR change over the last 7 days (green up, red down, *new*). Views on the top line: **In the raid**, **Guild** and **Alts** (each alt with its main's points), with *Group by class*, the class filter and **Find**. Your own row stays pinned above the list (click it to scroll to you). Players below minimum EP are greyed with a note, in place. Click a column header to sort by it (again to flip, a third time for PR order). Right-click a name for their history or loot (officers: Give EP / Give GP). Officers: **Manage alts** links an alt to its main. |
 | **Points** | officers | EP to the raid (reason presets for the bosses of the zone you are in), EP or GP to one player with a reason, boss-kill and on-time EP status, and the **Standby** list. |
 | **EP/GP Log** | everyone | Every EP/GP change. Filter by player, EP, GP or *Loot only* (items and what was paid). Officers get **Undo** and **Move** on each award. |
-| **Loot** | officers | The loot list: item, winner, bid and GP. Pending trades, clear list. |
+| **Loot** | officers | The loot by night (weekday, zone, items and GP of the night): the item's icon, the winner (*to trade* while a trade is pending), the bid as a coloured tag (MS, FLEX, OS, TM, D/E) and the GP. A totals strip on top follows **Find** (player or item) and the bid filter. Shift+click links an item, Ctrl+click tries it on. Pending trades, clear list. |
 | **Raid night** | officers | A night's summary: bosses killed (when, how many wipes), who left early, each EP award, each item and its GP, and who missed on-time EP. At the top of the night list: *Attendance report* (nights attended, who missed the last 3) and *Loot report* (4 or 8 weeks: items, GP and nights per player, and dry spells). **Select all**, Ctrl+C, paste into Discord. **Wanted tonight**: this raid's items on raiders' wishlists, and who wants each. **Raid addon check**: who in the raid has BoW-EPGP and which version. |
 | **Soft-res** | everyone | Loot mode (auto / EPGP / soft-reserve), roll time, import soft-reserves from raidres.fly.dev, who reserved what (grey = not in the raid). Warns when the import is for another raid and lists raiders who reserved nothing; **Remind** whispers them. |
 | **Wishlist** | everyone | Find items by name and keep a list of what you want. When one is up for bids, your bid window says so and the master looter's bid list marks you. Entering a raid tells you which of your items can drop there. Officers: right-click an item to set its GP price and priority note for the guild (shown in gold). |
@@ -46,12 +46,15 @@ window. Drag its title to move it; Esc closes it.
 The window opens on the tab you used last and remembers the Standings class
 filter and sort.
 
-Minimap icon: **hover** shows your EP, GP, PR, your place in the raid and your
-last change; **click** opens the window; **Shift+Click** opens the EP/GP Log;
-**right-click** is a menu. Officers get three submenus: **Tabs**, **Raid** (bid
-window, pending trades, undo my last award, addon check, wanted tonight) and
-**Tools** (rehearse, self-check, errors). Raiders get a short list: their tabs,
-the bid window and, after an error, **Errors**. `/bowepgp minimap` shows the icon again after hiding it.
+Minimap icon: **hover** shows a small card: your EP, GP and PR side by side,
+your place in the raid and in the guild, your PR change this week, a PR bar
+(against the best PR in the guild), tonight's EP and GP (and the item), and
+your last change; **click** opens the window; **Shift+Click** opens the EP/GP
+Log; **right-click** is a menu, grouped under headings in the order you use it:
+officers get **Raid night** (checklist, bid window, wanted tonight, pending
+trades, undo my last award, addon check, your night, wrap-up), **Tabs** and
+**Help** (tour, rehearse, self-check, errors, report a problem). Raiders get a
+short version: their tabs, the bid window and help. `/bowepgp minimap` shows the icon again after hiding it.
 
 ## The loot window
 
@@ -85,8 +88,12 @@ of the game's (or pfUI's). Turn it off in Settings > Bid window.
   priority (MS, FLEX, OS, TM) and, within each, highest PR first – that is
   the order the item is awarded in. Once you bid, the buttons fold into
   "Your bid" with your place in line and a **Change** button. When bidding
-  closes, the master looter gets the winner, the GP and who is next in line,
-  with **Award**, **Reopen** and **Cancel**, in the same window.
+  closes, the master looter gets the award box in the same window: the bids
+  as a ranked board (place, name in class colour, bid, PR; the winner lit in
+  gold with their PR after the GP, items won tonight, wishlist marks, the TM
+  rollers), what Award will do, and **Award to Name**, **Reopen** and
+  **Cancel**. Click another bidder on the board to award it to them instead
+  (announced in chat; click the top bid to go back).
 - Before you bid, the bid window shows **where you'd stand** for MS, FLEX
   and OS; after a bid that isn't winning, how much EP would put you past the
   one ahead.
@@ -133,12 +140,20 @@ boss targeted there decides (Lower Kara boss = soft-reserve, Upper Kara boss
   - Hard-reserved items are not rolled.
   - The roll ends after the roll time ("Stopping rolls in 3, 2, 1") or when
     everyone has rolled. A tie for the last copy is rolled again by the tied
-    players. Nobody rolled: **Raid roll** picks a random raider.
+    players. Nobody rolled: **Raid roll** picks a random raider, or send it
+    to the bank or the disenchanter (**Bank · Name**, **D/E · Name**).
   - **Award to Name** gives the item from the loot window.
-- **Raiders** get a roll popup for each roll: the item, whether they reserved
-  it, buttons for **MS** / **OS** / **TMOG** (or one **Roll** for
-  soft-reservers and tied players), a countdown, the rolls that count and the
-  winner. It needs BoW-EPGP on the raider's side; typing `/roll` still works.
+  - With BoW-EPGP's loot window, the roll shows as a compact board next to
+    it: the item, the countdown, the rolls and who hasn't rolled yet.
+  - In the loot window: **Bank** on hard-reserved items, **D/E** once nobody
+    rolled, a Bank / D/E part in **Give**, **Roll all, one by one** and
+    **Bank / D/E the rest** (what nobody present reserved).
+- **Raiders** get a roll popup for each roll: the item, a badge saying what
+  the roll means for them (*You soft-reserved this · +10*, free roll, or can't
+  roll), buttons for **MS** / **OS** / **TMOG** (or one **Roll** for
+  soft-reservers and tied players), a countdown, and a live leaderboard: best
+  roll first and lit, your row marked, the SR+ bonus split out (*88 = 78 +10*),
+  and who may roll but hasn't yet. Then the winner. It needs BoW-EPGP on the raider's side; typing `/roll` still works.
 - **Misspelled names**: a reservation made as "Zoe" counts for the raider
   "Zoë" when the names are close and the raider reserved nothing (matched by
   itself; a weaker likeness is only suggested). Fix one by hand on the
