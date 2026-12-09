@@ -427,6 +427,7 @@ function UI.builders.calendar(p)
     -- hover: the border lights in the accent, the tooltip says more
     t:SetScript("OnEnter", function()
       local a = UI:Accent()
+      this.hot = true
       this:SetBackdropBorderColor(a[1], a[2], a[3], 1)
       if this.tip then
         -- under the card, lined up with the edge on its side of the screen
@@ -449,6 +450,7 @@ function UI.builders.calendar(p)
       end
     end)
     t:SetScript("OnLeave", function()
+      this.hot = nil
       local b = this.border
       this:SetBackdropBorderColor(b[1], b[2], b[3], 1)
       GameTooltip:Hide()
@@ -472,6 +474,8 @@ function UI.builders.calendar(p)
   end
   local function setBorder(t, r, g, b)
     t.border = { r, g, b }
+    -- (the cards refresh every second: a hovered one keeps its highlight)
+    if t.hot then return end
     t:SetBackdropBorderColor(r, g, b, 1)
   end
 
