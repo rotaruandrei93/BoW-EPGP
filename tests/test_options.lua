@@ -439,4 +439,44 @@ test("dropdown lists open above the bid window and roll popup", function()
   UI:CloseMenu()
 end)
 
+test("settings: a text that wraps onto more lines pushes what's under it down", function()
+  setup({})
+  local sct = CreateFrame("Frame", nil, UIParent)
+  sct.GetHeight = function() return 300 end
+  local hs = {}
+  sct.SetHeight = function(self, v) table.insert(hs, v) end
+  local card = CreateFrame("Frame", nil, sct)
+  card.flowSection = sct
+  local label = card:CreateFontString()
+  label:SetPoint("TOPLEFT", card, "TOPLEFT", 12, -40) label.flowWrap = true
+  label:SetText("BoW-EPGP windows")
+  label.GetHeight = function() return 14 end
+  local grey = card:CreateFontString()
+  grey:SetPoint("TOPLEFT", card, "TOPLEFT", 12, -58) grey.flowWrap = true
+  grey:SetText("This window, the master looter's roll window and the other windows. Applied when you let go.")
+  grey.GetHeight = function() return 42 end      -- three lines at a bigger text size
+  local slider = CreateFrame("Slider", nil, card)
+  slider:SetPoint("TOPLEFT", card, "TOPLEFT", 300, -38)
+  local next = card:CreateFontString()
+  next:SetPoint("TOPLEFT", card, "TOPLEFT", 12, -92)
+  local nextSlider = CreateFrame("Slider", nil, card)
+  nextSlider:SetPoint("TOPLEFT", card, "TOPLEFT", 300, -90)
+  card.GetRegions = function() return label, grey, next end
+  card.GetChildren = function() return slider, nextSlider end
+  local pushed = UI:Reflow(card)
+  ok(pushed > 0, "pushed: " .. pushed)
+  local _, _, _, _, y = next:GetPoint(1)
+  ok(y <= -58 - 42, "the next label is under the text: " .. y)
+  _, _, _, _, y = nextSlider:GetPoint(1)
+  eq(y, -90 - pushed, "its slider too")
+  _, _, _, _, y = slider:GetPoint(1)
+  eq(y, -38, "what's beside it stays")
+  eq(hs[table.getn(hs)], 300 + pushed, "the section grows")
+  -- back to a smaller text: back in place
+  grey.GetHeight = function() return 28 end
+  eq(UI:Reflow(card), 0)
+  _, _, _, _, y = next:GetPoint(1)
+  eq(y, -92)
+end)
+
 runTests()

@@ -20,7 +20,9 @@
   140%, list rows 14 to 28 px. The windows' size applies when you let go of
   the slider; the popups' size and the opacity change as you drag. The
   sliders are flat, in the accent colour, and stay inside their row.
-- Changing the text size no longer cuts labels off.
+- Changing the text size no longer cuts labels off, and a description that
+  wraps onto more lines pushes the settings under it down instead of
+  running into them.
 - Dropdown lists open above the bid window and the roll popup (they were
   hidden behind them).
 - **Sounds**: a sound when the bid window pops up (off by default; any of the

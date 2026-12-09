@@ -1214,6 +1214,56 @@ end
 -- grows by `extra`, eased, its left edge staying where it is
 local widenLater
 -- done(): once it has its new width
+-- Lays a settings card out again for the text size: a text that wraps onto
+-- more lines than it was given room for pushes everything under it down,
+-- and the card's section grows by as much. Only what is anchored by its
+-- TOPLEFT to the card's TOPLEFT moves (each keeps its first place as
+-- flowX, flowY); texts marked .flowWrap are measured.
+function UI:Reflow(card)
+  if not card then return 0 end
+  local items = {}
+  local function take(o)
+    if type(o) ~= "table" or not o.GetPoint then return end
+    if not o.flowY then
+      local pt, rel, rp, x, y = o:GetPoint(1)
+      if pt ~= "TOPLEFT" or rel ~= card or rp ~= "TOPLEFT" or type(y) ~= "number" then return end
+      o.flowX, o.flowY = x, y
+    end
+    table.insert(items, o)
+  end
+  if card.GetRegions then for _, r in ipairs({ card:GetRegions() }) do take(r) end end
+  if card.GetChildren then for _, c in ipairs({ card:GetChildren() }) do take(c) end end
+  table.sort(items, function(a, b) return a.flowY > b.flowY end)
+  -- how far each text overflows into what is under it
+  local pushes = {}
+  local n = table.getn(items)
+  for i, o in ipairs(items) do
+    if o.flowWrap and o:IsShown() and sepgp_textHeight then
+      local below
+      for j = i + 1, n do
+        if items[j].flowY < o.flowY - 1 then below = items[j].flowY break end
+      end
+      local room = below and (o.flowY - below - 3)
+      local h = sepgp_textHeight(o)
+      if room and h > room then table.insert(pushes, { o.flowY, h - room }) end
+    end
+  end
+  local total = 0
+  for _, ps in ipairs(pushes) do total = total + ps[2] end
+  for _, o in ipairs(items) do
+    local shift = 0
+    for _, ps in ipairs(pushes) do if o.flowY < ps[1] - 1 then shift = shift + ps[2] end end
+    o:ClearAllPoints()
+    o:SetPoint("TOPLEFT", card, "TOPLEFT", o.flowX, o.flowY - shift)
+  end
+  local sct = card.flowSection
+  if sct then
+    sct.flowBaseH = sct.flowBaseH or sct:GetHeight()
+    sct:SetHeight(sct.flowBaseH + total)
+  end
+  return total
+end
+
 function UI:Widen(extra, done)
   local f = self.frame
   extra = extra or 0
@@ -2993,7 +3043,7 @@ function UI.builders.prefs(p)
   local PX = SIDE + 14                 -- where the sections start
   local PW = W - 28 - PX               -- their width
   local COL2 = math.floor(PW / 2) + 6  -- a second column inside a card
-  p.opts, p.sections, p.sectionButtons = {}, {}, {}
+  p.opts, p.sections, p.sectionButtons, p.cards = {}, {}, {}, {}
 
   local function section(key, title, height)
     local s = CreateFrame("Frame", nil, p)
@@ -3001,8 +3051,10 @@ function UI.builders.prefs(p)
     s:SetWidth(PW) s:SetHeight(height)
     local c = card(s, title)
     c:SetAllPoints(s)
+    c.flowSection = s
     s:Hide()
     p.sections[key] = s
+    p.cards[key] = c
     return c
   end
   local function showSection(key)
@@ -3010,6 +3062,7 @@ function UI.builders.prefs(p)
     p.section = key
     UI:State().prefsSection = key
     for k, s in pairs(p.sections) do if k == key then s:Show() else s:Hide() end end
+    UI:Reflow(p.cards[key])
     -- its animated preview, on the right (preview.lua)
     if sepgp_preview and p:IsVisible() then sepgp_preview:Show(key) end
     p:PaintSections()
@@ -3087,13 +3140,16 @@ function UI.builders.prefs(p)
     local t = text(parent, "GameFontHighlightSmall")
     t:SetPoint("TOPLEFT", parent, "TOPLEFT", x, y)
     t:SetText(s)
+    t.flowWrap = true
     return t
   end
   local function grey(parent, s, x, y, w)
     local t = text(parent, "GameFontDisableSmall", 0.66, 0.66, 0.66, "LEFT")
     t:SetPoint("TOPLEFT", parent, "TOPLEFT", x, y)
     t:SetWidth(w or (PW - x - 12))
+    t.sepgpWidth = w or (PW - x - 12)
     t:SetText(s)
+    t.flowWrap = true
     return t
   end
   -- a dropdown in the card's right column, on the line of label `l`
@@ -3465,6 +3521,7 @@ function UI.builders.prefs(p)
     c.labelText:SetAlpha(on and 1 or 0.4)
   end
   function p:Refresh()
+    UI:Reflow(p.cards[p.section])
     local animOn = not sepgp_anim_off
     master:SetChecked(animOn)
     for _, c in ipairs(self.opts) do
