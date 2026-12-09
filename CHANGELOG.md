@@ -18,7 +18,9 @@
   popup: sliders, 20% to 100%.
 - **Sliders** for the sizes: windows and popups 50% to 150%, text 80% to
   140%, list rows 14 to 28 px. The windows' size applies when you let go of
-  the slider; the popups' size and the opacity change as you drag.
+  the slider; the popups' size and the opacity change as you drag. The
+  sliders are flat, in the accent colour, and stay inside their row.
+- Changing the text size no longer cuts labels off.
 - **Sounds**: a sound when the bid window pops up (off by default; any of the
   win sounds).
 
@@ -33,9 +35,12 @@
 - **Center stage**: a band across the whole screen, a big icon in turning
   light rays, a big "YOU WON!", stars. It zooms in; confetti rains from the
   top of the screen.
-- **Blades of Wrynn**: the guild's crest, a royal blue box in a gold dialog
-  border with a "Blades of Wrynn" ribbon, a gold light sweeping across it,
-  gold stars and sparks. It slides down.
+- **Blades of Wrynn**: after the guild's logo and welcome card. The gold BOW
+  crest with its blue gem sits on top of a dark blue glass card with a thin
+  glowing blue edge, a faint gold damask pattern and a blue light line along
+  the bottom. Blue flames flicker either side of the crest, the text is gold,
+  gold and blue stars twinkle over it. It slides down. (Your own logo: save
+  it as a 256x256 `Textures\bowcrest.tga`.)
 - **Raid warning**: big outlined text like a raid warning ("You won
   [item]!"), no box. It pops in.
 - **Confetti**: with any style. Paper strips, discs, curls and stars shot up
@@ -63,6 +68,7 @@
     a changed row glowing, at your speed.
   - **Docking**: the bid window popping up in its dock, at its size and side.
   - **Alerts**: a toast, the "You won" banner and the minimap glow.
+- The window widens first, then the preview fades in.
 - Close it with X (the window narrows again); **Show preview** brings it
   back.
 
@@ -117,8 +123,12 @@
 - **Docking** (its own section): the bid window pops up in a dock and can't
   be dragged there.
   - **pfUI: right or left chat panel**. It docks even when the panel has no
-    chat in it (a meter like DPSMate sitting there instead), and with no chat
-    panel at all, above pfUI's info bar on that side.
+    chat in it (a meter like DPSMate sitting there instead, or the panel
+    hidden), and with no chat panel at all, above pfUI's info bar on that
+    side. It stays clear of the info bar under the panel and is never taller
+    than the panel: it shrinks to fit.
+  - **Style in the dock**: Compact (the default, it fits a dock best), Slim
+    bar, or as outside the dock.
   - **My own spot**, with any UI: **Set my spot...** shows a box to drag and
     size; **Done** keeps it.
   - **Size in the dock**: 40% to 100% of the dock's width; **Sits at its**

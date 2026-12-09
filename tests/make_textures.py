@@ -190,7 +190,151 @@ def crest():
     save_rgba("crest.tga", rgba)
 
 
+def thumb():
+    """16x32: the sliders' knob, a rounded bar (tinted in the game), with a
+    dark edge."""
+    w, h = 16, 32
+    xs = (np.arange(w * SS) + 0.5) / SS
+    ys = (np.arange(h * SS) + 0.5) / SS
+    X, Y = np.meshgrid(xs, ys)
+    # distance outside a rounded rectangle (radius 4)
+    r = 4.0
+    dx = np.maximum(np.abs(X - w / 2) - (w / 2 - r), 0)
+    dy = np.maximum(np.abs(Y - h / 2) - (h / 2 - r), 0)
+    d = np.sqrt(dx * dx + dy * dy) - r          # < 0 inside
+    a = np.clip(-d * 1.5, 0, 1)
+    edge = np.clip(1 - np.abs(d + 1.5) / 1.5, 0, 1)   # a 3 px rim inside
+    shade = 1 - 0.65 * edge
+    # a light line along the middle
+    shade = np.where(np.abs(X - w / 2) < 1, np.minimum(1, shade + 0.0), shade * 0.92)
+    rgba = np.stack([shade, shade, shade, a], axis=-1)
+    save_rgba("thumb.tga", rgba)
+
+
+def bow_crest():
+    """256x256: the Blades of Wrynn crest, after the guild's logo: a gold
+    shield with a bevelled rim, a deep blue field, a blue gem above, and
+    BOW in gold with a blue glow behind it."""
+    from PIL import ImageDraw, ImageFont, ImageFilter
+    n = 256 * 2
+    def shield_mask(scale, dy=0):
+        m = Image.new("L", (n, n), 0)
+        d = ImageDraw.Draw(m)
+        cx = n / 2
+        w = 0.40 * n * scale
+        top = n * 0.2 + dy + (1 - scale) * n * 0.2
+        mid = n * 0.55 + dy
+        bot = n * 0.92 - (1 - scale) * n * 0.25 + dy
+        pts = [(cx - w, top), (cx - w * 0.55, top - n * 0.035), (cx, top + n * 0.01),
+               (cx + w * 0.55, top - n * 0.035), (cx + w, top)]
+        # the sides curving into the point
+        for i in range(0, 21):
+            t = i / 20
+            x = cx + w * (1 - t ** 1.7)
+            y = mid + (bot - mid) * t
+            pts.append((x, y if i else top + (mid - top)))
+        for i in range(20, -1, -1):
+            t = i / 20
+            x = cx - w * (1 - t ** 1.7)
+            y = mid + (bot - mid) * t
+            pts.append((x, y if i else top + (mid - top)))
+        d.polygon(pts, fill=255)
+        return m
+    outer = shield_mask(1.0)
+    inner = shield_mask(0.86, dy=n * 0.01)
+    ys = np.linspace(0, 1, n)[:, None] * np.ones((1, n))
+    xs = np.ones((n, 1)) * np.linspace(0, 1, n)[None, :]
+    # gold: light at the top left, deep at the bottom right, with a shine band
+    g = 0.55 + 0.45 * np.clip(1.2 - ys - 0.4 * xs, 0, 1)
+    band = np.exp(-((ys - xs * 0.3 - 0.33) / 0.05) ** 2) * 0.35
+    gold = np.stack([np.clip(1.0 * g + band, 0, 1), np.clip(0.78 * g + band, 0, 1), np.clip(0.28 * g + band * 0.6, 0, 1)], -1)
+    navy_top, navy_bot = np.array([0.10, 0.22, 0.55]), np.array([0.02, 0.05, 0.16])
+    navy = navy_bot + (navy_top - navy_bot) * (1 - ys[..., None])
+    img = np.zeros((n, n, 4))
+    o = np.asarray(outer, dtype=float)[..., None] / 255
+    i_ = np.asarray(inner, dtype=float)[..., None] / 255
+    img[..., :3] = gold * o
+    img[..., 3:] = o
+    img[..., :3] = img[..., :3] * (1 - i_) + navy * i_
+    # a dark line where rim and field meet
+    edge = np.asarray(inner.filter(ImageFilter.FIND_EDGES), dtype=float)[..., None] / 255
+    img[..., :3] *= (1 - 0.6 * np.clip(edge * 3, 0, 1))
+    # BOW: a blue glow, a dark outline, gold letters
+    try:
+        font = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSerif-Bold.ttf", int(n * 0.2))
+    except OSError:
+        font = ImageFont.load_default()
+    tm = Image.new("L", (n, n), 0)
+    td = ImageDraw.Draw(tm)
+    td.text((n / 2, n * 0.56), "BOW", font=font, fill=255, anchor="mm")
+    stroke = Image.new("L", (n, n), 0)
+    ImageDraw.Draw(stroke).text((n / 2, n * 0.56), "BOW", font=font, fill=255, anchor="mm",
+                                stroke_width=int(n * 0.012), stroke_fill=255)
+    glow = np.asarray(stroke.filter(ImageFilter.GaussianBlur(n * 0.03)), dtype=float)[..., None] / 255
+    blue = np.array([0.35, 0.7, 1.0])
+    img[..., :3] = np.clip(img[..., :3] + blue * glow * 1.4 * i_, 0, 1)
+    st = np.asarray(stroke, dtype=float)[..., None] / 255
+    img[..., :3] = img[..., :3] * (1 - st) + np.array([0.08, 0.05, 0.02]) * st
+    t = np.asarray(tm, dtype=float)[..., None] / 255
+    tg = 0.6 + 0.4 * np.clip((0.62 - ys) / 0.12, 0, 1)[..., None]
+    letters = np.concatenate([np.clip(1.0 * tg + 0.1, 0, 1), np.clip(0.82 * tg + 0.05, 0, 1), 0.35 * tg], -1)
+    img[..., :3] = img[..., :3] * (1 - t) + letters * t
+    img[..., 3:] = np.maximum(img[..., 3:], st)
+    # the gem above: a blue diamond in a gold setting, with a glint
+    gm = Image.new("L", (n, n), 0)
+    gd = ImageDraw.Draw(gm)
+    cx, cy, r = n / 2, n * 0.15, n * 0.075
+    gd.polygon([(cx, cy - r * 1.3), (cx + r, cy), (cx, cy + r * 1.3), (cx - r, cy)], fill=255)
+    gs = Image.new("L", (n, n), 0)
+    ImageDraw.Draw(gs).polygon([(cx, cy - r * 1.6), (cx + r * 1.3, cy), (cx, cy + r * 1.6), (cx - r * 1.3, cy)], fill=255)
+    gsa = np.asarray(gs, dtype=float)[..., None] / 255
+    gma = np.asarray(gm, dtype=float)[..., None] / 255
+    img[..., :3] = img[..., :3] * (1 - gsa) + gold * gsa
+    gem = np.array([0.2, 0.5, 1.0]) * (0.6 + 0.6 * np.clip(1 - (ys - 0.1) / 0.12, 0, 1))[..., None]
+    img[..., :3] = img[..., :3] * (1 - gma) + np.clip(gem, 0, 1) * gma
+    gl = np.exp(-(((xs - 0.49) / 0.012) ** 2 + ((ys - 0.135) / 0.012) ** 2))[..., None]
+    img[..., :3] = np.clip(img[..., :3] + gl, 0, 1)
+    img[..., 3:] = np.maximum(img[..., 3:], gsa)
+    small = Image.fromarray((np.clip(img, 0, 1) * 255).astype(np.uint8), "RGBA").resize((256, 256), Image.LANCZOS)
+    small.save(os.path.join(OUT, "bowcrest.tga"))
+
+
+def flame():
+    """64x128: a flame (white core to a soft edge), tinted blue in the game."""
+    w, h = 64, 128
+    x, y = grid(w, h)          # y: -1 bottom .. 1 top
+    a = np.zeros_like(x)
+    for k, (ox, sc, ph) in enumerate([(0, 1.0, 0.0), (-0.28, 0.7, 1.7), (0.3, 0.6, 3.1)]):
+        t = (y + 1) / 2 / sc                      # 0 at the bottom .. 1 at its tip
+        width = 0.55 * sc * np.sin(np.clip(t, 0, 1) ** 0.7 * math.pi) * (1 - t * 0.35)
+        cxl = ox + 0.18 * np.sin(t * 5 + ph) * t
+        d = np.abs(x - cxl) / np.maximum(width, 1e-3)
+        tongue = np.clip(1 - d, 0, 1) ** 1.3 * (t < 1)
+        a = np.maximum(a, tongue * (1 - 0.3 * k))
+    a = np.clip(a * np.clip((y + 1) * 3, 0, 1), 0, 1)
+    save_alpha("flame.tga", a, w, h)
+
+
+def damask():
+    """256x128: a faint damask pattern (tinted gold in the game)."""
+    w, h = 256, 128
+    xs = (np.arange(w * SS) + 0.5) / SS
+    ys = (np.arange(h * SS) + 0.5) / SS
+    X, Y = np.meshgrid(xs, ys)
+    a = np.zeros_like(X)
+    for cx, cy in [(32, 32), (96, 96), (160, 32), (224, 96), (-32, 96), (288, 32), (96, -32), (224, -32), (32, 160), (160, 160)]:
+        dx, dy = (X - cx) / 26, (Y - cy) / 30
+        r = np.sqrt(dx * dx + dy * dy)
+        th = np.arctan2(dy, np.abs(dx))
+        petal = 0.55 + 0.35 * np.cos(4 * th)          # a four-lobed flower
+        ring = np.exp(-((r - petal) / 0.06) ** 2)
+        stem = np.exp(-(dx / 0.05) ** 2) * (np.abs(dy) < 1.1) * 0.8
+        dot = np.exp(-(r / 0.12) ** 2)
+        a = np.maximum.reduce([a, ring, stem * (r > 0.3), dot])
+    save_alpha("damask.tga", np.clip(a, 0, 1), w, h)
+
+
 if __name__ == "__main__":
     os.makedirs(OUT, exist_ok=True)
-    glow(); star(); rays(); ring(); shine(); confetti(); crest()
+    glow(); star(); rays(); ring(); shine(); confetti(); crest(); thumb(); bow_crest(); flame(); damask()
     print("written to", OUT)

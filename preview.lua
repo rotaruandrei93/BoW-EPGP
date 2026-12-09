@@ -197,13 +197,20 @@ function P:Show(section)
   self.current = section
   f.t = 0
   self:Place()
-  if UI.Widen then UI:Widen(PW + 10) end
-  f:Show()
+  -- shown once the window has made room for it, fading in
+  if not f:IsShown() then f:SetAlpha(0) end
+  local function come()
+    if P.current ~= section then return end
+    if f:IsShown() and f:GetAlpha() >= 1 then return end
+    f:Show()
+    A:Tween(f, "alpha", f:GetAlpha() or 0, 1, A:Dur("windows", 0.18), function(x, v) x:SetAlpha(v) end)
+  end
+  if UI.Widen then UI:Widen(PW + 10, come) else come() end
 end
 
 function P:Hide()
   self.current = nil
-  if self.frame then self.frame:Hide() end
+  if self.frame then A:Stop(self.frame, "alpha") self.frame:Hide() end
   if UI.Widen then UI:Widen(0) end
 end
 

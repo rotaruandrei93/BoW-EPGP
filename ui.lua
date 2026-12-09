@@ -365,6 +365,10 @@ sizeText = function(fs)
     fs:SetFont(path, size * k, flags)
     fs.resized = true
   end
+  -- (the game keeps a text's width from when it was set: a bigger font
+  -- would cut it off, "FLE" for FLEX, until it is set again)
+  local t = fs:GetText()
+  if t and t ~= "" then fs:SetText("") fs:SetText(t) end
 end
 local function text(parent, font, r, g, b, justify)
   local fs = parent:CreateFontString(nil, "OVERLAY", font or "GameFontHighlightSmall")
@@ -763,15 +767,32 @@ slider = function(parent, width, min, max, step, fmt, onChange, live)
   s:SetValueStep(step)
   s:EnableMouse(true)
   if s.EnableMouseWheel then s:EnableMouseWheel(true) end
-  local track = s:CreateTexture(nil, "BACKGROUND")
-  track:SetTexture(0.13, 0.13, 0.14, 1)
+  -- flat, in the window's look: a thin dark track with a rim, the accent
+  -- filling it up to a flat knob (drawn above both)
+  local rim = s:CreateTexture(nil, "BACKGROUND")
+  rim:SetTexture(0.25, 0.25, 0.27, 1)
+  rim:SetHeight(6)
+  rim:SetPoint("LEFT", s, "LEFT", 0, 0)
+  rim:SetPoint("RIGHT", s, "RIGHT", 0, 0)
+  local track = s:CreateTexture(nil, "BORDER")
+  track:SetTexture(0.07, 0.07, 0.08, 1)
   track:SetHeight(4)
-  track:SetPoint("LEFT", s, "LEFT", 0, 0)
-  track:SetPoint("RIGHT", s, "RIGHT", 0, 0)
-  local fill = s:CreateTexture(nil, "BORDER")
+  track:SetPoint("LEFT", rim, "LEFT", 1, 0)
+  track:SetPoint("RIGHT", rim, "RIGHT", -1, 0)
+  local fill = s:CreateTexture(nil, "ARTWORK")
   fill:SetHeight(4)
-  fill:SetPoint("LEFT", s, "LEFT", 0, 0)
-  s:SetThumbTexture("Interface\\Buttons\\UI-SliderBar-Button-Horizontal")
+  fill:SetPoint("LEFT", track, "LEFT", 0, 0)
+  local knob = s:CreateTexture(nil, "OVERLAY")
+  knob:SetTexture("Interface\\AddOns\\BoW-EPGP\\Textures\\thumb")
+  knob:SetWidth(10) knob:SetHeight(18)
+  -- (older clients take only a file: the same knob, untinted)
+  if not pcall(s.SetThumbTexture, s, knob) then
+    knob:Hide()
+    s:SetThumbTexture("Interface\\AddOns\\BoW-EPGP\\Textures\\thumb")
+    local th = s.GetThumbTexture and s:GetThumbTexture()
+    if th then th:SetWidth(10) th:SetHeight(18) knob = th end
+  end
+  s.knob = knob
   local value = text(s, "GameFontHighlightSmall")
   value:SetPoint("LEFT", s, "RIGHT", 8, 0)
   s.valueText, s.fill = value, fill
@@ -782,9 +803,13 @@ slider = function(parent, width, min, max, step, fmt, onChange, live)
   function s:Paint(v)
     value:SetText(fmt(v))
     local c = UI:Accent()
-    fill:SetTexture(c[1], c[2], c[3], 0.8)
-    fill:SetWidth(math.max(1, (width - 4) * (v - min) / (max - min)))
+    fill:SetTexture(c[1], c[2], c[3], 0.85)
+    -- up to the knob's middle (the knob travels the whole width)
+    fill:SetWidth(math.max(1, 5 + (width - 12) * (v - min) / (max - min)))
+    if knob.SetVertexColor then knob:SetVertexColor(c[1], c[2], c[3], 1) end
   end
+  s:SetScript("OnEnter", function() if this.knob.SetVertexColor then this.knob:SetVertexColor(1, 1, 1, 1) end end)
+  s:SetScript("OnLeave", function() this:Paint(snap(this:GetValue() or min)) end)
   function s:SetEnabledState(on)
     self:EnableMouse(on and true or false)
     self:SetAlpha(on and 1 or 0.4)
@@ -1186,7 +1211,8 @@ end
 -- room on the right for the Settings preview (preview.lua): the window
 -- grows by `extra`, eased, its left edge staying where it is
 local widenLater
-function UI:Widen(extra)
+-- done(): once it has its new width
+function UI:Widen(extra, done)
   local f = self.frame
   extra = extra or 0
   if not f then return end
@@ -1195,15 +1221,18 @@ function UI:Widen(extra)
     if not widenLater then
       widenLater = CreateFrame("Frame")
       widenLater:SetScript("OnUpdate", function()
-        if not A:Busy(UI.frame, "slide") then this:Hide() UI:Widen(this.extra) end
+        if not A:Busy(UI.frame, "slide") then this:Hide() UI:Widen(this.extra, this.done) end
       end)
     end
-    widenLater.extra = extra
+    widenLater.extra, widenLater.done = extra, done
     widenLater:Show()
     return
   end
   if widenLater then widenLater:Hide() end
-  if (self.extraW or 0) == extra then return end
+  if (self.extraW or 0) == extra and not A:Busy(f, "widen") then
+    if done then done() end
+    return
+  end
   local from = self.extraW or 0
   self.extraW = extra
   local l, t = f:GetLeft(), f:GetTop()
@@ -1212,7 +1241,8 @@ function UI:Widen(extra)
     f:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", l, t)
   end
   local dur = f:IsVisible() and A:Dur("windows", 0.22) or 0
-  A:Tween(f, "widen", from, extra, dur, function(fr, v) fr:SetWidth(W + v) end, nil, A.ease.inout)
+  A:Tween(f, "widen", from, extra, dur, function(fr, v) fr:SetWidth(W + v) end,
+    function() if done then done() end end, A.ease.inout)
 end
 
 function UI:LayoutTabs()
@@ -2945,6 +2975,7 @@ local STYLE_TEXT = {
 local DOCKS = { { "off", "Off (it floats)" }, { "right", "pfUI: right chat panel" }, { "left", "pfUI: left chat panel" },
   { "custom", "My own spot" } }
 local DOCK_ALIGN = { { "bottom", "Bottom" }, { "top", "Top" } }
+local DOCK_STYLES = { { "compact", "Compact (fits a dock)" }, { "slim", "Slim bar" }, { "same", "As outside the dock" } }
 
 local SECTIONS = {
   { "windows", "Windows" }, { "bid", "Bid window" }, { "dock", "Docking" }, { "colors", "Colours" },
@@ -3125,7 +3156,7 @@ function UI.builders.prefs(p)
   grey(bc, "To have it pop up in a chat panel or a spot of your own: Docking.", 14, -282)
 
   -- Docking: where the bid window pops up, and how big it is there
-  local dc = section("dock", "Docking", 300)
+  local dc = section("dock", "Docking", 320)
   local dock = at(pick(dc, lbl(dc, "Dock the bid window", 12, -40), 170, DOCKS, "bidDock", nil, bidChanged), dc, -40)
   local dockText = grey(dc, "", 12, -62)
   lbl(dc, "Size in the dock", 12, -104)
@@ -3133,16 +3164,19 @@ function UI.builders.prefs(p)
     true, bidChanged, 100)
   local alignL = lbl(dc, "Sits at its", 12, -136)
   local dockAlign = at(pick(dc, alignL, 110, DOCK_ALIGN, "bidDockAlign", nil, bidChanged), dc, -136)
+  local dsL = lbl(dc, "Style in the dock", 12, -168)
+  local dockStyle = at(pick(dc, dsL, 170, DOCK_STYLES, "bidDockStyle", nil, bidChanged), dc, -168)
   local spotBtn = button(dc, "Set my spot...", function()
     if A:Pref("bidDock") ~= "custom" then A:SetPref("bidDock", "custom") p:Refresh() end
     if sepgp.EditBidDock then sepgp:EditBidDock() end
   end)
-  spotBtn:SetPoint("TOPLEFT", dc, "TOPLEFT", 12, -176)
+  spotBtn:SetPoint("TOPLEFT", dc, "TOPLEFT", 12, -206)
   local showDock = button(dc, "Show where it docks", function()
     if sepgp.ShowBidDock then sepgp:ShowBidDock() end
   end)
   showDock:SetPoint("LEFT", spotBtn, "RIGHT", 6, 0)
-  local dockState = grey(dc, "", 12, -210)
+  local dockState = grey(dc, "", 12, -240)
+  p.dockStyle, p.dsL = dockStyle, dsL
   p.dockSize, p.dockAlign, p.spotBtn, p.showDock, p.dockState = dockSize, dockAlign, spotBtn, showDock, dockState
 
   -- Colours: one of background, border or accent, picked on a colour
@@ -3438,7 +3472,7 @@ function UI.builders.prefs(p)
       if c.sub and not A:Pref(c.sub) then on = false end
       enable(c, on)
     end
-    for _, d in ipairs({ speed, fps, toastS, bannerS, soundPick, style, dock, dockAlign,
+    for _, d in ipairs({ speed, fps, toastS, bannerS, soundPick, style, dock, dockAlign, dockStyle,
         bidSoundPick, urgentPick, autoHide, bannerStyle }) do d:SetLabel(label(d)) end
     for _, sl in ipairs(self.sliders) do sl:SetTo((tonumber(A:Pref(sl.key)) or 0) * sl.scale) end
     bannerStyle:SetEnabledState(A:Pref("banner"))
@@ -3485,11 +3519,13 @@ function UI.builders.prefs(p)
     dockAlign:SetEnabledState(docked)
     showDock:SetEnabledState(docked)
     alignL:SetAlpha(docked and 1 or 0.4)
-    local area = docked and sepgp.BidDockArea and { sepgp:BidDockArea() }
+    dockStyle:SetEnabledState(docked)
+    dsL:SetAlpha(docked and 1 or 0.4)
+    local area = docked and sepgp.BidDockArea and sepgp:BidDockArea()
     if not docked then dockState:SetText("")
-    elseif area and area[1] then
-      dockState:SetText(string.format("Dock found: %d x %d. The bid window fills %d%% of its width, at its %s.",
-        area[3], area[4], (A:Pref("bidDockSize") or 1) * 100 + 0.5, A:Pref("bidDockAlign") == "top" and "top" or "bottom"))
+    elseif area then
+      dockState:SetText(string.format("Dock found: %d x %d. The bid window fills up to %d%% of its width, at its %s, and never more than its height.",
+        area.w, area.h, (A:Pref("bidDockSize") or 1) * 100 + 0.5, A:Pref("bidDockAlign") == "top" and "top" or "bottom"))
     else
       dockState:SetText("|cffff8a6aNo dock found: the bid window floats.|r")
     end

@@ -32,7 +32,13 @@ local BW, GAP = 52, 5            -- the bid buttons (Normal, Compact)
 
 -- the chosen style: "normal", "compact" or "slim"
 local function bidStyle()
-  local s = sepgp_anim and sepgp_anim:Pref("bidStyle")
+  local A0 = sepgp_anim
+  -- docked: the dock's own style (Compact by default: a dock is small)
+  if A0 and A0:Pref("bidDock") ~= "off" and sepgp.BidDockArea and sepgp:BidDockArea() then
+    local d = A0:Pref("bidDockStyle")
+    if d == "slim" or d == "compact" then return d end
+  end
+  local s = A0 and A0:Pref("bidStyle")
   if s == "slim" or s == "compact" then return s end
   return "normal"
 end
@@ -572,7 +578,7 @@ function sepgp:LayoutBidPopup()
   f.minBtn.text:SetText(mode == "slim" and "+" or "-")
   if mode == "slim" then
     layoutSlim(f)
-    if was ~= mode then self:PlaceBidPopup() end
+    if was ~= mode or (f.docked and math.abs((f.dockFitH or 0) - SLIM_H) > 1) then self:PlaceBidPopup() end
     return
   end
   local compact = style == "compact"
@@ -634,48 +640,55 @@ function sepgp:LayoutBidPopup()
     y = y + 12 + PAD
   end
   f:SetHeight(y)
-  if was ~= mode then self:PlaceBidPopup() end
+  -- docked: fits the dock again when it grows or shrinks (bids coming in)
+  if was ~= mode or (f.docked and math.abs((f.dockFitH or 0) - y) > 1) then self:PlaceBidPopup() end
 end
 
--- Where the bid window docks, in UIParent's units: left, bottom, width,
--- height; nil when it isn't docked (or nothing to dock in was found).
---   right / left  pfUI's chat panel on that side, shown or not (with no chat
---                 in it, a meter like DPSMate may sit there); with no chat
---                 panel at all, the space above pfUI's info bar there
+-- Where the bid window docks: { anchor = a frame, x, y = the dock's bottom
+-- left corner from the anchor's, w, h } (UIParent's units); nil when it
+-- isn't docked or nothing to dock in was found.
+--   right / left  pfUI's chat panel on that side, above pfUI's info bar in
+--                 it. Placed by anchoring to the panel: that works when
+--                 pfUI hides it (no chat in it, a meter like DPSMate there),
+--                 and a hidden frame can't say where it is. With no chat
+--                 panel at all: above pfUI's info bar on that side.
 --   custom        a spot you drag and size (sepgp:EditBidDock), any UI
-local function rectOf(f)
-  if type(f) ~= "table" or not f.GetLeft then return nil end
-  local l, b, w, h = f:GetLeft(), f:GetBottom(), f:GetWidth(), f:GetHeight()
-  if not (l and b and w and h) or w < 40 or h < 4 then return nil end
-  local k = (f:GetEffectiveScale() or 1) / (UIParent:GetEffectiveScale() or 1)
-  return l * k, b * k, w * k, h * k
+local function ratio(f)
+  return (f.GetEffectiveScale and f:GetEffectiveScale() or 1) / (UIParent:GetEffectiveScale() or 1)
+end
+local function sized(f)
+  return type(f) == "table" and f.GetWidth and (f:GetWidth() or 0) >= 40 and f
 end
 function sepgp:BidDockArea()
   local where = pref("bidDock")
   if where == "custom" then
     local st = sepgp_ui and sepgp_ui.State and sepgp_ui:State()
     local r = st and st.bidDockRect
-    if type(r) == "table" and r[4] then return r[1], r[2], r[3], r[4] end
+    if type(r) == "table" and r[4] then return { anchor = UIParent, x = r[1], y = r[2], w = r[3], h = r[4] } end
     -- not set yet: the bottom right corner
-    local sw = UIParent:GetWidth() or 1024
-    return sw - 420, 40, 400, 200
+    return { anchor = UIParent, x = (UIParent:GetWidth() or 1024) - 420, y = 40, w = 400, h = 200 }
   end
-  if where ~= "right" and where ~= "left" or type(pfUI) ~= "table" then return nil end
-  local chat = type(pfUI.chat) == "table" and pfUI.chat[where] or nil
-  local l, b, w, h = rectOf(chat)
-  if not l then l, b, w, h = rectOf(getglobal(where == "right" and "pfChatRight" or "pfChatLeft")) end
-  if l then return l, b, w, h end
-  -- no chat panel: above pfUI's info bar on that side
-  local bar = type(pfUI.panel) == "table" and pfUI.panel[where] or nil
-  l, b, w, h = rectOf(bar)
-  if not l then l, b, w, h = rectOf(getglobal(where == "right" and "pfPanelRight" or "pfPanelLeft")) end
-  if l then return l, b + h, w, 180 end
+  if (where ~= "right" and where ~= "left") or type(pfUI) ~= "table" then return nil end
+  local chat = sized(type(pfUI.chat) == "table" and pfUI.chat[where])
+    or sized(getglobal(where == "right" and "pfChatRight" or "pfChatLeft"))
+  local bar = sized(type(pfUI.panel) == "table" and pfUI.panel[where])
+    or sized(getglobal(where == "right" and "pfPanelRight" or "pfPanelLeft"))
+  local barH = 0
+  if bar and bar:IsShown() then barH = (bar:GetHeight() or 0) * ratio(bar) + 3 end
+  if chat then
+    local k = ratio(chat)
+    local w, h = (chat:GetWidth() or 0) * k, (chat:GetHeight() or 0) * k - barH
+    if h < 30 then h = 180 end
+    return { anchor = chat, x = 0, y = barH, w = w, h = h }
+  end
+  if bar then
+    return { anchor = bar, x = 0, y = barH, w = (bar:GetWidth() or 0) * ratio(bar), h = 180 }
+  end
   return nil
 end
 -- (older name)
 function sepgp:BidDockPanel()
-  local l = self:BidDockArea()
-  return l and true or nil
+  return self:BidDockArea() and true or nil
 end
 
 -- A box over the dock: to see where it is (a few seconds), or to drag and
@@ -722,18 +735,18 @@ local function box()
   dockBox = f
   return f
 end
-local function boxOver(f, l, b, w, h)
+local function boxOver(f, a)
   f:ClearAllPoints()
-  f:SetWidth(w) f:SetHeight(h)
-  f:SetPoint("BOTTOMLEFT", UIParent, "BOTTOMLEFT", l, b)
+  f:SetWidth(a.w) f:SetHeight(a.h)
+  f:SetPoint("BOTTOMLEFT", a.anchor, "BOTTOMLEFT", a.x, a.y)
 end
 -- shows where it docks, for a few seconds
 function sepgp:ShowBidDock()
-  local l, b, w, h = self:BidDockArea()
-  if not l then return nil end
+  local a = self:BidDockArea()
+  if not a then return nil end
   local f = box()
   f.editing = nil
-  boxOver(f, l, b, w, h)
+  boxOver(f, a)
   f.hint:SetText("The bid window pops up here")
   f.grip:Hide() f.done:Hide()
   f.hideAt = GetTime() + 3
@@ -742,11 +755,20 @@ function sepgp:ShowBidDock()
 end
 -- drag and size your own spot
 function sepgp:EditBidDock()
-  local l, b, w, h = self:BidDockArea()
-  if not l then l, b, w, h = (UIParent:GetWidth() or 1024) - 420, 40, 400, 200 end
+  local a = self:BidDockArea()
+  if not a or a.anchor ~= UIParent then
+    -- (from a pfUI panel: start where it is, as a spot of its own)
+    local l, b = a and a.anchor.GetLeft and a.anchor:GetLeft(), a and a.anchor.GetBottom and a.anchor:GetBottom()
+    if a and l and b then
+      local k = ratio(a.anchor)
+      a = { anchor = UIParent, x = l * k + a.x, y = b * k + a.y, w = a.w, h = a.h }
+    else
+      a = { anchor = UIParent, x = (UIParent:GetWidth() or 1024) - 420, y = 40, w = 400, h = 200 }
+    end
+  end
   local f = box()
   f.editing = true
-  boxOver(f, l, b, w, h)
+  boxOver(f, a)
   f.hint:SetText("Drag to move, the corner to size it")
   f.grip:Show() f.done:Show()
   f.hideAt = nil
@@ -788,20 +810,24 @@ function sepgp:PlaceBidPopup()
   local f = sepgp_bid_popup
   if not f then return end
   local scale = sepgp_ui and sepgp_ui.ScaleOf and sepgp_ui:ScaleOf("popup") or 1
-  local l, b, w, h = self:BidDockArea()
+  local a = self:BidDockArea()
   if sepgp_anim then sepgp_anim:Stop(f, "slide") end
   f:ClearAllPoints()
-  if l then
-    local fw = f:GetWidth() or W
+  if a then
+    -- as wide as its share of the dock, and never taller than the dock
+    local fw, fh = f:GetWidth() or W, f:GetHeight() or 200
     local share = tonumber(pref("bidDockSize")) or 1
     if share < 0.3 or share > 1 then share = 1 end
-    if fw > 0 and w > 8 then scale = math.max(0.3, math.min(2, (w * share - 4) / fw)) end
+    if fw > 0 and a.w > 8 then scale = (a.w * share - 4) / fw end
+    if fh > 0 and a.h > 8 then scale = math.min(scale, (a.h - 4) / fh) end
+    scale = math.max(0.3, math.min(2, scale))
     f:SetScale(scale)
-    local x = l + w / 2
+    f.dockFitH = fh
+    local x = a.x + a.w / 2
     if pref("bidDockAlign") == "top" then
-      f:SetPoint("TOP", UIParent, "BOTTOMLEFT", x / scale, (b + h - 2) / scale)
+      f:SetPoint("TOP", a.anchor, "BOTTOMLEFT", x / scale, (a.y + a.h - 2) / scale)
     else
-      f:SetPoint("BOTTOM", UIParent, "BOTTOMLEFT", x / scale, (b + 2) / scale)
+      f:SetPoint("BOTTOM", a.anchor, "BOTTOMLEFT", x / scale, (a.y + 2) / scale)
     end
     f.docked = true
   else

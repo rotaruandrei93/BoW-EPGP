@@ -268,17 +268,28 @@ test("scale, and docking in a pfUI chat panel", function()
     return fr
   end
   local panel = at(CreateFrame("Frame", "pfChatRight", UIParent), 700, 20, 240, 160)
-  pfUI = { chat = { right = panel } }
+  local bar = at(CreateFrame("Frame", "pfPanelRight", UIParent), 702, 22, 236, 17)
+  pfUI = { chat = { right = panel }, panel = { right = bar } }
   sepgp_anim:SetPref("bidDock", "right")
+  sepgp_anim:SetPref("bidDockStyle", "same")
+  f.h = 100
   sepgp:PlaceBidPopup()
   local pt, rel, rp, x, y = f:GetPoint(1)
-  eq(pt .. rp, "BOTTOMBOTTOMLEFT") ok(rel == UIParent)
+  -- anchored to the panel itself: works when pfUI hides it
+  eq(pt .. rp, "BOTTOMBOTTOMLEFT") ok(rel == panel, "on the panel")
   ok(f.docked, "docked")
   local k = f:GetScale()
-  ok(math.abs(k - 236 / 300) < 0.01, "fits the panel: " .. k)
-  ok(math.abs(x * k - 820) < 0.01 and math.abs(y * k - 22) < 0.01, "its middle, at the bottom")
+  ok(math.abs(k - 236 / 300) < 0.01, "fits the panel's width: " .. k)
+  ok(math.abs(x * k - 120) < 0.01, "its middle")
+  ok(math.abs(y * k - (17 + 3 + 2)) < 0.01, "above pfUI's info bar: " .. y * k)
   this = f f.__scripts.OnDragStart()  -- can't be dragged
-  -- the chat panel hidden (no chat in it, a meter there): still docks
+  -- taller than the dock: as tall as the dock instead
+  f.h = 400
+  sepgp:PlaceBidPopup()
+  k = f:GetScale()
+  ok(math.abs(k - (160 - 20 - 4) / 400) < 0.01, "fits its height: " .. k)
+  f.h = 100
+  -- hidden (no chat in it, a meter there): docks all the same
   panel:Hide()
   sepgp:PlaceBidPopup()
   ok(f.docked, "hidden panel: docked all the same")
@@ -288,13 +299,17 @@ test("scale, and docking in a pfUI chat panel", function()
   pt, rel, rp, x, y = f:GetPoint(1)
   k = f:GetScale()
   ok(math.abs(k - 116 / 300) < 0.01, "half its width: " .. k)
-  eq(pt, "TOP") ok(math.abs(y * k - 178) < 0.01, "at its top")
+  eq(pt, "TOP") ok(math.abs(y * k - 158) < 0.01, "at its top: " .. y * k)
   sepgp_anim:SetPref("bidDockSize", 1) sepgp_anim:SetPref("bidDockAlign", "bottom")
+  -- Compact while docked (the default for a dock)
+  sepgp_anim:SetPref("bidDockStyle", "compact")
+  eq(sepgp.BidStyle(), "compact")
+  sepgp_anim:SetPref("bidDockStyle", "same")
   -- no chat panel at all: above pfUI's info bar on that side
   pfChatRight = nil
-  pfUI = { panel = { right = at(CreateFrame("Frame"), 600, 0, 400, 20) } }
-  local l, b, w, h = sepgp:BidDockArea()
-  eq(l .. "," .. b .. "," .. w .. "," .. h, "600,20,400,180")
+  pfUI = { panel = { right = bar } }
+  local a = sepgp:BidDockArea()
+  ok(a.anchor == bar and a.y == 20 and a.h == 180, "above the bar")
   -- your own spot, any UI: dragged and sized in a box
   pfUI = nil
   sepgp_anim:SetPref("bidDock", "custom")
@@ -306,7 +321,7 @@ test("scale, and docking in a pfUI chat panel", function()
   eq(table.concat(sepgp_ui:State().bidDockRect, ","), "100,300,320,120")
   ok(f.docked, "docked in it")
   pt, rel, rp, x, y = f:GetPoint(1)
-  ok(math.abs(x * f:GetScale() - 260) < 0.01, "its middle")
+  ok(rel == UIParent and math.abs(x * f:GetScale() - 260) < 0.01, "its middle")
   -- show where: a box for a few seconds
   bx = sepgp:ShowBidDock()
   ok(bx:IsShown() and not bx.editing)
@@ -344,6 +359,7 @@ test("Settings: a sidebar of sections, for raiders too", function()
   ok(string.find(p.dockState:GetText(), "No dock found"), p.dockState:GetText())
   sepgp_anim:SetPref("bidDock", "custom") p:Refresh()
   ok(string.find(p.dockState:GetText(), "Dock found: 400 x 200"), p.dockState:GetText())
+  eq(p.dockStyle.label:GetText(), "Compact (fits a dock)")
   eq(p.dockSize.valueText:GetText(), "100% of its width")
   sepgp_anim:SetPref("bidDock", "off") p:Refresh()
   eq(p.dockSize:GetAlpha(), 0.4, "size greyed out")
