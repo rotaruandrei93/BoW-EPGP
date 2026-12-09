@@ -1,0 +1,492 @@
+-- srsheet.lua
+-- Soft-reserves picked in game, with raidres' rules, instead of on
+-- raidres.fly.dev (which has no way to be read from the game).
+--
+-- An officer opens a sheet for a raid: the zone, how many items each raider
+-- may reserve (1-3), the SR+ step (each week a raider reserves the same item
+-- again and doesn't get it, their roll gets +step), hard-reserved items
+-- nobody may reserve, and when it locks. Raiders pick items from the local
+-- item list (srdb.lua). The sheet goes round the guild on the addon channel:
+-- everyone with BoW-EPGP has every sheet, so the master looter has all picks.
+-- "Use for this raid" puts the sheet's picks where the raidres import went
+-- (sepgp_softres), so rolls work the same either way.
+--
+-- Messages (prefix "BoWSR", GUILD), each under 250 characters:
+--   P;<sid>;<rev>;<i>;<n>;<part>   a sheet (Lua table text, in parts), sent
+--                                  by an officer when it changes
+--   K;<sid>;<t>;<ids>              your picks (comma-separated item ids)
+--   Q;<sid>:<rev>,...              at login: the sheets I have
+--   D;<sid>                        a sheet deleted (officers)
+-- Sheet text is read with sepgp_raidcal.parse, never run.
+-- WoW 1.12 / Lua 5.0 compatible.
+
+local SS = {}
+sepgp_srsheet = SS
+SS.PREFIX = "BoWSR"
+local KEEP_DAYS = 120
+local PART = 180
+
+local function me() return UnitName("player") end
+local function say(msg) if sepgp and sepgp.defaultPrint then sepgp:defaultPrint(msg) end end
+local function admin() return sepgp and sepgp._isAdmin and sepgp._isAdmin() and true or false end
+
+function SS:DB()
+  if type(sepgp_srsheets) ~= "table" then sepgp_srsheets = {} end
+  local d = sepgp_srsheets
+  d.sheets = d.sheets or {}
+  d.gone = d.gone or {}
+  return d
+end
+
+---------------------------------------------------------------------------
+-- The item list (srdb.lua)
+---------------------------------------------------------------------------
+function SS:Raids()
+  return SEPGP_SRDB or {}
+end
+
+function SS:Raid(short)
+  for _, r in ipairs(self:Raids()) do if r.short == short then return r end end
+end
+
+-- the raid's items: { {id=, boss=}, ... } in boss order, and a set of ids
+function SS:Items(short)
+  local r = self:Raid(short)
+  local out, set = {}, {}
+  if not r then return out, set end
+  for _, b in ipairs(r.bosses or {}) do
+    for _, id in ipairs(b.items or {}) do
+      if not set[id] then
+        set[id] = b.name
+        table.insert(out, { id = id, boss = b.name })
+      end
+    end
+  end
+  return out, set
+end
+
+function SS:ItemName(id)
+  local name = GetItemInfo and GetItemInfo(id)
+  return name or (SEPGP_SRDB_NAMES and SEPGP_SRDB_NAMES[id]) or ("item " .. tostring(id))
+end
+
+function SS:ItemLink(id)
+  local name, link, q = GetItemInfo and GetItemInfo(id)
+  if name and link and string.find(link, "|H") then return link end
+  local _, _, _, hex = GetItemQualityColor and GetItemQualityColor(q or 4)
+  return (hex or "|cffa335ee") .. "|Hitem:" .. id .. ":0:0:0|h[" .. self:ItemName(id) .. "]|h|r"
+end
+
+---------------------------------------------------------------------------
+-- Sheets
+---------------------------------------------------------------------------
+-- id, opened by me, for a raid (short name) at raidAt
+function SS:New(short, opts)
+  if not admin() then return nil, "Only officers open soft-reserve sheets." end
+  local r = self:Raid(short)
+  if not r then return nil, "Pick a raid." end
+  opts = opts or {}
+  local now = time()
+  local sheet = {
+    id = tostring(now) .. me(),
+    raid = short, zone = r.zone, title = opts.title or r.label,
+    by = me(), at = now, raidAt = tonumber(opts.raidAt) or now,
+    per = math.max(1, math.min(3, tonumber(opts.per) or 1)),
+    plus = math.max(0, math.min(50, tonumber(opts.plus) or 10)),
+    lockAt = tonumber(opts.lockAt), locked = false,
+    hr = {}, picks = {}, won = {},
+    eventId = opts.eventId, rev = 1,
+  }
+  self:DB().sheets[sheet.id] = sheet
+  self:Broadcast(sheet)
+  self:Changed()
+  return sheet
+end
+
+function SS:Get(id) return id and self:DB().sheets[id] end
+
+-- newest first; old ones dropped
+function SS:List()
+  local out = {}
+  local cut = time() - KEEP_DAYS * 86400
+  for id, s in pairs(self:DB().sheets) do
+    if (s.raidAt or 0) < cut then self:DB().sheets[id] = nil else table.insert(out, s) end
+  end
+  table.sort(out, function(a, b)
+    if (a.raidAt or 0) ~= (b.raidAt or 0) then return (a.raidAt or 0) > (b.raidAt or 0) end
+    return a.id > b.id
+  end)
+  return out
+end
+
+-- the sheet of a Discord raid, if one was opened for it
+function SS:ForEvent(eventId)
+  if not eventId then return end
+  for _, s in pairs(self:DB().sheets) do
+    if s.eventId and tostring(s.eventId) == tostring(eventId) then return s end
+  end
+end
+
+function SS:IsLocked(s)
+  if not s then return true end
+  if s.locked then return true end
+  return s.lockAt and time() >= s.lockAt and true or false
+end
+
+-- officers change a sheet: per, plus, lockAt, locked, title, hr
+function SS:Edit(s, changes)
+  if not admin() then return nil, "Only officers change soft-reserve sheets." end
+  for k, v in pairs(changes) do
+    if k == "per" then s.per = math.max(1, math.min(3, tonumber(v) or s.per))
+    elseif k == "plus" then s.plus = math.max(0, math.min(50, tonumber(v) or s.plus))
+    elseif k == "lockAt" or k == "locked" or k == "title" or k == "eventId" then s[k] = v end
+  end
+  s.rev = (s.rev or 1) + 1
+  self:Broadcast(s)
+  self:Changed()
+  return true
+end
+
+-- hard-reserve an item (nobody may soft-reserve it); picks of it are dropped
+function SS:ToggleHR(s, id)
+  if not admin() then return nil, "Only officers hard-reserve items." end
+  s.hr = s.hr or {}
+  if s.hr[id] then s.hr[id] = nil else
+    s.hr[id] = true
+    for _, p in pairs(s.picks or {}) do
+      local keep = {}
+      for _, x in ipairs(p.ids or {}) do if x ~= id then table.insert(keep, x) end end
+      p.ids = keep
+    end
+  end
+  s.rev = (s.rev or 1) + 1
+  self:Broadcast(s)
+  self:Changed()
+  return true
+end
+
+function SS:Delete(s)
+  if not admin() then return nil, "Only officers delete soft-reserve sheets." end
+  self:DB().sheets[s.id] = nil
+  self:DB().gone[s.id] = time()
+  self:Send("D;" .. s.id)
+  self:Changed()
+  return true
+end
+
+-- the item ids a raider reserved on a sheet
+function SS:PicksOf(s, name)
+  local p = s and s.picks and s.picks[name]
+  return (p and p.ids) or {}
+end
+
+-- may these be the raider's picks? (nil and why, if not)
+function SS:Check(s, ids)
+  if not s then return nil, "No such sheet." end
+  if self:IsLocked(s) then return nil, "Soft-reserves for " .. (s.title or "this raid") .. " are locked." end
+  if table.getn(ids) > (s.per or 1) then return nil, string.format("You can reserve %d item%s.", s.per, s.per == 1 and "" or "s") end
+  local _, set = self:Items(s.raid)
+  for _, id in ipairs(ids) do
+    if not set[id] then return nil, "That item doesn't drop in " .. (s.zone or "this raid") .. "." end
+    if s.hr and s.hr[id] then return nil, self:ItemName(id) .. " is hard-reserved." end
+  end
+  return true
+end
+
+-- set my picks (the whole list) and tell the guild
+function SS:SetPicks(s, ids)
+  local okP, why = self:Check(s, ids)
+  if not okP then return nil, why end
+  local t = time()
+  s.picks = s.picks or {}
+  s.picks[me()] = { ids = ids, t = t }
+  local list = {}
+  for _, id in ipairs(ids) do table.insert(list, tostring(id)) end
+  self:Send("K;" .. s.id .. ";" .. t .. ";" .. table.concat(list, ","))
+  self:Changed()
+  return true
+end
+
+-- add / remove one item (the picker's click). A second click on a picked
+-- item takes it off; with the list full, the oldest pick makes room.
+function SS:Toggle(s, id)
+  local ids = {}
+  local had
+  for _, x in ipairs(self:PicksOf(s, me())) do
+    if x == id and not had then had = true else table.insert(ids, x) end
+  end
+  if not had then
+    if table.getn(ids) >= (s.per or 1) then table.remove(ids, 1) end
+    table.insert(ids, id)
+  end
+  return self:SetPicks(s, ids)
+end
+
+-- SR+: how many raids in a row (before this one, same raid) the raider
+-- reserved this item without getting it, times the step
+function SS:Plus(s, name, id)
+  if not (s and (s.plus or 0) > 0) then return 0 end
+  local before = {}
+  for _, o in pairs(self:DB().sheets) do
+    if o.raid == s.raid and o.id ~= s.id and (o.raidAt or 0) < (s.raidAt or 0) then table.insert(before, o) end
+  end
+  table.sort(before, function(a, b) return (a.raidAt or 0) > (b.raidAt or 0) end)
+  local n = 0
+  for _, o in ipairs(before) do
+    local has
+    for _, x in ipairs(self:PicksOf(o, name)) do if x == id then has = true end end
+    if not has then break end
+    if o.won and o.won[name .. ":" .. id] then break end
+    n = n + 1
+  end
+  return n * s.plus
+end
+
+-- who reserved what: { [id] = { {name, rolls, plus} } }, { [name] = {ids} }
+function SS:Table(s)
+  local items, players = {}, {}
+  for name, p in pairs(s.picks or {}) do
+    if table.getn(p.ids or {}) > 0 then
+      players[name] = {}
+      for _, id in ipairs(p.ids) do
+        if not (s.hr and s.hr[id]) then
+          items[id] = items[id] or {}
+          local found
+          for _, r in ipairs(items[id]) do if r.name == name then found = r end end
+          if found then found.rolls = found.rolls + 1
+          else
+            local plus = self:Plus(s, name, id)
+            table.insert(items[id], { name = name, rolls = 1, plus = plus > 0 and plus or nil })
+          end
+          table.insert(players[name], id)
+        end
+      end
+    end
+  end
+  return items, players
+end
+
+function SS:Count(s)
+  local n = 0
+  for _, p in pairs(s.picks or {}) do if table.getn(p.ids or {}) > 0 then n = n + 1 end end
+  return n
+end
+
+-- the master looter rolls from this sheet's picks (where the raidres
+-- import goes)
+function SS:Apply(s)
+  local items, players = self:Table(s)
+  local hr = {}
+  for id in pairs(s.hr or {}) do hr[id] = true end
+  sepgp_softres = { items = items, players = players, hr = hr, at = time(), raid = s.id, sheet = s.id,
+    instances = { s.zone } }
+  self.applied = s.id
+  if sepgp_ui and sepgp_ui.RefreshSoon then sepgp_ui:RefreshSoon() end
+  return true
+end
+
+-- the sheet in use, if the soft-reserves came from one
+function SS:Applied()
+  local cur = type(sepgp_softres) == "table" and sepgp_softres.sheet
+  return cur and self:Get(cur)
+end
+
+-- a soft-reserve roll was won: SR+ for that item starts again next week
+function SS:Won(name, item)
+  local s = self:Applied()
+  local id = sepgp_softresMod and sepgp_softresMod.itemId and sepgp_softresMod.itemId(item)
+  if not (s and id and name) then return end
+  s.won = s.won or {}
+  s.won[name .. ":" .. id] = true
+  if admin() then
+    s.rev = (s.rev or 1) + 1
+    self:Broadcast(s)
+  end
+end
+
+---------------------------------------------------------------------------
+-- Sending
+---------------------------------------------------------------------------
+local queue = {}
+
+function SS:Send(msg)
+  if not (IsInGuild and IsInGuild()) then return end
+  table.insert(queue, msg)
+  self.frame:Show()
+end
+
+-- what goes round: everything but the local "applied" state
+local function wire(s)
+  return {
+    id = s.id, raid = s.raid, zone = s.zone, title = s.title, by = s.by, at = s.at, raidAt = s.raidAt,
+    per = s.per, plus = s.plus, lockAt = s.lockAt, locked = s.locked and true or false,
+    hr = s.hr, picks = s.picks, won = s.won, eventId = s.eventId, rev = s.rev,
+  }
+end
+
+function SS:Broadcast(s)
+  local text = sepgp_raidcal.flatten(wire(s))
+  local n = math.ceil(string.len(text) / PART)
+  for i = 1, n do
+    self:Send(string.format("P;%s;%d;%d;%d;%s", s.id, s.rev or 1, i, n, string.sub(text, (i - 1) * PART + 1, i * PART)))
+  end
+end
+
+-- the sheets I have, for others to send me newer ones
+function SS:Ask()
+  local parts = {}
+  for _, s in ipairs(self:List()) do table.insert(parts, s.id .. ":" .. (s.rev or 1)) end
+  -- the newest few fit in one message
+  local msg = "Q;"
+  for _, p in ipairs(parts) do
+    if string.len(msg) + string.len(p) + 1 > 240 then break end
+    msg = msg .. p .. ","
+  end
+  self:Send(msg)
+end
+
+---------------------------------------------------------------------------
+-- Receiving
+---------------------------------------------------------------------------
+local parts = {}
+
+local function clean(v)
+  return type(v) == "string" and string.sub(v, 1, 60) or nil
+end
+
+-- merge a sheet received from an officer
+function SS:Merge(t, sender)
+  if type(t) ~= "table" or type(t.id) ~= "string" then return end
+  local d = self:DB()
+  if d.gone[t.id] then return end
+  local s = d.sheets[t.id]
+  local picks = {}
+  for name, p in pairs(type(t.picks) == "table" and t.picks or {}) do
+    if type(name) == "string" and type(p) == "table" and type(p.ids) == "table" then
+      local ids = {}
+      for _, id in ipairs(p.ids) do if tonumber(id) then table.insert(ids, tonumber(id)) end end
+      picks[name] = { ids = ids, t = tonumber(p.t) or 0 }
+    end
+  end
+  if not s or (tonumber(t.rev) or 0) >= (s.rev or 0) then
+    local old = s and s.picks or {}
+    s = {
+      id = t.id, raid = clean(t.raid), zone = clean(t.zone), title = clean(t.title), by = clean(t.by) or sender,
+      at = tonumber(t.at), raidAt = tonumber(t.raidAt), per = tonumber(t.per) or 1, plus = tonumber(t.plus) or 0,
+      lockAt = tonumber(t.lockAt), locked = t.locked == true, eventId = t.eventId and tostring(t.eventId),
+      rev = tonumber(t.rev) or 1, hr = {}, won = {}, picks = old,
+    }
+    for id, v in pairs(type(t.hr) == "table" and t.hr or {}) do if tonumber(id) and v then s.hr[tonumber(id)] = true end end
+    for k, v in pairs(type(t.won) == "table" and t.won or {}) do if type(k) == "string" and v then s.won[k] = true end end
+    d.sheets[s.id] = s
+  end
+  -- picks: the newer of each raider's
+  for name, p in pairs(picks) do
+    local mine = s.picks[name]
+    if not mine or (p.t or 0) > (mine.t or 0) then s.picks[name] = p end
+  end
+  self:Changed()
+end
+
+function SS:FromOfficer(sender)
+  return sepgp and sepgp.isOfficerSender and sepgp:isOfficerSender(sender) and true or false
+end
+
+function SS:OnMessage(msg, sender)
+  local _, _, cmd, rest = string.find(msg, "^(%u);(.*)$")
+  if not cmd then return end
+  local d = self:DB()
+  -- sheets (and deleting them) come only from officers
+  if (cmd == "P" or cmd == "D") and not self:FromOfficer(sender) then return end
+  if cmd == "P" then
+    local _, _, sid, rev, i, n, part = string.find(rest, "^([^;]+);(%d+);(%d+);(%d+);(.*)$")
+    if not sid then return end
+    i, n = tonumber(i), tonumber(n)
+    if n < 1 or n > 200 then return end
+    local key = sender .. "|" .. sid .. "|" .. rev
+    if i == 1 then parts[key] = { n = n, got = {} } end
+    local p = parts[key]
+    if not p or p.n ~= n then return end
+    p.got[i] = part
+    for j = 1, n do if not p.got[j] then return end end
+    parts[key] = nil
+    local t = sepgp_raidcal.parse(table.concat(p.got))
+    if type(t) == "table" and t.id == sid then self:Merge(t, sender) end
+  elseif cmd == "K" then
+    local _, _, sid, t, list = string.find(rest, "^([^;]+);(%d+);(.*)$")
+    local s = sid and d.sheets[sid]
+    if not s then return end
+    local ids = {}
+    for id in string.gfind(list or "", "(%d+)") do table.insert(ids, tonumber(id)) end
+    t = tonumber(t)
+    local cur = s.picks and s.picks[sender]
+    if cur and (cur.t or 0) >= t then return end
+    -- the same rules as when picking, except the lock: a pick made just
+    -- before it locked may arrive a moment after
+    if table.getn(ids) > (s.per or 1) then return end
+    local _, set = self:Items(s.raid)
+    for _, id in ipairs(ids) do if not set[id] or (s.hr and s.hr[id]) then return end end
+    if s.lockAt and t > s.lockAt + 60 then return end
+    s.picks = s.picks or {}
+    s.picks[sender] = { ids = ids, t = t }
+    self:Changed()
+  elseif cmd == "Q" then
+    -- officers send the sheets the asker is missing or has older
+    if not admin() then return end
+    local theirs = {}
+    for sid, rev in string.gfind(rest, "([^:,]+):(%d+)") do theirs[sid] = tonumber(rev) end
+    local n = 0
+    for _, s in ipairs(self:List()) do
+      if n >= 5 then break end
+      if not theirs[s.id] or theirs[s.id] < (s.rev or 1) then
+        n = n + 1
+        self:Broadcast(s)
+      end
+    end
+  elseif cmd == "D" then
+    local s = d.sheets[rest]
+    if s then
+      d.sheets[rest] = nil
+      d.gone[rest] = time()
+      self:Changed()
+    end
+  end
+end
+
+function SS:Changed()
+  if sepgp_ui and sepgp_ui.IsShown and sepgp_ui:IsShown("calendar") then sepgp_ui:RefreshSoon() end
+end
+
+local f = CreateFrame("Frame")
+f:Hide()
+f.t = 0
+f:RegisterEvent("CHAT_MSG_ADDON")
+f:RegisterEvent("PLAYER_ENTERING_WORLD")
+f:SetScript("OnEvent", function()
+  if event == "CHAT_MSG_ADDON" then
+    if arg1 == SS.PREFIX and arg4 ~= me() and arg3 == "GUILD" then SS:OnMessage(arg2 or "", arg4) end
+  elseif event == "PLAYER_ENTERING_WORLD" and not SS.asked then
+    SS.asked = true
+    SS.askAt = GetTime() + 20
+    f:Show()
+  end
+end)
+-- one message every 0.2 s, so a long sheet doesn't trip the chat limit
+f:SetScript("OnUpdate", function()
+  if SS.askAt and GetTime() >= SS.askAt then SS.askAt = nil SS:Ask() end
+  f.t = f.t - (arg1 or 0)
+  if f.t > 0 then return end
+  local m = table.remove(queue, 1)
+  if m then
+    SendAddonMessage(SS.PREFIX, m, "GUILD")
+    f.t = 0.2
+  elseif not SS.askAt then
+    f:Hide()
+  end
+end)
+SS.frame = f
+function SS:Flush()
+  while table.getn(queue) > 0 do SendAddonMessage(self.PREFIX, table.remove(queue, 1), "GUILD") end
+end
+
+-- GLOBALS: sepgp, sepgp_srsheet, sepgp_srsheets, sepgp_softres, sepgp_softresMod, sepgp_raidcal, sepgp_ui, SEPGP_SRDB, SEPGP_SRDB_NAMES

@@ -1,0 +1,230 @@
+-- The Calendar: sign-ups through RaidCalendarBot (raidcal.lua), soft-reserve
+-- sheets picked in game (srsheet.lua) and the Calendar tab (calendarui.lua).
+dofile((arg[1] or ".") .. "/tests/lib.lua")
+
+local RC, SS, UI = sepgp_raidcal, sepgp_srsheet, sepgp_ui
+
+local function fromBot(msg, sender)
+  wow.fire("CHAT_MSG_ADDON", "RaidCal", msg, "GUILD", sender or "Calbot")
+end
+local function sr(msg, sender)
+  wow.fire("CHAT_MSG_ADDON", "BoWSR", msg, "GUILD", sender)
+end
+local function sent(prefix, pattern)
+  for _, m in ipairs(wow.addon) do
+    if m[1] == prefix and string.find(m[2], pattern) then return m[2] end
+  end
+end
+local function click(b, mouse)
+  this, arg1 = b, mouse or "LeftButton"
+  b.__scripts.OnClick()
+end
+local function fresh()
+  setup({ { "Alice", 3, "{100:50}" }, { "Bob", 3, "{100:20}" }, { "Gm", 0, "{0:0}" } })
+  wow.canEditOfficerNote = 1
+  sepgp_calendar, sepgp_srsheets, sepgp_softres = nil, nil, nil
+  RC.linking, RC.pending = nil, nil
+end
+-- the bot says who it is, in answer to us
+local function botKnown()
+  fromBot('BSTATUS::{["player"]="Officer",["botName"]="Calbot",["discordBot"]="Raid Bot",["srAdmins"]={}}')
+end
+local EVENT = '{["i"]="111",["tl"]="<:mc:1234> Molten Core",["s"]=%d,["et"]=%d,["le"]="Gm",["su"]=2,["ci"]="555",' ..
+  '["t"]="7",["l"]=10,["cl"]={{["n"]="#40",["ty"]="#41",["sc"]={{["n"]="#3"},{["n"]="#4"}}},' ..
+  '{["n"]="#33",["ty"]="#41",["sc"]={{["n"]="#6"}}},{["n"]="#34",["ty"]="default"}},' ..
+  '["si"]={{["i"]=1,["u"]="900",["n"]="Alice",["cs"]="#33",["sp"]="#6"},{["i"]=2,["u"]="901",["n"]="Bob",["cs"]="#34"}}}'
+
+test("the parser reads data and refuses code", function()
+  local v = RC.parse('{["a"]=1,b="x\\"y",[3]=true,{1,2,nil},c=-2.5,d={}}')
+  eq(v.a, 1, "key") eq(v.b, 'x"y', "escaped string") eq(v[3], true, "number key")
+  eq(v[1][2], 2, "array") eq(v.c, -2.5, "negative") eq(type(v.d), "table", "empty table")
+  eq(RC.parse('{a="\\65\\066"}').a, "AB", "decimal escapes")
+  ok(RC.parse("os.exit()") == nil, "a call is refused")
+  ok(RC.parse('{a=function() end}') == nil, "a function is refused")
+  ok(RC.parse('{a=1} x') == nil, "text after the value is refused")
+  ok(RC.parse('{a="open') == nil, "an unfinished string is refused")
+  local deep = string.rep("{", 40) .. string.rep("}", 40)
+  ok(RC.parse(deep) == nil, "too deep is refused")
+  -- and back: what the bot reads
+  local t = RC.parse(RC.flatten({ eventId = "1", name = 'a"b', list = { 1, 2 } }))
+  eq(t.name, 'a"b', "flatten round trip") eq(t.list[2], 2, "flatten array")
+end)
+
+test("the bot is known only from its own answer to us", function()
+  fresh()
+  fromBot('BSTATUS::{["player"]="Alice",["botName"]="Calbot"}')
+  ok(RC:DB().bot == nil, "an answer to someone else isn't taken")
+  fromBot('BSTATUS::{["player"]="Officer",["botName"]="Calbot"}', "Mallory")
+  ok(RC:DB().bot == nil, "a player naming another as the bot isn't taken")
+  botKnown()
+  eq(RC:DB().bot, "Calbot", "the bot")
+  -- only the bot is listened to after that
+  fromBot('EVENTS::{["events"]={{["i"]="1",["tl"]="Fake",["s"]=1}},["player"]="Officer"}', "Mallory")
+  ok(next(RC:DB().events) == nil, "a raid list from someone else is ignored")
+end)
+
+test("raids: the list, then each raid with its sign-ups, chunked", function()
+  fresh()
+  botKnown()
+  wow.reset()
+  local start = time() + 86400
+  fromBot('EVENTS::{["events"]={{["i"]="111",["tl"]="Molten Core",["s"]=' .. start .. ',["l"]=5}},["player"]="Officer"}')
+  ok(sent("RaidCal", '^REVENT::.*"111"'), "the raid is asked for")
+  local msg = "EVENT::" .. string.format(EVENT, start, start + 3 * 3600)
+  local n = math.ceil(string.len(msg) / 240)
+  fromBot("CT::" .. n)
+  for i = 1, n do fromBot("C" .. i .. "::" .. string.sub(msg, (i - 1) * 240 + 1, i * 240)) end
+  local e = RC:DB().events["111"]
+  eq(e.title, "Molten Core", "emoji code taken off the title")
+  eq(e.leaderName, "Gm", "short keys spelled out")
+  eq(e.signUps[1].className, "Healer", "values spelled out")
+  local main, other = RC:Choices(e)
+  eq(main[1].name, "Tank", "roles") eq(main[1].specs[2], "Protection", "specs") eq(other[1], "Late", "other choices")
+  eq(table.getn(RC:Upcoming()), 1, "upcoming")
+  -- a raid gone from the list is dropped
+  fromBot('EVENTS::{["events"]={},["player"]="Officer"}')
+  ok(RC:DB().events["111"] == nil, "dropped")
+end)
+
+test("linking Discord and signing up", function()
+  fresh()
+  botKnown()
+  RC:FindDiscord("  alice  ")
+  ok(sent("RaidCal", '^RDID::{%["name"%]="alice"}'), "find by name")
+  fromBot('DID::{["success"]=true,["player"]="Officer",["userId"]="900"}')
+  ok(sent("RaidCal", '^RDAUTH::.*"900"'), "asked to confirm on Discord")
+  eq(RC.linking.step, "confirm", "waiting for Discord")
+  fromBot('DAUTH::{["success"]=true,["player"]="Officer",["userId"]="900"}')
+  eq(RC:DB().discordId, "900", "linked")
+  local start = time() + 86400
+  fromBot("EVENT::" .. string.format(EVENT, start, start + 3600))
+  local e = RC:DB().events["111"]
+  ok(RC:MySignup(e) and RC:MySignup(e).className == "Healer", "my sign-up found by Discord id")
+  wow.reset()
+  ok(RC:SignUp("111", "Tank", "Protection"), "sign-up sent")
+  local m = sent("RaidCal", "^SIGNUP_EDIT::")
+  ok(m and string.find(m, '"signupId"%]=1') and string.find(m, '"className"%]="Tank"'), "an existing sign-up is changed")
+  ok(string.len(m) < 250, "fits one message")
+  fromBot('SIGNUP_RESULT::{["success"]=true,["eventId"]="111",["player"]="Officer",["signUp"]={["i"]=1,["u"]="900",["cs"]="#40",["sp"]="#4"}}')
+  eq(RC:MySignup(e).className, "Tank", "sign-up updated")
+  ok(RC.pending == nil, "not pending")
+end)
+
+test("SR sheets: officers open, raiders pick, the rules hold", function()
+  fresh()
+  wow.reset()
+  local s = SS:New("MC", { per = 2, plus = 10, raidAt = time() + 3600, lockAt = time() + 3000 })
+  ok(s and s.zone == "Molten Core", "opened")
+  SS:Flush()
+  ok(sent("BoWSR", "^P;" .. s.id .. ";1;1;"), "sent to the guild")
+  local items = SS:Items("MC")
+  ok(table.getn(items) > 20, "Molten Core's items")
+  local a, b, c = items[1].id, items[2].id, items[3].id
+  ok(SS:Toggle(s, a)) ok(SS:Toggle(s, b))
+  ok(SS:Toggle(s, c), "a third pick")
+  eq(table.getn(SS:PicksOf(s, "Officer")), 2, "keeps two")
+  eq(SS:PicksOf(s, "Officer")[1], b, "the oldest made room")
+  local okBad, why = SS:SetPicks(s, { 19019 })
+  ok(not okBad and string.find(why, "doesn't drop"), "an item of another raid is refused")
+  SS:ToggleHR(s, b)
+  eq(table.getn(SS:PicksOf(s, "Officer")), 1, "a hard-reserved pick is dropped")
+  ok(not SS:SetPicks(s, { b }), "and can't be picked")
+  -- a raider's picks arrive
+  sr("K;" .. s.id .. ";" .. time() .. ";" .. a .. "," .. a, "Alice")
+  eq(table.getn(SS:PicksOf(s, "Alice")), 2, "Alice reserved one item twice")
+  sr("K;" .. s.id .. ";" .. time() .. ";" .. a .. "," .. b, "Bob")
+  eq(table.getn(SS:PicksOf(s, "Bob")), 0, "a hard-reserved item from a raider is refused")
+  local tbl = SS:Table(s)
+  local alice
+  for _, r in ipairs(tbl[a]) do if r.name == "Alice" then alice = r end end
+  eq(alice.rolls, 2, "two picks: two rolls")
+  -- locked
+  SS:Edit(s, { locked = true })
+  ok(not SS:Toggle(s, c), "locked")
+end)
+
+test("SR sheets: a sheet from a non-officer is ignored; SR+ grows each week", function()
+  fresh()
+  local week = 7 * 86400
+  -- last week's sheet from the guild master, with Alice's pick
+  local t1 = { id = "1Gm", raid = "MC", zone = "Molten Core", title = "MC", by = "Gm", raidAt = time() - week,
+    per = 1, plus = 10, rev = 1, picks = { Alice = { ids = { 17076 }, t = 5 } } }
+  local text = RC.flatten(t1)
+  sr("P;1Gm;1;1;1;" .. text, "Bob")
+  ok(SS:Get("1Gm") == nil, "Bob isn't an officer")
+  sr("P;1Gm;1;1;1;" .. text, "Gm")
+  ok(SS:Get("1Gm"), "the guild master's sheet")
+  t1.id, t1.raidAt = "2Gm", time() - 2 * week
+  sr("P;2Gm;1;1;1;" .. RC.flatten(t1), "Gm")
+  local s = SS:New("MC", { per = 1, plus = 10, raidAt = time() + 3600 })
+  sr("K;" .. s.id .. ";" .. time() .. ";17076", "Alice")
+  eq(SS:Plus(s, "Alice", 17076), 20, "two weeks in a row: +20")
+  -- she won it two weeks ago: only last week counts
+  SS:Get("2Gm").won = { ["Alice:17076"] = true }
+  eq(SS:Plus(s, "Alice", 17076), 10, "won: starts again")
+  -- the master looter uses the sheet
+  SS:Apply(s)
+  local sm = sepgp_softresMod
+  ok(sm:HasData(), "soft-reserves in place")
+  eq(sepgp_softres.items[17076][1].plus, 10, "with SR+")
+  eq(sepgp_softres.instances[1], "Molten Core", "for the zone")
+  -- a deleted sheet stays deleted
+  sr("D;1Gm", "Bob")
+  ok(SS:Get("1Gm"), "Bob can't delete")
+  sr("D;1Gm", "Gm")
+  ok(SS:Get("1Gm") == nil, "deleted")
+  sr("P;1Gm;1;1;1;" .. text, "Gm")
+  ok(SS:Get("1Gm") == nil, "and not brought back")
+end)
+
+test("the Calendar tab: raids, your sign-up and the item picker", function()
+  fresh()
+  botKnown()
+  fromBot('DAUTH::{["success"]=true,["player"]="Officer",["userId"]="777"}')
+  local start = time() + 86400
+  fromBot("EVENT::" .. string.format(EVENT, start, start + 3600))
+  UI:Open("calendar")
+  local p = UI.pages.calendar
+  eq(table.getn(p.list.data), 1, "one raid")
+  ok(string.find(p.list.data[1].cells[2], "Molten Core"), "its title")
+  ok(string.find(p.title:GetText(), "Molten Core"), "chosen")
+  ok(string.find(p.roles:GetText(), "Healer 1"), "role counts")
+  ok(string.find(p.mine:GetText(), "haven't signed up"), "not signed up")
+  ok(p.raidDrop.__shown and string.find(p.raidDrop.label:GetText(), "Molten Core"), "officer: open a sheet, raid guessed")
+  click(p.open)
+  local s = SS:ForEvent("111")
+  ok(s and s.lockAt == start, "the sheet locks when the raid starts")
+  ok(p.choose.__shown, "choose items")
+  click(p.choose)
+  ok(p.picker.__shown, "the picker")
+  local first = p.picker.data[1]
+  p.picker.onClick(p.picker.rows[1], first)
+  eq(SS:PicksOf(s, "Officer")[1], first.id, "picked")
+  ok(string.find(p.pickHead:GetText(), "PICK 1 OF 1"), "count")
+  click(p.done)
+  ok(string.find(p.picks[1]:GetText(), "item:" .. first.id), "your pick shown")
+  -- the role and sign-up
+  p.role = "Healer|Holy"
+  wow.reset()
+  p:Refresh()
+  click(p.sign)
+  ok(sent("RaidCal", '^SIGNUP::.*"Healer"'), "signed up")
+  for _, b in pairs(p.statusBtns) do ok(b.__shown, "status buttons") end
+  UI.frame:Hide()
+end)
+
+test("RaidCalendar's Discord link and roles are taken over once", function()
+  fresh()
+  RaidCalendarDB = { user_settings = { discord_id = "321", use_character_name = true,
+    ["7_className"] = "Healer", ["7_specName"] = "Holy" } }
+  ok(RC:ImportOld(), "imported")
+  eq(RC:DB().discordId, "321", "Discord id")
+  eq(RC:DB().useCharName, true, "character name setting")
+  local c, sp = RC:Role({ templateId = 7 })
+  eq(c, "Healer", "role") eq(sp, "Holy", "spec")
+  RaidCalendarDB.user_settings.discord_id = "999"
+  ok(not RC:ImportOld(), "only once")
+  RaidCalendarDB = nil
+end)
+
+runTests()

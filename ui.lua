@@ -304,6 +304,7 @@ local TABS = {
   { key = "raidnight", label = "Raid night",      officer = true },
   { key = "wishlist",  label = "Wishlist" },
   { key = "softres",   label = "Soft-res" },
+  { key = "calendar",  label = "Calendar" },
   { key = "prefs",     label = "Settings" },
   { key = "settings",  label = "Guild config",    officer = true },
   { key = "backups",   label = "Decay & Backups", officer = true },
@@ -1556,6 +1557,11 @@ function UI:RefreshSoon()
 end
 
 UI.builders = {}
+
+-- the helpers, for tabs built in their own files (calendarui.lua)
+UI.kit = { text = text, flat = flat, button = button, closeButton = closeButton, editbox = editbox,
+  checkbox = checkbox, dropdown = dropdown, card = card, list = list, labelled = labelled,
+  classText = classText, uname = uname, ago = ago, W = W, ROW_H = ROW_H }
 
 ---------------------------------------------------------------------------
 -- Standings
@@ -4634,6 +4640,7 @@ function UI:MenuItems()
       item("Raid night", function() UI:Open("raidnight") end),
       item("Soft-res", function() UI:Open("softres") end),
       item("Wishlist", function() UI:Open("wishlist") end),
+      item("Calendar", function() UI:Open("calendar") end),
     })
     sub("Settings · Guild config", {
       item("Settings", function() UI:Open("prefs") end),
@@ -4657,6 +4664,7 @@ function UI:MenuItems()
     add("My night", function() sepgp_mynight:Show() end)
     add("Wishlist", function() UI:Open("wishlist") end)
     add("Soft-res", function() UI:Open("softres") end)
+    add("Calendar & sign-ups", function() UI:Open("calendar") end)
     sep()
     head("RAID NIGHT")
     add("Show bid window", function() sepgp:RequestBidPopup() end)

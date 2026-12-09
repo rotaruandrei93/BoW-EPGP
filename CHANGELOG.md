@@ -41,6 +41,20 @@
   raid and the guild, the week's change, a PR bar and tonight's EP / GP.
 - The menu is **grouped under headings**: Raid night, Tabs, Help.
 
+**Calendar tab** (new): raid sign-ups from Discord, soft-reserves in game
+- The guild's raids from **raid-helper** (Discord), through the same
+  RaidCalendarBot the RaidCalendar addon uses: date, leader, who signed up
+  per role. **Link your Discord** once (the bot asks you to confirm in a DM),
+  then **sign up** with your role and spec, or as Late / Maybe / Bench /
+  Absent. Your role is remembered per raid type.
+- **Soft-reserves picked in game** instead of on raidres: an officer opens a
+  sheet for a raid (items each 1-3, SR+ per week, hard-reserves with
+  Shift+click, locks when the raid starts); raiders pick from the raid's item
+  list. SR+ grows each week a raider reserves the same item without getting
+  it. **Use for this raid** puts the picks where the raidres import went, so
+  rolls work the same. The raidres import still works.
+- The RaidCalendar addon's Discord link and roles are taken over once.
+
 ## 5.4
 
 **A loot window of its own**

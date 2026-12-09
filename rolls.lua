@@ -393,6 +393,10 @@ function R:Done(winners, how)
     table.insert(w, string.format("%s:%s:%s", x.name, x.roll or 0, x.type or "SR") .. (x.tm and (":" .. x.tm) or ""))
   end
   self:Send("W;" .. (how or "") .. ";" .. (cur.link or "") .. ";" .. table.concat(w, ","))
+  -- an in-game sheet's SR+ for the item starts again for the winner
+  if sepgp_srsheet then
+    for _, x in ipairs(winners) do if x.type == "SR" then sepgp_srsheet:Won(x.name, cur.link) end end
+  end
   self.cur = nil
   self.timer:Hide()
   self:Refresh()
