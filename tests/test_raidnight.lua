@@ -116,4 +116,33 @@ test("Your night: shown once when you leave the raid, with EP, items, PR and pla
   wow.player.name, sepgp._playerName = "Officer", "Officer"
 end)
 
+test("PR over time: worked back from the points now through the log", function()
+  setup({ { "Alice", 3, "{90:50}" } })
+  sepgp_history = nil
+  local H = sepgp_historyMod
+  local now, wk = time(), 7 * 86400
+  H:insert({ id = "a", t = now - 2.5 * wk, by = "Officer", kind = "EP", rows = { { "Alice", 50 } } })
+  H:insert({ id = "b", t = now - 1.5 * wk, by = "Officer", kind = "NOTE", reason = "Decay 10%", rows = {} })
+  H:insert({ id = "c", t = now - 0.5 * wk, by = "Officer", kind = "GP", item = "[X]", rows = { { "Alice", 5 } } })
+  local pts = I:PRTrend("Alice", 3)
+  eq(table.getn(pts), 4)
+  -- now: 90/50; before the GP: 90/45; before the decay: 100/50; before the EP: 50/50
+  eq(string.format("%.2f", pts[4].pr), "1.80")
+  eq(string.format("%.2f", pts[3].pr), "2.00")
+  eq(string.format("%.2f", pts[2].pr), "2.00")
+  eq(string.format("%.2f", pts[1].pr), "1.00")
+  -- a reset is as far back as it goes
+  H:insert({ id = "d", t = now - 2.2 * wk, by = "Officer", kind = "NOTE", reason = "Reset to 0/10", rows = {} })
+  pts = I:PRTrend("Alice", 3)
+  eq(pts[1].pr, nil, "before the reset: unknown")
+  -- the EP/GP Log tab shows it for one player
+  UI:Open("log")
+  local p = UI.pages.log
+  p.filter:SetText("Alice") p:Refresh()
+  ok(p.trend:IsShown(), "shown for a player")
+  p.filter:SetText("") p:Refresh()
+  ok(not p.trend:IsShown(), "not for everyone")
+  UI.frame:Hide()
+end)
+
 runTests()

@@ -2004,6 +2004,60 @@ function UI.builders.log(p)
   kinds:SetPoint("LEFT", filter, "RIGHT", 10, 0)
   local count = text(p, "GameFontDisableSmall", 0.66, 0.66, 0.66, "RIGHT")
   count:SetPoint("TOPRIGHT", p, "TOPRIGHT", 0, -4)
+  -- one player's PR over the last 8 weeks: a bar a week, oldest first
+  local trend = CreateFrame("Frame", nil, p)
+  trend:SetWidth(200) trend:SetHeight(20)
+  trend:SetPoint("LEFT", kinds, "RIGHT", 14, 0)
+  trend:EnableMouse(true)
+  trend.label = text(trend, "GameFontDisableSmall", 0.66, 0.66, 0.66)
+  trend.label:SetPoint("LEFT", trend, "LEFT", 0, 0)
+  trend.label:SetText("PR, 8 weeks")
+  trend.bars = {}
+  for b = 1, 9 do
+    local t = trend:CreateTexture(nil, "ARTWORK")
+    t:SetTexture(1, 0.82, 0, 0.75)
+    t:SetWidth(6)
+    t:SetPoint("BOTTOMLEFT", trend, "BOTTOMLEFT", 66 + (b - 1) * 8, 1)
+    trend.bars[b] = t
+  end
+  trend.value = text(trend, "GameFontHighlightSmall")
+  trend.value:SetPoint("LEFT", trend, "LEFT", 66 + 9 * 8 + 4, 0)
+  trend:SetScript("OnEnter", function()
+    if not this.points then return end
+    GameTooltip:SetOwner(this, "ANCHOR_BOTTOM")
+    GameTooltip:AddLine("PR at the end of each week", 1, 0.82, 0)
+    for _, pt in ipairs(this.points) do
+      GameTooltip:AddDoubleLine(date("%b %d", pt.t), pt.pr and string.format("%.2f", pt.pr) or "-", 0.8, 0.8, 0.8, 1, 1, 1)
+    end
+    GameTooltip:Show()
+  end)
+  trend:SetScript("OnLeave", function() GameTooltip:Hide() end)
+  trend:Hide()
+  p.trend = trend
+  function p:ShowTrend(name)
+    local pts = name and sepgp:guildIndex(name) and sepgp_insights:PRTrend(name, 8)
+    if not pts then trend:Hide() trend.points = nil return end
+    local lo, hi
+    for _, pt in ipairs(pts) do
+      if pt.pr then lo = math.min(lo or pt.pr, pt.pr) hi = math.max(hi or pt.pr, pt.pr) end
+    end
+    for b, pt in ipairs(pts) do
+      local bar = trend.bars[b]
+      if pt.pr then
+        local k = (hi > lo) and ((pt.pr - lo) / (hi - lo)) or 0.5
+        bar:SetHeight(3 + 15 * k)
+        bar:SetAlpha(b == table.getn(pts) and 1 or 0.6)
+        bar:Show()
+      else
+        bar:Hide()
+      end
+    end
+    local first
+    for _, pt in ipairs(pts) do if pt.pr and not first then first = pt.pr end end
+    trend.value:SetText(string.format("%.2f > %.2f", first or 0, pts[table.getn(pts)].pr or 0))
+    trend.points = pts
+    trend:Show()
+  end
 
   local L = list(p, {
     { title = "Time", width = 70 }, { title = "Player", width = 130 },
@@ -2083,6 +2137,7 @@ function UI.builders.log(p)
       end
     end
     self.list:SetData(data)
+    self:ShowTrend(name)
     count:SetText(string.format("%d entries · shared with the guild", table.getn(data)))
     local labels = { EP = "EP only", GP = "GP only", LOOT = "Loot only" }
     kinds:SetLabel(labels[self.kindFilter or ""] or "EP and GP")

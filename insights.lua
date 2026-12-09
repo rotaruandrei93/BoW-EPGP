@@ -373,6 +373,45 @@ function I:WrapUp(key)
   return lines
 end
 
+-- PR at the end of each of the last `weeks` weeks, worked back from the
+-- points now through the log (a decay is undone by its %; a reset, restore
+-- or import is as far back as it goes). Oldest first: { {t=, pr=} } (pr nil
+-- where the log doesn't reach).
+function I:PRTrend(name, weeks)
+  weeks = weeks or 8
+  local holder = sepgp:epgpHolder(name) or name
+  local ep, gp = sepgp:get_ep_v3(holder), sepgp:get_gp_v3(holder)
+  if not (ep and gp) then return nil end
+  local base = sepgp.VARS.basegp
+  local now = time()
+  local out = {}
+  local l = log()
+  local i = table.getn(l)
+  local known = true
+  for k = 0, weeks do
+    local at = now - k * 7 * 86400
+    -- undo every change after `at`
+    while known and i >= 1 and l[i].t > at do
+      local e = l[i]
+      if e.kind == "EP" or e.kind == "GP" then
+        for _, r in ipairs(e.rows or {}) do
+          if r[1] == holder then
+            if e.kind == "EP" then ep = math.max(0, ep - r[2]) else gp = math.max(base, gp - r[2]) end
+          end
+        end
+      elseif e.kind == "NOTE" then
+        local _, _, pct = string.find(e.reason or "", "^Decay ([%d%.]+)%%")
+        local f = pct and (1 - tonumber(pct) / 100)
+        if f and f > 0 then ep, gp = ep / f, math.max(base, gp / f)
+        elseif sepgp_guard and sepgp_guard.everyone(e) then known = false end
+      end
+      i = i - 1
+    end
+    table.insert(out, 1, { t = at, pr = known and (ep / math.max(gp, base, 1)) or nil })
+  end
+  return out
+end
+
 -- one line for raid chat
 function I:WrapUpLine(key)
   key = key or self:NightKey()
