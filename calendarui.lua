@@ -59,6 +59,249 @@ local function guessRaid(title)
 end
 UI.guessRaid = guessRaid
 
+-- The sign-ups, laid out like raid-helper's post on Discord: three columns
+-- of class (or role) blocks, each with its icon, its count and its players
+-- (sign-up number, spec icon, name), four to a row; late / maybe / bench / absent under
+-- them. They fade in one after another when a raid is picked or changes.
+local CLASS_ICON = {
+  Tank = "Ability_Warrior_DefensiveStance", Healer = "Spell_Holy_FlashHeal", Melee = "Ability_DualWield",
+  Ranged = "INV_Weapon_Bow_07", DPS = "Ability_DualWield",
+  Warrior = "INV_Sword_27", Druid = "Ability_Druid_Maul", Paladin = "Spell_Holy_SealOfMight",
+  Rogue = "INV_ThrowingKnife_04", Hunter = "INV_Weapon_Bow_07", Mage = "INV_Staff_13",
+  Priest = "INV_Staff_30", Warlock = "Spell_Shadow_DeathCoil", Shaman = "Spell_Nature_BloodLust",
+}
+local SPEC_ICON = {
+  ["Warrior:Protection"] = "Ability_Warrior_DefensiveStance", ["Paladin:Protection"] = "Spell_Holy_DevotionAura",
+  Protection = "Ability_Warrior_DefensiveStance", Arms = "Ability_Warrior_SavageBlow", Fury = "Ability_Warrior_InnerRage",
+  Guardian = "Ability_Racial_BearForm", Feral = "Ability_Druid_CatForm", Balance = "Spell_Nature_StarFall",
+  ["Druid:Restoration"] = "Spell_Nature_HealingTouch", ["Shaman:Restoration"] = "Spell_Nature_MagicImmunity",
+  Restoration = "Spell_Nature_HealingTouch", Dreamstate = "Spell_Nature_Sleep",
+  Holy = "Spell_Holy_HolyBolt", Retribution = "Spell_Holy_AuraOfLight",
+  Assassination = "Ability_Rogue_Eviscerate", Combat = "Ability_BackStab", Subtlety = "Ability_Stealth",
+  Beastmastery = "Ability_Hunter_BeastTaming", Marksmanship = "Ability_Marksmanship", Survival = "Ability_Hunter_SwiftStrike",
+  Discipline = "Spell_Holy_WordFortitude", Shadow = "Spell_Shadow_ShadowWordPain", Smite = "Spell_Holy_HolySmite",
+  Arcane = "Spell_Holy_MagicalSentry", Fire = "Spell_Fire_FireBolt02", Frost = "Spell_Frost_FrostBolt02",
+  Affliction = "Spell_Shadow_DeathCoil", Demonology = "Spell_Shadow_Metamorphosis", Destruction = "Spell_Shadow_RainOfFire",
+  Elemental = "Spell_Nature_Lightning", Enhancement = "Spell_Nature_LightningShield",
+}
+-- what a spec does in the raid, for the Tanks / Healers / Ranged / Melee line
+local SPEC_ROLE = {
+  Protection = "Tank", Guardian = "Tank",
+  Holy = "Healer", Restoration = "Healer", Discipline = "Healer", Dreamstate = "Healer",
+  Arms = "Melee", Fury = "Melee", Feral = "Melee", Retribution = "Melee", Assassination = "Melee",
+  Combat = "Melee", Subtlety = "Melee", Enhancement = "Melee", Survival = "Ranged",
+  Balance = "Ranged", Beastmastery = "Ranged", Marksmanship = "Ranged", Shadow = "Ranged", Smite = "Ranged",
+  Arcane = "Ranged", Fire = "Ranged", Frost = "Ranged", Affliction = "Ranged", Demonology = "Ranged",
+  Destruction = "Ranged", Elemental = "Ranged",
+}
+local ROLE_OF_CLASS = { Tank = "Tank", Healer = "Healer", Melee = "Melee", Ranged = "Ranged",
+  Rogue = "Melee", Warrior = "Melee", Hunter = "Ranged", Mage = "Ranged", Warlock = "Ranged" }
+local ICONS = "Interface\\Icons\\"
+local QUESTION = ICONS .. "INV_Misc_QuestionMark"
+
+-- "Protection1" (raid-helper numbers specs of the same name): "Protection"
+local function specName(sp) return (string.gsub(sp or "", "%d+$", "")) end
+local function specIcon(class, sp)
+  local s = specName(sp)
+  local i = SPEC_ICON[(class or "") .. ":" .. s] or SPEC_ICON[s] or CLASS_ICON[class or ""]
+  return i and (ICONS .. i) or QUESTION
+end
+local function classColor(class)
+  local c = class and RAID_CLASS_COLORS and RAID_CLASS_COLORS[string.upper(class)]
+  if c then return c.r, c.g, c.b end
+end
+UI.rosterRole = function(class, sp)
+  return SPEC_ROLE[specName(sp)] or ROLE_OF_CLASS[class or ""]
+end
+
+local function makeRoster(parent, width)
+  local A = sepgp_anim
+  -- a window onto the list (V), scrolled with the mouse wheel when there
+  -- are more sign-ups than room (V.maxH); the list itself is R
+  local V = CreateFrame("Frame", nil, parent)
+  V:SetWidth(width) V:SetHeight(20)
+  local sf = CreateFrame("ScrollFrame", nil, V)
+  sf:SetAllPoints(V)
+  local R = CreateFrame("Frame", nil, sf)
+  R:SetWidth(width) R:SetHeight(20)
+  sf:SetScrollChild(R)
+  sf:EnableMouseWheel(true)
+  sf:SetScript("OnMouseWheel", function()
+    local max = math.max(0, (R:GetHeight() or 0) - (V:GetHeight() or 0))
+    local v = math.max(0, math.min(max, (this:GetVerticalScroll() or 0) - (arg1 or 0) * 28))
+    this:SetVerticalScroll(v)
+    if v >= max - 1 then V.more:Hide() elseif max > 0 then V.more:Show() end
+  end)
+  -- "more below"
+  V.more = V:CreateTexture(nil, "OVERLAY")
+  V.more:SetTexture("Interface\\AddOns\\BoW-EPGP\\Textures\\caret")
+  V.more:SetWidth(16) V.more:SetHeight(16)
+  V.more:SetVertexColor(1, 0.78, 0.35)
+  V.more:SetPoint("BOTTOMRIGHT", V, "BOTTOMRIGHT", 0, -6)
+  V.more:Hide()
+  V.sf, V.list = sf, R
+  R.heads, R.rows, R.notes = {}, {}, {}
+  V.heads, V.rows, V.notes = R.heads, R.rows, R.notes
+  local COLS, HEAD_H, ROW_H, GAP = 4, 17, 13, 7
+  local colW = math.floor((width - (COLS - 1) * 10) / COLS)
+
+  local function head(i)
+    local h = R.heads[i]
+    if h then return h end
+    h = CreateFrame("Frame", nil, R)
+    h:SetWidth(colW) h:SetHeight(HEAD_H)
+    h.icon = h:CreateTexture(nil, "ARTWORK")
+    h.icon:SetWidth(16) h.icon:SetHeight(16)
+    h.icon:SetPoint("LEFT", h, "LEFT", 0, 0)
+    h.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+    h.label = text(h, "GameFontNormalSmall", 1, 1, 1, "LEFT")
+    h.label:SetPoint("LEFT", h.icon, "RIGHT", 5, 0)
+    h.label:SetWidth(colW - 22)
+    h.line = h:CreateTexture(nil, "ARTWORK")
+    h.line:SetHeight(1)
+    h.line:SetPoint("BOTTOMLEFT", h.label, "BOTTOMLEFT", 0, -2)
+    h.line:SetWidth(40)
+    R.heads[i] = h
+    return h
+  end
+  local function row(i)
+    local r = R.rows[i]
+    if r then return r end
+    r = CreateFrame("Frame", nil, R)
+    r:SetWidth(colW) r:SetHeight(ROW_H)
+    r.bg = r:CreateTexture(nil, "BACKGROUND")
+    r.bg:SetAllPoints(r)
+    r.num = text(r, "GameFontDisableSmall", 0.6, 0.6, 0.65, "RIGHT")
+    r.num:SetPoint("LEFT", r, "LEFT", 0, 0)
+    r.num:SetWidth(18)
+    r.icon = r:CreateTexture(nil, "ARTWORK")
+    r.icon:SetWidth(12) r.icon:SetHeight(12)
+    r.icon:SetPoint("LEFT", r.num, "RIGHT", 4, 0)
+    r.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+    r.name = text(r, "GameFontHighlightSmall", 1, 1, 1, "LEFT")
+    r.name:SetPoint("LEFT", r.icon, "RIGHT", 4, 0)
+    r.name:SetWidth(colW - 40)
+    R.rows[i] = r
+    return r
+  end
+  local function note(i)
+    local n = R.notes[i]
+    if n then return n end
+    n = text(R, "GameFontHighlightSmall", 0.75, 0.75, 0.75, "LEFT")
+    n:SetWidth(width)
+    R.notes[i] = n
+    return n
+  end
+
+  -- e: the raid; myId: my Discord id; classOf: [player name] = class
+  function V:Paint(e, myId, classOf, statusText, statusColor)
+    local main = sepgp_raidcal:Choices(e)
+    local by, order, statuses = {}, {}, {}
+    for _, c in ipairs(main) do by[c.name] = {} table.insert(order, c.name) end
+    for _, s in ipairs(e.signUps or {}) do
+      local c = s.className or "?"
+      if statusText[c] then
+        statuses[c] = statuses[c] or {}
+        table.insert(statuses[c], s)
+      else
+        if not by[c] then by[c] = {} table.insert(order, c) end
+        table.insert(by[c], s)
+      end
+    end
+    local byPos = function(a, b) return (tonumber(a.position) or 999) < (tonumber(b.position) or 999) end
+    local nh, nr, nn, shown = 0, 0, 0, {}
+    local col, rowTop, rowH, y = 0, 0, 0, 0
+    for _, cname in ipairs(order) do
+      local list = by[cname]
+      if table.getn(list) > 0 then
+        table.sort(list, byPos)
+        if col == COLS then col, rowTop, rowH = 0, rowTop + rowH + GAP, 0 end
+        local x = col * (colW + 10)
+        nh = nh + 1
+        local h = head(nh)
+        h:ClearAllPoints()
+        h:SetPoint("TOPLEFT", R, "TOPLEFT", x, -rowTop)
+        h.icon:SetTexture(CLASS_ICON[cname] and (ICONS .. CLASS_ICON[cname]) or QUESTION)
+        local r, g, b = classColor(cname)
+        h.label:SetText(cname .. " |cffa8a8a8(" .. table.getn(list) .. ")|r")
+        h.label:SetTextColor(r or 1, g or 0.82, b or 0.3)
+        h.line:SetTexture(r or 1, g or 0.82, b or 0.3, 0.5)
+        h.line:SetWidth(math.min(colW - 22, (h.label:GetStringWidth() or 40)))
+        h:Show()
+        table.insert(shown, h)
+        local yy = HEAD_H + 2
+        for _, s in ipairs(list) do
+          nr = nr + 1
+          local rw = row(nr)
+          rw:ClearAllPoints()
+          rw:SetPoint("TOPLEFT", R, "TOPLEFT", x, -(rowTop + yy))
+          rw.num:SetText(s.position or "")
+          rw.icon:SetTexture(specIcon(cname, s.specName))
+          local who = s.name or "?"
+          local mine = myId and tostring(s.userId) == tostring(myId)
+          local cls = classColor(cname) and cname or (classOf[who] or classOf[string.gsub(who, "[^%a].*$", "")])
+          local cr, cg, cb = classColor(cls)
+          rw.name:SetText(who)
+          UI.FitText(rw.name)
+          rw.name:SetTextColor(cr or 0.93, cg or 0.93, cb or 0.93)
+          if mine then rw.bg:SetTexture(1, 0.82, 0, 0.12) else rw.bg:SetTexture(0, 0, 0, 0) end
+          rw:Show()
+          table.insert(shown, rw)
+          yy = yy + ROW_H
+        end
+        rowH = math.max(rowH, yy)
+        col = col + 1
+      end
+    end
+    y = rowTop + rowH
+    for i = nh + 1, table.getn(R.heads) do R.heads[i]:Hide() end
+    for i = nr + 1, table.getn(R.rows) do R.rows[i]:Hide() end
+    -- late / maybe / bench / absent: one line each
+    for _, st in ipairs({ "Late", "Tentative", "Bench", "Absence" }) do
+      local list = statuses[st]
+      if list then
+        table.sort(list, byPos)
+        local names = {}
+        for _, s in ipairs(list) do
+          table.insert(names, "|cff808080" .. (s.position or "") .. "|r " .. (s.name or "?"))
+        end
+        nn = nn + 1
+        local n = note(nn)
+        n:ClearAllPoints()
+        n:SetPoint("TOPLEFT", R, "TOPLEFT", 0, -(y + (nn == 1 and 10 or 4)))
+        n:SetText("|cff" .. statusColor[st] .. statusText[st] .. " (" .. table.getn(list) .. ")|r:  " .. table.concat(names, ", "))
+        n:Show()
+        table.insert(shown, n)
+        y = y + (nn == 1 and 10 or 4) + ((n:GetHeight() or 12) > 4 and n:GetHeight() or 12)
+      end
+    end
+    for i = nn + 1, table.getn(R.notes) do R.notes[i]:Hide() end
+    if nh == 0 and nn == 0 then
+      nn = nn + 1
+      local n = note(nn)
+      n:ClearAllPoints()
+      n:SetPoint("TOPLEFT", R, "TOPLEFT", 0, 0)
+      n:SetText("|cff808080Nobody has signed up yet.|r")
+      n:Show()
+      y = 14
+    end
+    R:SetHeight(math.max(14, y))
+    V:SetHeight(math.min(math.max(14, y), self.maxH or y))
+    local key0 = tostring(e.id)
+    if key0 ~= R.lastRaid then R.lastRaid = key0 sf:SetVerticalScroll(0) end
+    if y > (self.maxH or y) + 1 and (sf:GetVerticalScroll() or 0) < y - self.maxH - 1 then V.more:Show() else V.more:Hide() end
+    -- fade in, one after another, when the raid or its sign-ups changed
+    local key = tostring(e.id) .. ":" .. table.getn(e.signUps or {})
+    if key ~= R.lastKey then
+      R.lastKey = key
+      for i, o in ipairs(shown) do
+        A:Tween(o, "in", -i * 0.05, 1, A:Dur("tabs", 0.25 + i * 0.01), function(ob, v) ob:SetAlpha(math.max(0, v)) end)
+      end
+    end
+  end
+  return V
+end
+
 function UI.builders.calendar(p)
   local RC, SS = sepgp_raidcal, sepgp_srsheet
   p.sel = nil           -- "e:<eventId>" or "s:<sheetId>"
@@ -85,7 +328,7 @@ function UI.builders.calendar(p)
   newSheet:SetPoint("RIGHT", unlink, "LEFT", -6, 0)
 
   -- left: the raids
-  local L = list(p, { { title = "When", width = 70 }, { title = "Raid", width = 120 }, { title = "You", width = 32 } }, 18)
+  local L = list(p, { { title = "When", width = 80 }, { title = "Raid", width = 112 }, { title = "You", width = 30 } }, 18)
   L:SetPoint("TOPLEFT", p, "TOPLEFT", 0, -34)
   L:SetPoint("BOTTOMLEFT", p, "BOTTOMLEFT", 0, 0)
   L:SetWidth(LEFT_W)
@@ -110,9 +353,15 @@ function UI.builders.calendar(p)
   local roles = line(R, "GameFontDisableSmall", IN, 0.66, 0.66, 0.66)
   roles:SetPoint("TOPLEFT", sub, "BOTTOMLEFT", 0, -4)
 
+  -- who signed up, as on Discord
+  p.card = R
+  local roster = makeRoster(R, IN)
+  roster:SetPoint("TOPLEFT", roles, "BOTTOMLEFT", 0, -10)
+  p.roster = roster
+
   -- your sign-up
   local signHead = line(R, "GameFontNormalSmall", IN, 1, 0.72, 0.3)
-  signHead:SetPoint("TOPLEFT", roles, "BOTTOMLEFT", 0, -12)
+  signHead:SetPoint("TOPLEFT", roster, "BOTTOMLEFT", 0, -14)
   signHead:SetText("YOUR SIGN-UP")
   local mine = line(R, "GameFontHighlightSmall", IN)
   mine:SetPoint("TOPLEFT", signHead, "BOTTOMLEFT", 0, -4)
@@ -125,10 +374,12 @@ function UI.builders.calendar(p)
       if table.getn(c.specs) == 0 then
         table.insert(out, { text = c.name, value = c.name .. "|", checked = p.role == c.name .. "|" })
       else
-        table.insert(out, { text = c.name, title = true })
+        -- the class in its colour; "Protection1" shown as Protection
+        local cc = RAID_CLASS_COLORS and RAID_CLASS_COLORS[string.upper(c.name)]
+        table.insert(out, { text = c.name, title = true, color = cc and { cc.r, cc.g, cc.b } or nil })
         for _, sp in ipairs(c.specs) do
           local v = c.name .. "|" .. sp
-          table.insert(out, { text = "  " .. sp, value = v, checked = p.role == v })
+          table.insert(out, { text = "  " .. string.gsub(sp, "%d+$", ""), value = v, checked = p.role == v })
         end
       end
     end
@@ -152,7 +403,7 @@ function UI.builders.calendar(p)
   end
   local sign = button(R, "Sign up", function()
     local c, sp = roleParts()
-    if c then RC:SetRole(p.event, c, sp) end
+    if c then RC:SetRole(p.event, c, sp) RC:DB().lastRole = { className = c, specName = sp } end
     doSign(c, sp)
   end)
   sign:SetPoint("LEFT", role, "RIGHT", 6, 0)
@@ -282,7 +533,7 @@ function UI.builders.calendar(p)
   for _, b in pairs(statusBtns) do table.insert(signParts, b) end
   local srParts = { srHead, rules, choose, apply, lock, del, raidDrop, perDrop, plusDrop, open }
   for _, fs in ipairs(picks) do table.insert(srParts, fs) end
-  local headParts = { title, sub, roles }
+  local headParts = { title, sub, roles, roster }
   local function show(t, on) for _, x in ipairs(t) do if on then x:Show() else x:Hide() end end end
 
   -- the soft-reserve block, under `anchor`
@@ -432,18 +683,8 @@ function UI.builders.calendar(p)
       this.hot = true
       this:SetBackdropBorderColor(a[1], a[2], a[3], 1)
       if this.tip then
-        -- under the card, lined up with the edge on its side of the screen
-        -- (to the right it went off the screen)
-        GameTooltip:SetOwner(this, "ANCHOR_NONE")
-        GameTooltip:ClearAllPoints()
-        local cx = this:GetCenter()
-        local sw = GetScreenWidth() or 1024
-        local sc = (this:GetEffectiveScale() or 1) / (UIParent:GetEffectiveScale() or 1)
-        if cx and cx * sc > sw / 2 then
-          GameTooltip:SetPoint("TOPRIGHT", this, "BOTTOMRIGHT", 0, -4)
-        else
-          GameTooltip:SetPoint("TOPLEFT", this, "BOTTOMLEFT", 0, -4)
-        end
+        -- at the mouse (another addon moved a tooltip placed by hand to the corner)
+        GameTooltip:SetOwner(this, "ANCHOR_CURSOR")
         if GameTooltip.SetClampedToScreen then GameTooltip:SetClampedToScreen(true) end
         for i, l in ipairs(this.tip) do
           if i == 1 then GameTooltip:AddLine(l, 1, 0.82, 0) else GameTooltip:AddLine(l, 0.85, 0.85, 0.85, 1) end
@@ -796,18 +1037,12 @@ function UI.builders.calendar(p)
     if e then
       title:SetText(e.title or "?")
       local ends = tonumber(e.endTime)
-      sub:SetText(string.format("%s %s%s%s · %d signed up", date("%A %b %d", tonumber(e.startTime) or 0),
+      sub:SetText(string.format("%s %s%s%s", date("%A %b %d", tonumber(e.startTime) or 0),
         date("%H:%M", tonumber(e.startTime) or 0), ends and ("-" .. date("%H:%M", ends)) or "",
-        e.leaderName and (" · led by " .. e.leaderName) or "", tonumber(e.signUpCount) or table.getn(e.signUps or {})))
-      local counts = RC:Counts(e)
-      local parts = {}
-      local mainRoles = RC:Choices(e)
-      for _, c in ipairs(mainRoles) do table.insert(parts, c.name .. " " .. (counts[c.name] or 0)) end
-      for _, st in ipairs({ "Late", "Tentative", "Bench", "Absence" }) do
-        if (counts[st] or 0) > 0 then table.insert(parts, STATUS[st] .. " " .. counts[st]) end
-      end
-      roles:SetText(table.concat(parts, " · "))
+        e.leaderName and (" · led by " .. e.leaderName) or ""))
+      roles:SetText(self:RosterSummary(e))
       show(headParts, true)
+      self:PaintRoster(e, d)
       self:ShowSignup(e, d, bot)
       paintSheet((d.discordId and role) or p.linkName, sh, e)
     else
@@ -816,6 +1051,37 @@ function UI.builders.calendar(p)
       title:Show() sub:Show()
       paintSheet(sub, sh, nil)
     end
+  end
+  -- "10/40 signed · Tanks 1 · Healers 3 · Ranged 1 · Melee 5"
+  local ROLE_WORD = { Tank = "Tanks", Healer = "Healers", Ranged = "Ranged", Melee = "Melee" }
+  function p:RosterSummary(e)
+    local n, roles = 0, { Tank = 0, Healer = 0, Ranged = 0, Melee = 0 }
+    for _, su in ipairs(e.signUps or {}) do
+      if not STATUS[su.className or ""] then
+        n = n + 1
+        local r = UI.rosterRole(su.className, su.specName)
+        if r and roles[r] then roles[r] = roles[r] + 1 end
+      end
+    end
+    local lim = tonumber(e.limit)
+    local out = string.format("|cffffffff%d%s|r signed", n, lim and lim > 0 and ("/" .. lim) or "")
+    for _, r in ipairs({ "Tank", "Healer", "Ranged", "Melee" }) do
+      out = out .. string.format("  ·  %s |cffffffff%d|r", ROLE_WORD[r], roles[r])
+    end
+    return out
+  end
+  function p:PaintRoster(e, d)
+    local classOf = {}
+    for i = 1, (GetNumGuildMembers and GetNumGuildMembers(true)) or 0 do
+      local n, _, _, _, class = GetGuildRosterInfo(i)
+      if n and class then classOf[n] = class end
+    end
+    -- as much room as the card has, less what your sign-up and the
+    -- soft-reserves under it need
+    local okH, cardH = pcall(function() return self.card:GetHeight() end)
+    local below = (SS:ForEvent(e.id) and 205 or 150)
+    self.roster.maxH = (okH and cardH and cardH > 200) and math.max(80, cardH - 80 - below) or nil
+    self.roster:Paint(e, d.discordId, classOf, STATUS, STATUS_COLOR)
   end
   -- your sign-up to raid e (its own function: the client's Lua allows a
   -- function 32 upvalues)
@@ -846,11 +1112,17 @@ function UI.builders.calendar(p)
           mine:SetText("|cffff6a6aYou can't sign up in this raid's Discord channel.|r")
         end
         if not p.role then
-          local c, sp = RC:Role(e)
+          -- what you signed up as; else what you used for this kind of raid,
+          -- else the last one you used
+          local c, sp
+          if su and not STATUS[su.className or ""] then c, sp = su.className, su.specName end
+          if not c then c, sp = RC:Role(e) end
+          if not c and d.lastRole then c, sp = d.lastRole.className, d.lastRole.specName end
           if c then p.role = c .. "|" .. (sp or "") end
         end
         local c, sp = roleParts()
-        role:SetLabel(c and (sp and (c .. " · " .. sp) or c) or "Pick your role")
+        local spShown = sp and string.gsub(sp, "%d+$", "")
+        role:SetLabel(c and (sp and (c .. " · " .. spShown) or c) or "Pick your role")
         mine:Show() role:Show() sign:Show()
         sign:SetLabel(su and not STATUS[su.className] and "Change" or "Sign up")
         sign:SetEnabledState(c ~= nil and not RC.pending)

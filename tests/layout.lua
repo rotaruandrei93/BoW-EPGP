@@ -54,6 +54,10 @@ local function rect(o, depth)
   rects[o] = false
   if (depth or 0) > 60 then return nil end
   local pts = o.__points
+  -- a scroll frame's child: at its top left (the game places it)
+  if (not pts or table.getn(pts) == 0) and o.__parent and o.__parent.__kind == "ScrollFrame" then
+    pts = { { "TOPLEFT", o.__parent, "TOPLEFT", 0, 0 } }
+  end
   if not pts or table.getn(pts) == 0 then return nil end
   local s = escale(o)
   local w, h = (o.__w or 0) * s, (o.__h or 0) * s
@@ -208,9 +212,18 @@ pcall(function()
   local function fromBot(msg) wow.fire("CHAT_MSG_ADDON", "RaidCal", msg, "GUILD", "Calbot") end
   fromBot('BSTATUS::{["player"]="Ironshield",["botName"]="Calbot",["discordBot"]="Raid Bot",["srAdmins"]={}}')
   local start = time() + 86400
-  local ev = string.format('{["i"]="111",["tl"]="Molten Core",["s"]=%d,["et"]=%d,["le"]="Ironshield",["su"]=2,["ci"]="555",["t"]="7",["l"]=40,' ..
-    '["cl"]={{["n"]="#40",["ty"]="#41",["sc"]={{["n"]="#3"},{["n"]="#4"}}},{["n"]="#33",["ty"]="#41",["sc"]={{["n"]="#6"}}},{["n"]="#34",["ty"]="default"}},' ..
-    '["si"]={{["i"]=1,["u"]="900",["n"]="Alice",["cs"]="#33",["sp"]="#6"},{["i"]=2,["u"]="901",["n"]="Benji",["cs"]="#34"}}}', start, start + 3 * 3600)
+  local cls = '["cl"]={{["n"]="Tank",["ty"]="primary",["sc"]={{["n"]="Protection"},{["n"]="Protection1"},{["n"]="Guardian"}}},' ..
+    '{["n"]="Warrior",["ty"]="primary",["sc"]={{["n"]="Arms"},{["n"]="Fury"}}},{["n"]="Druid",["ty"]="primary",["sc"]={{["n"]="Balance"},{["n"]="Feral"},{["n"]="Restoration"}}},' ..
+    '{["n"]="Paladin",["ty"]="primary",["sc"]={{["n"]="Holy1"},{["n"]="Retribution"}}},{["n"]="Rogue",["ty"]="primary",["sc"]={{["n"]="Combat"}}},' ..
+    '{["n"]="Mage",["ty"]="primary",["sc"]={{["n"]="Frost"}}},{["n"]="Shaman",["ty"]="primary",["sc"]={{["n"]="Restoration"}}},{["n"]="Absence",["ty"]="default"}}'
+  local function su(i, n, c, sp) return string.format('{["i"]=%d,["p"]=%d,["u"]="%d",["n"]="%s",["cs"]="%s"%s}', i, i, 900 + i, n, c, sp and (',["sp"]="' .. sp .. '"') or "") end
+  local sus = table.concat({ su(12, "Ironshield", "Tank", "Protection"), su(5, "Hulkie", "Warrior", "Fury"), su(1, "Morywa", "Druid", "Feral"),
+    su(9, "Luka (Azoran)", "Druid", "Restoration"), su(6, "Zeno", "Paladin", "Holy1"), su(8, "Arameoss", "Paladin", "Retribution"),
+    su(2, "Knewal", "Rogue", "Combat"), su(4, "KatyBree", "Rogue", "Combat"), su(11, "Solon", "Mage", "Frost"),
+    su(10, "Donzill/Dvinit", "Shaman", "Restoration"), su(3, "Turururu", "Absence"), su(7, "Shydosin", "Absence") }, ",")
+  local ev = string.format('{["i"]="111",["tl"]="Blackwing Lair",["s"]=%d,["et"]=%d,["le"]="Ironshield",["su"]=12,["ci"]="555",["t"]="7",["li"]=40,' ..
+    cls .. ',["si"]={' .. sus .. '}}', start, start + 3 * 3600)
+  fromBot('DAUTH::{["success"]=true,["player"]="Ironshield",["userId"]="912"}')
   fromBot('EVENTS::{["events"]={{["i"]="111",["tl"]="Molten Core",["s"]=' .. start .. ',["l"]=40}},["player"]="Ironshield"}')
   local msg = "EVENT::" .. ev
   local n = math.ceil(string.len(msg) / 240)

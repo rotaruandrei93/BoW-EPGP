@@ -805,6 +805,7 @@ end
 -- owner: the dropdown it hangs under (nil = at the mouse); width: at least this wide
 -- an item: { text=, checked=, func=, title= (a heading), newColumn=,
 -- hover= (called when the mouse is on it) }; onClose: called once it shuts
+local MENU_MAX = 16 -- rows in a column before a long menu takes another
 function UI:OpenMenu(owner, items, width, atCursor, onClose)
   local m = menuFrame()
   if m:IsShown() and m.owner == owner then self:CloseMenu() return end
@@ -842,12 +843,28 @@ function UI:OpenMenu(owner, items, width, atCursor, onClose)
     end
     r.func, r.isTitle, r.hover = it.func, it.title, it.hover
     r.label:SetText(it.text or "")
-    if it.title then r.label:SetTextColor(1, 0.82, 0) else r.label:SetTextColor(0.93, 0.93, 0.93) end
+    local tc = it.color or (it.title and { 1, 0.82, 0 }) or { 0.93, 0.93, 0.93 }
+    r.label:SetTextColor(tc[1], tc[2], tc[3])
     if it.checked then r.check:Show() else r.check:Hide() end
     if it.title then r:Disable() else r:Enable() end
     r:Show()
   end
   for i = table.getn(items) + 1, table.getn(m.rows) do m.rows[i]:Hide() end
+  -- a long menu (it ran off the bottom of the screen) in columns, broken
+  -- before a heading where it can be
+  local nItems = table.getn(items)
+  if nItems > MENU_MAX then
+    local given = false
+    for _, it in ipairs(items) do if it.newColumn then given = true end end
+    if not given then
+      local per = math.ceil(nItems / math.ceil(nItems / MENU_MAX))
+      local rows = 0
+      for i, it in ipairs(items) do
+        rows = rows + 1
+        if i > 1 and ((it.title and rows > per - 3) or rows > MENU_MAX) then it.newColumn = true rows = 1 end
+      end
+    end
+  end
   -- columns: an item with newColumn starts one; each as wide as its widest
   local colOf, rowOf, colW, rowsMost = {}, {}, {}, 0
   local col, row = 1, 0
@@ -903,7 +920,7 @@ local function dropdown(parent, width, choices, onPick, onHover, onClose)
     local items = {}
     for _, ch in ipairs(choices()) do
       local value = ch.value
-      table.insert(items, { text = ch.text, checked = ch.checked, title = ch.title, newColumn = ch.newColumn,
+      table.insert(items, { text = ch.text, checked = ch.checked, title = ch.title, newColumn = ch.newColumn, color = ch.color,
         func = not ch.title and function() onPick(value) end or nil,
         hover = onHover and not ch.title and function() onHover(value) end or nil })
     end
@@ -1342,7 +1359,8 @@ function UI:Create()
   self.closeBtn = close
   local who = text(f, "GameFontHighlightSmall", 0.66, 0.66, 0.66, "RIGHT")
   who:SetPoint("RIGHT", close, "LEFT", -8, 0)
-  who:SetWidth(260) -- a fixed box: with only one anchor, the game guessed its edges
+  who:SetWidth(260) -- (set again to the room there is, when it's written)
+  self.titleSub = sub
   self.who = who
 
   -- the menus at the top: an icon and a name
@@ -1756,6 +1774,10 @@ function UI:Footer()
   local me = UnitName("player") or "?"
   local _, class = UnitClass("player")
   self.who:SetText("You: " .. classText(me, UnitClass("player")) .. " · " .. (admin() and "Officer" or "Raider"))
+  -- as wide as the room between the version and the close button
+  local okW, room = pcall(function() return self.closeBtn:GetLeft() - self.titleSub:GetRight() - 20 end)
+  if okW and room and room > 60 then self.who:SetWidth(room) end
+  UI.FitText(self.who)
 end
 
 -- remembered between sessions: last tab, Standings class filter and sort
@@ -4418,28 +4440,29 @@ function UI.builders.prefs(p)
   grey(ac, "They pause by themselves when the frame rate drops.", COL2 + 10, -222, PW - COL2 - 24)
 
   -- Alerts
-  local lc = section("alerts", "Alerts", 278)
+  -- (the drop-downs in the card's right column, one row each, as elsewhere)
+  local lc = section("alerts", "Alerts", 316)
   local toasts = opt(lc, "Messages as toasts in this window, for", "toasts", -36)
-  local toastS = pick(lc, toasts.labelText, 60, TOAST_S, "toastSeconds", "%d s")
-  local banner = opt(lc, "\"You won\" banner, shown for", "banner", -68)
-  local bannerS = pick(lc, banner.labelText, 60, BANNER_S, "bannerSeconds", "%d s")
-  local bsL = lbl(lc, "Banner style", 36, -96)
+  local toastS = at(pick(lc, toasts.labelText, 90, TOAST_S, "toastSeconds", "%d s"), lc, -38)
+  local banner = opt(lc, "\"You won\" banner, shown for", "banner", -70)
+  local bannerS = at(pick(lc, banner.labelText, 90, BANNER_S, "bannerSeconds", "%d s"), lc, -72)
+  local bsL = lbl(lc, "Banner style", 36, -106)
   -- (the preview plays the style picked; Try it shows it on the screen)
-  local bannerStyle = pick(lc, bsL, 130, sepgp_fx.BANNER_STYLES, "bannerStyle")
+  local bannerStyle = at(pick(lc, bsL, 150, sepgp_fx.BANNER_STYLES, "bannerStyle"), lc, -106)
   local tryBanner = button(lc, "Try it", function() sepgp_fx:Won(SAMPLE_ITEM, "MS  ·  50 GP") end)
-  tryBanner:SetPoint("LEFT", bannerStyle, "RIGHT", 6, 0)
-  local confetti = opt(lc, "Celebration", "bannerConfetti", -122, true)
+  tryBanner:SetPoint("LEFT", bannerStyle, "RIGHT", 8, 0)
+  local confetti = opt(lc, "Celebration", "bannerConfetti", -138, true)
   confetti.sub = "banner"
   -- grouped in two columns; the preview plays the one under the mouse
-  local extraPick = pick(lc, confetti.labelText, 130, sepgp_fx.EXTRAS, "bannerExtra", nil, nil,
+  local extraPick = at(pick(lc, confetti.labelText, 150, sepgp_fx.EXTRAS, "bannerExtra", nil, nil,
     sepgp_fx:ExtrasMenu(), function(v) sepgp_preview:TryCelebration(v) end,
-    function() sepgp_preview:TryCelebration(nil) end)
-  local amL = lbl(lc, "Amount", 60, -152)
-  local amountPick = pick(lc, amL, 90, sepgp_fx.AMOUNTS, "bannerAmount")
-  local itemCol = opt(lc, "In the item's colours", "bannerExtraItem", -146, nil, nil, 220)
+    function() sepgp_preview:TryCelebration(nil) end), lc, -140)
+  local amL = lbl(lc, "Amount", 66, -174)
+  local amountPick = at(pick(lc, amL, 150, sepgp_fx.AMOUNTS, "bannerAmount"), lc, -174)
+  local itemCol = opt(lc, "In the item's colours", "bannerExtraItem", -202, true, nil, 30)
   itemCol.sub = "bannerConfetti"
-  opt(lc, "Minimap icon glows when something needs you", "glow", -184)
-  opt(lc, "\"Your night\" when you leave the raid (EP, items, PR, place)", "nightSummary", -208)
+  opt(lc, "Minimap icon glows when something needs you", "glow", -240)
+  opt(lc, "\"Your night\" when you leave the raid (EP, items, PR, place)", "nightSummary", -266)
 
   -- Sounds
   local sc = section("sounds", "Sounds", 210)

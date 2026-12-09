@@ -415,4 +415,18 @@ test("a list text too wide for its column is written smaller, not cut off", func
   eq(fs.fitSize, 7.5)
 end)
 
+test("a long menu is laid out in columns, broken at its headings", function()
+  local items = {}
+  for c = 1, 8 do
+    table.insert(items, { text = "Class " .. c, title = true, color = { 1, 0, 0 } })
+    for s = 1, 3 do table.insert(items, { text = "spec " .. s, func = function() end }) end
+  end
+  local m = UI:OpenMenu(UIParent, items, 150)
+  local cols = 0
+  for _, it in ipairs(items) do if it.newColumn then cols = cols + 1 ok(it.title, "a column starts at a heading") end end
+  ok(cols >= 1, "more than one column")
+  ok((m.__h or 0) <= 16 * 20 + 6, "no taller than a column: " .. tostring(m.__h))
+  UI:CloseMenu()
+end)
+
 runTests()
