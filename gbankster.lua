@@ -15,6 +15,14 @@
 -- WoW 1.12 / Lua 5.0 compatible.
 
 local function start()
+  -- (BoW-EPGP: Turtle's tab buttons don't all have a pushed texture: tint
+  -- whichever textures a button has)
+  local function tint(b, v)
+    for _, get in ipairs({ "GetNormalTexture", "GetPushedTexture" }) do
+      local t = b and b[get] and b[get](b)
+      if t and t.SetVertexColor then t:SetVertexColor(v, v, v, 1.0) end
+    end
+  end
   local _G = _G or getfenv(0)
 
   --==============================================================================
@@ -574,7 +582,7 @@ local function start()
         local tab = _G["GuildBankFrameGuildTab" .. i]
         if tab then
           tab:Enable()
-          SetDesaturation(tab:GetNormalTexture(), 0)
+          if tab:GetNormalTexture() then SetDesaturation(tab:GetNormalTexture(), 0) end
           -- Tabs are already registered for right-click by the original Turtle code
         end
       end
@@ -621,11 +629,9 @@ local function start()
 
         -- Grey out inactive templates
         if not isActive then
-          tab:GetNormalTexture():SetVertexColor(0.5, 0.5, 0.5, 1.0)
-          tab:GetPushedTexture():SetVertexColor(0.5, 0.5, 0.5, 1.0)
+          tint(tab, 0.5)
         else
-          tab:GetNormalTexture():SetVertexColor(1.0, 1.0, 1.0, 1.0)
-          tab:GetPushedTexture():SetVertexColor(1.0, 1.0, 1.0, 1.0)
+          tint(tab, 1.0)
         end
       end
     end
@@ -640,8 +646,7 @@ local function start()
         tab:SetScript("OnEnter", tab.originalOnEnter)
 
         -- Restore original colors
-        tab:GetNormalTexture():SetVertexColor(1.0, 1.0, 1.0, 1.0)
-        tab:GetPushedTexture():SetVertexColor(1.0, 1.0, 1.0, 1.0)
+        tint(tab, 1.0)
 
         -- Clear stored originals
         tab.originalOnEnter = nil

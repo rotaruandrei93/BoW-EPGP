@@ -17,6 +17,9 @@
   same restock while the guild bank is open. Templates you made in
   GuildBankster come over once. If GuildBankster itself is still installed,
   BoW-EPGP leaves the guild bank window to it.
+- (Test build fix) Opening the Templates tab threw an error: Turtle's bank
+  tabs have no pressed texture to grey out. Only the textures a tab has are
+  tinted now.
 - **Shift+click a guild bank slot** while Templates is open: it fills the
   Item, Slot and Count boxes (an empty slot fills just its number) and
   switches to that tab. Without Templates open, the guild bank's own

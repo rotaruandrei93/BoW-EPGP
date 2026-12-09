@@ -279,7 +279,10 @@ test("GuildBankster's editor in the guild bank window: same templates, its Resto
   GuildBankFrameSlots = CreateFrame("Frame", "GuildBankFrameSlots")
   GuildBankFrameTab3 = CreateFrame("Button", "GuildBankFrameTab3")
   GuildBankFrameTabTitle = CreateFrame("Frame", "GuildBankFrameTabTitle")
-  for i = 1, 5 do CreateFrame("CheckButton", "GuildBankFrameGuildTab" .. i) end
+  for i = 1, 5 do
+    local t = CreateFrame("CheckButton", "GuildBankFrameGuildTab" .. i)
+    t.GetPushedTexture = function() return nil end -- as Turtle's tabs: no pushed texture
+  end
   NUM_BAG_SLOTS = 4
   PanelTemplates_SetNumTabs = function() end
   PanelTemplates_SetTab = function() end
@@ -302,8 +305,8 @@ test("GuildBankster's editor in the guild bank window: same templates, its Resto
   -- one set of templates: set on BoW-EPGP's page, seen by the editor
   GB:SetSlot(1, 1, 2589, 20)
   GB:SetActive(1, true)
-  GuildBankFrameBottomTab_OnClick(4)
-  local icon = getglobal("GuildBankTemplateSlot1Count")
+  GuildBankFrameBottomTab_OnClick(4) -- the Templates tab: no error on tabs without a pushed texture
+  GuildBankFrameTab_OnClick(1)
   ok(getglobal("GuildBankFrameTemplateSlots"), "the template grid")
   local _, all = GB:Template(1)
   eq(all.tabs[1][1].itemID, 2589, "itemID for the editor")
