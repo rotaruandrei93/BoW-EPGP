@@ -273,27 +273,63 @@ end
 -- them as an assignment; coins and anything below, a plain loot click. A
 -- bind-on-pickup item among them is confirmed: you asked to take it.
 function LW:TakeAll()
+  local ok, err = pcall(function() LW:TakeAllNow() end)
+  if not ok then say("Take all failed: " .. tostring(err)) end
+  self:Refresh()
+end
+-- (reads the corpse as it is now: slots move as things are looted)
+function LW:TakeAllNow()
   local threshold = (GetLootThreshold and GetLootThreshold()) or 2
-  local mine = candidates()[me()]
+  local ml = isML()
+  local mine = ml and candidates()[me()]
   self.taking = {}
-  local blocked = 0
-  for _, e in ipairs(self.small or {}) do
-    if present(e) then
-      if not e.coin and isML() and (e.quality or 0) >= threshold then
+  self.givenTo = self.givenTo or {}
+  local blocked, sent = 0, 0
+  for slot = (GetNumLootItems() or 0), 1, -1 do
+    local tex, _, _, q = GetLootSlotInfo(slot)
+    local link = GetLootSlotLink(slot)
+    local coin = (LootSlotIsCoin and LootSlotIsCoin(slot)) or (tex and not link)
+    if coin or (link and not big(link, q)) then
+      sent = sent + 1
+      if not coin and ml and (q or 0) >= threshold then
         if mine then
-          self.givenTo[e.slot] = me()
-          GiveMasterLoot(e.slot, mine)
+          self.givenTo[slot] = me()
+          GiveMasterLoot(slot, mine)
         else
           blocked = blocked + 1
+          sent = sent - 1
         end
       else
-        self.taking[e.slot] = GetTime()
-        LootSlot(e.slot)
+        self.taking[slot] = GetTime()
+        LootSlot(slot)
       end
     end
   end
   if blocked > 0 then say("You can't receive master loot here (not eligible); " .. blocked .. " item(s) left.") end
-  self:Refresh()
+  if sent == 0 and blocked == 0 then say("Take all: nothing below the bid line to take.") end
+  -- check in a moment: anything the game wouldn't hand over, the game's window does
+  if sent > 0 then self.takeCheck = GetTime() + 1.2 end
+end
+-- some things the game refuses to loot from an addon's click; show its own
+-- window so they can be clicked off by hand
+function LW:CheckTaken()
+  self.takeCheck = nil
+  if not (self.small and self.frame and self.frame:IsShown()) then return end
+  local left = 0
+  for slot = 1, (GetNumLootItems() or 0) do
+    local tex, _, _, q = GetLootSlotInfo(slot)
+    local link = GetLootSlotLink(slot)
+    local coin = (LootSlotIsCoin and LootSlotIsCoin(slot)) or (tex and not link)
+    if coin or (link and not big(link, q)) then left = left + 1 end
+  end
+  if left == 0 then return end
+  self.gameWindow = true
+  self.hideAgain = nil
+  if LootFrame then
+    if ShowUIPanel then pcall(ShowUIPanel, LootFrame) end
+    if not LootFrame:IsShown() then LootFrame:Show() end
+  end
+  say("Take all: the game kept " .. left .. " thing(s) on the corpse; its loot window is open, click them there.")
 end
 function LW:OnBindConfirm(slot)
   local t = self.taking and self.taking[slot]
@@ -766,6 +802,7 @@ local function hideQuietly(fr)
   fr:SetScript("OnHide", h)
 end
 function LW:HideOthers()
+  if self.gameWindow then return end
   hideQuietly(LootFrame)
   if type(pfUI) == "table" and type(pfUI.loot) == "table" then hideQuietly(pfUI.loot) end
 end
@@ -788,6 +825,7 @@ function LW:OnOpened()
   if table.getn(self.items) == 0 and table.getn(self.small) == 0 then return end
   self.givenTo, self.called, self.receivedBy = {}, {}, {}
   self.queue, self.queueOn = nil, nil
+  self.gameWindow, self.takeCheck = nil, nil
   self.source = (UnitExists("target") and UnitIsDead("target")) and UnitName("target") or nil
   self:Place(f)
   f:Show()
@@ -833,6 +871,7 @@ ev:SetScript("OnEvent", function()
   end
 end)
 ev:SetScript("OnUpdate", function()
+  if LW.takeCheck and GetTime() >= LW.takeCheck then LW:CheckTaken() end
   if LW.hideAgain then
     LW.hideAgain = LW.hideAgain - 1
     if LW:Active() then LW:HideOthers() end
