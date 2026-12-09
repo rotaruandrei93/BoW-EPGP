@@ -79,10 +79,68 @@ function GB.unkey(k)
   return tonumber(id), tonumber(suffix) or 0
 end
 
+---------------------------------------------------------------------------
+-- Items this client hasn't seen yet show as "[item 11370]" with a "?" icon:
+-- ask the server for them, a few a second (a hidden tooltip set to the item
+-- makes the client fetch it), and redraw the page once they're known.
+---------------------------------------------------------------------------
+GB.LOAD_GAP = 0.25 -- seconds between two asks
+GB.LOAD_TRIES = 3
+GB.LOAD_MAX = 600 -- the most waiting at once
+local wantQ, wantTried, queued = {}, {}, {}
+local loader, loadTip
+
+function GB.Want(id)
+  id = tonumber(id)
+  if not id or id <= 0 then return end
+  if (wantTried[id] or 0) >= GB.LOAD_TRIES or wantTried[id] == -1 then return end
+  if GetItemInfo and GetItemInfo(id) then return end
+  if queued[id] or table.getn(wantQ) >= GB.LOAD_MAX then return end
+  queued[id] = true
+  table.insert(wantQ, id)
+  if not loader and CreateFrame then
+    loader = CreateFrame("Frame")
+    loader.wait = 0
+    loader:SetScript("OnUpdate", function()
+      this.wait = this.wait - (arg1 or 0)
+      if this.wait > 0 then return end
+      this.wait = GB.LOAD_GAP
+      -- the last one asked arrived: redraw (at most once per ask)
+      if this.asked and GetItemInfo(this.asked) then
+        wantTried[this.asked] = -1
+        this.asked = nil
+        GB:Changed()
+      end
+      local nextId = table.remove(wantQ, 1)
+      if nextId then queued[nextId] = nil end
+      if not nextId then
+        if not this.asked then this:Hide() end
+        this.asked = nil
+        return
+      end
+      if GetItemInfo(nextId) then wantTried[nextId] = -1 GB:Changed() return end
+      wantTried[nextId] = (wantTried[nextId] or 0) + 1
+      if not loadTip then
+        loadTip = CreateFrame("GameTooltip", "BoWEPGPItemLoadTip", nil, "GameTooltipTemplate")
+      end
+      loadTip:SetOwner(UIParent, "ANCHOR_NONE")
+      pcall(loadTip.SetHyperlink, loadTip, "item:" .. nextId .. ":0:0:0")
+      loadTip:Hide()
+      this.asked = nextId
+      -- not there yet: try again later (behind the others)
+      if wantTried[nextId] < GB.LOAD_TRIES then queued[nextId] = true table.insert(wantQ, nextId) end
+    end)
+  end
+  if loader then loader:Show() end
+end
+-- (for the tests)
+function GB.WantQueue() return wantQ end
+
 function GB.linkOf(id, suffix)
   local s = "item:" .. id .. ":0:" .. (suffix or 0) .. ":0"
   local name, _, q = GetItemInfo and GetItemInfo(s)
   if not name then name = GetItemInfo and GetItemInfo(id) end
+  if not name then GB.Want(id) end
   local _, _, _, hex = GetItemQualityColor and GetItemQualityColor(q or 1)
   return (hex or "|cffffffff") .. "|H" .. s .. "|h[" .. (name or ("item " .. id)) .. "]|h|r", name
 end
@@ -262,6 +320,7 @@ end
 ---------------------------------------------------------------------------
 -- Requests
 ---------------------------------------------------------------------------
+GB.VAULT = "Guild vault" -- a request's "from" when it is for the guild bank itself
 function GB:Request(id, suffix, qty, alt, note)
   qty = math.max(1, math.floor(tonumber(qty) or 1))
   if not (id and alt) then return nil, "Pick an item." end
@@ -431,11 +490,14 @@ function GB:ReadVault()
   if next(items) == nil then return end
   local d = self:DB()
   local now = time()
-  local sig = GB.pack(items, 0, 0)
-  d.vault = { items = items, tabs = tabs, at = now, by = me(), guild = self:GuildKey() }
+  -- its gold, as Turtle's guild bank window has it (once the server said)
+  local gold = tonumber(GuildBank.money)
+  if gold and gold <= 0 then gold = d.vault and d.vault.gold or nil end
+  local sig = GB.pack(items, gold or 0, 0)
+  d.vault = { items = items, tabs = tabs, at = now, by = me(), guild = self:GuildKey(), gold = gold }
   if admin() and sig ~= self.lastVault then
     self.lastVault = sig
-    self:SendParts("V", GB.pack(items, 0, now))
+    self:SendParts("V", GB.pack(items, gold or 0, now))
   end
   self:Changed()
 end
@@ -716,9 +778,9 @@ function GB:OnMessage(msg, sender)
     local _, _, i, n, part = string.find(rest, "^(%d+);(%d+);(.*)$")
     local all = i and gather("V" .. sender, i, n, part)
     if not all then return end
-    local t, _, items = GB.unpack(all)
+    local t, gold, items = GB.unpack(all)
     if t and (not d.vault or (d.vault.at or 0) < t) then
-      d.vault = { items = items, tabs = {}, at = t, by = sender, guild = g }
+      d.vault = { items = items, tabs = {}, at = t, by = sender, guild = g, gold = (gold and gold > 0) and gold or nil }
       self:Changed()
     end
   elseif cmd == "F" then

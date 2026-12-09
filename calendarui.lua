@@ -376,7 +376,9 @@ function UI.builders.calendar(p)
   local function heading(label, y, x)
     local h = text(RS, "GameFontNormalSmall", 1, 0.72, 0.3, "LEFT")
     h:SetPoint("TOPLEFT", RS, "TOPLEFT", x or 0, y)
-    h:SetText(string.upper(label))
+    -- capitals for the heading, not for a coloured note after it ("|cff...")
+    local cut = string.find(label, "|c", 1, true)
+    h:SetText(cut and (string.upper(string.sub(label, 1, cut - 1)) .. string.sub(label, cut)) or string.upper(label))
     return h
   end
   local tiles = {}
@@ -609,6 +611,7 @@ function UI.builders.calendar(p)
     local bg, nextBg, bgAt = WC:Battleground(now)
     RS.bg.big:SetText(bg)
     RS.bg.sub:SetText("Tomorrow: " .. nextBg .. "  ·  in " .. inText(bgAt, now))
+    sepgp_ui.FitText(RS.bg.sub)
     setBar(RS.bg, 1 - (bgAt - now) / 86400, 0.35, 0.6, 1)
     RS.bg.tip = { "Battleground of the day", "Today: " .. bg, "Tomorrow: " .. nextBg, "Changes at midnight (server time)." }
     local place, moves, off = WC:Faire(now)
@@ -725,10 +728,13 @@ function UI.builders.calendar(p)
       end
     end
     table.sort(rows, function(a, b) if a.t ~= b.t then return a.t < b.t end return a.key < b.key end)
+    -- the one chosen isn't listed any more (the raid is over): the next one
+    local listed = p.sel == "new"
+    for _, r in ipairs(rows) do if r.key == p.sel then listed = true end end
+    if not listed then p.sel = rows[1] and rows[1].key or nil end
     for _, r in ipairs(rows) do
       if r.key == p.sel then r.bg = { UI:Accent()[1], UI:Accent()[2], UI:Accent()[3], 0.16 } end
     end
-    if not p.sel and rows[1] then p.sel = rows[1].key end
     L:SetData(rows)
 
     -- what's chosen
@@ -803,7 +809,7 @@ function UI.builders.calendar(p)
       roles:SetText(table.concat(parts, " · "))
       show(headParts, true)
       self:ShowSignup(e, d, bot)
-      paintSheet((d.discordId and role) or link, sh, e)
+      paintSheet((d.discordId and role) or p.linkName, sh, e)
     else
       title:SetText((sh.title or sh.zone or "?"))
       sub:SetText(string.format("%s · opened by %s", date("%A %b %d %H:%M", sh.raidAt or 0), sh.by or "?"))

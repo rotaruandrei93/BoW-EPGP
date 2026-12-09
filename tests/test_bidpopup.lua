@@ -346,6 +346,11 @@ test("scale, and docking in a pfUI chat panel", function()
   ok(math.abs(k - 236 / 300) < 0.01, "fits the panel's width: " .. k)
   ok(math.abs(x * k - 120) < 0.01, "its middle")
   ok(math.abs(y * k - (17 + 3 + 2)) < 0.01, "above pfUI's info bar: " .. y * k)
+  -- and as tall as the dock: the window fills it, what's inside at the top
+  ok(f.dockFilled and math.abs(f.h * k - (160 - 20 - 4)) < 0.5, "fills the dock's height: " .. f.h * k)
+  eq(f.contentH, 100, "its own height kept")
+  sepgp:PlaceBidPopup()
+  ok(math.abs(f:GetScale() - k) < 0.001, "placed again: the same size (not shrunk by its own filling)")
   -- docked: locked to the dock (the default)
   this = f f.__scripts.OnDragStart()
   ok(not f.dragging, "locked to the dock")
@@ -382,6 +387,7 @@ test("scale, and docking in a pfUI chat panel", function()
   -- taller than the dock: as tall as the dock instead
   local realH = f.GetHeight
   f.GetHeight = function() return 400 end
+  f.dockFilled = nil -- (as a new layout would: the content is now 400 tall)
   local bw
   f.bidButtons[1].SetWidth = function(self, v) bw = v end
   sepgp:PlaceBidPopup()
@@ -392,6 +398,7 @@ test("scale, and docking in a pfUI chat panel", function()
   ok(bw and bw > 52, "wider buttons: " .. tostring(bw))
   f.GetHeight = realH
   f.h = 100
+  f.dockFilled = nil
   -- hidden (no chat in it, a meter there): docks all the same
   panel:Hide()
   sepgp:PlaceBidPopup()

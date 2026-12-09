@@ -32,6 +32,7 @@ function CR:DB()
   d.chars = d.chars or {}     -- [char] = { t = scan time, recipes = { [key] = profession } }
   d.names = d.names or {}     -- [key] = name (spells; items as seen)
   d.mine = d.mine or {}       -- [char] = true: characters of this account
+  d.read = d.read or {}       -- [my char] = { [profession] = its rank when last read }
   return d
 end
 
@@ -63,6 +64,7 @@ function CR:Link(key)
   if kind ~= "i" then return nil end
   local name, link, q = GetItemInfo and GetItemInfo(tonumber(id))
   if link and string.find(link, "|H") then return link end
+  if not name and sepgp_gbank and sepgp_gbank.Want then sepgp_gbank.Want(id) end
   local _, _, _, hex = GetItemQualityColor and GetItemQualityColor(q or 1)
   return (hex or "|cffffffff") .. "|Hitem:" .. id .. ":0:0:0|h[" .. (name or self:Name(key)) .. "]|h|r"
 end
@@ -84,6 +86,8 @@ function CR:Scan(isCraft)
   if not prof or prof == "" or prof == "UNKNOWN" or (n or 0) == 0 then return end
   local found = {}
   local d = self:DB()
+  local rank = self:ReadRank(prof)
+  if rank then d.read[me()] = d.read[me()] or {} d.read[me()][prof] = rank end
   for i = 1, n do
     local name, kind = info(i)
     if name and kind ~= "header" then
@@ -115,6 +119,114 @@ function CR:Scan(isCraft)
     self:Changed()
   end
   return changed
+end
+
+---------------------------------------------------------------------------
+-- Reading them without the player opening them
+---------------------------------------------------------------------------
+-- The game tells a profession's recipes only while its window is open. So
+-- at login each profession whose rank changed since it was last read (or
+-- that was never read, or just learned a recipe) is opened out of sight,
+-- read and closed, one at a time; never in combat, while casting, dead,
+-- shapeshifted, on a flight or with another window of the game open.
+-- the skill's name -> the spell that opens its window
+CR.OPENS = { Alchemy = "Alchemy", Blacksmithing = "Blacksmithing", Engineering = "Engineering",
+  Leatherworking = "Leatherworking", Tailoring = "Tailoring", Enchanting = "Enchanting",
+  Cooking = "Cooking", ["First Aid"] = "First Aid", Mining = "Smelting",
+  Jewelcrafting = "Jewelcrafting", Survival = "Survival" }
+
+-- my professions that have a window: { name, spell, rank, craft }
+function CR:MySkills()
+  local list = {}
+  if not (GetNumSkillLines and GetSkillLineInfo) then return list end
+  for i = 1, GetNumSkillLines() or 0 do
+    local name, header, _, rank = GetSkillLineInfo(i)
+    if name and not header and CR.OPENS[name] then
+      table.insert(list, { name = name, spell = CR.OPENS[name], rank = rank or 0 })
+    end
+  end
+  return list
+end
+
+-- where a spell is in the spellbook (nil: not known)
+function CR.spellIndex(spell)
+  if not GetSpellName then return end
+  local i = 1
+  while true do
+    local name = GetSpellName(i, "spell")
+    if not name then return end
+    if name == spell then return i end
+    i = i + 1
+  end
+end
+
+function CR:ReadRank(prof)
+  for _, s in ipairs(self:MySkills()) do if s.name == prof then return s.rank end end
+end
+
+function CR:PlanRead()
+  local d = self:DB()
+  local seen = d.read[me()] or {}
+  local todo = {}
+  for _, s in ipairs(self:MySkills()) do
+    if seen[s.name] ~= s.rank and CR.spellIndex(s.spell) then table.insert(todo, s) end
+  end
+  self.readTodo = table.getn(todo) > 0 and todo or nil
+  if self.readTodo then self.readAt = GetTime() + 1 self.frame:Show() end
+  return todo
+end
+
+function CR.busy()
+  if UnitAffectingCombat and UnitAffectingCombat("player") then return true end
+  if UnitIsDeadOrGhost and UnitIsDeadOrGhost("player") then return true end
+  if UnitOnTaxi and UnitOnTaxi("player") then return true end
+  if CastingBarFrame and CastingBarFrame:IsVisible() then return true end
+  if TradeSkillFrame and TradeSkillFrame:IsVisible() then return true end
+  if CraftFrame and CraftFrame:IsVisible() then return true end
+  if GetLeftFrame and (GetLeftFrame() or (GetCenterFrame and GetCenterFrame())) then return true end
+  if GetNumShapeshiftForms then
+    for i = 1, GetNumShapeshiftForms() do
+      local _, _, active = GetShapeshiftFormInfo(i)
+      if active then return true end
+    end
+  end
+end
+
+-- open the next one (its window is read and closed when it shows)
+function CR:ReadNext()
+  local s = self.readTodo and self.readTodo[1]
+  if not s then self.readTodo, self.reading = nil, nil return end
+  if CR.busy() then self.readAt = GetTime() + 15 return end
+  table.remove(self.readTodo, 1)
+  local i = CR.spellIndex(s.spell)
+  if not i then self.readAt = GetTime() + 0.2 return end
+  self.reading = { name = s.name, untilT = GetTime() + 3 }
+  CastSpell(i, "spell")
+  -- the next one, whether this one opened or not
+  self.readAt = GetTime() + 4
+end
+
+-- the window opened for reading: out of sight, read, closed
+function CR:ReadShown(isCraft)
+  local win = isCraft and CraftFrame or TradeSkillFrame
+  if win then win:SetAlpha(0) end
+  self.closeAt, self.closeCraft = GetTime() + 0.5, isCraft
+  self.frame:Show()
+end
+
+function CR:ReadClose()
+  local isCraft = self.closeCraft
+  self.closeAt, self.closeCraft = nil, nil
+  self:Scan(isCraft)
+  local win = isCraft and CraftFrame or TradeSkillFrame
+  if isCraft then if CloseCraft then CloseCraft() end
+  elseif CloseTradeSkill then CloseTradeSkill() end
+  if win then
+    if HideUIPanel then HideUIPanel(win) else win:Hide() end
+    win:SetAlpha(1)
+  end
+  self.reading = nil
+  if self.readTodo then self.readAt = GetTime() + 0.5 end
 end
 
 ---------------------------------------------------------------------------
@@ -604,11 +716,22 @@ f:RegisterEvent("TRADE_SKILL_SHOW")
 f:RegisterEvent("TRADE_SKILL_UPDATE")
 f:RegisterEvent("CRAFT_SHOW")
 f:RegisterEvent("CRAFT_UPDATE")
+f:RegisterEvent("CHAT_MSG_SYSTEM")
 f:SetScript("OnEvent", function()
   if event == "CHAT_MSG_ADDON" then
     if arg1 == CR.PREFIX and arg3 == "GUILD" and arg4 ~= me() then CR:OnMessage(arg2 or "", arg4) end
   elseif event == "CHAT_MSG_GUILD" then
     CR:OnGuildChat(arg1, arg2)
+  elseif (event == "TRADE_SKILL_SHOW" or event == "CRAFT_SHOW") and CR.reading and GetTime() < CR.reading.untilT then
+    CR:ReadShown(event == "CRAFT_SHOW")
+  elseif CR.closeAt and (event == "TRADE_SKILL_UPDATE" or event == "CRAFT_UPDATE") then
+    -- (being read out of sight)
+  elseif event == "CHAT_MSG_SYSTEM" then
+    -- a recipe learned from a book: read again
+    if arg1 and string.find(arg1, "^You have learned how to create") then
+      CR:DB().read[me()] = nil
+      if not CR.readTodo then CR.planAt = GetTime() + 3 f:Show() end
+    end
   elseif event == "TRADE_SKILL_SHOW" or event == "TRADE_SKILL_UPDATE" then
     CR.scanAt, CR.scanCraft = GetTime() + 0.5, false
     f:Show()
@@ -621,6 +744,7 @@ f:SetScript("OnEvent", function()
     CR:HookTooltip(GameTooltip)
     CR:HookTooltip(ItemRefTooltip)
     CR.askAt = GetTime() + 35
+    CR.planAt = GetTime() + 20
     f:Show()
   end
 end)
@@ -630,6 +754,9 @@ f:SetScript("OnUpdate", function()
   if CR.shareAt and now >= CR.shareAt then CR.shareAt = nil CR:Share(me()) end
   if CR.askAt and now >= CR.askAt then CR.askAt = nil CR:Ask() end
   if CR.answerAt and now >= CR.answerAt then CR.answerAt = nil CR:PlanAnswer() end
+  if CR.planAt and now >= CR.planAt then CR.planAt = nil CR:PlanRead() end
+  if CR.closeAt and now >= CR.closeAt then CR:ReadClose()
+  elseif CR.readAt and now >= CR.readAt and not CR.closeAt then CR.readAt = nil CR:ReadNext() end
   CR:Answers()
   if replyFor and now >= replyFor.at then
     local text = CR:Answer(replyFor.q)
@@ -642,7 +769,7 @@ f:SetScript("OnUpdate", function()
     if m then SendAddonMessage(CR.PREFIX, m, "GUILD") f.t = 0.25 end
   end
   if table.getn(queue) == 0 and not CR.scanAt and not CR.shareAt and not CR.askAt and not CR.answerAt
-    and not replyFor and next(asks) == nil then
+    and not CR.planAt and not CR.readAt and not CR.closeAt and not replyFor and next(asks) == nil then
     f:Hide()
   end
 end)

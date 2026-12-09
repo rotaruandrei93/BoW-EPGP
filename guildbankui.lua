@@ -49,6 +49,7 @@ local function profIcon(prof) return PROF_ICON[prof] and (ICONS .. PROF_ICON[pro
 local function itemIcon(id)
   if not id then return UNKNOWN end
   local _, _, _, _, _, _, _, _, tex = GetItemInfo(id)
+  if not tex and sepgp_gbank and sepgp_gbank.Want then sepgp_gbank.Want(id) end
   return tex or UNKNOWN
 end
 local WHITE = "Interface\\Buttons\\WHITE8X8"
@@ -204,6 +205,27 @@ function UI.builders.gbank(p)
   end, true))
   forget:SetPoint("BOTTOMRIGHT", c, "BOTTOMRIGHT", 0, 0)
 
+  -- the vault: ask the officers for an item (they take it out of the guild bank)
+  local vSel = at("vault", line(c, "GameFontHighlightSmall", 400))
+  row1(vSel)
+  local vQtyL = at("vault", label(c, "Qty"))
+  row2(vQtyL)
+  local vQty = at("vault", editbox(c, 40))
+  row2(vQty, vQtyL)
+  local vNoteL = at("vault", label(c, "Note"))
+  row2(vNoteL, vQty, 10)
+  local vNote = at("vault", editbox(c, 150))
+  row2(vNote, vNoteL)
+  local vAsk = at("vault", button(c, "Ask for it", function()
+    local e = p.selVault
+    if not e then say("Click an item first.") return end
+    GB:Request(e.id, e.suffix, vQty:GetText(), GB.VAULT, vNote:GetText())
+    vQty:SetText("") vNote:SetText("")
+    p:Refresh()
+  end))
+  row2(vAsk, vNote, 8)
+  p.vSel, p.vQty, p.vNote, p.vAsk = vSel, vQty, vNote, vAsk
+
   -- requests: officers answer
   local approve = at("requests", button(c, "Approve", function() if p.sel then GB:Answer(p.sel, "approved") end p:Refresh() end))
   row2(approve)
@@ -213,6 +235,7 @@ function UI.builders.gbank(p)
   row2(done, deny)
   local reqHint = at("requests", line(c, "GameFontDisableSmall", 330, 0.66, 0.66, 0.66))
   row2(reqHint, done, 12)
+  reqHint:SetPoint("RIGHT", c, "BOTTOMRIGHT", 0, 11) -- (to the page's edge: room on small screens)
 
   -- boards: officers post; anyone whispers the poster
   local itemL = at("boards", label(c, "Item"))
@@ -252,6 +275,7 @@ function UI.builders.gbank(p)
   row2(takeDown, whisper)
   local boardHint = at("boards", line(c, "GameFontDisableSmall", 330, 0.66, 0.66, 0.66))
   row2(boardHint, takeDown, 12)
+  boardHint:SetPoint("RIGHT", c, "BOTTOMRIGHT", 0, 11) -- (to the page's edge: room on small screens)
 
   -- templates (officers): the vault tab, its slots, Restock
   p.tab = 1
@@ -410,6 +434,7 @@ function UI.builders.gbank(p)
   row2(unsetAtt, setAtt, 6)
   local attHint = at("attunes", line(c, "GameFontDisableSmall", 300, 0.66, 0.66, 0.66))
   row2(attHint, unsetAtt, 12)
+  attHint:SetPoint("RIGHT", c, "BOTTOMRIGHT", 0, 11) -- (to the page's edge: room on small screens)
   p.profDrop, p.askCraft, p.shareMine, p.purge, p.forgetC = profDrop, askCraft, shareMine, purge, forgetC
   p.whoDrop, p.raidDrop, p.postMissing, p.refreshAt, p.setAtt, p.unsetAtt = whoDrop, raidDrop, postMissing, refreshAt, setAtt, unsetAtt
 
@@ -456,6 +481,8 @@ function UI.builders.gbank(p)
     altDrop:SetLabel(p.alt or "All bank alts")
     ask:SetEnabledState(p.selItem ~= nil)
     isBank:SetChecked(GB:IsBankAlt())
+    -- (only officers make a character a bank alt; one already ticked can untick)
+    if officer or GB:IsBankAlt() then isBank:Show() else isBank:Hide() end
     if officer and p.alt then forget:Show() else forget:Hide() end
     if GB:IsBankAlt() then sendNow:Show() else sendNow:Hide() end
     sendNow:ClearAllPoints()
@@ -471,9 +498,15 @@ function UI.builders.gbank(p)
     else
       info:SetText("No guild bank seen yet. (Turtle WoW's guild bank: an officer opens it once and everyone sees it here.)")
     end
+    p.selVault = nil
     for _, e in ipairs(stock) do
-      table.insert(rows, { key = e.key, id = e.id, suffix = e.suffix, icon = itemIcon(e.id), cells = { (GB.linkOf(e.id, e.suffix)), tostring(e.count) } })
+      local r = { key = e.key, id = e.id, suffix = e.suffix, icon = itemIcon(e.id), cells = { (GB.linkOf(e.id, e.suffix)), tostring(e.count) } }
+      if p.sel == e.key then r.bg = selBg() p.selVault = e end
+      table.insert(rows, r)
     end
+    p.vSel:SetText(p.selVault and ("Ask the officers for: " .. GB.linkOf(p.selVault.id, p.selVault.suffix))
+      or "|cff808080Click an item to ask the officers for it|r")
+    p.vAsk:SetEnabledState(p.selVault ~= nil)
   end
   p.fills.requests = function(rows, q, officer)
     local all = GB:Requests()
@@ -516,6 +549,10 @@ function UI.builders.gbank(p)
     for _, f in ipairs({ itemL, bqL, bpL }) do if officer then f:Show() else f:Hide() end end
     whisper:SetEnabledState(sel ~= nil and sel.by ~= UnitName("player"))
     if sel and sel.by == UnitName("player") then takeDown:Show() else takeDown:Hide() end
+    -- the hint next to the last button shown (no gap for a hidden Take down)
+    boardHint:ClearAllPoints()
+    boardHint:SetPoint("LEFT", takeDown:IsShown() and takeDown or whisper, "RIGHT", 12, 0)
+    boardHint:SetPoint("RIGHT", boardHint:GetParent(), "BOTTOMRIGHT", 0, 11)
     boardHint:SetText(officer and "Shift+click an item into the box, then For sale or Wanted." or "")
   end
   p.fills.templates = function(rows, q, officer)
@@ -557,7 +594,7 @@ function UI.builders.gbank(p)
     local all = CR:All(q, p.prof)
     local chars = 0
     for _ in pairs(CR:DB().chars) do chars = chars + 1 end
-    info:SetText(table.getn(all) .. " recipes from " .. chars .. " characters. Open a profession window to add yours; \"?prof item\" in guild chat asks.")
+    info:SetText(table.getn(all) .. " recipes from " .. chars .. " characters. Yours are read and sent by themselves; \"?prof item\" in guild chat asks.")
     p.selCraft = nil
     for _, e in ipairs(all) do
       local who = e.who
@@ -592,15 +629,16 @@ function UI.builders.gbank(p)
     for _, n in ipairs(names) do
       if q == "" or string.find(string.lower(n), string.lower(q), 1, true) then
         table.insert(p.attNames, n)
-        local d, t = AT:Of(n)
+        local d, t, src = AT:Of(n)
         local cells = { p.classOf[n] and K.classText(n, p.classOf[n]) or n }
         for _, rd in ipairs(AT.RAIDS) do
           if not d or d[rd.key] == nil then table.insert(cells, "|cff808080?|r")
           elseif d[rd.key] then table.insert(cells, "|cff40ff40Yes|r")
           else table.insert(cells, "|cffff6a6aNo|r") end
         end
-        table.insert(cells, n == UnitName("player") and "you" or (t and K.ago(t) or "no data"))
-        if d then have = have + 1 if not d[p.aRaid] then missing = missing + 1 end end
+        table.insert(cells, n == UnitName("player") and "You" or (src == "kills" and "Boss kills")
+          or (t and (string.upper(string.sub(K.ago(t), 1, 1)) .. string.sub(K.ago(t), 2)) or "No data"))
+        if d then have = have + 1 if d[p.aRaid] == false then missing = missing + 1 end end
         local row = { key = n, cells = cells, alpha = d and 1 or 0.6 }
         if p.sel == n then row.bg = selBg() p.selName = n end
         table.insert(rows, row)
@@ -608,11 +646,14 @@ function UI.builders.gbank(p)
     end
     if not p.sel then p.selName = nil end
     local rd = AT:Raid(p.aRaid)
-    info:SetText(string.format("%d of %d with BoW-EPGP (or Attunely) data. %d of them not attuned to %s.",
+    info:SetText(string.format("%d of %d known (their addon, or the boss kills you saw). %d of them not attuned to %s.",
       have, table.getn(p.attNames), missing, rd.label))
     whoDrop:SetLabel(p.who == "raid" and "In the raid" or (p.who == "online" and "Online" or "Guild"))
     raidDrop:SetLabel(rd.label)
-    if officer then setAtt:Show() unsetAtt:Show() else setAtt:Hide() unsetAtt:Hide() end
+    -- the filters, posting and marking: officers only
+    for _, f in ipairs({ whoDrop, raidDrop, postMissing, refreshAt, setAtt, unsetAtt, attHint }) do
+      if officer then f:Show() else f:Hide() end
+    end
     attHint:SetText(officer and "Click a player, then mark the raid above. Their addon checks you're an officer."
       or "Each player's own addon finds their attunements.")
   end

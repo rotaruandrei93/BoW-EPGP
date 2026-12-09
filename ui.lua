@@ -161,7 +161,6 @@ function UI:ApplyLook()
     self:LookFrame(f)
   end
   for f in pairs(cards) do paintCard(f) end
-  for w in pairs(self.wheels or {}) do w:PaintMask() end
   for fs in pairs(texts) do sizeText(fs, true) end
   for b in pairs(buttons) do if not b.fixedWidth and b.SetLabel then b:SetLabel(b.label:GetText() or "") end end
   if self.frame and self.LayoutTabs then self:LayoutTabs() end
@@ -431,6 +430,46 @@ sizeText = function(fs, rescaled)
   fs.resized = k ~= 1 or nil
   reset(fs)
 end
+-- a text wider than its box (a small screen, a long name): a smaller font,
+-- down to three quarters of its size, rather than cut off with "..."
+function UI.FitText(fs)
+  local obj = getglobal(fs.fontObject or "")
+  if type(obj) ~= "table" or not obj.GetFont then return end
+  local path, size, flags = obj:GetFont()
+  if not (path and size) then return end
+  local full = size * (tonumber(A:Pref("textSize")) or 1)
+  if fs.fitSize then
+    fs:SetFont(path, full, flags)
+    fs.fitSize = nil
+    reset(fs)
+  end
+  local w, sw = fs:GetWidth() or 0, fs:GetStringWidth() or 0
+  if w > 0 and sw > w + 1 then
+    local s = math.max(full * 0.75, math.floor(full * w / sw * 10) / 10)
+    fs:SetFont(path, s, flags)
+    fs.fitSize, fs.resized = s, true
+    reset(fs)
+  end
+end
+-- the sorted column's arrow (down: high to low), next to its title
+function UI.SortArrow(hb, desc)
+  local a = hb.arrow
+  if not a then
+    a = hb:CreateTexture(nil, "OVERLAY")
+    a:SetTexture("Interface\\AddOns\\BoW-EPGP\\Textures\\caret")
+    a:SetWidth(12) a:SetHeight(12)
+    a:SetVertexColor(1, 0.72, 0.3)
+    hb.arrow = a
+  end
+  local sw = hb.text:GetStringWidth() or 0
+  local j = hb.justify or "LEFT"
+  a:ClearAllPoints()
+  if j == "RIGHT" then a:SetPoint("RIGHT", hb, "RIGHT", -sw - 1, 0)
+  elseif j == "CENTER" then a:SetPoint("LEFT", hb, "CENTER", sw / 2 - 1, 0)
+  else a:SetPoint("LEFT", hb, "LEFT", sw - 1, 0) end
+  if desc then a:SetTexCoord(0, 1, 0, 1) else a:SetTexCoord(0, 1, 1, 0) end
+  a:Show()
+end
 -- every text in a window set again, after the window's scale changed
 function UI:ResetTexts(win)
   for fs in pairs(texts) do
@@ -525,7 +564,6 @@ end
 function UI:ApplyColors()
   for f in pairs(scaled) do self:LookFrame(f) end
   for f in pairs(cards) do paintCard(f) end
-  for w in pairs(self.wheels or {}) do w:PaintMask() end
   self:ApplyAccent()
 end
 
@@ -854,9 +892,12 @@ local function dropdown(parent, width, choices, onPick, onHover, onClose)
   b.label:SetJustifyH("LEFT")
   b.accentLabel = nil
   b.label:SetTextColor(0.93, 0.93, 0.93)
-  local arrow = text(b, "GameFontNormalSmall")
-  arrow:SetText("v")
-  arrow:SetPoint("RIGHT", b, "RIGHT", -6, 0)
+  local arrow = b:CreateTexture(nil, "OVERLAY")
+  arrow:SetTexture("Interface\\AddOns\\BoW-EPGP\\Textures\\caret")
+  arrow:SetWidth(14) arrow:SetHeight(14)
+  arrow:SetVertexColor(1, 0.78, 0.35)
+  arrow:SetPoint("RIGHT", b, "RIGHT", -3, 0)
+  b.arrow = arrow
   function b:SetLabel(t) self.label:SetText(t) end
   b:SetScript("OnClick", function()
     local items = {}
@@ -977,24 +1018,17 @@ colorWheel = function(parent, onPick)
   local wheel = cs:CreateTexture(nil, "BORDER")
   wheel:SetWidth(128) wheel:SetHeight(128)
   wheel:SetPoint("TOPLEFT", cs, "TOPLEFT", 0, 0)
-  -- the game draws the wheel at a low resolution, with a jagged rim: a
-  -- smooth mask in the card's colour covers the rim, and a thin ring edges it
-  local mask = cs:CreateTexture(nil, "ARTWORK")
-  mask:SetTexture("Interface\\AddOns\\BoW-EPGP\\Textures\\wheelmask")
-  mask:SetAllPoints(wheel)
+  -- the game draws its wheel at a low resolution (jagged rim, banded
+  -- colours): it stays there for the clicks, unseen, and a smooth picture of
+  -- the same wheel (the same colour at each point) is shown over it
+  local smooth = cs:CreateTexture(nil, "ARTWORK")
+  smooth:SetTexture("Interface\\AddOns\\BoW-EPGP\\Textures\\wheel")
+  smooth:SetAllPoints(wheel)
   local rim = cs:CreateTexture(nil, "ARTWORK")
   rim:SetTexture("Interface\\AddOns\\BoW-EPGP\\Textures\\wheelrim")
   rim:SetAllPoints(wheel)
-  rim:SetVertexColor(0, 0, 0, 0.55)
-  cs.mask, cs.rim = mask, rim
-  function cs:PaintMask()
-    local c = parent.flatBg or { 0.05, 0.05, 0.06 }
-    mask:SetVertexColor(c[1], c[2], c[3], 1)
-  end
-  cs:PaintMask()
-  UI.wheels = UI.wheels or setmetatable({}, { __mode = "k" })
-  UI.wheels[cs] = true
-  cs:SetScript("OnShow", function() this:PaintMask() end)
+  rim:SetVertexColor(0, 0, 0, 0.45)
+  cs.smooth, cs.rim = smooth, rim
   local wthumb = cs:CreateTexture(nil, "OVERLAY")
   wthumb:SetTexture("Interface\\Buttons\\UI-ColorPicker-Buttons")
   wthumb:SetWidth(10) wthumb:SetHeight(10)
@@ -1012,6 +1046,9 @@ colorWheel = function(parent, onPick)
     cs:SetColorValueTexture(bar)
     cs:SetColorValueThumbTexture(bthumb)
   end) and true or false
+  -- the game's picture: kept for the clicks, not seen
+  wheel:SetAlpha(0)
+  wheel:SetVertexColor(1, 1, 1, 0)
   cs:EnableMouse(true)
   cs:SetScript("OnColorSelect", function()
     if this.setting or not onPick then return end
@@ -1101,7 +1138,7 @@ local function list(parent, columns, nrows, decorate)
     local h = text(hb, "GameFontNormalSmall", 1, 0.72, 0.3, col.justify or "LEFT")
     h:SetAllPoints(hb)
     h:SetText(string.upper(col.title or ""))
-    hb.text, hb.title, hb.index = h, string.upper(col.title or ""), i
+    hb.text, hb.title, hb.index, hb.justify = h, string.upper(col.title or ""), i, col.justify
     hb:SetScript("OnClick", function() if L.onHeaderClick then L.onHeaderClick(this.index) end end)
     hb:SetScript("OnEnter", function() if L.onHeaderClick then this.text:SetTextColor(1, 0.9, 0.6) end end)
     hb:SetScript("OnLeave", function() this.text:SetTextColor(1, 0.72, 0.3) end)
@@ -1109,10 +1146,11 @@ local function list(parent, columns, nrows, decorate)
     col.x = x
     x = x + col.width + 8
   end
-  -- mark the sorted column with an arrow
+  -- mark the sorted column with an arrow, by its title
   function L:MarkSorted(i, desc)
     for j, hb in ipairs(self.headers) do
-      hb.text:SetText(hb.title .. ((j == i) and (desc and " v" or " ^") or ""))
+      hb.text:SetText(hb.title)
+      if j == i then UI.SortArrow(hb, desc) elseif hb.arrow then hb.arrow:Hide() end
     end
   end
   local line = L:CreateTexture(nil, "ARTWORK")
@@ -1136,6 +1174,11 @@ local function list(parent, columns, nrows, decorate)
       local c = text(row, "GameFontHighlightSmall", nil, nil, nil, col.justify or "LEFT")
       c:SetPoint("LEFT", row, "LEFT", col.x, 0)
       c:SetWidth(col.width)
+      -- the last column, left-aligned: to the row's end (more room for it on
+      -- a wider window, and less cutting off on small screens)
+      if i == table.getn(columns) and (col.justify or "LEFT") == "LEFT" then
+        c:SetPoint("RIGHT", row, "RIGHT", -4, 0)
+      end
       c:SetHeight(L.rowH)
       row.cells[i] = c
     end
@@ -1237,7 +1280,10 @@ local function list(parent, columns, nrows, decorate)
       local item = self.data[r + self.offset]
       row.item = item
       if item then
-        for i = 1, table.getn(columns) do row.cells[i]:SetText(item.cells[i] or "") end
+        for i = 1, table.getn(columns) do
+          row.cells[i]:SetText(item.cells[i] or "")
+          UI.FitText(row.cells[i])
+        end
         -- every other row a little lighter, if chosen
         local stripe = A:Pref("listStripes") and math.mod(r + self.offset, 2) == 0
         row.base = item.bg or (stripe and { 1, 1, 1, 0.035 }) or { 1, 1, 1, 0 }
@@ -1655,6 +1701,12 @@ UI.summaries.guild = function()
   local alts, total, pending = GB:Alts(), 0, 0
   for _, a in ipairs(alts) do total = total + (a.gold or 0) end
   for _, rq in ipairs(GB:Requests()) do if rq.status == "pending" then pending = pending + 1 end end
+  local waiting = pending > 0 and ("|cffffd100" .. pending .. "|r request(s) waiting") or "No requests waiting"
+  -- on the Vault: the guild bank's own gold
+  if UI.currentEntry == "vault" then
+    local v = GB:DB().vault
+    return "INV_Misc_Coin_02", "Guild vault gold", (v and v.gold) and GB.money(v.gold) or "|cff808080not read yet|r", waiting
+  end
   return "INV_Misc_Coin_01", "Bank alts' gold", table.getn(alts) > 0 and GB.money(total) or "|cff808080none yet|r",
     pending > 0 and ("|cffffd100" .. pending .. "|r request(s) waiting") or "No requests waiting"
 end
@@ -1703,7 +1755,7 @@ function UI:Footer()
   self.foot:SetText(table.concat(parts, "     "))
   local me = UnitName("player") or "?"
   local _, class = UnitClass("player")
-  self.who:SetText("You: " .. classText(me, UnitClass("player")) .. " · " .. (admin() and "officer" or "raider"))
+  self.who:SetText("You: " .. classText(me, UnitClass("player")) .. " · " .. (admin() and "Officer" or "Raider"))
 end
 
 -- remembered between sessions: last tab, Standings class filter and sort
@@ -2640,17 +2692,8 @@ function UI.builders.log(p)
     local e = item.entry
     local can = item.officer and e and H:canUndo(e)
     if can then row.undo:Show() else row.undo:Hide() end
-    if can and e.kind == "GP" and table.getn(e.rows) == 1 then
-      row.move:Show()
-    else
-      row.move:Hide()
-      row.undo:ClearAllPoints()
-      row.undo:SetPoint("RIGHT", row, "RIGHT", -2, 0)
-    end
-    if row.move:IsShown() then
-      row.undo:ClearAllPoints()
-      row.undo:SetPoint("RIGHT", row.move, "LEFT", -4, 0)
-    end
+    -- Undo keeps its column, with or without Move beside it
+    if can and e.kind == "GP" and table.getn(e.rows) == 1 then row.move:Show() else row.move:Hide() end
   end
   L.onEnter = function(row, item)
     local e = item.entry
@@ -4163,13 +4206,13 @@ function UI.builders.prefs(p)
   lbl(wc, "BoW-EPGP windows", 12, -40)
   -- (applied once you let go: the window you drag it in changes size)
   local uiScale = slide(wc, -40, "uiScale", 50, 150, 5, pctFmt, false, look, 100)
-  grey(wc, "This window, the master looter's roll window and the other BoW-EPGP windows. Applied when you let go.", 12, -58, COL2 - 24)
+  grey(wc, "This window, the master looter's roll window and the other BoW-EPGP windows. Applied when you let go.", 12, -58)
   lbl(wc, "Bid window and roll popup", 12, -92)
   local popScale = slide(wc, -92, "bidScale", 50, 150, 5, pctFmt, true, look, 100)
-  grey(wc, "The windows every raider gets for a bid or a roll. Docked, the Docking size counts instead.", 12, -110, COL2 - 24)
+  grey(wc, "The windows every raider gets for a bid or a roll. Docked, the Docking size counts instead.", 12, -110)
   lbl(wc, "Text size", 12, -144)
   local textSize = slide(wc, -144, "textSize", 80, 140, 5, pctFmt, false, look, 100)
-  grey(wc, "The text in every BoW-EPGP window, on its own: keeps lists readable in a small window.", 12, -162, COL2 - 24)
+  grey(wc, "The text in every BoW-EPGP window, on its own: keeps lists readable in a small window.", 12, -162)
   lbl(wc, "List rows", 12, -196)
   local rowH = slide(wc, -196, "listRowH", 14, 28, 1, function(v) return v .. " px" end, false, look)
   opt(wc, "Every other list row a little lighter", "listStripes", -222).onChange = look
@@ -4182,19 +4225,19 @@ function UI.builders.prefs(p)
 
   -- Bid window: style and dock
   local bc = section("bid", "Bid window", 344)
-  local style = at(pick(bc, lbl(bc, "Style", 12, -38), 130, STYLES, "bidStyle", nil, bidChanged), bc, -38)
+  local style = at(pick(bc, lbl(bc, "Style", 12, -38), 150, STYLES, "bidStyle", nil, bidChanged), bc, -38)
   local styleText = grey(bc, "", 12, -58)
   local minimized = opt(bc, "Open as the Slim bar (+ shows the whole window)", "bidMinimized", -92)
-  local autoHide = at(pick(bc, lbl(bc, "Close by itself", 14, -124), 170, AUTO_HIDE, "bidAutoHide", nil, nil), bc, -124)
+  local autoHide = at(pick(bc, lbl(bc, "Close by itself", 12, -124), 150, AUTO_HIDE, "bidAutoHide", nil, nil), bc, -124)
   opt(bc, "Ask before PASS (it closes the window)", "confirmPass", -148)
-  lbl(bc, "|cffa8a8a8Show in the bid window:|r", 14, -180)
+  lbl(bc, "|cffa8a8a8Show in the bid window:|r", 12, -180)
   opt(bc, "Item priority note", "infoPrio", -198, true).onChange = bidChanged
   opt(bc, "Who had it before", "infoHistory", -220, true).onChange = bidChanged
   opt(bc, "What you wear in that slot", "infoWorn", -242, true).onChange = bidChanged
   opt(bc, "Your PR if you win", "infoPR", -198, nil, nil, COL2).onChange = bidChanged
   opt(bc, "\"on your wishlist\"", "infoWish", -220, nil, nil, COL2).onChange = bidChanged
   opt(bc, "Where you'd stand", "infoStand", -242, nil, nil, COL2).onChange = bidChanged
-  grey(bc, "To have it pop up in a pfUI chat panel: Docking.", 14, -282)
+  grey(bc, "To have it pop up in a pfUI chat panel: Docking.", 12, -282)
   opt(bc, "BoW-EPGP's loot window in master-loot raids (in place of the game's or pfUI's)", "lootWindow", -306)
 
   -- Docking: where the bid window pops up, and how big it is there
@@ -4372,7 +4415,7 @@ function UI.builders.prefs(p)
   opt(ac, "Standings: changed rows glow and count up", "changes", -138, nil, true, COL2)
   opt(ac, "Bid window slides in with the item's colour", "bidflash", -162, nil, true, COL2)
   opt(ac, "Bid window pulses red in the last 5 seconds", "urgent", -186, nil, true, COL2)
-  grey(ac, "Animations pause by themselves when the frame rate drops, if ticked.", COL2 + 10, -222, PW - COL2 - 24)
+  grey(ac, "They pause by themselves when the frame rate drops.", COL2 + 10, -222, PW - COL2 - 24)
 
   -- Alerts
   local lc = section("alerts", "Alerts", 278)
@@ -4410,7 +4453,7 @@ function UI.builders.prefs(p)
   grey(sc, "Your own file: put a win.wav in the addon's Sounds folder.", 36, -62)
   local bidSoundList = { { "off", "Off" } }
   for _, x in ipairs(soundList) do table.insert(bidSoundList, x) end
-  local bsL = lbl(sc, "When the bid window pops up", 14, -104)
+  local bsL = lbl(sc, "When the bid window pops up", 12, -104)
   local bidSoundPick = at(pick(sc, bsL, 130, bidSoundList, "bidSound", nil, function(v)
     if v ~= "off" then sepgp_fx:PlayWinSound(v) end
   end), sc, -104)
@@ -4419,7 +4462,7 @@ function UI.builders.prefs(p)
     if v and v ~= "off" then sepgp_fx:PlayWinSound(v) end
   end)
   playBid:SetPoint("LEFT", bidSoundPick, "RIGHT", 6, 0)
-  local usL = lbl(sc, "Last 5 seconds, if you haven't bid", 14, -136)
+  local usL = lbl(sc, "Last 5 seconds, if you haven't bid", 12, -136)
   local urgentPick = at(pick(sc, usL, 130, bidSoundList, "urgentSound", nil, function(v)
     if v ~= "off" then sepgp_fx:PlayWinSound(v) end
   end), sc, -136)
@@ -4461,7 +4504,11 @@ function UI.builders.prefs(p)
 
   -- previews, under the section
   local pb = button(p, "Preview bid window", function()
-    if sepgp._runningBid or (sepgp.bid_item and sepgp.bid_item.linkFull) then
+    -- (bid_item alone isn't a bid: a looted item's price is kept there too)
+    local pop = sepgp_bid_popup
+    local live = sepgp._runningBid or sepgp._awaitingAward
+      or (pop and pop:IsShown() and not pop.closed and not (UI.previewEnds and GetTime() < UI.previewEnds + 5))
+    if live then
       say("A bid is open: no preview now.")
       return
     end

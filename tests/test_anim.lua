@@ -388,7 +388,11 @@ test("Settings tab: every option, for raiders too, and each one works", function
   ok(F.banner:IsShown(), "banner preview")
   this = p.previews.toast p.previews.toast.__scripts.OnClick()
   ok(table.getn(F.toasts) >= 1, "toast preview")
+  -- a looted item's price left in bid_item isn't an open bid
+  sepgp.bid_item = { linkFull = "|cffa335ee|Hitem:19137:0:0:0|h[Onslaught Girdle]|h|r", price = 100 }
+  wow.reset()
   this = p.previews.bid p.previews.bid.__scripts.OnClick()
+  ok(not wow.said("A bid is open"), "not refused for a leftover item")
   ok(SepgpBidPopup:IsShown() and SepgpBidPopup.timerFill:IsShown(), "bid preview counts down")
   wow.advance(9)
   ok(A:Busy(SepgpBidPopup, "urgent"), "last seconds pulse")

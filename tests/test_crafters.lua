@@ -43,6 +43,49 @@ test("a profession window is read and goes to the guild", function()
   ok(not CR:DB().chars.Officer.recipes["i:2996"], "unlearned")
 end)
 
+test("my professions are read at login without opening their windows", function()
+  fresh()
+  skills = { { "Robe of the Archmage", "optimal", "|Hitem:14152:0:0:0|h" } }
+  local lines = { { "Professions", 1 }, { "Tailoring", nil, nil, 250 }, { "Herbalism", nil, nil, 120 } }
+  GetNumSkillLines = function() return table.getn(lines) end
+  GetSkillLineInfo = function(i) return lines[i][1], lines[i][2], lines[i][3], lines[i][4] end
+  local book = { "Attack", "Tailoring", "Find Herbs" }
+  GetSpellName = function(i) return book[i] end
+  local cast, closed, alpha = {}, 0, nil
+  TradeSkillFrame = { SetAlpha = function(_, a) alpha = a end, IsVisible = function() return false end,
+    Hide = function() end }
+  CastSpell = function(i) table.insert(cast, book[i]) wow.fire("TRADE_SKILL_SHOW") end
+  CloseTradeSkill = function() closed = closed + 1 end
+  CR.planAt = GetTime()
+  CR.frame:Show()
+  wow.advance(10)
+  eq(table.getn(cast), 1, "only the profession with a window")
+  eq(cast[1], "Tailoring")
+  eq(closed, 1, "closed again")
+  eq(alpha, 1, "out of sight while open, then back as it was")
+  eq(CR:DB().chars.Officer.recipes["i:14152"], "Tailoring", "read")
+  eq(CR:DB().read.Officer.Tailoring, 250)
+  -- the same rank next login: not opened again
+  CR:PlanRead()
+  wow.advance(10)
+  eq(table.getn(cast), 1, "not read twice")
+  -- a recipe learned from a book: read again
+  wow.fire("CHAT_MSG_SYSTEM", "You have learned how to create a new item: Robe.")
+  wow.advance(10)
+  eq(table.getn(cast), 2, "read again")
+  -- in combat: waits
+  lines[2][4] = 251
+  local fight = true
+  UnitAffectingCombat = function() return fight end
+  CR:PlanRead()
+  wow.advance(5)
+  eq(table.getn(cast), 2, "not in combat")
+  fight = false
+  wow.advance(20)
+  eq(table.getn(cast), 3, "after the fight")
+  UnitAffectingCombat, TradeSkillFrame, CastSpell, GetNumSkillLines, GetSkillLineInfo, GetSpellName = nil, nil, nil, nil, nil, nil
+end)
+
 test("others' lists: kept, newer wins, and the tooltip says who", function()
   fresh()
   cr("D;Alice;100;1;2;Tailoring=i:14152;Ench", "Alice")
@@ -148,6 +191,27 @@ test("attunements: found, sent, and an officer's mark accepted", function()
   eq(ch, "GUILD", "not in a group: guild chat")
   eq(text, "Not attuned to Molten Core: Alice", "posted")
   GetContainerNumSlots, GetContainerItemLink, pfQuest_history = old1, old2, nil
+end)
+
+test("attunements from the boss kills this client saw", function()
+  fresh()
+  sepgp_bosslog = nil
+  local bl = sepgp_bossLog:store()
+  table.insert(bl, { t = time() - 3600, boss = "Nefarian", kind = "kill", raid = { "Bob", "Officer" } })
+  table.insert(bl, { t = time() - 600, boss = "Patchwerk", kind = "wipe", raid = { "Bob" } })
+  local d, t, src = AT:Of("Bob")
+  eq(d.bwl, true, "inside BWL at a kill") eq(d.nax, nil, "a wipe isn't proof; the rest unknown")
+  eq(src, "kills")
+  local miss, unknown = AT:Missing("nax", { "Bob" })
+  eq(table.getn(miss), 0, "unknown isn't 'not attuned'") eq(unknown[1], "Bob")
+  -- their addon's word, with the kills on top
+  at("S~ony:0,mc:1,bwl:0,es:0,nax:0,kut:0,ksm:0", "Bob")
+  d, t, src = AT:Of("Bob")
+  eq(d.bwl, true) eq(d.mc, true) eq(d.nax, false) eq(src, nil)
+  -- my own
+  AT:ScanAll()
+  eq(AT:Of("Officer").bwl, true, "mine from the kills too")
+  sepgp_bosslog = nil
 end)
 
 test("Attunely's saved data comes over once", function()

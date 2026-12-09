@@ -1,5 +1,63 @@
 # Changelog
 
+## 5.5.6
+
+**Guild pages**
+- Items your game hasn't seen yet no longer stay as "[item 11370]" with a
+  red "?" (the Vault, Bank alts and Crafters lists): BoW-EPGP asks the
+  server for them in the background, a few a second, and the list fills in
+  their names and icons as they arrive.
+- **Ask for items from the Vault**, as on Bank alts: click an item, a
+  quantity and a note, **Ask for it**. The request goes to the officers
+  (Requests, "from Guild vault").
+- On the Vault, the side card shows the **guild vault's gold** (read when
+  someone opens the guild bank) instead of the bank alts'.
+- "This is a bank alt" is only offered to officers. (A character already
+  ticked still sees it, to untick it.)
+- Attunements: the filters, Post who's missing, Ask everyone and the
+  marking buttons are for officers only.
+- **Crafters read your recipes by themselves**: no need to open each
+  profession and press "Send my recipes". At login, a profession that was
+  never read, went up in rank, or just learned a recipe from a book is
+  opened out of sight for a moment, read and closed (never in combat,
+  while casting, shapeshifted, on a flight or with a game window open).
+- **Attunements fill in by themselves** too: your raid lockouts are asked
+  for at login, and the boss kills your client saw count: everyone in the
+  raid group at a Blackwing Lair kill is attuned to it, also those without
+  the addon ("Boss kills" in Seen). A raid nobody knows about shows "?",
+  and is no longer counted as "not attuned".
+
+**Look**
+- The colour wheel in Settings is drawn smooth: the game's own wheel (low
+  resolution, jagged and banded) stays underneath for the clicks, unseen.
+  (A new picture file: restart the game, not just /reload, after updating.)
+- The bid window docked in a chat panel fills the whole panel, not only
+  its width.
+- Capital letters: "Officer" / "Raider" at the top, "Everyone" in the log,
+  "You" / "No data" / "10 days ago" on Attunements.
+- Lists: the last column uses the rest of the row, and a text too long for
+  its column (smaller screens) is written a little smaller to fit, instead
+  of being cut off with "...". The hints at the bottom of the Guild pages
+  use the full width.
+- Real arrows on the drop-down buttons and on the sorted column, instead
+  of the letters "v" and "^" (a new picture file: restart the game).
+
+- Every page checked for alignment: the Log's Undo buttons stay in one
+  column (with or without Move beside them); the Calendar's soft-reserve
+  block lines up under the sign-up instead of running off the panel's
+  right edge when you aren't linked to Discord; Settings labels share one
+  margin, its two Bid window drop-downs are the same width and the hints
+  under the sliders use the whole row; the Boards hint no longer leaves a
+  gap where the hidden Take down button is.
+
+**Fixes**
+- Resets: the "World bosses" heading showed "|CFF8A8A8A(A 7-DAY LOCKOUT
+  EACH)|R" (its colour code turned into capitals).
+- "Preview bid window" said "A bid is open" with no bid open (a looted
+  item's price was taken for a bid).
+- The Calendar kept showing a raid that was over when it was the one
+  picked; it moves on to the next one.
+
 ## 5.5.5
 
 **Fixes**

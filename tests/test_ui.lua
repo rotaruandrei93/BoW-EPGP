@@ -394,4 +394,25 @@ test("old entry points open the new window", function()
   UI.frame:Hide()
 end)
 
+test("a list text too wide for its column is written smaller, not cut off", function()
+  local size, sets = 10, 0
+  local fs = { fontObject = "GameFontHighlightSmall", text = "Ironshield the Long" }
+  function fs:GetWidth() return 80 end
+  function fs:GetStringWidth() return string.len(self.text) * size * 0.5 end
+  function fs:SetFont(_, s) size = s sets = sets + 1 end
+  function fs:GetText() return self.text end
+  function fs:SetText(t) self.text = t end
+  getglobal("GameFontHighlightSmall").GetFont = function() return "F", 10, "" end
+  UI.FitText(fs)
+  ok(fs.fitSize and fs.fitSize < 10 and fs.fitSize >= 7.5, tostring(fs.fitSize))
+  -- a short text in the same cell: back to the full size
+  fs.text = "Ann"
+  UI.FitText(fs)
+  eq(fs.fitSize, nil) eq(size, 10)
+  -- never below three quarters
+  fs.text = string.rep("x", 60)
+  UI.FitText(fs)
+  eq(fs.fitSize, 7.5)
+end)
+
 runTests()

@@ -131,8 +131,16 @@ function AT:ScanPlaces()
   end
 end
 
+function AT:ScanKills()
+  local k = self:FromKills()[me()]
+  if not k then return end
+  local mine = self:Mine()
+  for key in pairs(k.d) do mine[key] = true end
+end
+
 function AT:ScanAll()
   self:ScanBags({ -2, 0, 1, 2, 3, 4 })
+  self:ScanKills()
   self:ScanQuests()
   self:ScanPlaces()
 end
@@ -200,7 +208,34 @@ function AT:Set(name, key, on)
   return true
 end
 
--- a player's attunements: d = { key = true/false } or nil, age (nil for me)
+-- who was inside a raid, by the boss log's kills (who was in the raid
+-- group at each kill; every client keeps its own): [name] = { d = { key = true }, t }
+function AT:FromKills()
+  local bl = sepgp_bossLog and sepgp_bossLog.store and sepgp_bossLog:store() or {}
+  local n = table.getn(bl)
+  if self.kills and self.killsN == n and self.killsLast == bl[n] then return self.kills end
+  local zoneOf, keyOf, out = {}, {}, {}
+  for boss, e in pairs(SEPGP_BOSS_AWARDS or {}) do
+    if e.zone then zoneOf[boss] = e.zone if e.encounter then zoneOf[e.encounter] = e.zone end end
+  end
+  for _, r in ipairs(self.RAIDS) do if r.zone then keyOf[r.zone] = r.key end end
+  for _, k in ipairs(bl) do
+    local key = k.kind == "kill" and keyOf[zoneOf[k.boss or ""] or ""]
+    if key then
+      for _, who in ipairs(k.raid or {}) do
+        local o = out[who] or { d = {}, t = 0 }
+        o.d[key] = true
+        if (k.t or 0) > o.t then o.t = k.t end
+        out[who] = o
+      end
+    end
+  end
+  self.kills, self.killsN, self.killsLast = out, n, bl[n]
+  return out
+end
+
+-- a player's attunements: d = { key = true/false, unknown: nil } or nil,
+-- age (nil for me), and "kills" when only the boss log knows of them
 function AT:Of(name)
   if name == me() then
     local d = {}
@@ -208,7 +243,15 @@ function AT:Of(name)
     return d
   end
   local c = self:DB().cache[name]
+  local k = self:FromKills()[name]
+  if c and k then
+    local d = {}
+    for key, v in pairs(c.d) do d[key] = v end
+    for key in pairs(k.d) do d[key] = true end
+    return d, c.t
+  end
   if c then return c.d, c.t end
+  if k then return k.d, k.t, "kills" end
 end
 
 -- who is missing a raid, among `names`
@@ -216,7 +259,7 @@ function AT:Missing(key, names)
   local out, unknown = {}, {}
   for _, n in ipairs(names) do
     local d = self:Of(n)
-    if not d then table.insert(unknown, n) elseif not d[key] then table.insert(out, n) end
+    if not d or d[key] == nil then table.insert(unknown, n) elseif not d[key] then table.insert(out, n) end
   end
   return out, unknown
 end
@@ -314,6 +357,8 @@ f:SetScript("OnEvent", function()
     if not AT.started then
       AT.started = true
       AT:ImportOld()
+      -- the raids I'm saved to (they come back with UPDATE_INSTANCE_INFO)
+      if RequestRaidInfo then RequestRaidInfo() end
       AT.loginAt = GetTime() + 15
     else
       AT.sendAt = GetTime() + 2
@@ -355,4 +400,5 @@ if origReward then
   end
 end
 
+-- GLOBALS: sepgp_bossLog, SEPGP_BOSS_AWARDS, RequestRaidInfo
 -- GLOBALS: sepgp, sepgp_attune, sepgp_attune_db, sepgp_ui, AttuneDB, GetQuestReward, GetTitleText
