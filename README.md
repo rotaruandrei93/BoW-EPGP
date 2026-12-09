@@ -30,10 +30,10 @@ windows only work properly between up-to-date copies.
 Click the **minimap icon** (or type `/bowepgp window`) to open the BoW-EPGP
 window. Drag its title to move it; Esc closes it.
 
-Five menus at the top, each with a side menu of its pages on the left:
+Four menus at the top, each with a side menu of its pages on the left:
 
-- **EPGP**: Standings, EP/GP Log, Wishlist
-- **Raid**: Calendar, Soft-res, Resets (with the next raid under the menu)
+- **Raid**: Standings, EP/GP Log, Wishlist, Calendar, Soft-res, Resets (with
+  the next raid under the menu)
 - **Guild**: Bank alts, Vault, Requests, Boards, Crafters, Attunements (with
   the bank alts' gold and the requests waiting under the menu)
 - **Officer** (officers only): Points, Loot, Raid night, Vault templates,

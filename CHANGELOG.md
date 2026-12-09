@@ -2,6 +2,17 @@
 
 ## 5.5.1
 
+**Menus**
+- EPGP moved into **Raid**: Standings, EP/GP Log and Wishlist sit with the
+  Calendar, Soft-res and Resets, so the window has four menus (Raid, Guild,
+  Officer, Settings).
+- **The minimap right-click menu** is our own now: a header with the addon's
+  icon, an icon on every line, gold headings with a rule, a gold hover
+  stripe, a count on Pending trades, and a quick fade in. Submenus open on
+  the side with room (to the left when the button is on the right of the
+  screen) and their arrow points that way. Its **Pages** section has one
+  submenu per window menu (Raid, Guild, Officer) with every page.
+
 **Resets: a board of cards** (Raid > Resets)
 - **Raid resets**: a card per reset group with its icon, a live countdown,
   the date, a bar of how much of the lockout is gone, and SAVED (red) or
@@ -17,6 +28,11 @@
   every second.
 
 **Fixes**
+- **Take all** under master loot did nothing on some corpses. It now reads
+  the corpse at the moment you click (not the list from when it opened),
+  loots from the last slot up, and says what it did. If the game still keeps
+  anything (coins or items it won't hand to an addon), the game's own loot
+  window opens a second later so you can click them off by hand.
 - The master looter's award box docked in a chat panel was still small: its
   header took half its height. Docked, the header is now one row (a small
   icon, the item's name, the close button) and the bidding info lines step
