@@ -29,7 +29,6 @@ local SLIM_W, SLIM_H = 620, 44   -- the Slim bar
 local SLIM_NAME = 150            -- its item name / status column
 local SLIM_BW = 62               -- its bid buttons
 local BW, GAP = 52, 5            -- the bid buttons (Normal, Compact)
-local DOCK_MIN_SCALE = 0.95      -- docked, never smaller than this (readable)
 
 -- the chosen style: "normal", "compact" or "slim"
 local function bidStyle()
@@ -499,6 +498,12 @@ local function setWidth(f, fw)
   f.yourBid:SetWidth(inner)
   f.yourBid.place:SetWidth(inner - 80) f.yourBid.place.sepgpWidth = inner - 80
   f.listSep:SetWidth(fw - 2)
+  -- the award box spans the window (docked: wider, so it can be shorter)
+  if f.awardSection then
+    f.awardSection.w = inner
+    f.awardSection:SetWidth(inner)
+    if f.awardSection:IsShown() and sepgp.LayoutAwardSection then sepgp:LayoutAwardSection() end
+  end
   for _, row in ipairs(f.listRows) do row:SetWidth(inner) end
   local bw = math.max(BW, math.floor((inner - 4 * GAP) / 5))
   f.buttonBar:SetWidth(5 * bw + 4 * GAP)
@@ -685,7 +690,7 @@ function sepgp:LayoutBidPopup()
   for i = n + 1, table.getn(f.listRows) do f.listRows[i]:Hide() end
 
   y = y + 4
-  if compact and not award then
+  if (compact and not award) or (award and f.docked) then
     f.statusText:Hide()
     y = y + PAD - 4
   else
@@ -771,6 +776,7 @@ function sepgp:PlaceBidPopup()
     f.placing = nil
   end
   f:ClearAllPoints()
+  f.docked = a and true or nil
   if a then
     -- its share of the dock's width, never taller than the dock: small
     -- enough for the height, then (Normal, Compact) stretched to the width
@@ -782,11 +788,7 @@ function sepgp:PlaceBidPopup()
       local fh = f:GetHeight() or 200
       scale = 1
       if fw > 0 and a.w > 8 then scale = want / fw end
-      -- too tall for the dock: smaller, but never too small to read (the
-      -- award box with its buttons is tall): then it rises above the dock
-      if fh > 0 and a.h > 8 and (a.h - 4) / fh < scale then
-        scale = math.max((a.h - 4) / fh, math.min(scale, DOCK_MIN_SCALE))
-      end
+      if fh > 0 and a.h > 8 then scale = math.min(scale, (a.h - 4) / fh) end
       scale = math.max(0.3, math.min(2, scale))
       if not normal or a.w <= 8 then break end
       local target = math.max(W, want / scale)

@@ -294,7 +294,9 @@ local function buildSection()
   local f = sepgp:CreateBidPopup()
   local text, flat, button = sepgp_ui.text, sepgp_ui.flat, sepgp_ui.button
   local sec = CreateFrame("Frame", nil, f)
-  sec:SetWidth(INNER_W)
+  -- as wide as the window inside its padding (docked: wider)
+  sec.w = math.max(INNER_W, (f.fw or 300) - 20)
+  sec:SetWidth(sec.w)
   sec:SetHeight(100)
   flat(sec, 0.11, 0.09, 0.04, 1, 0.42, 0.35, 0.12)
   sec:Hide()
@@ -430,14 +432,45 @@ function sepgp:ShowAwardWindow(info)
   local list = info.list or {}
   local nb = table.getn(list) + table.getn(sepgp.bids_tm or {})
   sec.head:SetText(string.format("BIDDING CLOSED  |cffa8a8a8%d bid%s|r", nb, nb == 1 and "" or "s"))
-  local y = 8 + 16
+  sec.info, sec.bl, sec.lines = info, boardLines(info), buildLines(info)
+  -- Bank / Disenchant choice when at least one copy has no bidder at all
+  sec.needSel = false
+  for k = 1, table.getn(info.rows) do
+    if (not info.rows[k].winner) and (not info.rows[k].mule) then sec.needSel = true end
+  end
+  sec.winner = (info.copies == 1) and effective(info) or nil
+  sec.many = table.getn(list) > 1
+  self:LayoutAwardSection()
+  sec:Show()
+  f.closed = true
+  sepgp:UpdateBidPopupList()
+  f:SetFrameStrata("FULLSCREEN_DIALOG")   -- always above the loot window and other frames
+  f:Show()
+  f:Raise()
+end
 
+-- Lays the award box out for its width. Docked in a chat panel (short and
+-- wide), it is made as short as it can be: the Bank / Disenchant choice and
+-- Award / Reopen / Cancel on one row, no hint under them, at most 4 bidders
+-- on the board ("+N more").
+function sepgp:LayoutAwardSection()
+  local f = sepgp:CreateBidPopup()
+  local sec = f.awardSection
+  if not (sec and sec.info) then return end
+  local docked = f.docked
+  local secW = sec.w or INNER_W
+  local y = 8 + 16
   -- the ranked board
-  local bl = boardLines(info)
+  local bl = sec.bl or {}
+  local maxRows = docked and 4 or table.getn(sec.board)
+  local shown = math.min(table.getn(bl), maxRows)
   for i = 1, table.getn(sec.board) do
     local r = sec.board[i]
     local l = bl[i]
-    if l then
+    if l and i <= shown then
+      if i == maxRows and table.getn(bl) > maxRows then
+        l = { num = "", name = string.format("|cffa8a8a8+%d more|r", table.getn(bl) - maxRows + 1), tag = "", pr = "", after = "" }
+      end
       r.entry, r.winnerRow, r.pickable = l.entry, l.winnerRow, (l.pickable and l.entry and not l.winnerRow) and true or false
       r.num:SetText(l.num) r.name:SetText(l.name) r.tag:SetText(l.tag) r.pr:SetText(l.pr) r.after:SetText(l.after)
       self:PaintAwardRow(r)
@@ -449,14 +482,15 @@ function sepgp:ShowAwardWindow(info)
       r:Hide()
     end
   end
-  if table.getn(bl) > 0 then y = y + 5 end
+  if shown > 0 then y = y + 5 end
 
   -- what Award does
-  local lines = buildLines(info)
+  local lines = sec.lines or {}
   local n = math.min(table.getn(lines), MAX_ROWS)
   for i = 1, MAX_ROWS do
     local fs = sec.rows[i]
     if i <= n then
+      fs:SetWidth(secW - 20) fs.sepgpWidth = secW - 20
       fs:SetText(lines[i])
       fs:ClearAllPoints()
       fs:SetPoint("TOPLEFT", sec, "TOPLEFT", 10, -y)
@@ -467,45 +501,51 @@ function sepgp:ShowAwardWindow(info)
     end
   end
   y = y + 6
-  -- Bank / Disenchant choice when at least one copy has no bidder at all
-  local needSel = false
-  for k = 1, table.getn(info.rows) do
-    if (not info.rows[k].winner) and (not info.rows[k].mule) then needSel = true end
-  end
-  if needSel then
-    local bankSel = (sepgp_nobid_target == "banker")
+
+  -- the buttons; docked and wide enough: the choice on the same row
+  local bankSel = (sepgp_nobid_target == "banker")
+  local selW = 0
+  if sec.needSel then
     sec.selBank:SetLabel(bankSel and "|cff50cd32Bank|r" or "Bank")
     sec.selDE:SetLabel(bankSel and "Disenchant" or "|cff50cd32Disenchant|r")
+    selW = sec.selBank:GetWidth() + sec.selDE:GetWidth() + 6 + 12
+  end
+  local fixed = sec.reopen:GetWidth() + sec.cancel:GetWidth() + 12
+  local oneRow = docked and sec.needSel and (secW - 20 - selW - fixed) >= 70
+  if sec.needSel then
     sec.selBank:ClearAllPoints()
     sec.selBank:SetPoint("TOPLEFT", sec, "TOPLEFT", 10, -y)
     sec.selDE:ClearAllPoints()
     sec.selDE:SetPoint("LEFT", sec.selBank, "RIGHT", 6, 0)
     sec.selBank:Show()
     sec.selDE:Show()
-    y = y + 22 + 6
+    if not oneRow then y = y + 22 + 6 end
   else
     sec.selBank:Hide()
     sec.selDE:Hide()
   end
+  local awardW = secW - 20 - fixed - (oneRow and selW or 0)
+  awardW = math.max(awardW, 60)
+  sec.award:SetWidth(awardW)
+  sec.awardW = awardW
   -- "Award to Name" when one copy has a winner (plain "Award" if the name
   -- would not fit the button)
-  local w = (info.copies == 1) and effective(info) or nil
   local label = "Award"
-  if w then
-    label = "Award to " .. w.name
+  if sec.winner then
+    label = "Award to " .. sec.winner.name
     sec.award:SetLabel(label)
-    local room = math.max(sec.awardW or 0, sec.award:GetWidth() or 0)
-    if (sec.award.label:GetStringWidth() or 0) > room - 12 then label = "Award" end
+    if (sec.award.label:GetStringWidth() or 0) > awardW - 12 then label = "Award" end
   end
   sec.award:SetLabel(label)
   sec.award:ClearAllPoints()
-  sec.award:SetPoint("TOPLEFT", sec, "TOPLEFT", 10, -y)
+  if oneRow then sec.award:SetPoint("LEFT", sec.selDE, "RIGHT", 12, 0)
+  else sec.award:SetPoint("TOPLEFT", sec, "TOPLEFT", 10, -y) end
   sec.reopen:ClearAllPoints()
   sec.reopen:SetPoint("LEFT", sec.award, "RIGHT", 6, 0)
   sec.cancel:ClearAllPoints()
   sec.cancel:SetPoint("LEFT", sec.reopen, "RIGHT", 6, 0)
   y = y + 22
-  if info.copies == 1 and w and table.getn(list) > 1 then
+  if not docked and sec.winner and sec.many then
     sec.hint:ClearAllPoints()
     sec.hint:SetPoint("TOPLEFT", sec, "TOPLEFT", 10, -(y + 5))
     sec.hint:Show()
@@ -514,12 +554,6 @@ function sepgp:ShowAwardWindow(info)
     sec.hint:Hide()
   end
   sec:SetHeight(y + 10)
-  sec:Show()
-  f.closed = true
-  sepgp:UpdateBidPopupList()
-  f:SetFrameStrata("FULLSCREEN_DIALOG")   -- always above the loot window and other frames
-  f:Show()
-  f:Raise()
 end
 
 -- The master looter clicked another bidder on the board: they get it instead

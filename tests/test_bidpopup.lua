@@ -254,6 +254,37 @@ test("styles: Compact drops the info lines and the list; Slim is one bar", funct
   eq(f.bidButtons[1].cost:GetText(), "50 GP")
 end)
 
+test("docked in a wide, short chat panel: the award box is made short, not tiny", function()
+  local f = open()
+  wow.lootMethod, wow.lootMasterPartyID = "master", 0
+  local panel = CreateFrame("Frame", "pfChatRight", UIParent)
+  panel.GetLeft = function() return 1400 end
+  panel.GetBottom = function() return 20 end
+  panel.GetWidth = function() return 470 end
+  panel.GetHeight = function() return 190 end
+  pfUI = { chat = { right = panel } }
+  sepgp_anim:SetPref("bidDock", "right")
+  sepgp_anim:SetPref("bidDockStyle", "same")
+  sepgp.bid_item = { link = "item:19364:0:0:0", linkFull = "[Ashkandi]", name = "[Ashkandi]", price = 50, off_price = 12, copies = 1 }
+  bids()
+  sepgp:PlaceBidPopup()
+  sepgp:OnBidCountdownEnd()
+  local sec = f.awardSection
+  ok(f.docked, "docked") ok(sec and sec:IsShown(), "award box")
+  ok(sec.w > 300, "as wide as the window: " .. sec.w)
+  ok(sec.selBank:IsShown(), "nobody bid: Bank / Disenchant")
+  local _, rel = sec.award:GetPoint(1)
+  ok(rel == sec.selDE, "Award on the same row as Bank / Disenchant")
+  ok(not f.statusText:IsShown(), "no hint line")
+  ok(f:GetHeight() * f:GetScale() <= 190, "inside the panel")
+  sepgp_anim:SetPref("bidDock", "off")
+  pfUI, pfChatRight = nil, nil
+  click(sec.cancel)
+  sepgp:PlaceBidPopup()
+  eq(sec.w, 280, "free again: its own width")
+  wow.lootMethod, wow.lootMasterPartyID = nil, nil
+end)
+
 test("Slim: the master looter's award box still gets the full window", function()
   local f = open()
   sepgp_anim:SetPref("bidStyle", "slim")
@@ -344,17 +375,17 @@ test("scale, and docking in a pfUI chat panel", function()
   ok(not f.dragging, "locked")
   sepgp_anim:SetPref("bidLock", false)
   sepgp_anim:SetPref("bidDockLock", true)
-  -- taller than the dock: not shrunk to its height (unreadable); as wide
-  -- as the dock, rising above it
+  -- taller than the dock: as tall as the dock instead
   local realH = f.GetHeight
   f.GetHeight = function() return 400 end
   local bw
   f.bidButtons[1].SetWidth = function(self, v) bw = v end
   sepgp:PlaceBidPopup()
   k = f:GetScale()
-  ok(k > (160 - 20 - 4) / 400 + 0.1, "not squeezed to the dock's height: " .. k)
+  ok(math.abs(k - (160 - 20 - 4) / 400) < 0.01, "fits its height: " .. k)
   -- and stretched to fill the dock's width: wider, the buttons too
   ok(math.abs(f.fw * k - (240 - 4)) < 1, "fills the width: " .. f.fw * k)
+  ok(bw and bw > 52, "wider buttons: " .. tostring(bw))
   f.GetHeight = realH
   f.h = 100
   -- hidden (no chat in it, a meter there): docks all the same

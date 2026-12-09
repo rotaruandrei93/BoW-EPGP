@@ -114,9 +114,11 @@
 - Master loot: **Take all** took nothing at or above the loot threshold
   (greens, by default: Blood of Heroes in the open world, say). Those go to
   you as a master-loot assignment now; a bind-on-pickup one is confirmed.
-- The bid window docked in a chat panel no longer shrinks to the panel's
-  height (the master looter's award box came out unreadably small): it stays
-  readable and rises above the panel.
+- The master looter's award box docked in a chat panel came out unreadably
+  small (it shrank to fit the panel's short height). Docked, it is now made
+  short instead: as wide as the panel, Bank / Disenchant and Award / Reopen /
+  Cancel on one row, no hint lines, at most 4 bidders on the board (then
+  "+N more"). It still fits inside the panel, at a bigger size.
 
 **Guild pages**
 - Each view has a header (its icon, title and a line about it); item lists
