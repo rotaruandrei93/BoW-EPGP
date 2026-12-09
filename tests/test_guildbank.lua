@@ -224,4 +224,52 @@ test("the Guild tab: views, asking for an item, shift-click into a box", functio
   UI.frame:Hide()
 end)
 
+test("Turtle's vault: emptied slots (itemID 0) aren't items; Shift+click a slot fills Templates", function()
+  fresh()
+  vault()
+  GuildBank.tabs.numTabs = 3
+  GuildBank.tabs.info[3] = { name = "Consumables" }
+  GuildBank.items[3][1] = { itemID = 13446, count = 10, randomProperty = 0 }
+  GuildBank.items[3][2] = { tab = 3, slot = 2, itemID = 0, count = 0 } -- withdrawn
+  GuildBank.items[3][4] = { itemID = 13444, count = 5 }
+  eq(GB:CopyLayout(3), 2, "only the real items")
+  local rows = GB:TemplateRows(3)
+  eq(rows[1].id, 13446) eq(rows[2].slot, 4)
+  -- an old copy with a broken slot is dropped, not shown
+  GB:Template(3)[7] = { count = 3 }
+  eq(table.getn(GB:TemplateRows(3)), 2)
+  -- the Templates page lists them
+  UI:Open("templates")
+  local p = UI.pages.gbank
+  p.tab = 3 p:Refresh()
+  eq(table.getn(p.lists.templates.data), 2, "listed")
+  -- Turtle's slot buttons
+  local orig = 0
+  GuildBankSlot_OnClick = function() orig = orig + 1 end
+  for i = 1, 4 do
+    local b = CreateFrame("Button", "GuildBankFrameItem" .. i)
+    b.slot = i
+    b.GetID = function() return i end
+  end
+  GB:HookVault()
+  GuildBank.currentTab = 3
+  wow.shift = 1
+  this = GuildBankFrameItem4 GuildBankSlot_OnClick("LeftButton")
+  ok(string.find(p.tItem:GetText(), "13444"), "the item")
+  eq(p.tSlot:GetText(), "4") eq(p.tCount:GetText(), "5")
+  this = GuildBankFrameItem2 GuildBankSlot_OnClick("LeftButton")
+  eq(p.tItem:GetText(), "", "an empty slot: no item")
+  eq(p.tSlot:GetText(), "2", "just its number")
+  eq(orig, 0, "the game's click didn't run")
+  wow.shift = nil
+  this = GuildBankFrameItem4 GuildBankSlot_OnClick("LeftButton")
+  eq(orig, 1, "without Shift: the game's own click")
+  -- a bag item shift-clicked with no box focused goes to the page's box
+  UI.linkTarget = nil
+  ok(UI:TakeLink(link(14047, 0, "Runecloth")), "taken without focus")
+  ok(string.find(p.tItem:GetText(), "14047"))
+  UI.frame:Hide()
+  GuildBank, GuildBankFrame, GuildBankSlot_OnClick = nil, nil, nil
+end)
+
 runTests()

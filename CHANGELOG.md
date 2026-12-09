@@ -1,5 +1,20 @@
 # Changelog
 
+## 5.5.3
+
+**Vault templates**
+- **Shift+click a guild bank slot** while Templates is open: it fills the
+  Item, Slot and Count boxes (an empty slot fills just its number) and
+  switches to that tab. Without Templates open, the guild bank's own
+  Shift+click works as before.
+- Shift+click on a bag item or a chat link no longer needs the cursor in the
+  Item box first: it goes to the item box of the page you're on.
+- **Copy the vault's layout** counted slots emptied by a withdrawal (Turtle
+  keeps them as item 0) as items, and the Templates list could stay empty
+  after a copy. Emptied slots are now empty, and a slot saved without an
+  item is dropped instead of breaking the list. Copy again to refresh an
+  old template.
+
 ## 5.5.2
 
 **Fixes**
