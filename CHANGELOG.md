@@ -1,5 +1,17 @@
 # Changelog
 
+## 5.3.4
+
+**A new Loot tab**
+- Grouped by night: a header per day with how many items and how much GP.
+- Each item with its icon in a frame of its quality colour; the bid as a
+  coloured tag (MS, FLEX, OS, TM, D/E, or *not given*); GP in gold.
+- A totals strip: items, GP and how many went to each bid.
+- **Find** (a player or an item) and a bid filter (one bid, or *Not handed
+  out*).
+- *(to trade)* next to a winner whose trade hasn't happened yet.
+- Shift+click an item to link it in chat; Ctrl+click to try it on.
+
 ## 5.3.3
 
 - **Docking: Lock it to the dock** (on by default). Docked in pfUI's right
