@@ -2,7 +2,19 @@
 
 ## Unreleased
 
-**New: Settings > Windows** (for this character)
+**New: Settings with a sidebar** (for this character)
+- The Settings tab is now split into sections on a sidebar: Windows, Bid
+  window, Colours, Animations, Alerts and Sounds. It remembers the last one.
+- **Colours**: background colour (Dark, Black, Slate blue, Warm brown, Forest
+  green, Wine red or any colour) and border colour (Grey, Gold, Blue, Red,
+  your class colour, none or any colour) of every BoW-EPGP window, the bid
+  window and the roll popup. With pfUI, pfUI's colours stay.
+- **Opacity** of BoW-EPGP's windows, and on its own of the bid window and roll
+  popup (40% to 100%).
+- **Sounds**: a sound when the bid window pops up (off by default; any of the
+  win sounds).
+
+**Window options:**
 - Size of BoW-EPGP's windows (the main window, the roll window, the other
   windows), from 70% to 150%.
 - Size of the bid window and the raiders' roll popup, on its own.

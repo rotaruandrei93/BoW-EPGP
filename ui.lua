@@ -28,20 +28,116 @@ local A = sepgp_anim
 -- Window scales (Settings > Windows): "ui" is BoW-EPGP's own windows (this
 -- one, the roll window, the dialogs); "popup" is the raiders' popups (the
 -- roll popup here; the bid window places itself, see sepgp:PlaceBidPopup).
-local scaled = {}
+local scaled, noLook = {}, {}
 function UI:ScaleOf(kind)
   local v = tonumber(A:Pref(kind == "popup" and "bidScale" or "uiScale")) or 1
   if v < 0.5 or v > 2 then v = 1 end
   return v
 end
-function sepgp_scale(f, kind)
+-- plain: scaled only, keeps its own colours (the drop-down menu)
+function sepgp_scale(f, kind, plain)
   if not (f and f.SetScale) then return end
   scaled[f] = kind or "ui"
+  noLook[f] = plain or nil
   f:SetScale(UI:ScaleOf(kind))
 end
-function UI:ApplyScales()
-  for f, kind in pairs(scaled) do f:SetScale(self:ScaleOf(kind)) end
+
+-- Colours and transparency (Settings > Colours): the windows' background
+-- and border. With pfUI skinning a window, pfUI's colours stay and only the
+-- transparency applies.
+UI.BG_COLORS = {
+  { "dark", "Dark (default)", 0.03, 0.03, 0.04 }, { "black", "Black", 0, 0, 0 },
+  { "slate", "Slate blue", 0.04, 0.05, 0.10 }, { "warm", "Warm brown", 0.08, 0.05, 0.03 },
+  { "forest", "Forest green", 0.03, 0.07, 0.04 }, { "wine", "Wine red", 0.09, 0.03, 0.04 },
+  { "custom", "Custom..." },
+}
+UI.BORDER_COLORS = {
+  { "grey", "Grey (default)", 0.29, 0.29, 0.32 }, { "gold", "Gold", 0.62, 0.5, 0.16 },
+  { "blue", "Blue", 0.18, 0.45, 0.85 }, { "red", "Red", 0.7, 0.2, 0.2 },
+  { "class", "Your class colour" }, { "none", "None (as the background)" },
+  { "custom", "Custom..." },
+}
+UI.DEFAULT_BG, UI.DEFAULT_BORDER = { 0.03, 0.03, 0.04 }, { 0.29, 0.29, 0.32 }
+local function findColor(list, key)
+  for _, c in ipairs(list) do if c[1] == key then return c end end
+end
+-- which: "bg" or "border"; returns r, g, b
+function UI:ThemeColor(which)
+  local isBg = which == "bg"
+  local key = A:Pref(isBg and "bgColor" or "borderColor")
+  if key == "custom" then
+    local c = A:Pref(isBg and "bgCustom" or "borderCustom")
+    if type(c) == "table" and c[1] then return c[1], c[2], c[3] end
+  elseif key == "class" then
+    local _, class = UnitClass("player")
+    local c = class and RAID_CLASS_COLORS and RAID_CLASS_COLORS[class]
+    if c then return c.r, c.g, c.b end
+  elseif key == "none" then
+    return self:ThemeColor("bg")
+  else
+    local c = findColor(isBg and self.BG_COLORS or self.BORDER_COLORS, key)
+    if c and c[3] then return c[3], c[4], c[5] end
+  end
+  local d = isBg and self.DEFAULT_BG or self.DEFAULT_BORDER
+  return d[1], d[2], d[3]
+end
+function UI:Opacity(kind)
+  local v = tonumber(A:Pref(kind == "popup" and "popAlpha" or "winAlpha")) or 0.95
+  return math.max(0.2, math.min(1, v))
+end
+-- the colours on one window (after its flat() or pfUI's skin)
+function UI:LookFrame(f)
+  local kind = scaled[f]
+  if not kind or noLook[f] or not f.SetBackdropColor then return end
+  local a = self:Opacity(kind)
+  local bd = f.backdrop
+  if bd and bd.GetBackdropColor then
+    local r, g, b = bd:GetBackdropColor()
+    if r then bd:SetBackdropColor(r, g, b, a) end
+    return
+  end
+  local r, g, b = self:ThemeColor("bg")
+  f:SetBackdropColor(r, g, b, a)
+  f.flatBg = { r, g, b, a }
+  local br, bgc, bb = self:ThemeColor("border")
+  f:SetBackdropBorderColor(br, bgc, bb, 1)
+end
+-- after a change in Settings: every window's size, colours and place
+function UI:ApplyLook()
+  for f, kind in pairs(scaled) do
+    f:SetScale(self:ScaleOf(kind))
+    self:LookFrame(f)
+  end
   if sepgp.PlaceBidPopup then sepgp:PlaceBidPopup() end
+end
+UI.ApplyScales = UI.ApplyLook
+
+-- "Custom...": the game's colour picker; Cancel puts back what was chosen
+-- before (prev: the colour choice before "Custom...")
+function UI:PickColor(which, key, customKey, prev, done)
+  local CPF = ColorPickerFrame
+  if type(CPF) ~= "table" or not CPF.SetColorRGB then return end
+  local oldCustom = A:Pref(customKey)
+  local r, g, b = self:ThemeColor(which)
+  local function apply()
+    local nr, ng, nb = CPF:GetColorRGB()
+    A:SetPref(customKey, { nr, ng, nb })
+    A:SetPref(key, "custom")
+    UI:ApplyLook()
+    if done then done() end
+  end
+  CPF.hasOpacity, CPF.opacityFunc = nil, nil
+  CPF.func = apply
+  CPF.previousValues = { r, g, b }
+  CPF.cancelFunc = function()
+    A:SetPref(customKey, oldCustom)
+    A:SetPref(key, (prev ~= "custom" or oldCustom) and prev or nil)
+    UI:ApplyLook()
+    if done then done() end
+  end
+  CPF:SetColorRGB(r, g, b)
+  if ShowUIPanel then ShowUIPanel(CPF) else CPF:Show() end
+  CPF:SetFrameStrata("FULLSCREEN_DIALOG")
 end
 
 local W, H = 780, 500
@@ -115,6 +211,7 @@ local function flat(frame, r, g, b, a, br, bg, bb)
   frame:SetBackdropColor(r, g, b, a or 1)
   frame.flatBg = { r, g, b, a or 1 }
   frame:SetBackdropBorderColor(br or 0.18, bg or 0.18, bb or 0.2, 1)
+  if scaled[frame] then UI:LookFrame(frame) end
 end
 
 -- a button's backdrop colour, eased from the colour it has now
@@ -342,7 +439,7 @@ local function menuFrame()
   catcher:SetScript("OnClick", function() UI:CloseMenu() end)
   catcher:Hide()
   local m = CreateFrame("Frame", "BoWEPGPMenu", UIParent)
-  if sepgp_scale then sepgp_scale(m, "ui") end
+  if sepgp_scale then sepgp_scale(m, "ui", true) end
   m:SetFrameStrata("FULLSCREEN_DIALOG")
   flat(m, 0.05, 0.05, 0.06, 0.98, 0.42, 0.35, 0.12)
   m:EnableMouse(true)
@@ -713,6 +810,7 @@ function UI:Create()
   if sepgp_pfui and sepgp_pfui.Register then
     sepgp_pfui.Register(f, function()
       sepgp_pfui.SkinFrame(f)
+      UI:LookFrame(f)
     end)
   end
   self.frame = f
@@ -2418,53 +2516,77 @@ local STYLE_TEXT = {
 }
 local DOCKS = { { "off", "Off (free)" }, { "right", "Right chat panel" }, { "left", "Left chat panel" } }
 
+local ALPHAS = { { 1, "100% (solid)" }, { 0.95, "95%" }, { 0.9, "90%" }, { 0.8, "80%" },
+  { 0.7, "70%" }, { 0.6, "60%" }, { 0.5, "50%" }, { 0.4, "40%" } }
+local SECTIONS = {
+  { "windows", "Windows" }, { "bid", "Bid window" }, { "colors", "Colours" },
+  { "anim", "Animations" }, { "alerts", "Alerts" }, { "sounds", "Sounds" },
+}
+
+-- The Settings tab: a sidebar of sections on the left, one section shown
+-- on the right, the preview buttons under it.
 function UI.builders.prefs(p)
-  local cw = (W - 28 - 14) / 2
-  -- two views: General (animations, raid and loot) and Windows (scale, bid window)
-  local general = CreateFrame("Frame", nil, p)
-  general:SetPoint("TOPLEFT", p, "TOPLEFT", 0, -30)
-  general:SetPoint("BOTTOMRIGHT", p, "BOTTOMRIGHT", 0, 30)
-  local windows = CreateFrame("Frame", nil, p)
-  windows:SetPoint("TOPLEFT", p, "TOPLEFT", 0, -30)
-  windows:SetPoint("BOTTOMRIGHT", p, "BOTTOMRIGHT", 0, 30)
-  windows:Hide()
-  p.general, p.windows = general, windows
-  local function view(which)
-    p.view = which
-    if which == "windows" then general:Hide() windows:Show() else windows:Hide() general:Show() end
-    for k, b in pairs(p.viewButtons) do
-      b.bgColor = (k == which) and { 0.16, 0.14, 0.06 } or { 0.08, 0.08, 0.09 }
+  local SIDE = 150
+  local PX = SIDE + 14                 -- where the sections start
+  local PW = W - 28 - PX               -- their width
+  local COL2 = math.floor(PW / 2) + 6  -- a second column inside a card
+  p.opts, p.sections, p.sectionButtons = {}, {}, {}
+
+  local function section(key, title, height)
+    local s = CreateFrame("Frame", nil, p)
+    s:SetPoint("TOPLEFT", p, "TOPLEFT", PX, 0)
+    s:SetWidth(PW) s:SetHeight(height)
+    local c = card(s, title)
+    c:SetAllPoints(s)
+    s:Hide()
+    p.sections[key] = s
+    return c
+  end
+  local function showSection(key)
+    if not p.sections[key] then key = "windows" end
+    p.section = key
+    UI:State().prefsSection = key
+    for k, s in pairs(p.sections) do if k == key then s:Show() else s:Hide() end end
+    for k, b in pairs(p.sectionButtons) do
+      local on = k == key
+      b.bgColor = on and { 0.16, 0.14, 0.06 } or { 0.08, 0.08, 0.09 }
       UI.SetBg(b, b.bgColor)
-      b.label:SetTextColor(k == which and 1 or 0.8, k == which and 0.82 or 0.8, k == which and 0 or 0.8)
+      b:SetBackdropBorderColor(on and 0.42 or 0.23, on and 0.35 or 0.23, on and 0.12 or 0.25, 1)
+      if on then b.label:SetTextColor(1, 0.82, 0) else b.label:SetTextColor(0.8, 0.8, 0.8) end
     end
   end
-  p.viewButtons = {
-    general = button(p, "Animations and alerts", function() view("general") end),
-    windows = button(p, "Windows", function() view("windows") end),
-  }
-  p.viewButtons.general:SetPoint("TOPLEFT", p, "TOPLEFT", 0, 0)
-  p.viewButtons.windows:SetPoint("LEFT", p.viewButtons.general, "RIGHT", 6, 0)
-  p.ShowView = function(_, which) view(which) end
+  p.ShowSection = function(_, key) showSection(key) end
 
-  local move, raidc = card(general, "Animations"), card(general, "Raid and loot")
-  move:SetPoint("TOPLEFT", general, "TOPLEFT", 0, 0)
-  move:SetWidth(cw) move:SetHeight(292)
-  raidc:SetPoint("TOPLEFT", move, "TOPRIGHT", 14, 0)
-  raidc:SetWidth(cw) raidc:SetHeight(292)
-  p.opts = {}
+  -- the sidebar
+  local y = 0
+  for _, sct in ipairs(SECTIONS) do
+    local key = sct[1]
+    local b = button(p, sct[2], function() showSection(key) end)
+    b:SetWidth(SIDE) b:SetHeight(26)
+    b.label:ClearAllPoints()
+    b.label:SetPoint("LEFT", b, "LEFT", 10, 0)
+    b:SetPoint("TOPLEFT", p, "TOPLEFT", 0, -y)
+    p.sectionButtons[key] = b
+    y = y + 30
+  end
+  local side = text(p, "GameFontDisableSmall", 0.66, 0.66, 0.66, "LEFT")
+  side:SetPoint("TOPLEFT", p, "TOPLEFT", 2, -y - 8)
+  side:SetWidth(SIDE - 4)
+  side:SetText("For this character only.")
+
   -- an option: a checkbox for A:Pref(key); motion = greyed out while the
   -- animations are off
-  local function opt(parent, label, key, y, indent, motion)
+  local function opt(parent, label, key, y, indent, motion, x)
     local c = checkbox(parent, label, function(_, v)
       A:SetPref(key, v)
       p:Refresh()
     end)
-    c:SetPoint("TOPLEFT", parent, "TOPLEFT", indent and 30 or 10, y)
+    c:SetPoint("TOPLEFT", parent, "TOPLEFT", (x or 0) + (indent and 30 or 10), y)
     c.key, c.motion = key, motion
     table.insert(p.opts, c)
     return c
   end
-  -- a small dropdown after a checkbox's label, or after a text
+  -- a small dropdown after a checkbox's label or a text (or at x, y)
   local function pick(parent, after, width, list, key, fmt, picked)
     local d
     d = dropdown(parent, width, function()
@@ -2480,105 +2602,132 @@ function UI.builders.prefs(p)
     d.key, d.list, d.fmt = key, list, fmt
     return d
   end
-
-  -- Animations
-  local master = checkbox(move, "Animations", function(_, v)
-    A:SetOff(not v)
-    p:Refresh()
-  end)
-  master:SetPoint("TOPLEFT", move, "TOPLEFT", 10, -32)
-  local speedL = text(move, "GameFontHighlightSmall")
-  speedL:SetPoint("TOPLEFT", move, "TOPLEFT", 36, -64)
-  speedL:SetText("Speed")
-  local speed = pick(move, speedL, 90, SPEEDS, "speed")
-  local low = opt(move, "Pause while the frame rate is under", "lowfps", -88, true, true)
-  local fps = pick(move, low.labelText, 70, FPS, "fps", "%d FPS")
-  opt(move, "Windows fade in and out", "windows", -114, true, true)
-  opt(move, "... and slide as they open", "slide", -138, true, true).sub = "windows"
-  opt(move, "Tabs: the gold line slides, pages fade in", "tabs", -162, true, true)
-  opt(move, "Lists and text boxes scroll smoothly", "scroll", -186, true, true)
-  opt(move, "Buttons and rows ease their highlight", "hover", -210, true, true)
-  opt(move, "Buttons sink when pressed", "press", -234, true, true)
-  opt(move, "Timer bars pulse and shine", "shine", -258, true, true)
-
-  -- Raid and loot
-  opt(raidc, "Standings: changed rows glow and count up", "changes", -32, nil, true)
-  opt(raidc, "Bid window slides in with the item's colour", "bidflash", -58, nil, true)
-  opt(raidc, "Bid window pulses red in the last 5 seconds", "urgent", -84, nil, true)
-  local toasts = opt(raidc, "Messages as toasts in this window, for", "toasts", -118)
-  local toastS = pick(raidc, toasts.labelText, 60, TOAST_S, "toastSeconds", "%d s")
-  local banner = opt(raidc, "\"You won\" banner, shown for", "banner", -150)
-  local bannerS = pick(raidc, banner.labelText, 60, BANNER_S, "bannerSeconds", "%d s")
-  local sound = opt(raidc, "With a sound", "sound", -176, true)
-  sound.sub = "banner"
-  -- which sound: picking one plays it
-  local soundList = {}
-  for _, s in ipairs(sepgp_fx.SOUNDS) do table.insert(soundList, { s[1], s[2] }) end
-  local soundPick = pick(raidc, sound.labelText, 130, soundList, "winSound", nil, function(v) sepgp_fx:PlayWinSound(v) end)
-  local play = button(raidc, "Play", function() sepgp_fx:PlayWinSound() end)
-  play:SetPoint("LEFT", soundPick, "RIGHT", 6, 0)
-  local own = text(raidc, "GameFontDisableSmall", 0.66, 0.66, 0.66, "LEFT")
-  own:SetPoint("TOPLEFT", raidc, "TOPLEFT", 58, -202)
-  own:SetWidth(cw - 70)
-  own:SetText("Your own file: put a win.wav in the addon's Sounds folder.")
-  opt(raidc, "Minimap icon glows when something needs you", "glow", -230)
-
-  local note = text(general, "GameFontDisableSmall", 0.66, 0.66, 0.66)
-  note:SetPoint("TOPLEFT", move, "BOTTOMLEFT", 0, -8)
-  note:SetText("For this character only. Animations pause by themselves when the frame rate drops, if ticked.")
-
-  -- Windows: sizes, and the bid window's style and place
-  local sizes, bidc = card(windows, "Window size"), card(windows, "Bid window")
-  sizes:SetPoint("TOPLEFT", windows, "TOPLEFT", 0, 0)
-  sizes:SetWidth(cw) sizes:SetHeight(220)
-  bidc:SetPoint("TOPLEFT", sizes, "TOPRIGHT", 14, 0)
-  bidc:SetWidth(cw) bidc:SetHeight(220)
-  local function grey(parent, s, x, y, w)
-    local t = text(parent, "GameFontDisableSmall", 0.66, 0.66, 0.66, "LEFT")
-    t:SetPoint("TOPLEFT", parent, "TOPLEFT", x, y)
-    t:SetWidth(w or (cw - x - 12))
-    t:SetText(s)
-    return t
-  end
   local function lbl(parent, s, x, y)
     local t = text(parent, "GameFontHighlightSmall")
     t:SetPoint("TOPLEFT", parent, "TOPLEFT", x, y)
     t:SetText(s)
     return t
   end
+  local function grey(parent, s, x, y, w)
+    local t = text(parent, "GameFontDisableSmall", 0.66, 0.66, 0.66, "LEFT")
+    t:SetPoint("TOPLEFT", parent, "TOPLEFT", x, y)
+    t:SetWidth(w or (PW - x - 12))
+    t:SetText(s)
+    return t
+  end
+  -- a dropdown in the card's right column, on the line of label `l`
+  local function at(d, parent, y) d:ClearAllPoints() d:SetPoint("TOPLEFT", parent, "TOPLEFT", COL2, y + 5) return d end
   local bidChanged = function()
     if sepgp.UpdateBidPopupList then sepgp:UpdateBidPopupList() end
     if sepgp.PlaceBidPopup then sepgp:PlaceBidPopup() end
   end
-  local uiL = lbl(sizes, "BoW-EPGP windows", 12, -40)
-  local uiScale = pick(sizes, uiL, 80, SCALES, "uiScale", nil, function() UI:ApplyScales() end)
-  uiScale:ClearAllPoints() uiScale:SetPoint("TOPLEFT", sizes, "TOPLEFT", cw - 92, -35)
-  grey(sizes, "This window, the master looter's roll window and the other BoW-EPGP windows.", 12, -62)
-  local popL = lbl(sizes, "Bid window and roll popup", 12, -104)
-  local popScale = pick(sizes, popL, 80, SCALES, "bidScale", nil, function() UI:ApplyScales() end)
-  popScale:ClearAllPoints() popScale:SetPoint("TOPLEFT", sizes, "TOPLEFT", cw - 92, -99)
-  grey(sizes, "The windows every raider gets for a bid or a roll.", 12, -126)
-  local resetPos = button(sizes, "Put the bid window back in place", function()
+  local look = function() UI:ApplyLook() end
+
+  -- Windows: sizes
+  local wc = section("windows", "Window size", 210)
+  local uiScale = at(pick(wc, lbl(wc, "BoW-EPGP windows", 12, -40), 90, SCALES, "uiScale", nil, look), wc, -40)
+  grey(wc, "This window, the master looter's roll window and the other BoW-EPGP windows.", 12, -60, COL2 - 24)
+  local popScale = at(pick(wc, lbl(wc, "Bid window and roll popup", 12, -96), 90, SCALES, "bidScale", nil, look), wc, -96)
+  grey(wc, "The windows every raider gets for a bid or a roll.", 12, -116, COL2 - 24)
+  local resetPos = button(wc, "Put the bid window back in place", function()
     if sepgp.ResetBidPopupPlace then sepgp:ResetBidPopupPlace() end
     say("Bid window back at the top of the screen (unless it is docked).")
   end)
-  resetPos:SetPoint("TOPLEFT", sizes, "TOPLEFT", 12, -168)
+  resetPos:SetPoint("TOPLEFT", wc, "TOPLEFT", 12, -156)
 
-  local styleL = lbl(bidc, "Style", 12, -40)
-  local style = pick(bidc, styleL, 120, STYLES, "bidStyle", nil, bidChanged)
-  style:ClearAllPoints() style:SetPoint("TOPLEFT", bidc, "TOPLEFT", cw - 132, -35)
-  local styleText = grey(bidc, "", 12, -64)
-  local dockL = lbl(bidc, "Dock in pfUI", 12, -150)
-  local dock = pick(bidc, dockL, 130, DOCKS, "bidDock", nil, bidChanged)
-  dock:ClearAllPoints() dock:SetPoint("TOPLEFT", bidc, "TOPLEFT", cw - 142, -145)
-  local dockText = grey(bidc, "", 12, -174)
-  p.uiScale, p.popScale, p.style, p.dock, p.styleText, p.dockText = uiScale, popScale, style, dock, styleText, dockText
-  local wnote = text(windows, "GameFontDisableSmall", 0.66, 0.66, 0.66)
-  wnote:SetPoint("TOPLEFT", sizes, "BOTTOMLEFT", 0, -8)
-  wnote:SetWidth(cw)
-  wnote:SetJustifyH("LEFT")
-  wnote:SetText("For this character only. Try them with Preview bid window below.")
-  -- try them
+  -- Bid window: style and dock
+  local bc = section("bid", "Bid window", 230)
+  local style = at(pick(bc, lbl(bc, "Style", 12, -40), 130, STYLES, "bidStyle", nil, bidChanged), bc, -40)
+  local styleText = grey(bc, "", 12, -64)
+  local dock = at(pick(bc, lbl(bc, "Dock in pfUI", 12, -120), 150, DOCKS, "bidDock", nil, bidChanged), bc, -120)
+  local dockText = grey(bc, "", 12, -144)
+
+  -- Colours: background, border, transparency
+  local cc = section("colors", "Colours", 250)
+  local function colorPick(y, label, key, customKey, list, which)
+    lbl(cc, label, 12, y)
+    local swatch = CreateFrame("Frame", nil, cc)
+    swatch:SetWidth(16) swatch:SetHeight(16)
+    swatch:SetPoint("TOPLEFT", cc, "TOPLEFT", COL2 - 24, y + 2)
+    flat(swatch, 0, 0, 0, 1, 0.5, 0.5, 0.5)
+    local d
+    d = dropdown(cc, 170, function()
+      local out = {}
+      for _, c in ipairs(list) do table.insert(out, { text = c[2], value = c[1], checked = A:Pref(key) == c[1] }) end
+      return out
+    end, function(v)
+      local prev = A:Pref(key)
+      A:SetPref(key, v)
+      UI:ApplyLook()
+      p:Refresh()
+      if v == "custom" then UI:PickColor(which, key, customKey, prev, function() p:Refresh() end) end
+    end)
+    at(d, cc, y)
+    d.key, d.list, d.swatch, d.which = key, list, swatch, which
+    return d
+  end
+  local bgPick = colorPick(-40, "Background", "bgColor", "bgCustom", UI.BG_COLORS, "bg")
+  local borderPick = colorPick(-72, "Border", "borderColor", "borderCustom", UI.BORDER_COLORS, "border")
+  local winAlpha = at(pick(cc, lbl(cc, "BoW-EPGP windows: opacity", 12, -116), 110, ALPHAS, "winAlpha", nil, look), cc, -116)
+  local popAlpha = at(pick(cc, lbl(cc, "Bid window and roll popup: opacity", 12, -148), 110, ALPHAS, "popAlpha", nil, look), cc, -148)
+  local pfNote = grey(cc, "", 12, -184)
+
+  -- Animations
+  local ac = section("anim", "Animations", 292)
+  local master = checkbox(ac, "Animations", function(_, v)
+    A:SetOff(not v)
+    p:Refresh()
+  end)
+  master:SetPoint("TOPLEFT", ac, "TOPLEFT", 10, -32)
+  local speedL = lbl(ac, "Speed", 36, -64)
+  local speed = pick(ac, speedL, 90, SPEEDS, "speed")
+  local low = opt(ac, "Pause while the frame rate is under", "lowfps", -88, true, true)
+  local fps = pick(ac, low.labelText, 70, FPS, "fps", "%d FPS")
+  opt(ac, "Windows fade in and out", "windows", -114, true, true)
+  opt(ac, "... and slide as they open", "slide", -138, true, true).sub = "windows"
+  opt(ac, "Tabs: the gold line slides, pages fade in", "tabs", -162, true, true)
+  opt(ac, "Lists and text boxes scroll smoothly", "scroll", -186, true, true)
+  opt(ac, "Buttons and rows ease their highlight", "hover", -210, true, true)
+  opt(ac, "Buttons sink when pressed", "press", -234, true, true)
+  opt(ac, "Timer bars pulse and shine", "shine", -258, true, true)
+  -- (the right column starts under the frame-rate line, which is wide)
+  local inRaid = lbl(ac, "|cffffd100In raids|r", COL2 + 10, -118)
+  opt(ac, "Standings: changed rows glow and count up", "changes", -138, nil, true, COL2)
+  opt(ac, "Bid window slides in with the item's colour", "bidflash", -162, nil, true, COL2)
+  opt(ac, "Bid window pulses red in the last 5 seconds", "urgent", -186, nil, true, COL2)
+  grey(ac, "Animations pause by themselves when the frame rate drops, if ticked.", COL2 + 10, -222, PW - COL2 - 24)
+
+  -- Alerts
+  local lc = section("alerts", "Alerts", 170)
+  local toasts = opt(lc, "Messages as toasts in this window, for", "toasts", -36)
+  local toastS = pick(lc, toasts.labelText, 60, TOAST_S, "toastSeconds", "%d s")
+  local banner = opt(lc, "\"You won\" banner, shown for", "banner", -68)
+  local bannerS = pick(lc, banner.labelText, 60, BANNER_S, "bannerSeconds", "%d s")
+  opt(lc, "Minimap icon glows when something needs you", "glow", -100)
+
+  -- Sounds
+  local sc = section("sounds", "Sounds", 210)
+  local soundList = {}
+  for _, snd in ipairs(sepgp_fx.SOUNDS) do table.insert(soundList, { snd[1], snd[2] }) end
+  local sound = opt(sc, "Sound with the \"You won\" banner", "sound", -36)
+  sound.sub = "banner"
+  local soundPick = at(pick(sc, sound.labelText, 130, soundList, "winSound", nil, function(v) sepgp_fx:PlayWinSound(v) end), sc, -38)
+  local play = button(sc, "Play", function() sepgp_fx:PlayWinSound() end)
+  play:SetPoint("LEFT", soundPick, "RIGHT", 6, 0)
+  grey(sc, "Your own file: put a win.wav in the addon's Sounds folder.", 36, -62)
+  local bidSoundList = { { "off", "Off" } }
+  for _, x in ipairs(soundList) do table.insert(bidSoundList, x) end
+  local bsL = lbl(sc, "When the bid window pops up", 14, -104)
+  local bidSoundPick = at(pick(sc, bsL, 130, bidSoundList, "bidSound", nil, function(v)
+    if v ~= "off" then sepgp_fx:PlayWinSound(v) end
+  end), sc, -104)
+  local playBid = button(sc, "Play", function()
+    local v = A:Pref("bidSound")
+    if v and v ~= "off" then sepgp_fx:PlayWinSound(v) end
+  end)
+  playBid:SetPoint("LEFT", bidSoundPick, "RIGHT", 6, 0)
+
+  -- previews, under the section
   local pb = button(p, "Preview bid window", function()
     if sepgp._runningBid or (sepgp.bid_item and sepgp.bid_item.linkFull) then
       say("A bid is open: no preview now.")
@@ -2591,7 +2740,7 @@ function UI.builders.prefs(p)
     UI.previewEnds = GetTime() + 12.3
     previewTimer:Show()
   end)
-  pb:SetPoint("BOTTOMLEFT", p, "BOTTOMLEFT", 0, 0)
+  pb:SetPoint("BOTTOMLEFT", p, "BOTTOMLEFT", PX, 0)
   local pw = button(p, "Preview \"You won\"", function() sepgp_fx:Won(SAMPLE_ITEM, "MS  ·  50 GP") end)
   pw:SetPoint("LEFT", pb, "RIGHT", 6, 0)
   local pt = button(p, "Preview toast", function()
@@ -2600,15 +2749,17 @@ function UI.builders.prefs(p)
   pt:SetPoint("LEFT", pw, "RIGHT", 6, 0)
   local reset = button(p, "Defaults", function()
     A:Reset()
-    UI:ApplyScales()
+    UI:ApplyLook()
     if sepgp.UpdateBidPopupList then sepgp:UpdateBidPopupList() end
     p:Refresh()
     say("Settings back to their defaults.")
   end)
   reset:SetPoint("BOTTOMRIGHT", p, "BOTTOMRIGHT", 0, 0)
-  view("general")
   p.master, p.speed, p.fps, p.toastS, p.bannerS, p.soundPick, p.play = master, speed, fps, toastS, bannerS, soundPick, play
   p.previews = { bid = pb, won = pw, toast = pt, reset = reset }
+  p.uiScale, p.popScale, p.style, p.dock, p.styleText, p.dockText = uiScale, popScale, style, dock, styleText, dockText
+  p.bgPick, p.borderPick, p.winAlpha, p.popAlpha, p.pfNote = bgPick, borderPick, winAlpha, popAlpha, pfNote
+  p.bidSoundPick, p.playBid = bidSoundPick, playBid
 
   local function label(d)
     local v = A:Pref(d.key)
@@ -2631,7 +2782,22 @@ function UI.builders.prefs(p)
       if c.sub and not A:Pref(c.sub) then on = false end
       enable(c, on)
     end
-    for _, d in ipairs({ speed, fps, toastS, bannerS, soundPick, uiScale, popScale, style, dock }) do d:SetLabel(label(d)) end
+    for _, d in ipairs({ speed, fps, toastS, bannerS, soundPick, uiScale, popScale, style, dock,
+        bgPick, borderPick, winAlpha, popAlpha, bidSoundPick }) do d:SetLabel(label(d)) end
+    for _, d in ipairs({ bgPick, borderPick }) do
+      local r, g, b = UI:ThemeColor(d.which)
+      d.swatch:SetBackdropColor(r, g, b, 1)
+    end
+    local withSound = A:Pref("banner") and A:Pref("sound")
+    soundPick:SetEnabledState(withSound)
+    play:SetEnabledState(withSound)
+    playBid:SetEnabledState(A:Pref("bidSound") ~= "off")
+    speed:SetEnabledState(animOn)
+    fps:SetEnabledState(animOn and A:Pref("lowfps"))
+    toastS:SetEnabledState(A:Pref("toasts"))
+    bannerS:SetEnabledState(A:Pref("banner"))
+    speedL:SetAlpha(animOn and 1 or 0.4)
+    inRaid:SetAlpha(animOn and 1 or 0.4)
     styleText:SetText(STYLE_TEXT[A:Pref("bidStyle")] or STYLE_TEXT.normal)
     local hasPf = pfUI and true or false
     dock:SetEnabledState(hasPf)
@@ -2642,15 +2808,10 @@ function UI.builders.prefs(p)
     else
       dockText:SetText("The bid window pops up at the bottom of the chat panel you pick, made smaller to fit. It can't be dragged while docked.")
     end
-    local withSound = A:Pref("banner") and A:Pref("sound")
-    soundPick:SetEnabledState(withSound)
-    play:SetEnabledState(withSound)
-    speed:SetEnabledState(animOn)
-    fps:SetEnabledState(animOn and A:Pref("lowfps"))
-    toastS:SetEnabledState(A:Pref("toasts"))
-    bannerS:SetEnabledState(A:Pref("banner"))
-    speedL:SetAlpha(animOn and 1 or 0.4)
+    pfNote:SetText(hasPf and "pfUI skins these windows: its own colours stay, the opacity still applies."
+      or "Background and border of every BoW-EPGP window, the bid window and the roll popup. The opacity lets the game show through.")
   end
+  showSection(UI:State().prefsSection or "windows")
 end
 
 local function tierName(v)

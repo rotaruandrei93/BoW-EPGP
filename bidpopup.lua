@@ -49,6 +49,11 @@ local SPEC = {
 sepgp.BID_SPEC_COLORS = SPEC
 
 local function S() return sepgp_ui end
+-- the window's border colour (Settings > Colours)
+local function borderColor()
+  if sepgp_ui and sepgp_ui.ThemeColor then return { sepgp_ui:ThemeColor("border") } end
+  return { 0.29, 0.29, 0.32 }
+end
 
 local function classHex(class)
   local hex = class and BC:GetHexColor(class)
@@ -83,6 +88,7 @@ function sepgp:CreateBidPopup()
   local text, flat, button = S().text, S().flat, S().button
 
   local f = CreateFrame("Frame", "SepgpBidPopup", UIParent)
+  if sepgp_scale then sepgp_scale(f, "popup") end
   f:SetWidth(W)
   f:SetHeight(200)
   -- Below Blizzard's RaidWarningFrame / countdown text near the top-center.
@@ -296,13 +302,9 @@ function sepgp:CreateBidPopup()
   if sepgp_pfui and sepgp_pfui.Register then
     sepgp_pfui.Register(f, function()
       sepgp_pfui.SkinFrame(f)
-      -- solid: pfUI's own panel transparency lets the world behind show
-      -- through the text
-      pcall(function()
-        local bd = f.backdrop or f
-        local r, g, b = bd:GetBackdropColor()
-        if r then bd:SetBackdropColor(r, g, b, 1) end
-      end)
+      -- pfUI's own panel transparency would let the world behind show
+      -- through the text: ours (Settings > Colours, 95% by default) instead
+      pcall(function() S():LookFrame(f) end)
     end)
   end
 
@@ -775,7 +777,12 @@ function sepgp:ShowBidPopup(itemLink, itemName, gpCost, mlName)
   -- a new item: fresh state
   f.currentBid, f.changing, f.closed, f.placeText = nil, nil, nil, nil
   self:UpdateBidPopupList()
-  if not f:IsShown() then self:PlaceBidPopup() end
+  if not f:IsShown() then
+    self:PlaceBidPopup()
+    -- Settings > Sounds: a sound as it pops up
+    local snd = sepgp_anim and sepgp_anim:Pref("bidSound")
+    if snd and snd ~= "off" and sepgp_fx then sepgp_fx:PlayWinSound(snd) end
+  end
   local A = sepgp_anim
   if not A then f:Show() return end
   -- slides down from the top of the screen; the item's colour flashes on
@@ -785,7 +792,7 @@ function sepgp:ShowBidPopup(itemLink, itemName, gpCost, mlName)
   f.iconFlash:SetVertexColor(q.r, q.g, q.b)
   A:Tween(f.iconFlash, "alpha", 0.8, 0, A:Dur("bidflash", 0.7), function(t, v) t:SetAlpha(v) end)
   if not A:Busy(f, "urgent") then
-    A:Tween(f, "border", { q.r, q.g, q.b }, { 0.29, 0.29, 0.32 }, A:Dur("bidflash", 1.0), function(w, c)
+    A:Tween(f, "border", { q.r, q.g, q.b }, borderColor(), A:Dur("bidflash", 1.0), function(w, c)
       w:SetBackdropBorderColor(c[1], c[2], c[3], 1)
     end)
   end
@@ -801,13 +808,15 @@ function sepgp:SetBidPopupUrgent(on)
   if on then
     if A:Busy(f, "urgent") then return end
     A:Stop(f, "border")
+    local bc = borderColor()
     A:Loop(f, "urgent", function(w, t)
       local k = t and (0.5 + 0.5 * math.sin(t * 8)) or 1
-      w:SetBackdropBorderColor(A.lerp(0.29, 1, k), A.lerp(0.29, 0.3, k), A.lerp(0.32, 0.3, k), 1)
+      w:SetBackdropBorderColor(A.lerp(bc[1], 1, k), A.lerp(bc[2], 0.3, k), A.lerp(bc[3], 0.3, k), 1)
     end)
   else
     A:Stop(f, "urgent")
-    f:SetBackdropBorderColor(0.29, 0.29, 0.32, 1)
+    local bc = borderColor()
+    f:SetBackdropBorderColor(bc[1], bc[2], bc[3], 1)
   end
 end
 

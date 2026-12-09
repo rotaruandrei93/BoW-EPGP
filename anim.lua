@@ -48,6 +48,9 @@ A.DEFAULTS = {
   bidScale = 1,         -- the raiders' popups: bid window and roll popup
   bidStyle = "normal",  -- bid window: normal, compact or slim (one bar)
   bidDock = "off",      -- with pfUI: off, right or left chat panel
+  bgColor = "dark", borderColor = "grey",   -- Settings > Colours
+  winAlpha = 0.95, popAlpha = 0.95,         -- windows / bid window and roll popup
+  bidSound = "off",     -- a sound when the bid window pops up
 }
 
 function A:Prefs()

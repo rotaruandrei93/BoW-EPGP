@@ -281,14 +281,19 @@ test("scale, and docking in a pfUI chat panel", function()
   eq(p2 .. y2, "TOP-260", "back at the top")
 end)
 
-test("Settings > Windows: the options, for raiders too", function()
+test("Settings: a sidebar of sections, for raiders too", function()
   wow.canEditOfficerNote = nil
   open()
+  sepgp_ui:State().prefsSection = nil
   sepgp_ui:Open("prefs")
   local p = sepgp_ui.pages.prefs
-  ok(p.general:IsShown() and not p.windows:IsShown(), "General first")
-  this = p.viewButtons.windows p.viewButtons.windows.__scripts.OnClick()
-  ok(p.windows:IsShown() and not p.general:IsShown(), "Windows")
+  for _, k in ipairs({ "windows", "bid", "colors", "anim", "alerts", "sounds" }) do
+    ok(p.sectionButtons[k] and p.sections[k], "section " .. k)
+  end
+  ok(p.sections.windows:IsShown() and not p.sections.bid:IsShown(), "Windows first")
+  this = p.sectionButtons.bid p.sectionButtons.bid.__scripts.OnClick()
+  ok(p.sections.bid:IsShown() and not p.sections.windows:IsShown(), "Bid window")
+  eq(sepgp_ui:State().prefsSection, "bid", "remembered")
   eq(p.style.label:GetText(), "Normal")
   eq(p.popScale.label:GetText(), "100%")
   ok(string.find(p.dockText:GetText(), "Needs pfUI"), "no pfUI: " .. p.dockText:GetText())
@@ -297,12 +302,80 @@ test("Settings > Windows: the options, for raiders too", function()
   eq(p.style.label:GetText(), "Slim bar")
   ok(string.find(p.styleText:GetText(), "One bar"), p.styleText:GetText())
   -- Defaults puts them back
-  sepgp_anim:SetPref("uiScale", 1.3) sepgp_ui:ApplyScales()
+  sepgp_anim:SetPref("uiScale", 1.3) sepgp_ui:ApplyLook()
   this = p.previews.reset p.previews.reset.__scripts.OnClick()
   eq(sepgp_anim:Pref("bidStyle"), "normal")
   eq(sepgp_ui.frame:GetScale(), 1)
   sepgp_ui.frame:Hide()
   wow.canEditOfficerNote = 1
+end)
+
+-- the mock keeps no backdrop colours: remember them on the frame
+local function colours(f)
+  f.SetBackdropColor = function(self, r, g, b, a) self.bgc = { r, g, b, a } end
+  f.SetBackdropBorderColor = function(self, r, g, b, a) self.bdc = { r, g, b, a } end
+  return f
+end
+
+test("Colours: background, border and opacity on the windows", function()
+  local f = colours(open())
+  sepgp_ui:Create()
+  local m = colours(sepgp_ui.frame)
+  sepgp_anim:SetPref("bgColor", "slate")
+  sepgp_anim:SetPref("borderColor", "gold")
+  sepgp_anim:SetPref("winAlpha", 0.7)
+  sepgp_anim:SetPref("popAlpha", 0.5)
+  sepgp_ui:ApplyLook()
+  eq(table.concat(m.bgc, ","), "0.04,0.05,0.1,0.7", "main window")
+  eq(table.concat(m.bdc, ","), "0.62,0.5,0.16,1")
+  eq(m.bgc[4], m.flatBg[4], "kept for the fade-in")
+  eq(f.bgc[4], 0.5, "bid window: its own opacity")
+  -- the bid window's border settles on the chosen colour, also after the
+  -- red pulse of the last seconds
+  sepgp:SetBidPopupUrgent(false)
+  eq(table.concat(f.bdc, ","), "0.62,0.5,0.16,1")
+  -- class colour, none, custom from the colour picker
+  sepgp_anim:SetPref("borderColor", "none")
+  eq(table.concat({ sepgp_ui:ThemeColor("border") }, ","), "0.04,0.05,0.1")
+  local picked = {}
+  ColorPickerFrame = { SetColorRGB = function(_, r, g, b) picked.start = { r, g, b } end,
+    GetColorRGB = function() return 0.2, 0.3, 0.4 end, Show = function() picked.shown = true end,
+    SetFrameStrata = function() end }
+  local was = ShowUIPanel
+  ShowUIPanel = function(frame) frame:Show() end
+  sepgp_ui:PickColor("bg", "bgColor", "bgCustom", "slate")
+  ok(picked.shown, "picker opened")
+  ColorPickerFrame.func()
+  eq(sepgp_anim:Pref("bgColor"), "custom")
+  eq(m.bgc[1] .. "," .. m.bgc[2] .. "," .. m.bgc[3], "0.2,0.3,0.4", "custom colour on the window")
+  -- Cancel: the colour from before
+  sepgp_ui:PickColor("bg", "bgColor", "bgCustom", "slate")
+  ColorPickerFrame.cancelFunc()
+  eq(sepgp_anim:Pref("bgColor"), "slate")
+  ColorPickerFrame, ShowUIPanel = nil, was
+  sepgp_anim_prefs = nil
+  sepgp_ui:ApplyLook()
+  eq(m.bgc[4], 0.95, "defaults again")
+end)
+
+test("Sounds: one when the bid window pops up, if chosen", function()
+  local f = open()
+  f:Hide()
+  local played = {}
+  local psf, ps = PlaySoundFile, PlaySound
+  PlaySoundFile = function(x) table.insert(played, x) end
+  PlaySound = function(x) table.insert(played, x) end
+  sepgp:ShowBidPopup("|cffa335ee|Hitem:19364:0:0:0|h[Ashkandi]|h|r", "[Ashkandi]", "50", "Lootmaster")
+  eq(table.getn(played), 0, "off by default")
+  f:Hide()
+  sepgp_anim:SetPref("bidSound", "coins")
+  sepgp:ShowBidPopup("|cffa335ee|Hitem:19364:0:0:0|h[Ashkandi]|h|r", "[Ashkandi]", "50", "Lootmaster")
+  eq(played[1], "LOOTWINDOWCOINSOUND")
+  -- not again for an update of the open window
+  sepgp:ShowBidPopup("|cffa335ee|Hitem:19364:0:0:0|h[Ashkandi]|h|r", "[Ashkandi]", "50", "Lootmaster")
+  eq(table.getn(played), 1)
+  PlaySoundFile, PlaySound = psf, ps
+  sepgp_anim:SetPref("bidSound", "off")
 end)
 
 runTests()
