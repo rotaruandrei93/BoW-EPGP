@@ -1,5 +1,14 @@
 # Changelog
 
+## 5.3.1
+
+- **Alt+middle-click opens bids again** from bags made by other add-ons
+  (pfUI and others built on the game's item buttons). Since 5.2 only the
+  game's own bag buttons took the middle click. Bagshui is still left alone.
+- **Loot add-ons**: Alt+click on a loot slot that doesn't keep the item's
+  quality (pfUI's loot window) now asks the game for it, so the bid call
+  still goes out.
+
 ## 5.3
 
 **Points that can't get lost**

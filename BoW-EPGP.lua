@@ -820,11 +820,14 @@ function sepgp:TipHook()
         ml_tip = is_master and bind == sepgp.VARS.boe
         if (ml_tip) then
           local frame = GetMouseFocus()
-          -- only the game's own bag buttons: bag addons (Bagshui, ...) set up
-          -- their item buttons' clicks themselves
-          local fname = frame and frame.GetName and frame:GetName()
-          if (frame) and fname and string.find(fname, "^ContainerFrame%d+Item%d+$")
-            and (frame.IsFrameType ~= nil) and (frame:IsFrameType("Button")) then
+          -- only a button that is this very bag slot (the game's bags, and
+          -- bag addons built on its item button, like pfUI's): Alt+middle
+          -- click needs the middle button registered. Other bag addons'
+          -- buttons (Bagshui, ...) set up their clicks themselves.
+          local par = frame and frame.GetParent and frame:GetParent()
+          local isSlot = frame and frame.GetID and par and par.GetID
+            and frame:GetID() == slot and par:GetID() == bag
+          if (frame) and isSlot and (frame.IsFrameType ~= nil) and (frame:IsFrameType("Button")) then
             if not (frame._hasExtraClicks) then
               frame:RegisterForClicks("LeftButtonUp","RightButtonUp","MiddleButtonUp")
               frame._hasExtraClicks = true              
@@ -1042,6 +1045,11 @@ function sepgp:LootFrameItem_OnClick(button,data)
   local slot, quality
   if data ~= nil then
     slot,quality = data:GetID(), data.quality
+    -- (a loot addon's slot may not keep the quality: ask the game)
+    if quality == nil and GetLootSlotInfo then
+      local _, _, _, q = GetLootSlotInfo(slot)
+      quality = q
+    end
   else
     slot = LootFrame.selectedSlot or 0
     quality = LootFrame.selectedQuality or -1
@@ -1050,7 +1058,7 @@ function sepgp:LootFrameItem_OnClick(button,data)
       this._hasExtraClicks = true
     end
   end
-  if LootSlotIsItem(slot) and quality >= 3 then 
+  if LootSlotIsItem(slot) and (quality or -1) >= 3 then 
     local itemLink = GetLootSlotLink(slot)
     if (itemLink) then
       if button == "LeftButton" then
