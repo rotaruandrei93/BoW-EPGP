@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 5.2
 
 **New: Settings with a sidebar** (for this character)
 - The Settings tab is now split into sections on a sidebar: Windows, Bid
@@ -94,12 +94,10 @@
   selected, ready for Ctrl+C.
 
 **More options:**
-- **Text size** (90% to 120%) for every BoW-EPGP window, separate from the
-  window size.
-- **Accent colour** for buttons, tabs and headings: Gold, Blue, Green, Purple,
-  Red, Silver or your class colour.
-- **List rows**: Compact, Normal or Comfortable, and **stripes** (every other
-  row a little lighter).
+- **Text size** for every BoW-EPGP window, separate from the window size,
+  and the **accent colour** for buttons, tabs and headings (see Sliders and
+  Colours above).
+- **Stripes**: every other list row a little lighter.
 - **Lock** the bid window and roll popup in place. Both now remember where
   you dragged them between sessions; one button puts both back.
 - **Close by itself**: the bid window can close 5 s after you bid, or 5 s
