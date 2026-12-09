@@ -72,5 +72,6 @@ awardwindow.lua
 unitmenu.lua
 anim.lua
 ui.lua
+preview.lua
 fx.lua
 diag.lua

@@ -14,6 +14,23 @@
 - **Sounds**: a sound when the bid window pops up (off by default; any of the
   win sounds).
 
+**New: live previews in Settings**
+- A preview panel beside the window plays a short animated loop for the
+  section you are in, built from your current choices. It follows your
+  animation settings, so with an animation off that part jumps.
+  - **Bid window**: a whole bid. It pops up (folded, with a sound?), PASS
+    asks "Sure?", you bid MS, the last seconds pulse, and it closes by itself
+    or not.
+  - **Colours**: a window and a popup in your colours and opacity, over a
+    moving game world.
+  - **Windows and text**: list rows (height, stripes, text size), and
+    dragging a popup, which doesn't move when locked.
+  - **Animations**: a window opening, tabs, hover and press, the timer bar,
+    a changed row glowing, at your speed.
+  - **Alerts**: a toast, the "You won" banner and the minimap glow.
+- It sits on the window's right, or its left if there is no room. Close it
+  with X; **Show preview** brings it back.
+
 **New: Report a problem**
 - One text with everything needed to fix a problem:
   - what happened (you type it);

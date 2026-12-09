@@ -1090,6 +1090,8 @@ function UI:ShowTab(key)
   if not tab or (tab.officer and not admin()) then key = "standings" end
   self.current = key
   self:State().tab = key
+  -- the Settings preview only goes with the Settings tab
+  if key ~= "prefs" and sepgp_preview then sepgp_preview:Hide() end
   local changed = self.shownPage ~= key
   for k, b in pairs(self.tabButtons) do
     if k == key then
@@ -2782,6 +2784,8 @@ function UI.builders.prefs(p)
     p.section = key
     UI:State().prefsSection = key
     for k, s in pairs(p.sections) do if k == key then s:Show() else s:Hide() end end
+    -- its animated preview beside the window (preview.lua)
+    if sepgp_preview and p:IsVisible() then sepgp_preview:Show(key) end
     for k, b in pairs(p.sectionButtons) do
       local on = k == key
       local t, bg, bd = UI:Accent()
@@ -2809,6 +2813,16 @@ function UI.builders.prefs(p)
   side:SetPoint("TOPLEFT", p, "TOPLEFT", 2, -y - 8)
   side:SetWidth(SIDE - 4)
   side:SetText("For this character only.")
+  -- the preview panel, if it was closed
+  local showPreview = button(p, "Show preview", function()
+    UI:State().previewHidden = nil
+    if sepgp_preview then sepgp_preview:Show(p.section) end
+    p:Refresh()
+  end)
+  showPreview:SetPoint("TOPLEFT", side, "BOTTOMLEFT", -2, -10)
+  p.showPreview = showPreview
+  p:SetScript("OnShow", function() if sepgp_preview then sepgp_preview:Show(p.section) end end)
+  p:SetScript("OnHide", function() if sepgp_preview then sepgp_preview:Hide() end end)
 
   -- an option: a checkbox for A:Pref(key); motion = greyed out while the
   -- animations are off
@@ -3077,6 +3091,7 @@ function UI.builders.prefs(p)
     end
     for _, d in ipairs({ speed, fps, toastS, bannerS, soundPick, uiScale, popScale, style, dock,
         bgPick, borderPick, winAlpha, popAlpha, bidSoundPick, urgentPick, textSize, rowH, autoHide, accent }) do d:SetLabel(label(d)) end
+    if UI:State().previewHidden then showPreview:Show() else showPreview:Hide() end
     fromPick:SetLabel(p.copyFrom or (table.getn(UI:OtherChars()) > 0 and "Pick a character" or "No other character yet"))
     copyBtn:SetEnabledState(p.copyFrom and true or false)
     UI:SnapshotPrefs()
