@@ -429,7 +429,19 @@ function UI.builders.calendar(p)
       local a = UI:Accent()
       this:SetBackdropBorderColor(a[1], a[2], a[3], 1)
       if this.tip then
-        GameTooltip:SetOwner(this, "ANCHOR_RIGHT")
+        -- under the card, lined up with the edge on its side of the screen
+        -- (to the right it went off the screen)
+        GameTooltip:SetOwner(this, "ANCHOR_NONE")
+        GameTooltip:ClearAllPoints()
+        local cx = this:GetCenter()
+        local sw = GetScreenWidth() or 1024
+        local sc = (this:GetEffectiveScale() or 1) / (UIParent:GetEffectiveScale() or 1)
+        if cx and cx * sc > sw / 2 then
+          GameTooltip:SetPoint("TOPRIGHT", this, "BOTTOMRIGHT", 0, -4)
+        else
+          GameTooltip:SetPoint("TOPLEFT", this, "BOTTOMLEFT", 0, -4)
+        end
+        if GameTooltip.SetClampedToScreen then GameTooltip:SetClampedToScreen(true) end
         for i, l in ipairs(this.tip) do
           if i == 1 then GameTooltip:AddLine(l, 1, 0.82, 0) else GameTooltip:AddLine(l, 0.85, 0.85, 0.85, 1) end
         end
@@ -585,8 +597,9 @@ function UI.builders.calendar(p)
       end
       -- the bar: how much of this lockout is gone
       setBar(t, nextAt and (1 - (nextAt - now) / period), 1, 0.72, 0.3)
-      t.tip = { g.label, "Resets " .. (nextAt and date("%A %b %d, %H:%M", nextAt) or "?") .. " (your clock).",
-        table.concat(g.raids, ", ") }
+      t.tip = { g.label, "Resets " .. (nextAt and date("%A %b %d, %H:%M", nextAt) or "?") .. " (your clock)." }
+      local raids = table.concat(g.raids, ", ")
+      if raids ~= g.label then table.insert(t.tip, "Raids: " .. raids) end
       table.insert(t.tip, table.getn(saved) > 0 and ("Saved: " .. table.concat(saved, "; ")) or "None of your characters is saved.")
     end
     local bg, nextBg, bgAt = WC:Battleground(now)

@@ -6,6 +6,9 @@
 - Resets: on the This week cards (battleground, Darkmoon Faire, Edge of
   Madness) the bar ran through the bottom line of text. The cards are a
   little taller and the bar sits under the text.
+- Resets: a card's tooltip now opens under the card, lined up with it, so it
+  no longer runs off the right of the screen (Timbermaw, ZG) or lands on
+  top of the cards beside it; it doesn't repeat the raid's name either.
 
 ## 5.5.1
 
