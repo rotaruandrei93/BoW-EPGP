@@ -431,7 +431,7 @@ local function listRow(f, i)
   if row then return row end
   local text = S().text
   row = CreateFrame("Frame", nil, f)
-  row:SetWidth(INNER) row:SetHeight(ROW_H)
+  row:SetWidth((f.fw or W) - 2 * PAD) row:SetHeight(ROW_H)
   local bg = row:CreateTexture(nil, "BACKGROUND")
   bg:SetAllPoints(row)
   bg:SetTexture(0.16, 0.14, 0.06, 1)
@@ -455,6 +455,33 @@ local function listRow(f, i)
   row.rule:SetPoint("RIGHT", row, "RIGHT", 0, -2)
   f.listRows[i] = row
   return row
+end
+
+-- Normal and Compact at width fw: W, or wider when docked so the window
+-- fills the dock's width (the text gets the room; the bid buttons share it)
+local function setWidth(f, fw)
+  fw = math.floor((fw or W) + 0.5)
+  f.fw = fw
+  f:SetWidth(fw)
+  local inner = fw - 2 * PAD
+  f.itemName:SetWidth(inner - 46) f.itemSub:SetWidth(inner - 46)
+  f.itemBtn:SetWidth(inner)
+  for _, fs in ipairs({ f.gpText, f.historyText, f.prioText, f.prText, f.statusText }) do
+    fs:SetWidth(inner)
+    if fs.sepgpWidth then fs.sepgpWidth = inner end
+  end
+  f.equipped:SetWidth(inner)
+  f.yourBid:SetWidth(inner)
+  f.yourBid.place:SetWidth(inner - 80) f.yourBid.place.sepgpWidth = inner - 80
+  f.listSep:SetWidth(fw - 2)
+  for _, row in ipairs(f.listRows) do row:SetWidth(inner) end
+  local bw = math.max(BW, math.floor((inner - 4 * GAP) / 5))
+  f.buttonBar:SetWidth(5 * bw + 4 * GAP)
+  for i, b in ipairs(f.bidButtons) do
+    b:SetWidth(bw)
+    b:ClearAllPoints()
+    b:SetPoint("TOPLEFT", f.buttonBar, "TOPLEFT", (i - 1) * (bw + GAP), 0)
+  end
 end
 
 -- Anchors the header, item and bid buttons for "normal" (Normal and Compact,
@@ -525,6 +552,7 @@ local function anchorMode(f, mode)
     f.buttonBar:SetPoint("TOPLEFT", f, "TOPLEFT", PAD + 36 + SLIM_NAME + 8, -9)
   else
     f.statusText:Show()
+    setWidth(f, f.fw or W)
   end
 end
 
@@ -809,20 +837,40 @@ end
 function sepgp:PlaceBidPopup()
   local f = sepgp_bid_popup
   if not f then return end
+  if f.placing then return end
   local scale = sepgp_ui and sepgp_ui.ScaleOf and sepgp_ui:ScaleOf("popup") or 1
   local a = self:BidDockArea()
   if sepgp_anim then sepgp_anim:Stop(f, "slide") end
+  local normal = f.mode ~= "slim"
+  -- a new width changes how the text wraps: lay out again, no re-placing
+  local function widen(fw)
+    if not normal or math.abs((f.fw or W) - fw) < 1 then return end
+    f.placing = true
+    setWidth(f, fw)
+    self:LayoutBidPopup()
+    f.placing = nil
+  end
   f:ClearAllPoints()
   if a then
-    -- as wide as its share of the dock, and never taller than the dock
-    local fw, fh = f:GetWidth() or W, f:GetHeight() or 200
+    -- its share of the dock's width, never taller than the dock: small
+    -- enough for the height, then (Normal, Compact) stretched to the width
     local share = tonumber(pref("bidDockSize")) or 1
     if share < 0.3 or share > 1 then share = 1 end
-    if fw > 0 and a.w > 8 then scale = (a.w * share - 4) / fw end
-    if fh > 0 and a.h > 8 then scale = math.min(scale, (a.h - 4) / fh) end
-    scale = math.max(0.3, math.min(2, scale))
+    local want = a.w * share - 4
+    for _ = 1, 3 do
+      local fw = normal and W or (f:GetWidth() or W)
+      local fh = f:GetHeight() or 200
+      scale = 1
+      if fw > 0 and a.w > 8 then scale = want / fw end
+      if fh > 0 and a.h > 8 then scale = math.min(scale, (a.h - 4) / fh) end
+      scale = math.max(0.3, math.min(2, scale))
+      if not normal or a.w <= 8 then break end
+      local target = math.max(W, want / scale)
+      if math.abs((f.fw or W) - target) < 1 then break end
+      widen(target)
+    end
     f:SetScale(scale)
-    f.dockFitH = fh
+    f.dockFitH = f:GetHeight() or 200
     local x = a.x + a.w / 2
     if pref("bidDockAlign") == "top" then
       f:SetPoint("TOP", a.anchor, "BOTTOMLEFT", x / scale, (a.y + a.h - 2) / scale)
@@ -831,6 +879,7 @@ function sepgp:PlaceBidPopup()
     end
     f.docked = true
   else
+    widen(W)
     f:SetScale(scale)
     local p = f.freePoint or savedPlace("bidPos")
     f.freePoint = p

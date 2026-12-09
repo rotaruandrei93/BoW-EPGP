@@ -386,6 +386,27 @@ local function sweep(b)
   s:Show()
 end
 
+-- Blades of Wrynn: the cloth (Textures\banner, 640x160) in strips, a wave
+-- of wind running through them, and the whole banner at GUILD_SCALE
+F.STRIPS = 40
+F.GUILD_SCALE = 0.75
+local STRIP_W = 640 / F.STRIPS
+local function wind(b, t)
+  local amp = 2.4 * (0.65 + 0.35 * math.sin(t * 0.8))   -- gusts
+  for i, s in ipairs(b.strips) do
+    local x = (i - 0.5) * STRIP_W
+    local ph = x / 260 * 6.283 - t * 3.2
+    s:ClearAllPoints()
+    s:SetPoint("TOPLEFT", b, "TOPLEFT", -20 + (i - 1) * STRIP_W, 6 + amp * math.sin(ph))
+    -- the folds catch the light as the wave passes: shaded smoothly across
+    -- each strip, so the strips don't show
+    local w = STRIP_W / 260 * 6.283
+    local k1 = 0.88 + 0.12 * math.cos(ph - w / 2 + 0.9)
+    local k2 = 0.88 + 0.12 * math.cos(ph + w / 2 + 0.9)
+    s:SetGradient("HORIZONTAL", k1, k1, k1, k2, k2, k2)
+  end
+end
+
 -- every frame while shown: closing on time, the rays turning, the glow
 -- breathing, the sweep, the stars
 function F:BannerTick(b, dt)
@@ -401,8 +422,8 @@ function F:BannerTick(b, dt)
   end
   if b.sweepOn and moving then sweep(b) else b.sweep:Hide() end
   if b.gRays:IsShown() then
-    -- Blades of Wrynn: two sets of rays turning against each other
-    if moving then rotate(b.gRays, b.t * 0.15) end
+    -- Blades of Wrynn: the light turning, the cloth in the wind
+    if moving then rotate(b.gRays, b.t * 0.15) wind(b, b.t) end
     b.gGlow:SetAlpha(0.6 * (A:On("shine") and (0.8 + 0.2 * math.sin(b.t * 2.4)) or 1))
   end
   if b.twinkle and moving and b.t >= (b.nextStar or 0) and not b.animClosing then
@@ -435,9 +456,14 @@ function F:NewBanner(parent, name)
   -- Blades of Wrynn: light behind the cloth, the cloth, the logo, the words
   b.gRays = tex(TEX .. "rays", "BACKGROUND", "ADD")
   b.gGlow = tex(TEX .. "glow", "BACKGROUND", "ADD")
-  b.cloth = tex(TEX .. "banner", "BORDER")
+  -- the cloth in narrow strips, so the wind can ripple it
+  b.strips = {}
+  for i = 1, F.STRIPS do
+    local t = tex(TEX .. "banner", "BORDER")
+    t:SetTexCoord((i - 1) / F.STRIPS, i / F.STRIPS, 0, 1)
+    b.strips[i] = t
+  end
   b.logo = tex(TEX .. "bowlogo", "ARTWORK")
-  b.wordmark = tex(TEX .. "youwon", "OVERLAY")
   b.under = tex(WHITE, "ARTWORK")            -- Minimal's line
   b.sweep = tex(TEX .. "shine", "OVERLAY", "ADD")
   b.ring = tex(TEX .. "ring", "OVERLAY", "ADD")
@@ -495,7 +521,8 @@ function F:StyleBanner(b, style, qc, link, detail)
     return math.max(b.title:IsShown() and b.title:GetStringWidth() or 0, b.item:GetStringWidth() or 0, b.sub:GetStringWidth() or 0)
   end
   for _, s in ipairs({ b.band, b.wash, b.lineT, b.lineB }) do s[1]:Hide() s[2]:Hide() end
-  for _, t in ipairs({ b.tint, b.rays, b.glow, b.under, b.sweep, b.ring, b.gRays, b.gGlow, b.cloth, b.logo, b.wordmark }) do t:Hide() end
+  for _, t in ipairs({ b.tint, b.rays, b.glow, b.under, b.sweep, b.ring, b.gRays, b.gGlow, b.logo }) do t:Hide() end
+  for _, t in ipairs(b.strips) do t:Hide() end
   b.style, b.sweepOn, b.twinkle, b.twinkleRect, b.ringTo = style, nil, nil, nil, nil
   b.inset = 1
   b.title:Show() b.sub:Show() b.item:Show() b.iconFrame:Show()
@@ -505,6 +532,7 @@ function F:StyleBanner(b, style, qc, link, detail)
   b.sub:SetTextColor(0.7, 0.7, 0.7)
   for _, fs in ipairs({ b.title, b.item, b.sub }) do fs:SetJustifyH("LEFT") end
   font(b.title, 16) font(b.item, 13) font(b.sub, 10)
+  b.title:SetShadowOffset(1, -1)
   b.iconFrame:SetBackdropBorderColor(qc.r, qc.g, qc.b, 1)
   b.glow:ClearAllPoints()
   b.glow:SetPoint("CENTER", b.iconFrame, "CENTER", 0, 0)
@@ -608,10 +636,12 @@ function F:StyleBanner(b, style, qc, link, detail)
     b:SetWidth(W) b:SetHeight(H)
     bg(0, 0, 0, 0)
     b:SetBackdropBorderColor(0, 0, 0, 0)
-    b.cloth:ClearAllPoints()
-    b.cloth:SetPoint("TOPLEFT", b, "TOPLEFT", -20, 6)
-    b.cloth:SetWidth(640) b.cloth:SetHeight(160)
-    b.cloth:Show()
+    for i, t in ipairs(b.strips) do
+      t:SetWidth(STRIP_W) t:SetHeight(160)
+      t:Show()
+    end
+    wind(b, 0)
+    b:SetScale(F.GUILD_SCALE)
     b.logo:ClearAllPoints()
     b.logo:SetPoint("CENTER", b, "TOP", 0, 50)
     b.logo:SetWidth(184) b.logo:SetHeight(184)
@@ -628,20 +658,20 @@ function F:StyleBanner(b, style, qc, link, detail)
     b.gGlow:SetVertexColor(0.3, 0.55, 1)
     b.gGlow:SetAlpha(0.6)
     b.gGlow:Show()
-    -- "YOU WON!" is embroidered (Textures\youwon, 160x40, ~6 px margin)
+    -- "YOU WON!" in the game's decorative font (sharp at any size)
     b.title:SetText("YOU WON!")
-    b.title:Hide()
+    if not pcall(b.title.SetFont, b.title, "Fonts\\MORPHEUS.TTF", 30, "OUTLINE") then font(b.title, 26, true) end
+    b.title:SetText("YOU WON!")
+    b.title:SetTextColor(1, 0.83, 0.32)
+    b.title:SetShadowOffset(2, -2)
     font(b.item, 14) font(b.sub, 11)
     b.sub:SetTextColor(0.75, 0.82, 0.94)
-    local tw = math.max(150, (b.item:GetStringWidth() or 0) + 6, (b.sub:GetStringWidth() or 0) + 6)
+    local tw = textW()
     -- between the logo's foot (34 px down) and the stitching (14 px up)
     iconAt(50, "CENTER", b, "CENTER", -(50 + 14 + tw) / 2 + 25, -7)
     b.iconFrame:SetBackdropBorderColor(1, 0.8, 0.35, 1)
-    b.wordmark:ClearAllPoints()
-    b.wordmark:SetPoint("TOPLEFT", b.iconFrame, "TOPRIGHT", 8, 10)
-    b.wordmark:SetWidth(160) b.wordmark:SetHeight(40)
-    b.wordmark:Show()
-    place(b.item, "TOPLEFT", b.wordmark, "BOTTOMLEFT", 6, 7)
+    place(b.title, "TOPLEFT", b.iconFrame, "TOPRIGHT", 14, 6)
+    place(b.item, "TOPLEFT", b.title, "BOTTOMLEFT", 0, -1)
     place(b.sub, "TOPLEFT", b.item, "BOTTOMLEFT", 0, -3)
     b.ringTo = 120
     b.twinkle = { { 1, 0.84, 0.4 }, { 1, 0.95, 0.75 }, { 0.5, 0.75, 1 } }

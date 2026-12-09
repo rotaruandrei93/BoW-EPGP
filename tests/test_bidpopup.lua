@@ -284,10 +284,17 @@ test("scale, and docking in a pfUI chat panel", function()
   ok(math.abs(y * k - (17 + 3 + 2)) < 0.01, "above pfUI's info bar: " .. y * k)
   this = f f.__scripts.OnDragStart()  -- can't be dragged
   -- taller than the dock: as tall as the dock instead
-  f.h = 400
+  local realH = f.GetHeight
+  f.GetHeight = function() return 400 end
+  local bw
+  f.bidButtons[1].SetWidth = function(self, v) bw = v end
   sepgp:PlaceBidPopup()
   k = f:GetScale()
   ok(math.abs(k - (160 - 20 - 4) / 400) < 0.01, "fits its height: " .. k)
+  -- and stretched to fill the dock's width: wider, the buttons too
+  ok(math.abs(f.fw * k - (240 - 4)) < 1, "fills the width: " .. f.fw * k)
+  ok(bw and bw > 52, "wider buttons: " .. tostring(bw))
+  f.GetHeight = realH
   f.h = 100
   -- hidden (no chat in it, a meter there): docks all the same
   panel:Hide()

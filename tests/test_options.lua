@@ -238,9 +238,23 @@ test("You won banner: each style, sparks and confetti", function()
   eq(b.h, 32)
   -- Blades of Wrynn
   b = F:Won(ITEMW, "MS", "guild")
-  ok(b.cloth:IsShown() and b.logo:IsShown() and b.wordmark:IsShown(), "the cloth, the logo, the words")
+  ok(b.strips[1]:IsShown() and b.strips[F.STRIPS]:IsShown() and b.logo:IsShown(), "the cloth (in strips) and the logo")
   eq(b.title:GetText(), "YOU WON!")
-  ok(not b.title:IsShown(), "embroidered instead")
+  ok(b.title:IsShown())
+  eq(b:GetScale(), F.GUILD_SCALE, "smaller")
+  -- the wind: the strips ripple up and down as time goes on
+  local function tops()
+    local t = {}
+    for i = 1, F.STRIPS do local _, _, _, _, y = b.strips[i]:GetPoint(1) table.insert(t, y) end
+    return t
+  end
+  sepgp_anim_off = nil
+  local before = tops()
+  F:BannerTick(b, 0.5)
+  local after, moved = tops(), false
+  for i = 1, F.STRIPS do if math.abs(after[i] - before[i]) > 0.01 then moved = true end end
+  ok(moved, "the cloth moves in the wind")
+  sepgp_anim_off = true
   eq(b.flatBg[4], 0, "no box: the cloth is the banner")
   -- Raid warning: one big line, no box
   b = F:Won(ITEMW, "MS", "warning")

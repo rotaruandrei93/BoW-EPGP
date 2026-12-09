@@ -38,10 +38,10 @@
   light rays, a big "YOU WON!", stars. It zooms in; confetti rains from the
   top of the screen.
 - **Blades of Wrynn**: a royal blue war banner across the screen, with a
-  gold trim, forked tails and gold tassels. The guild's lion logo rises out
-  of it, with gold light turning behind it. "YOU WON!" is embroidered in gold
-  next to the item, both centred on the banner. Gold dust drifts over it. It
-  drops in from the top.
+  gold trim, forked tails and gold tassels, rippling in the wind. The
+  guild's lion logo rises out of it, with gold light turning behind it.
+  "YOU WON!" in gold next to the item, both centred on the banner. Gold dust
+  drifts over it. It drops in from the top.
 - **Raid warning**: big outlined text like a raid warning ("You won
   [item]!"), no box. It pops in.
 - **Confetti**: with any style. Paper strips, discs, curls and stars shot up
@@ -127,7 +127,8 @@
     chat in it (a meter like DPSMate sitting there instead, or the panel
     hidden), and with no chat panel at all, above pfUI's info bar on that
     side. It stays clear of the info bar under the panel and is never taller
-    than the panel: it shrinks to fit.
+    than the panel: it shrinks to fit, and Normal and Compact then stretch
+    to fill the dock's width (wider bid buttons, more room for the text).
   - **Style in the dock**: Compact (the default, it fits a dock best), Slim
     bar, or as outside the dock.
   - **My own spot**, with any UI: **Set my spot...** shows a box to drag and

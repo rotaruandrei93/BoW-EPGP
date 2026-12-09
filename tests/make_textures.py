@@ -3,7 +3,7 @@
 Run from the repository root: python3 tests/make_textures.py
 Not part of the addon (tests/ is left out of release zips); the .tga files
 it writes are. White shapes are tinted in the game (SetVertexColor); the
-logo, the banner and the words keep their own colours. Every size is a power of two (WoW 1.12 needs it).
+logo and the banner keep their own colours. Every size is a power of two (WoW 1.12 needs it).
 """
 import math
 import os
@@ -282,30 +282,7 @@ def banner():
     final.resize((1024, 256), Image.LANCZOS).save(os.path.join(OUT, "banner.tga"))
 
 
-def youwon():
-    """256x64: "YOU WON!" embroidered in gold (shown at 160x40)."""
-    from PIL import ImageDraw, ImageFilter
-    w, h = 512, 128
-    font = serif_bold(84)
-    m = Image.new("L", (w, h), 0)
-    ImageDraw.Draw(m).text((w / 2, h / 2), "YOU WON!", font=font, fill=255, anchor="mm", stroke_width=2, stroke_fill=255)
-    a = np.asarray(m, float) / 255
-    bb = m.getbbox()
-    yv = np.clip((np.arange(h) - bb[1]) / max(1, bb[3] - bb[1]), 0, 1)[:, None, None]
-    col = np.array([1.0, 0.92, 0.6])[None, None, :] * (1 - yv) + np.array([0.85, 0.6, 0.18])[None, None, :] * yv
-    col = col * bevel(a, 3, [1, 1, 1], 1.5)
-    threads = (0.93 + 0.07 * np.sin((np.arange(w)[None, :] + np.arange(h)[:, None]) * 0.7))[..., None]
-    sh = Image.new("L", (w, h), 0)
-    ImageDraw.Draw(sh).text((w / 2 + 3, h / 2 + 4), "YOU WON!", font=font, fill=255, anchor="mm", stroke_width=5, stroke_fill=255)
-    s_ = np.asarray(sh.filter(ImageFilter.GaussianBlur(2.5)), float) / 255 * 0.85
-    img = np.zeros((h, w, 4))
-    img[..., :3] = np.clip(col * threads, 0, 1) * a[..., None]
-    img[..., 3] = np.maximum(a, s_)
-    img[..., :3] = img[..., :3] / np.maximum(img[..., 3:], 1e-3) * a[..., None]
-    Image.fromarray((np.clip(img, 0, 1) * 255).astype(np.uint8), "RGBA").resize((256, 64), Image.LANCZOS).save(os.path.join(OUT, "youwon.tga"))
-
-
 if __name__ == "__main__":
     os.makedirs(OUT, exist_ok=True)
-    glow(); star(); rays(); ring(); shine(); confetti(); thumb(); logo(); banner(); youwon()
+    glow(); star(); rays(); ring(); shine(); confetti(); thumb(); logo(); banner()
     print("written to", OUT)
