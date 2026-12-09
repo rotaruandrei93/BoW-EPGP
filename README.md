@@ -64,7 +64,13 @@ the bid window and, after an error, **Errors**. `/bowepgp minimap` shows the ico
   "Your bid" with your place in line and a **Change** button. When bidding
   closes, the master looter gets the winner, the GP and who is next in line,
   with **Award**, **Reopen** and **Cancel**, in the same window.
+- Before you bid, the bid window shows **where you'd stand** for MS, FLEX
+  and OS; after a bid that isn't winning, how much EP would put you past the
+  one ahead.
 - `/bowepgp bid` – bring the bid window back if you closed it.
+- **Your night**: when you leave the raid, a small window shows your EP,
+  items, PR and place among the night's raiders, before and after.
+  `/bowepgp mynight` shows it again.
 - `/bowepgp want <shift-click an item>` – add it to your wishlist (again to
   remove it; no item lists it). The minimap menu has **My loot** and
   **Wishlist**.
@@ -185,6 +191,15 @@ Officers are ranks that can edit officer notes.
   client that was offline catches up on the last 14 days from an online
   officer when it logs in. Only entries from officers are accepted.
 
+**Two officers at once, and checking the notes**
+- If two officers change one player within the few seconds the roster takes
+  to refresh, the second write could wipe out the first. BoW-EPGP checks
+  each note it wrote once the roster catches up and puts a change that was
+  written over back (once, said in officer chat).
+- **Check notes** (Decay & Backups) compares everyone's officer note with the
+  EP/GP log since the last decay, reset, restore or import, and lists who
+  doesn't match.
+
 **Decay, reset and backups**
 - Decay asks for confirmation and warns if it already ran in the last 3 days.
 - Before every decay, reset and restore, a copy of everyone's EP/GP is saved
@@ -219,6 +234,11 @@ Officers are ranks that can edit officer notes.
 - Practise in a raid: `/bowepgp test [gp]`, `/bowepgp testbid ms Name`,
   `/bowepgp testend`, `/bowepgp testitem <itemId>`.
 - `/bowepgp raidcheck` – who in the raid has BoW-EPGP, and which version.
+- **Start of raid checklist** (Raid night tab, minimap menu, `/bowepgp
+  checklist`): loot method, loot mode, soft-reserves, offline raiders,
+  raiders outside the guild, standby, on-time and boss EP, pending trades and
+  the addon check, in one list. At the end, the Raid night tab shows how the
+  standings moved, and **Thank the raid** says the night in raid chat.
 - **Item price and priority**: right-click an item on the Wishlist tab, or
   `/bowepgp item <item>` (dialog), `/bowepgp item <item> <GP or -> [note]`.
   The price replaces the price list's (it is not scaled by raid tier); `-`

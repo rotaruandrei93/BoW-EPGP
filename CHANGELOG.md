@@ -2,6 +2,47 @@
 
 ## Unreleased
 
+**Points that can't get lost**
+- **Two officers at the same moment**: each officer's game reads points from
+  its copy of the guild roster, which lags a few seconds. When two officers
+  changed one player in those seconds, the second write could wipe out the
+  first. Now, after writing a note, BoW-EPGP looks at it again once the
+  roster has caught up: if another officer's change (seen on the shared log)
+  wrote over yours, yours is put back, once, and officer chat is told. If the
+  note shows something nobody logged, nothing is changed and you are told to
+  check the log.
+- **Check notes** (Decay & Backups): everyone's officer note against the
+  EP/GP log since a starting point (saved after each decay, reset, restore or
+  import). Lists who doesn't match: changed by hand, or an award missing.
+  *Start again from now* sets a new starting point.
+
+**Raid nights**
+- **Start of raid checklist** (Raid night tab, minimap menu > Raid,
+  `/bowepgp checklist`): loot method, loot mode, soft-reserves and who
+  reserved nothing, offline raiders, raiders outside the guild, standby,
+  on-time and boss EP, pending trades and who lacks the addon, in one list.
+- **End of raid wrap-up**: the latest night on the Raid night tab also lists
+  how the standings moved (PR and place before and after, EP and GP).
+  **Thank the raid** says the night in one line in raid chat (asks first).
+- **Your night**: when you leave the raid, a small window shows what the night
+  did for you: EP, items won, your PR and place among the night's raiders
+  before and after, your attendance. Once a night; Settings > Alerts turns it
+  off; `/bowepgp mynight` or the minimap menu shows it again.
+- **Where you'd stand** in the bid window: before you bid, your place for
+  MS, FLEX and OS (green if you'd win); after a bid that isn't winning, how
+  much EP would put you past the one ahead, and whether another bid would
+  place you higher. Settings > Bid window can hide it.
+- **PR over time**: type one player in the EP/GP Log's Player box for a bar a
+  week of their PR over the last 8 weeks (hover for the numbers).
+
+**Getting started**
+- **A tour** of the window for new characters the first time they open it:
+  EP, GP and PR, the bid window, the main tabs, the minimap icon. "Tour" in
+  the minimap menu shows it again.
+- **Every Settings list previews the option under the mouse** (banner style,
+  bid window style, docking...) in the preview, before you pick it.
+
+**"You won" banner**
 - **Blades of Wrynn banner**: the blue flames of the lion logo burn: they
   flicker, small tongues of fire lick upwards and blue embers rise off the
   logo.
