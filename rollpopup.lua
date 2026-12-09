@@ -19,6 +19,7 @@ sepgp_rollPopup = P
 local W, PAD = 300, 10
 local INNER = W - 2 * PAD
 local MAXLINES = 8
+local ROW_H = 18
 local KIND_TEXT = { SR = "SR", MS = "MS", OS = "OS", TM = "TMOG", RAID = "raid-roll" }
 local PRIORITY = { SR = 0, MS = 1, OS = 2, TM = 3 }
 local BUTTONS = {
@@ -170,8 +171,10 @@ function P:Frame()
   local title = text(f, "GameFontNormal")
   title:SetPoint("TOPLEFT", f, "TOPLEFT", PAD, -9)
   title:SetText("|cffffd100BoW-|r|cff2f8cffEPGP|r")
-  local sub = text(f, "GameFontHighlightSmall", 0.66, 0.66, 0.66)
+  local sub = text(f, "GameFontHighlightSmall", 0.66, 0.66, 0.66, "LEFT")
   sub:SetPoint("LEFT", title, "RIGHT", 6, 0)
+  sub:SetHeight(12)
+  sub.sepgpTruncates = true
   sub:SetText("Loot roll")
   f.sub = sub
 
@@ -187,6 +190,9 @@ function P:Frame()
 
   f.timerText = text(f, "GameFontNormalSmall", 1, 0.82, 0, "RIGHT")
   f.timerText:SetPoint("RIGHT", close, "LEFT", -8, 0)
+  f.timerText:SetWidth(34)
+  -- the subtitle stops before the countdown, which stops before the X
+  sub:SetPoint("RIGHT", f.timerText, "LEFT", -6, 0)
   local fill = glowBar(f, 8)
   fill:SetPoint("TOPLEFT", f, "TOPLEFT", 1, -30)
   fill:SetPoint("TOPRIGHT", f, "TOPRIGHT", -1, -30)
@@ -211,9 +217,18 @@ function P:Frame()
   f.itemName = text(f, "GameFontNormal", 1, 1, 1, "LEFT")
   f.itemName:SetPoint("TOPLEFT", iconFrame, "TOPRIGHT", 8, -3)
   f.itemName:SetWidth(INNER - 46) f.itemName.sepgpWidth = INNER - 46
-  f.itemSub = text(f, "GameFontHighlightSmall", 0.66, 0.66, 0.66, "LEFT")
-  f.itemSub:SetPoint("TOPLEFT", f.itemName, "BOTTOMLEFT", 0, -4)
-  f.itemSub:SetWidth(INNER - 46) f.itemSub.sepgpWidth = INNER - 46
+  -- what kind of roll it is, for you: a badge under the name
+  local badge = CreateFrame("Frame", nil, f)
+  badge:SetHeight(16)
+  badge:SetWidth(INNER - 46)
+  badge:SetPoint("TOPLEFT", f.itemName, "BOTTOMLEFT", 0, -4)
+  flat(badge, 0.08, 0.08, 0.09, 1, 0.29, 0.29, 0.32)
+  f.badge = badge
+  f.itemSub = text(badge, "GameFontHighlightSmall", 0.66, 0.66, 0.66, "LEFT")
+  f.itemSub:SetPoint("LEFT", badge, "LEFT", 5, 0)
+  f.itemSub:SetWidth(INNER - 56) f.itemSub.sepgpWidth = INNER - 56
+  f.itemSub:SetHeight(12)
+  f.itemSub.sepgpTruncates = true
 
   -- roll buttons (the most a raider gets is three)
   f.buttons = {}
@@ -226,12 +241,38 @@ function P:Frame()
   f.note = text(f, "GameFontHighlightSmall", 0.66, 0.66, 0.66, "LEFT")
   f.note:SetWidth(INNER) f.note.sepgpWidth = INNER
 
-  f.lines = {}
+  -- the leaderboard: a heading, then one row per roller (best first) and
+  -- the players who may roll but haven't yet
+  f.boardHead = text(f, "GameFontNormalSmall", 1, 0.82, 0, "LEFT")
+  f.boardHead:SetWidth(INNER) f.boardHead:SetHeight(12)
+  f.boardHead.sepgpTruncates = true
+  local function cell(row, x, w, justify)
+    local fs = text(row, "GameFontHighlightSmall", 0.93, 0.93, 0.93, justify)
+    fs:SetPoint("LEFT", row, "LEFT", x, 0)
+    fs:SetWidth(w) fs:SetHeight(ROW_H)
+    fs.sepgpWidth = w
+    fs.sepgpTruncates = true
+    return fs
+  end
+  f.rows = {}
   for i = 1, MAXLINES do
-    local l = text(f, "GameFontHighlightSmall", 0.93, 0.93, 0.93, "LEFT")
-    l:SetWidth(INNER - 8) l.sepgpWidth = INNER - 8
-    l:Hide()
-    f.lines[i] = l
+    local row = CreateFrame("Frame", nil, f)
+    row:SetWidth(INNER) row:SetHeight(ROW_H)
+    row.bg = row:CreateTexture(nil, "BACKGROUND")
+    row.bg:SetAllPoints(row)
+    row.bg:SetTexture("Interface\\Buttons\\WHITE8X8")
+    row.edge = row:CreateTexture(nil, "ARTWORK")
+    row.edge:SetTexture("Interface\\Buttons\\WHITE8X8")
+    row.edge:SetVertexColor(1, 0.82, 0, 1)
+    row.edge:SetWidth(2)
+    row.edge:SetPoint("TOPLEFT", row, "TOPLEFT", 0, 0)
+    row.edge:SetPoint("BOTTOMLEFT", row, "BOTTOMLEFT", 0, 0)
+    row.num = cell(row, 6, 16, "LEFT")
+    row.name = cell(row, 24, 128, "LEFT")
+    row.kind = cell(row, 154, 40, "LEFT")
+    row.roll = cell(row, 194, INNER - 194 - 6, "RIGHT")
+    row:Hide()
+    f.rows[i] = row
   end
   f.result = text(f, "GameFontNormal", 0.48, 0.85, 0.56, "LEFT")
   f.result:SetWidth(INNER) f.result.sepgpWidth = INNER
@@ -281,10 +322,22 @@ local function ranked(rolls)
 end
 P.ranked = ranked
 
+-- "88  78 +10": the total, then the roll and the SR+ bonus in grey
 local function rollText(r)
-  if r.raw and r.raw ~= r.roll then return string.format("%d+%d=%d", r.raw, r.roll - r.raw, r.roll) end
-  return tostring(r.roll)
+  if r.raw and r.raw ~= r.roll then
+    return string.format("|cffffffff%d|r  |cffa8a8a8%d +%d|r", r.roll, r.raw, r.roll - r.raw)
+  end
+  return "|cffffffff" .. r.roll .. "|r"
 end
+P.rollText = rollText
+
+-- the badge's colours: you may roll (green), anyone may (gold), you can't (grey)
+local BADGE = {
+  you  = { 0.08, 0.2, 0.1, 0.3, 0.6, 0.35, 0.48, 0.85, 0.56 },
+  open = { 0.16, 0.13, 0.04, 0.42, 0.35, 0.12, 1, 0.82, 0 },
+  tie  = { 0.2, 0.11, 0.04, 0.55, 0.33, 0.12, 1, 0.6, 0.3 },
+  no   = { 0.08, 0.08, 0.09, 0.29, 0.29, 0.32, 0.66, 0.66, 0.66 },
+}
 
 local function names(allowed)
   local out = {}
@@ -321,21 +374,30 @@ function P:Refresh()
   else f.iconFrame:SetBackdropBorderColor(0.29, 0.29, 0.32, 1) end
   f.itemName:SetText((cur.count > 1 and (cur.count .. "x ") or "") .. cur.link)
   local mine = cur.allowed and cur.allowed[name]
-  local kind
+  local kind, look
   if cur.kind == "NORMAL" then
-    kind = "Free roll: MS, OS or TMOG"
+    kind, look = "Free roll: MS, OS or TMOG", "open"
   elseif cur.kind == "RAID" then
-    kind = "Raid roll: a random raider gets it"
+    kind, look = "Raid roll: a random raider gets it", "open"
   elseif cur.kind == "TIE" or cur.kind == "TIE-SR" then
     kind = "Tie: " .. (cur.allowed and names(cur.allowed) or "")
+    look = (not cur.allowed or mine) and "tie" or "no"
   elseif mine then
-    kind = "|cff7bd88fYou soft-reserved this|r" .. ((mine.plus or 0) > 0 and string.format(" (+%d)", mine.plus) or "")
+    kind = "You soft-reserved this" .. ((mine.plus or 0) > 0 and string.format(" · +%d", mine.plus) or "")
+    if (mine.left or 1) > 1 then kind = kind .. string.format(" · %d rolls", mine.left) end
+    look = "you"
   else
-    kind = "Soft-reserve roll" .. (cur.allowed and (": " .. names(cur.allowed)) or "")
+    kind, look = "Soft-reserve roll" .. (cur.allowed and (": " .. names(cur.allowed)) or ""), "no"
   end
   f.itemSub:SetText(kind)
-  -- below the icon, or below the name and subtitle when they wrap
-  local y = math.max(42 + 38 + 10, 42 + 3 + sepgp_textHeight(f.itemName) + 4 + sepgp_textHeight(f.itemSub, 12) + 8)
+  local c = BADGE[look]
+  f.badge:SetBackdropColor(c[1], c[2], c[3], 1)
+  f.badge:SetBackdropBorderColor(c[4], c[5], c[6], 1)
+  f.itemSub:SetTextColor(c[7], c[8], c[9])
+  -- as wide as its text, never wider than the room beside the icon
+  f.badge:SetWidth(math.min(INNER - 46, math.max(40, (f.itemSub:GetStringWidth() or 0) + 12)))
+  -- below the icon, or below the name and badge when the name wraps
+  local y = math.max(42 + 38 + 10, 42 + 3 + sepgp_textHeight(f.itemName) + 4 + 16 + 8)
 
   -- buttons
   local btns = self:Buttons()
@@ -375,27 +437,68 @@ function P:Refresh()
     f.note:Hide()
   end
 
-  -- rolls
+  -- the leaderboard
   local list = ranked(cur.rolls)
+  local rolled = {}
+  for _, r in ipairs(list) do rolled[r.name] = true end
+  local waiting = {}
+  if cur.allowed and not cur.done then
+    for n in pairs(cur.allowed) do if not rolled[n] then table.insert(waiting, n) end end
+    table.sort(waiting)
+  end
+  local head
+  local nAllowed = 0
+  for _ in pairs(cur.allowed or {}) do nAllowed = nAllowed + 1 end
+  if cur.kind == "RAID" then head = "RAID ROLL"
+  elseif cur.kind == "TIE" or cur.kind == "TIE-SR" then head = string.format("TIE · %d ROLL AGAIN", nAllowed)
+  elseif cur.kind == "NORMAL" then head = string.format("FREE ROLL · %d ROLLED", table.getn(list))
+  else head = string.format("SOFT-RESERVE ROLL · %d CAN ROLL", nAllowed) end
+  local showBoard = cur.kind ~= "RAID" and (table.getn(list) > 0 or table.getn(waiting) > 0 or not cur.done)
+  if showBoard then
+    f.boardHead:SetText(head)
+    f.boardHead:ClearAllPoints()
+    f.boardHead:SetPoint("TOPLEFT", f, "TOPLEFT", PAD, -(y + 2))
+    f.boardHead:Show()
+    y = y + 2 + 12 + 4
+  else
+    f.boardHead:Hide()
+  end
+  local lines = {}
+  for i, r in ipairs(list) do
+    table.insert(lines, { num = tostring(i), who = r.name, kind = KIND_TEXT[r.type] or r.type or "", roll = rollText(r), lead = (i == 1) })
+  end
+  for _, n in ipairs(waiting) do
+    table.insert(lines, { num = "-", who = n, kind = "", roll = "|cffa8a8a8not rolled|r", waiting = true })
+  end
+  if showBoard and table.getn(lines) == 0 then
+    table.insert(lines, { num = "", who = "|cffa8a8a8Waiting for rolls|r", kind = "", roll = "", plain = true })
+  end
   for i = 1, MAXLINES do
-    local l, r = f.lines[i], list[i]
-    if r then
-      local nm = (r.name == name) and ("|cffffd100" .. r.name .. "|r") or r.name
-      l:SetText(string.format("%d. %s  |cffffd100%s|r  |cffa8a8a8%s|r", i, nm, rollText(r), KIND_TEXT[r.type] or r.type or ""))
-      l:ClearAllPoints()
-      l:SetPoint("TOPLEFT", f, "TOPLEFT", PAD + 4, -y)
-      l:Show()
-      y = y + math.max(15, sepgp_textHeight(l, 12) + 3)
+    local row, l = f.rows[i], lines[i]
+    if l then
+      local you = (l.who == name)
+      local nm = l.plain and l.who or (you and "You" or l.who)
+      if l.waiting then nm = "|cff8a9a7a" .. nm .. "|r" elseif you then nm = "|cffffffff" .. nm .. "|r" end
+      row.num:SetText(l.lead and ("|cffffd100" .. l.num .. "|r") or ("|cffa8a8a8" .. l.num .. "|r"))
+      row.name:SetText(nm)
+      row.kind:SetText(l.kind ~= "" and ("|cffa8a8a8" .. l.kind .. "|r") or "")
+      row.roll:SetText(l.roll)
+      row.who = l.who
+      if l.lead then row.bg:SetVertexColor(1, 0.82, 0, 0.12) row.bg:Show() row.edge:Show()
+      elseif you then row.bg:SetVertexColor(0.3, 0.5, 0.9, 0.14) row.bg:Show() row.edge:Hide()
+      else row.bg:Hide() row.edge:Hide() end
+      row:ClearAllPoints()
+      row:SetPoint("TOPLEFT", f, "TOPLEFT", PAD, -y)
+      row:Show()
+      y = y + ROW_H + 1
     else
-      l:Hide()
+      row:Hide()
     end
   end
-  if table.getn(list) == 0 and not cur.done and cur.kind ~= "RAID" then
-    f.lines[1]:SetText("|cffa8a8a8Waiting for rolls|r")
-    f.lines[1]:ClearAllPoints()
-    f.lines[1]:SetPoint("TOPLEFT", f, "TOPLEFT", PAD + 4, -y)
-    f.lines[1]:Show()
-    y = y + 15
+  if table.getn(lines) > MAXLINES then
+    f.rows[MAXLINES].name:SetText(string.format("|cffa8a8a8+%d more|r", table.getn(lines) - MAXLINES + 1))
+    f.rows[MAXLINES].num:SetText("") f.rows[MAXLINES].kind:SetText("") f.rows[MAXLINES].roll:SetText("")
+    f.rows[MAXLINES].bg:Hide() f.rows[MAXLINES].edge:Hide()
   end
 
   -- result
