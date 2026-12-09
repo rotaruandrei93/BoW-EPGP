@@ -450,4 +450,29 @@ test("Sounds: one when the bid window pops up, if chosen", function()
   sepgp_anim:SetPref("bidSound", "off")
 end)
 
+test("where you'd stand: your place for each bid, then what would move you up", function()
+  local f = open()
+  wow.find("Officer").officernote = "{150:100}"          -- PR 1.5
+  sepgp:rosterChanged()
+  bids({ { "Brannoc", "Warrior", 300, 100, 3 } }, {}, { { "Grumli", "Warrior", 100, 50, 2 } })
+  sepgp:UpdateBidPopupList()
+  eq(f.standText:GetText(), "If you bid now: MS 2nd · FLEX 2nd · OS 3rd")
+  -- I bid OS and the master looter counts it: 3rd, behind Grumli
+  click(f.bidButtons[3])
+  bids({ { "Brannoc", "Warrior", 300, 100, 3 } }, {}, { { "Grumli", "Warrior", 100, 50, 2 }, { ME, "Warrior", 150, 100, 1.5 } })
+  sepgp:UpdateBidPopupList()
+  eq(f.standText:GetText(), "51 more EP would put you ahead of Grumli · MS would be 2nd")
+  ok(f.standText:IsShown(), "shown")
+  -- winning: nothing to say
+  bids({}, {}, { { ME, "Warrior", 150, 100, 1.5 } })
+  sepgp:UpdateBidPopupList()
+  eq(f.standText:GetText(), "")
+  -- turned off in Settings
+  sepgp_anim:SetPref("infoStand", false)
+  bids({ { "Brannoc", "Warrior", 300, 100, 3 } })
+  sepgp:UpdateBidPopupList()
+  ok(not f.standText:IsShown(), "off")
+  sepgp_anim:SetPref("infoStand", true)
+end)
+
 runTests()

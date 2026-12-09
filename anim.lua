@@ -64,7 +64,7 @@ A.DEFAULTS = {
   bidMinimized = false, -- the bid window opens as the Slim bar (+ expands it)
   bidAutoHide = "never",-- never, "bid" (after you bid), "closed" (after bidding)
   confirmPass = false,  -- PASS asks "Sure?" first
-  infoPrio = true, infoHistory = true, infoWorn = true, infoPR = true, infoWish = true,
+  infoPrio = true, infoHistory = true, infoWorn = true, infoPR = true, infoStand = true, infoWish = true,
 }
 
 function A:Prefs()

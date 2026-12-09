@@ -3376,6 +3376,7 @@ function UI.builders.prefs(p)
   opt(bc, "What you wear in that slot", "infoWorn", -242, true).onChange = bidChanged
   opt(bc, "Your PR if you win", "infoPR", -198, nil, nil, COL2).onChange = bidChanged
   opt(bc, "\"on your wishlist\"", "infoWish", -220, nil, nil, COL2).onChange = bidChanged
+  opt(bc, "Where you'd stand", "infoStand", -242, nil, nil, COL2).onChange = bidChanged
   grey(bc, "To have it pop up in a chat panel or a spot of your own: Docking.", 14, -282)
 
   -- Docking: where the bid window pops up, and how big it is there
