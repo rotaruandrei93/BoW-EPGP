@@ -132,11 +132,10 @@ end
 --   center   Center stage: a band across the whole screen, a big icon in
 --            light rays, "YOU WON!" in big letters; zooms in (and with
 --            confetti, it rains from the top of the screen)
---   guild    Blades of Wrynn, after the guild's logo: the gold BOW crest
---            with its blue gem above a dark blue glass card with a glowing
---            blue edge, a damask pattern, blue flames either side of the
---            crest, gold text, a blue light line under it, stars; slides
---            (Textures\bowcrest.tga can be swapped for another 256x256 logo)
+--   guild    Blades of Wrynn: a royal blue war banner across the screen
+--            (gold trim, forked tails, tassels), the guild's logo rising out
+--            of it in turning gold light, "YOU WON!" embroidered in gold,
+--            gold dust; slides down
 --   warning  like a raid warning: big outlined text, no box; pops
 -- Confetti (any style): paper strips, discs, curls and stars, shot up from
 -- the banner's corners, turning over as they flutter down.
@@ -401,13 +400,10 @@ function F:BannerTick(b, dt)
     b.glow:SetAlpha(b.glowA * (A:On("shine") and (0.75 + 0.25 * math.sin(b.t * 3)) or 1))
   end
   if b.sweepOn and moving then sweep(b) else b.sweep:Hide() end
-  if b.flames then
-    -- the blue fire flickers: each side on its own beat
-    local t = moving and b.t or 0
-    b.flameL:SetHeight(76 * (0.9 + 0.08 * math.sin(t * 7.1) + 0.04 * math.sin(t * 13.3)))
-    b.flameR:SetHeight(76 * (0.9 + 0.08 * math.sin(t * 6.3 + 1.2) + 0.04 * math.sin(t * 11.7)))
-    b.flameL:SetAlpha(0.75 + 0.2 * math.sin(t * 9.2))
-    b.flameR:SetAlpha(0.75 + 0.2 * math.sin(t * 8.4 + 2))
+  if b.gRays:IsShown() then
+    -- Blades of Wrynn: two sets of rays turning against each other
+    if moving then rotate(b.gRays, b.t * 0.15) end
+    b.gGlow:SetAlpha(0.6 * (A:On("shine") and (0.8 + 0.2 * math.sin(b.t * 2.4)) or 1))
   end
   if b.twinkle and moving and b.t >= (b.nextStar or 0) and not b.animClosing then
     b.nextStar = b.t + 0.16
@@ -436,16 +432,15 @@ function F:NewBanner(parent, name)
   b.tint = tex(WHITE, "BORDER")              -- a gradient over the box
   b.rays = tex(TEX .. "rays", "ARTWORK", "ADD")
   b.glow = tex(TEX .. "glow", "ARTWORK", "ADD")
-  b.crest = tex(TEX .. "crest", "ARTWORK")
-  b.damask = tex(TEX .. "damask", "BORDER", "ADD")   -- Blades of Wrynn
-  b.flameL = tex(TEX .. "flame", "ARTWORK", "ADD")
-  b.flameR = tex(TEX .. "flame", "ARTWORK", "ADD")
-  b.header = tex("Interface\\DialogFrame\\UI-DialogBox-Header", "ARTWORK")
+  -- Blades of Wrynn: light behind the cloth, the cloth, the logo, the words
+  b.gRays = tex(TEX .. "rays", "BACKGROUND", "ADD")
+  b.gGlow = tex(TEX .. "glow", "BACKGROUND", "ADD")
+  b.cloth = tex(TEX .. "banner", "BORDER")
+  b.logo = tex(TEX .. "bowlogo", "ARTWORK")
+  b.wordmark = tex(TEX .. "youwon", "OVERLAY")
   b.under = tex(WHITE, "ARTWORK")            -- Minimal's line
   b.sweep = tex(TEX .. "shine", "OVERLAY", "ADD")
   b.ring = tex(TEX .. "ring", "OVERLAY", "ADD")
-  b.headerText = b:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-  b.headerText:SetPoint("TOP", b.header, "TOP", 0, -14)
   local iconFrame = CreateFrame("Frame", nil, b)
   iconFrame:SetWidth(44) iconFrame:SetHeight(44)
   iconFrame:SetBackdrop(FLAT)
@@ -465,7 +460,7 @@ function F:NewBanner(parent, name)
   local title = b:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
   local item = b:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
   local sub = b:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
-  for _, fs in ipairs({ title, item, sub, b.headerText }) do
+  for _, fs in ipairs({ title, item, sub }) do
     fs:SetShadowColor(0, 0, 0, 1)
     fs:SetShadowOffset(1, -1)
   end
@@ -500,10 +495,8 @@ function F:StyleBanner(b, style, qc, link, detail)
     return math.max(b.title:IsShown() and b.title:GetStringWidth() or 0, b.item:GetStringWidth() or 0, b.sub:GetStringWidth() or 0)
   end
   for _, s in ipairs({ b.band, b.wash, b.lineT, b.lineB }) do s[1]:Hide() s[2]:Hide() end
-  for _, t in ipairs({ b.tint, b.rays, b.glow, b.crest, b.header, b.under, b.sweep, b.ring, b.damask, b.flameL, b.flameR }) do t:Hide() end
-  b.crest:SetTexture(TEX .. "crest")
-  b.headerText:Hide()
-  b.style, b.sweepOn, b.twinkle, b.twinkleRect, b.ringTo, b.flames = style, nil, nil, nil, nil, nil
+  for _, t in ipairs({ b.tint, b.rays, b.glow, b.under, b.sweep, b.ring, b.gRays, b.gGlow, b.cloth, b.logo, b.wordmark }) do t:Hide() end
+  b.style, b.sweepOn, b.twinkle, b.twinkleRect, b.ringTo = style, nil, nil, nil, nil
   b.inset = 1
   b.title:Show() b.sub:Show() b.item:Show() b.iconFrame:Show()
   b.item:SetText(link or "?")
@@ -515,7 +508,6 @@ function F:StyleBanner(b, style, qc, link, detail)
   b.iconFrame:SetBackdropBorderColor(qc.r, qc.g, qc.b, 1)
   b.glow:ClearAllPoints()
   b.glow:SetPoint("CENTER", b.iconFrame, "CENTER", 0, 0)
-  font(b.headerText, 12)
   local light = lighter(qc)
   b.rays:SetVertexColor(light[1], light[2], light[3])
   b.glow:SetVertexColor(qc.r, qc.g, qc.b)
@@ -610,71 +602,50 @@ function F:StyleBanner(b, style, qc, link, detail)
     return { "TOP", 0, -100 }, "pop"
 
   elseif style == "guild" then
-    -- the crest above a dark blue glass card, like the guild's welcome card
-    local BLUE = { 0.35, 0.65, 1 }
-    b.title:SetText("YOU WON!")
-    font(b.title, 20, true) font(b.item, 14) font(b.sub, 10)
-    b.title:SetTextColor(1, 0.84, 0.3)
-    b.sub:SetTextColor(0.7, 0.8, 0.95)
-    b.headerText:SetText("Blades of Wrynn")
-    font(b.headerText, 11)
-    b.headerText:SetTextColor(0.95, 0.78, 0.35)
-    local tw = textW()
-    local W, H = math.max(420, 56 + 14 + tw + 60), 120
+    -- a war banner (Textures\banner: 640x160 with the cloth at 20, 6) and
+    -- the logo rising out of it; the icon and the words centred below it
+    local W, H = 600, 130
     b:SetWidth(W) b:SetHeight(H)
-    -- the crest sits on the card's top edge
-    b.crest:SetTexture(TEX .. "bowcrest")
-    b.crest:SetWidth(96) b.crest:SetHeight(96)
-    place(b.crest, "CENTER", b, "TOP", 0, 30)
-    b.crest:Show()
-    place(b.headerText, "TOP", b, "TOP", 0, -24)
-    b.headerText:Show()
-    -- the icon and the text, centred under it
-    local x0 = -(52 + 14 + tw) / 2
-    iconAt(52, "CENTER", b, "CENTER", x0 + 26, -20)
-    b.iconFrame:SetBackdropBorderColor(1, 0.8, 0.3, 1)
-    place(b.title, "TOPLEFT", b.iconFrame, "TOPRIGHT", 14, 4)
-    place(b.item, "TOPLEFT", b.title, "BOTTOMLEFT", 0, -2)
-    place(b.sub, "TOPLEFT", b.item, "BOTTOMLEFT", 0, -2)
-    -- glass: dark blue, a lighter top, a thin blue edge
-    bg(0.02, 0.05, 0.14, 0.93)
-    b:SetBackdropBorderColor(BLUE[1], BLUE[2], BLUE[3], 0.9)
-    b.tint:ClearAllPoints()
-    b.tint:SetPoint("TOPLEFT", b, "TOPLEFT", 1, -1)
-    b.tint:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", -1, 1)
-    b.tint:SetGradientAlpha("VERTICAL", 0.02, 0.06, 0.2, 0, 0.25, 0.45, 0.9, 0.22)
-    b.tint:Show()
-    b.damask:ClearAllPoints()
-    b.damask:SetPoint("TOPLEFT", b, "TOPLEFT", 1, -1)
-    b.damask:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", -1, 1)
-    b.damask:SetTexCoord(0, 1, 0, math.min(1, (H / W) * 2))
-    b.damask:SetVertexColor(0.85, 0.7, 0.35)
-    b.damask:SetAlpha(0.07)
-    b.damask:Show()
-    -- the blue light along the bottom, and a glow over the top edge
-    layStrip(b.lineB, b, W * 0.9, 2, 0, -H / 2 + 1, { 0.6, 0.85, 1 }, 1)
-    layStrip(b.wash, b, W * 0.8, 18, 0, -H / 2 + 10, BLUE, 0.25)
-    layStrip(b.lineT, b, W * 0.6, 1, 0, H / 2 - 1, { 0.6, 0.85, 1 }, 0.8)
-    -- blue fire behind the crest
-    for i, f in ipairs({ b.flameL, b.flameR }) do
-      f:SetVertexColor(0.3, 0.6, 1)
-      f:ClearAllPoints()
-      f:SetPoint("BOTTOM", b, "TOP", (i == 1 and -1 or 1) * 40, 4)
-      f:SetWidth(40) f:SetHeight(76)
-      f:SetTexCoord(i == 1 and 0 or 1, i == 1 and 1 or 0, 0, 1)
-      f:Show()
-    end
-    b.flames = true
-    b.glow:ClearAllPoints()
-    b.glow:SetPoint("CENTER", b.crest, "CENTER", 0, 0)
-    b.glow:SetVertexColor(BLUE[1], BLUE[2], BLUE[3])
-    b.glow:SetWidth(170) b.glow:SetHeight(150) b.glowA = 0.6 b.glow:Show()
-    b.sweepOn = true
-    b.sweep:SetVertexColor(0.6, 0.8, 1)
-    b.sweep:SetAlpha(0.3)
-    b.ringTo = 130
-    b.twinkle = { { 1, 0.84, 0.35 }, { 0.5, 0.75, 1 }, { 1, 1, 1 } }
-    b.twinkleRect = { -W / 2 + 10, W / 2 - 10, -H / 2 + 8, H / 2 - 8 }
+    bg(0, 0, 0, 0)
+    b:SetBackdropBorderColor(0, 0, 0, 0)
+    b.cloth:ClearAllPoints()
+    b.cloth:SetPoint("TOPLEFT", b, "TOPLEFT", -20, 6)
+    b.cloth:SetWidth(640) b.cloth:SetHeight(160)
+    b.cloth:Show()
+    b.logo:ClearAllPoints()
+    b.logo:SetPoint("CENTER", b, "TOP", 0, 50)
+    b.logo:SetWidth(184) b.logo:SetHeight(184)
+    b.logo:Show()
+    b.gRays:ClearAllPoints()
+    b.gRays:SetPoint("CENTER", b, "TOP", 0, 34)
+    b.gRays:SetWidth(440) b.gRays:SetHeight(440)
+    b.gRays:SetVertexColor(1, 0.85, 0.5)
+    b.gRays:SetAlpha(0.45)
+    b.gRays:Show()
+    b.gGlow:ClearAllPoints()
+    b.gGlow:SetPoint("CENTER", b, "TOP", 0, 34)
+    b.gGlow:SetWidth(320) b.gGlow:SetHeight(260)
+    b.gGlow:SetVertexColor(0.3, 0.55, 1)
+    b.gGlow:SetAlpha(0.6)
+    b.gGlow:Show()
+    -- "YOU WON!" is embroidered (Textures\youwon, 160x40, ~6 px margin)
+    b.title:SetText("YOU WON!")
+    b.title:Hide()
+    font(b.item, 14) font(b.sub, 11)
+    b.sub:SetTextColor(0.75, 0.82, 0.94)
+    local tw = math.max(150, (b.item:GetStringWidth() or 0) + 6, (b.sub:GetStringWidth() or 0) + 6)
+    -- between the logo's foot (34 px down) and the stitching (14 px up)
+    iconAt(50, "CENTER", b, "CENTER", -(50 + 14 + tw) / 2 + 25, -7)
+    b.iconFrame:SetBackdropBorderColor(1, 0.8, 0.35, 1)
+    b.wordmark:ClearAllPoints()
+    b.wordmark:SetPoint("TOPLEFT", b.iconFrame, "TOPRIGHT", 8, 10)
+    b.wordmark:SetWidth(160) b.wordmark:SetHeight(40)
+    b.wordmark:Show()
+    place(b.item, "TOPLEFT", b.wordmark, "BOTTOMLEFT", 6, 7)
+    place(b.sub, "TOPLEFT", b.item, "BOTTOMLEFT", 0, -3)
+    b.ringTo = 120
+    b.twinkle = { { 1, 0.84, 0.4 }, { 1, 0.95, 0.75 }, { 0.5, 0.75, 1 } }
+    b.twinkleRect = { -W / 2 + 20, W / 2 - 20, -H / 2 + 12, H / 2 + 70 }
     return { "TOP", 0, -190 }, "slide"
   end
 

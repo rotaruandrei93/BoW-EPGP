@@ -35,12 +35,11 @@
 - **Center stage**: a band across the whole screen, a big icon in turning
   light rays, a big "YOU WON!", stars. It zooms in; confetti rains from the
   top of the screen.
-- **Blades of Wrynn**: after the guild's logo and welcome card. The gold BOW
-  crest with its blue gem sits on top of a dark blue glass card with a thin
-  glowing blue edge, a faint gold damask pattern and a blue light line along
-  the bottom. Blue flames flicker either side of the crest, the text is gold,
-  gold and blue stars twinkle over it. It slides down. (Your own logo: save
-  it as a 256x256 `Textures\bowcrest.tga`.)
+- **Blades of Wrynn**: a royal blue war banner across the screen, with a
+  gold trim, forked tails and gold tassels. The guild's lion logo rises out
+  of it, with gold light turning behind it. "YOU WON!" is embroidered in gold
+  next to the item, both centred on the banner. Gold dust drifts over it. It
+  drops in from the top.
 - **Raid warning**: big outlined text like a raid warning ("You won
   [item]!"), no box. It pops in.
 - **Confetti**: with any style. Paper strips, discs, curls and stars shot up

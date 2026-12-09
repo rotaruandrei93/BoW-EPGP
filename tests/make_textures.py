@@ -3,7 +3,7 @@
 Run from the repository root: python3 tests/make_textures.py
 Not part of the addon (tests/ is left out of release zips); the .tga files
 it writes are. White shapes are tinted in the game (SetVertexColor); the
-crest keeps its own colours. Every size is a power of two (WoW 1.12 needs it).
+logo, the banner and the words keep their own colours. Every size is a power of two (WoW 1.12 needs it).
 """
 import math
 import os
@@ -132,64 +132,6 @@ def confetti():
     save_rgba("confetti.tga", rgba)
 
 
-def crest():
-    """Blades of Wrynn: a blue shield, a gold rim, two crossed blades."""
-    n = 128
-    x, y = grid(n, n)
-    # a heater shield: flat top, round sides into a point at the bottom
-    def shield(s):
-        top = y <= 0.78 * s
-        side = np.abs(x) <= 0.7 * s
-        upper = top & side & (y >= -0.05 * s)
-        # lower part: a curve from the sides to the point at y = -0.9
-        t = np.clip((-0.05 * s - y) / (0.85 * s), 0, 1)
-        half = 0.7 * s * np.sqrt(np.clip(1 - t ** 1.6, 0, 1))
-        lower = (y < -0.05 * s) & (y >= -0.9 * s) & (np.abs(x) <= half)
-        return upper | lower
-    outer = shield(1.0)
-    inner = shield(0.86)
-    rgba = np.zeros(x.shape + (4,))
-    gold = np.array([1.0, 0.80, 0.22])
-    gold_dark = np.array([0.62, 0.45, 0.08])
-    blue_top = np.array([0.16, 0.34, 0.78])
-    blue_bot = np.array([0.04, 0.10, 0.32])
-    # rim: gold, lighter at the top
-    k = ((y + 1) / 2)[..., None]
-    rim = gold_dark + (gold - gold_dark) * k
-    rgba[..., :3] = np.where(outer[..., None], rim, 0)
-    rgba[..., 3] = outer
-    field = blue_bot + (blue_top - blue_bot) * k
-    rgba[..., :3] = np.where(inner[..., None], field, rgba[..., :3])
-
-    # two crossed blades (and their hilts), inside the field
-    def blade(angle):
-        c, s = math.cos(angle), math.sin(angle)
-        u = x * c + y * s      # along the blade
-        v = -x * s + y * c     # across
-        w = 0.07 * np.clip((0.62 - u) / 0.25, 0, 1)  # narrows to the tip
-        w = np.where(u < 0.37, 0.07, w)
-        steel = (u > -0.42) & (u < 0.62) & (np.abs(v) < w)
-        ridge = steel & (np.abs(v) < 0.018)
-        guard = (np.abs(u + 0.45) < 0.035) & (np.abs(v) < 0.2)
-        grip = (u < -0.45) & (u > -0.66) & (np.abs(v) < 0.035)
-        pommel = ((u + 0.7) ** 2 + v ** 2) < 0.055 ** 2
-        return steel, ridge, guard | grip | pommel
-    for ang in (math.radians(55), math.radians(125)):
-        steel, ridge, hilt = blade(ang)
-        steel_col = np.array([0.86, 0.88, 0.92]) * (0.85 + 0.15 * k)
-        rgba[..., :3] = np.where((steel & inner)[..., None], steel_col, rgba[..., :3])
-        rgba[..., :3] = np.where((ridge & inner)[..., None], np.array([1.0, 1.0, 1.0]), rgba[..., :3])
-        rgba[..., :3] = np.where((hilt & inner)[..., None], gold, rgba[..., :3])
-    # a small crown above the blades
-    crown_base = (np.abs(x) < 0.26) & (y > 0.38) & (y < 0.48)
-    spikes = np.zeros_like(crown_base)
-    for cx in (-0.2, 0.0, 0.2):
-        spikes |= (y >= 0.48) & (y < 0.62) & (np.abs(x - cx) < 0.06 * (1 - (y - 0.48) / 0.16))
-    crown = (crown_base | spikes) & inner
-    rgba[..., :3] = np.where(crown[..., None], gold, rgba[..., :3])
-    save_rgba("crest.tga", rgba)
-
-
 def thumb():
     """16x32: the sliders' knob, a rounded bar (tinted in the game), with a
     dark edge."""
@@ -211,113 +153,8 @@ def thumb():
     save_rgba("thumb.tga", rgba)
 
 
-def bow_crest():
-    """256x256: the Blades of Wrynn crest, after the guild's logo: a gold
-    shield with a bevelled rim, a deep blue field, a blue gem above, and
-    BOW in gold with a blue glow behind it."""
-    from PIL import ImageDraw, ImageFont, ImageFilter
-    n = 256 * 2
-    def shield_mask(scale, dy=0):
-        m = Image.new("L", (n, n), 0)
-        d = ImageDraw.Draw(m)
-        cx = n / 2
-        w = 0.40 * n * scale
-        top = n * 0.2 + dy + (1 - scale) * n * 0.2
-        mid = n * 0.55 + dy
-        bot = n * 0.92 - (1 - scale) * n * 0.25 + dy
-        pts = [(cx - w, top), (cx - w * 0.55, top - n * 0.035), (cx, top + n * 0.01),
-               (cx + w * 0.55, top - n * 0.035), (cx + w, top)]
-        # the sides curving into the point
-        for i in range(0, 21):
-            t = i / 20
-            x = cx + w * (1 - t ** 1.7)
-            y = mid + (bot - mid) * t
-            pts.append((x, y if i else top + (mid - top)))
-        for i in range(20, -1, -1):
-            t = i / 20
-            x = cx - w * (1 - t ** 1.7)
-            y = mid + (bot - mid) * t
-            pts.append((x, y if i else top + (mid - top)))
-        d.polygon(pts, fill=255)
-        return m
-    outer = shield_mask(1.0)
-    inner = shield_mask(0.86, dy=n * 0.01)
-    ys = np.linspace(0, 1, n)[:, None] * np.ones((1, n))
-    xs = np.ones((n, 1)) * np.linspace(0, 1, n)[None, :]
-    # gold: light at the top left, deep at the bottom right, with a shine band
-    g = 0.55 + 0.45 * np.clip(1.2 - ys - 0.4 * xs, 0, 1)
-    band = np.exp(-((ys - xs * 0.3 - 0.33) / 0.05) ** 2) * 0.35
-    gold = np.stack([np.clip(1.0 * g + band, 0, 1), np.clip(0.78 * g + band, 0, 1), np.clip(0.28 * g + band * 0.6, 0, 1)], -1)
-    navy_top, navy_bot = np.array([0.10, 0.22, 0.55]), np.array([0.02, 0.05, 0.16])
-    navy = navy_bot + (navy_top - navy_bot) * (1 - ys[..., None])
-    img = np.zeros((n, n, 4))
-    o = np.asarray(outer, dtype=float)[..., None] / 255
-    i_ = np.asarray(inner, dtype=float)[..., None] / 255
-    img[..., :3] = gold * o
-    img[..., 3:] = o
-    img[..., :3] = img[..., :3] * (1 - i_) + navy * i_
-    # a dark line where rim and field meet
-    edge = np.asarray(inner.filter(ImageFilter.FIND_EDGES), dtype=float)[..., None] / 255
-    img[..., :3] *= (1 - 0.6 * np.clip(edge * 3, 0, 1))
-    # BOW: a blue glow, a dark outline, gold letters
-    try:
-        font = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSerif-Bold.ttf", int(n * 0.2))
-    except OSError:
-        font = ImageFont.load_default()
-    tm = Image.new("L", (n, n), 0)
-    td = ImageDraw.Draw(tm)
-    td.text((n / 2, n * 0.56), "BOW", font=font, fill=255, anchor="mm")
-    stroke = Image.new("L", (n, n), 0)
-    ImageDraw.Draw(stroke).text((n / 2, n * 0.56), "BOW", font=font, fill=255, anchor="mm",
-                                stroke_width=int(n * 0.012), stroke_fill=255)
-    glow = np.asarray(stroke.filter(ImageFilter.GaussianBlur(n * 0.03)), dtype=float)[..., None] / 255
-    blue = np.array([0.35, 0.7, 1.0])
-    img[..., :3] = np.clip(img[..., :3] + blue * glow * 1.4 * i_, 0, 1)
-    st = np.asarray(stroke, dtype=float)[..., None] / 255
-    img[..., :3] = img[..., :3] * (1 - st) + np.array([0.08, 0.05, 0.02]) * st
-    t = np.asarray(tm, dtype=float)[..., None] / 255
-    tg = 0.6 + 0.4 * np.clip((0.62 - ys) / 0.12, 0, 1)[..., None]
-    letters = np.concatenate([np.clip(1.0 * tg + 0.1, 0, 1), np.clip(0.82 * tg + 0.05, 0, 1), 0.35 * tg], -1)
-    img[..., :3] = img[..., :3] * (1 - t) + letters * t
-    img[..., 3:] = np.maximum(img[..., 3:], st)
-    # the gem above: a blue diamond in a gold setting, with a glint
-    gm = Image.new("L", (n, n), 0)
-    gd = ImageDraw.Draw(gm)
-    cx, cy, r = n / 2, n * 0.15, n * 0.075
-    gd.polygon([(cx, cy - r * 1.3), (cx + r, cy), (cx, cy + r * 1.3), (cx - r, cy)], fill=255)
-    gs = Image.new("L", (n, n), 0)
-    ImageDraw.Draw(gs).polygon([(cx, cy - r * 1.6), (cx + r * 1.3, cy), (cx, cy + r * 1.6), (cx - r * 1.3, cy)], fill=255)
-    gsa = np.asarray(gs, dtype=float)[..., None] / 255
-    gma = np.asarray(gm, dtype=float)[..., None] / 255
-    img[..., :3] = img[..., :3] * (1 - gsa) + gold * gsa
-    gem = np.array([0.2, 0.5, 1.0]) * (0.6 + 0.6 * np.clip(1 - (ys - 0.1) / 0.12, 0, 1))[..., None]
-    img[..., :3] = img[..., :3] * (1 - gma) + np.clip(gem, 0, 1) * gma
-    gl = np.exp(-(((xs - 0.49) / 0.012) ** 2 + ((ys - 0.135) / 0.012) ** 2))[..., None]
-    img[..., :3] = np.clip(img[..., :3] + gl, 0, 1)
-    img[..., 3:] = np.maximum(img[..., 3:], gsa)
-    small = Image.fromarray((np.clip(img, 0, 1) * 255).astype(np.uint8), "RGBA").resize((256, 256), Image.LANCZOS)
-    small.save(os.path.join(OUT, "bowcrest.tga"))
-
-
-def flame():
-    """64x128: a flame (white core to a soft edge), tinted blue in the game."""
-    w, h = 64, 128
-    x, y = grid(w, h)          # y: -1 bottom .. 1 top
-    a = np.zeros_like(x)
-    for k, (ox, sc, ph) in enumerate([(0, 1.0, 0.0), (-0.28, 0.7, 1.7), (0.3, 0.6, 3.1)]):
-        t = (y + 1) / 2 / sc                      # 0 at the bottom .. 1 at its tip
-        width = 0.55 * sc * np.sin(np.clip(t, 0, 1) ** 0.7 * math.pi) * (1 - t * 0.35)
-        cxl = ox + 0.18 * np.sin(t * 5 + ph) * t
-        d = np.abs(x - cxl) / np.maximum(width, 1e-3)
-        tongue = np.clip(1 - d, 0, 1) ** 1.3 * (t < 1)
-        a = np.maximum(a, tongue * (1 - 0.3 * k))
-    a = np.clip(a * np.clip((y + 1) * 3, 0, 1), 0, 1)
-    save_alpha("flame.tga", a, w, h)
-
-
-def damask():
-    """256x128: a faint damask pattern (tinted gold in the game)."""
-    w, h = 256, 128
+def damask(w=256, h=128):
+    """A damask pattern (alpha 0..1, w x h), baked into the banner's cloth."""
     xs = (np.arange(w * SS) + 0.5) / SS
     ys = (np.arange(h * SS) + 0.5) / SS
     X, Y = np.meshgrid(xs, ys)
@@ -331,10 +168,144 @@ def damask():
         stem = np.exp(-(dx / 0.05) ** 2) * (np.abs(dy) < 1.1) * 0.8
         dot = np.exp(-(r / 0.12) ** 2)
         a = np.maximum.reduce([a, ring, stem * (r > 0.3), dot])
-    save_alpha("damask.tga", np.clip(a, 0, 1), w, h)
+    return down(np.clip(a, 0, 1))
+
+
+ASSETS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "assets")
+FONT_DIRS = ["/usr/share/fonts/truetype/liberation/", "/usr/share/fonts/truetype/dejavu/"]
+
+
+def serif_bold(size):
+    from PIL import ImageFont
+    for path in (FONT_DIRS[0] + "LiberationSerif-Bold.ttf", FONT_DIRS[1] + "DejaVuSerif-Bold.ttf"):
+        if os.path.exists(path):
+            return ImageFont.truetype(path, size)
+    return ImageFont.load_default()
+
+
+def bevel(alpha, radius, base, k):
+    """Colour `base` lit from the top left over the soft edges of `alpha`."""
+    from PIL import ImageFilter
+    h = np.asarray(Image.fromarray((np.clip(alpha, 0, 1) * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(radius)), float) / 255
+    gy, gx = np.gradient(h)
+    light = (-gx * 0.5 - gy * 0.9) * 40 * k
+    return np.clip(np.asarray(base)[None, None, :] * (1 + light[..., None]), 0, 1)
+
+
+def logo():
+    """256x256: the guild's logo (tests/assets/bow_logo.png, cut from its
+    background), centred."""
+    src = Image.open(os.path.join(ASSETS, "bow_logo.png")).convert("RGBA")
+    src = src.crop(src.getbbox())
+    k = 252 / max(src.size)
+    src = src.resize((max(1, round(src.size[0] * k)), max(1, round(src.size[1] * k))), Image.LANCZOS)
+    out = Image.new("RGBA", (256, 256), (0, 0, 0, 0))
+    out.alpha_composite(src, ((256 - src.size[0]) // 2, (256 - src.size[1]) // 2))
+    out.save(os.path.join(OUT, "bowlogo.tga"))
+
+
+# The war banner: 1024x256, drawn for 640x160 px in the game. The cloth is
+# BANNER_W x BANNER_H at (20, 6), its edges waving; fringe below it.
+BANNER_W, BANNER_H = 600, 130
+
+
+def banner():
+    from PIL import ImageDraw, ImageFilter
+    K = 3.2                                    # drawn at twice 1024 / 640
+    CW, CH = 640, 160
+    l0, t0, W, H = 20, 6, BANNER_W, BANNER_H
+    cx = l0 + W / 2
+    def P(v): return int(round(v * K))
+    def wave(x):
+        return 3.5 * math.sin((x - l0) / W * math.pi * 3 + 0.4)
+    def shape(i=0):
+        n = 30
+        l, r = l0 + i * 1.6, l0 + W - i * 1.6
+        pts = [(x, t0 + i + wave(x)) for x in np.linspace(l, r, 41)]
+        pts.append((r - n + i * 0.4, t0 + H / 2 + wave(r)))
+        pts += [(x, t0 + H - i + wave(x)) for x in np.linspace(r, l, 41)]
+        pts.append((l + n - i * 0.4, t0 + H / 2 + wave(l)))
+        return [(P(x), P(y)) for x, y in pts]
+    size = (P(CW), P(CH))
+    outer = Image.new("L", size, 0); ImageDraw.Draw(outer).polygon(shape(), fill=255)
+    inner = Image.new("L", size, 0); ImageDraw.Draw(inner).polygon(shape(10), fill=255)
+    A = np.asarray(outer, float) / 255
+    I = np.asarray(inner, float) / 255
+    hgt, wid = A.shape
+    yy, xx = np.mgrid[0:hgt, 0:wid]
+    X = (xx / K - l0) / W
+    Y = (yy / K - t0) / H
+    rng = np.random.default_rng(4)
+    fine = np.asarray(Image.fromarray((rng.random((hgt, wid)) * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(1.2)), float) / 255
+    weave = 0.5 + 0.5 * np.sin(xx * 0.95) * np.sin(yy * 0.95)
+    folds = 0.8 + 0.2 * np.cos(X * math.pi * 6 + 0.4 + math.pi / 2) * (0.7 + 0.3 * np.sin(X * 3.1))
+    light = 0.75 + 0.35 * np.exp(-((X - 0.5) / 0.35) ** 2) * (1 - 0.4 * Y)
+    cloth = np.array([0.1, 0.24, 0.5])[None, None, :] * (folds * light * (0.88 + 0.12 * weave) * (0.9 + 0.2 * fine))[..., None]
+    # damask at both ends, faint gold
+    dm = damask(200, 100)
+    dmi = Image.fromarray((dm * 255).astype(np.uint8)).resize((P(200), P(100)), Image.LANCZOS)
+    pat = Image.new("L", size, 0)
+    for ex in (l0 + 30, l0 + W - 230):
+        pat.paste(dmi, (P(ex), P(t0 + 12)))
+    pat = np.asarray(pat, float)[..., None] / 255 * I[..., None]
+    cloth = cloth * (1 - 0.16 * pat) + np.array([0.78, 0.62, 0.3]) * 0.16 * pat
+    gold = bevel(A, 6, [0.85, 0.64, 0.25], 1.6) * bevel(I, 5, [1, 1, 1], -1.0) * (0.85 + 0.25 * fine[..., None])
+    img = np.zeros((hgt, wid, 4))
+    img[..., :3] = cloth * I[..., None] + gold * (1 - I[..., None])
+    img[..., 3] = A
+    out = Image.fromarray((np.clip(img, 0, 1) * 255).astype(np.uint8), "RGBA")
+    # a stitched gold line inside the trim
+    st = ImageDraw.Draw(out)
+    pts = shape(14) + [shape(14)[0]]
+    for (x0, y0), (x1, y1) in zip(pts[:-1], pts[1:]):
+        n = max(1, int(math.hypot(x1 - x0, y1 - y0) / P(6)))
+        for k in range(0, n, 2):
+            a0, a1 = k / n, (k + 1) / n
+            st.line([(x0 + (x1 - x0) * a0, y0 + (y1 - y0) * a0), (x0 + (x1 - x0) * a1, y0 + (y1 - y0) * a1)], fill=(215, 170, 80, 205), width=P(1))
+    # tassels along the bottom
+    fr = Image.new("RGBA", size, (0, 0, 0, 0)); fd = ImageDraw.Draw(fr)
+    for x in np.arange(l0 + 12, l0 + W - 10, 9):
+        y0 = t0 + H - 4 + wave(x)
+        ln = 15 + rng.uniform(-1.5, 1.5)
+        for k in range(5):
+            dx = (k - 2) * 0.9
+            c = (int(195 + rng.uniform(-25, 25)), int(160 + rng.uniform(-20, 20)), int(75 + rng.uniform(-15, 15)), 255)
+            fd.line([P(x + dx * 0.4), P(y0 + 4), P(x + dx + rng.uniform(-0.5, 0.5)), P(y0 + ln)], fill=c, width=P(1.2))
+        fd.ellipse([P(x - 3), P(y0), P(x + 3), P(y0 + 6)], fill=(225, 185, 90, 255), outline=(90, 60, 15, 255))
+    # soft shadows under the fringe and the cloth
+    sh = Image.new("RGBA", size, (0, 0, 0, 0))
+    m = Image.fromarray(np.maximum(np.asarray(outer), np.asarray(fr.split()[3])))
+    sm = Image.new("L", size, 0); sm.paste(m, (P(1), P(3)))
+    sh.putalpha(sm.filter(ImageFilter.GaussianBlur(P(2.5))).point(lambda v: int(v * 0.7)))
+    final = Image.new("RGBA", size, (0, 0, 0, 0))
+    final.alpha_composite(sh); final.alpha_composite(fr); final.alpha_composite(out)
+    final.resize((1024, 256), Image.LANCZOS).save(os.path.join(OUT, "banner.tga"))
+
+
+def youwon():
+    """256x64: "YOU WON!" embroidered in gold (shown at 160x40)."""
+    from PIL import ImageDraw, ImageFilter
+    w, h = 512, 128
+    font = serif_bold(84)
+    m = Image.new("L", (w, h), 0)
+    ImageDraw.Draw(m).text((w / 2, h / 2), "YOU WON!", font=font, fill=255, anchor="mm", stroke_width=2, stroke_fill=255)
+    a = np.asarray(m, float) / 255
+    bb = m.getbbox()
+    yv = np.clip((np.arange(h) - bb[1]) / max(1, bb[3] - bb[1]), 0, 1)[:, None, None]
+    col = np.array([1.0, 0.92, 0.6])[None, None, :] * (1 - yv) + np.array([0.85, 0.6, 0.18])[None, None, :] * yv
+    col = col * bevel(a, 3, [1, 1, 1], 1.5)
+    threads = (0.93 + 0.07 * np.sin((np.arange(w)[None, :] + np.arange(h)[:, None]) * 0.7))[..., None]
+    sh = Image.new("L", (w, h), 0)
+    ImageDraw.Draw(sh).text((w / 2 + 3, h / 2 + 4), "YOU WON!", font=font, fill=255, anchor="mm", stroke_width=5, stroke_fill=255)
+    s_ = np.asarray(sh.filter(ImageFilter.GaussianBlur(2.5)), float) / 255 * 0.85
+    img = np.zeros((h, w, 4))
+    img[..., :3] = np.clip(col * threads, 0, 1) * a[..., None]
+    img[..., 3] = np.maximum(a, s_)
+    img[..., :3] = img[..., :3] / np.maximum(img[..., 3:], 1e-3) * a[..., None]
+    Image.fromarray((np.clip(img, 0, 1) * 255).astype(np.uint8), "RGBA").resize((256, 64), Image.LANCZOS).save(os.path.join(OUT, "youwon.tga"))
 
 
 if __name__ == "__main__":
     os.makedirs(OUT, exist_ok=True)
-    glow(); star(); rays(); ring(); shine(); confetti(); crest(); thumb(); bow_crest(); flame(); damask()
+    glow(); star(); rays(); ring(); shine(); confetti(); thumb(); logo(); banner(); youwon()
     print("written to", OUT)

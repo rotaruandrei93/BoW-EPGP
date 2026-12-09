@@ -246,8 +246,8 @@ the last 5 seconds.
   seconds in its bottom-right corner (they still go to chat).
 - **You won**: when the raid announcement says you won an item, a banner with
   the item comes in at the top of the screen, in one of six styles (Classic,
-  Glory, Minimal, Center stage, Blades of Wrynn (the guild crest over a
-  dark blue glass card with blue flames), Raid warning; confetti if
+  Glory, Minimal, Center stage, Blades of Wrynn (a royal blue war banner with
+  the guild's lion logo), Raid warning; confetti if
   you like), with a sound
   (Settings tab: Legendary by default, Loot drop, the game's coin sounds and
   Jackpot, or your

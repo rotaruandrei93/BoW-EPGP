@@ -238,8 +238,10 @@ test("You won banner: each style, sparks and confetti", function()
   eq(b.h, 32)
   -- Blades of Wrynn
   b = F:Won(ITEMW, "MS", "guild")
-  eq(b.headerText:GetText(), "Blades of Wrynn")
-  ok(b.crest:IsShown(), "the crest")
+  ok(b.cloth:IsShown() and b.logo:IsShown() and b.wordmark:IsShown(), "the cloth, the logo, the words")
+  eq(b.title:GetText(), "YOU WON!")
+  ok(not b.title:IsShown(), "embroidered instead")
+  eq(b.flatBg[4], 0, "no box: the cloth is the banner")
   -- Raid warning: one big line, no box
   b = F:Won(ITEMW, "MS", "warning")
   ok(string.find(b.item:GetText(), "^You won .-Choker.-!$"), b.item:GetText())
