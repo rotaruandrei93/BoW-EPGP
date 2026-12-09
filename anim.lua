@@ -42,7 +42,7 @@ A.DEFAULTS = {
   urgent = true,        -- bid window pulses red in the last 5 seconds
   toasts = true, toastSeconds = 4,
   banner = true, bannerSeconds = 6, sound = true, winSound = "legendary",
-  bannerStyle = "classic", bannerConfetti = false,   -- the "You won" banner's look
+  bannerStyle = "classic", bannerConfetti = false, bannerExtra = "confetti", bannerAmount = "normal", bannerExtraItem = false, nightSummary = true,   -- the "You won" banner's look
   glow = true,          -- minimap icon glows when something needs you
   -- Settings > Windows (not animations, but this character's look too)
   uiScale = 1,          -- BoW-EPGP's own windows
@@ -64,7 +64,7 @@ A.DEFAULTS = {
   bidMinimized = false, -- the bid window opens as the Slim bar (+ expands it)
   bidAutoHide = "never",-- never, "bid" (after you bid), "closed" (after bidding)
   confirmPass = false,  -- PASS asks "Sure?" first
-  infoPrio = true, infoHistory = true, infoWorn = true, infoPR = true, infoWish = true,
+  infoPrio = true, infoHistory = true, infoWorn = true, infoPR = true, infoStand = true, infoWish = true,
 }
 
 function A:Prefs()

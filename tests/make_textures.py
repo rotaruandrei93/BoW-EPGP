@@ -204,6 +204,275 @@ def logo():
     out.save(os.path.join(OUT, "bowlogo.tga"))
 
 
+def logo_fire():
+    """256x256: the blue fire of the logo (its flames, the crystal under
+    the letters, the letters' edge, the eyes) on its own, drawn over the
+    logo additively so it can flicker."""
+    from PIL import ImageFilter
+    src = np.asarray(Image.open(os.path.join(OUT, "bowlogo.tga")).convert("RGBA"), float) / 255
+    r, g, b, a = src[..., 0], src[..., 1], src[..., 2], src[..., 3]
+    m = np.clip((b - np.maximum(r, g) * 0.9) * 3, 0, 1) * np.clip((b - 0.35) * 3, 0, 1) * a
+    soft = np.asarray(Image.fromarray((m * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(2.2)), float) / 255
+    m = np.clip(np.maximum(m, soft * 0.8), 0, 1)
+    rgb = np.clip(src[..., :3] * 0.6 + np.array([0.25, 0.55, 1.0]) * 0.5, 0, 1)
+    out = np.dstack([rgb, m])
+    Image.fromarray((out * 255 + 0.5).astype(np.uint8), "RGBA").save(os.path.join(OUT, "bowfire.tga"))
+
+
+def flame():
+    """32x64: a flame tongue, white (tinted blue in the game), bright at its
+    root, flickering to a point."""
+    w, h = 32, 64
+    x, y = grid(w, h)                 # y: -1 bottom .. 1 top
+    t = (y + 1) / 2                   # 0 at the root .. 1 at the tip
+    width = 0.75 * np.sin(np.clip(t, 0, 1) ** 0.55 * math.pi) * (1 - 0.55 * t)
+    cx = 0.12 * np.sin(t * 5.5) * t
+    d = np.abs(x - cx) / np.maximum(width, 1e-3)
+    a = np.clip(1 - d, 0, 1) ** 1.2 * np.clip((y + 1) * 4, 0, 1) * (t < 1)
+    core = np.clip(1 - d * 1.8, 0, 1) * np.clip(1 - t * 1.4, 0, 1)
+    save_alpha("flame.tga", np.clip(a * 0.85 + core * 0.4, 0, 1), w, h)
+
+
+def coin():
+    """64x64: a gold coin: a rim, a raised ring, a star struck in the
+    middle, a shine (its own colours; it spins by narrowing in the game)."""
+    w = h = 64
+    x, y = grid(w, h)
+    r = np.sqrt(x * x + y * y)
+    disc = np.clip((0.95 - r) * 40, 0, 1)
+    ang = np.arctan2(y, x)
+    # a five-pointed star
+    k = np.cos(5 * (ang - math.pi / 2)) * 0.5 + 0.5
+    star = np.clip(((0.28 + 0.22 * k ** 3) - r) * 30, 0, 1)
+    base = np.array([0.95, 0.72, 0.2])
+    light = 0.75 + 0.35 * np.clip(y * 0.6 - x * 0.4, -1, 1)
+    col = base[None, None, :] * light[..., None]
+    rim = np.exp(-((r - 0.86) / 0.05) ** 2)
+    ring = np.exp(-((r - 0.68) / 0.03) ** 2)
+    col = col * (1 - 0.35 * rim[..., None]) + np.array([1, 0.92, 0.55]) * (0.45 * ring[..., None])
+    col = col * (1 - 0.25 * star[..., None]) + np.array([1, 0.9, 0.5]) * 0.35 * star[..., None]
+    shine = np.exp(-(((x + 0.35) / 0.25) ** 2 + ((y - 0.4) / 0.18) ** 2)) * 0.5
+    col = np.clip(col + shine[..., None], 0, 1)
+    save_rgba("coin.tga", np.dstack([col, disc]))
+
+
+def snowflake():
+    """64x64: a six-armed snowflake, white."""
+    w = h = 64
+    x, y = grid(w, h)
+    a = np.zeros_like(x)
+    def seg(x0, y0, x1, y1, th):
+        dx, dy = x1 - x0, y1 - y0
+        t = np.clip(((x - x0) * dx + (y - y0) * dy) / (dx * dx + dy * dy), 0, 1)
+        d = np.sqrt((x - x0 - t * dx) ** 2 + (y - y0 - t * dy) ** 2)
+        return np.clip((th - d) * 30, 0, 1)
+    for i in range(6):
+        ang = i * math.pi / 3
+        c, s_ = math.cos(ang), math.sin(ang)
+        a = np.maximum(a, seg(0, 0, 0.9 * c, 0.9 * s_, 0.06))
+        for d, l in ((0.45, 0.28), (0.68, 0.18)):
+            bx, by = d * c, d * s_
+            for side in (-1, 1):
+                b2 = ang + side * math.pi / 3
+                a = np.maximum(a, seg(bx, by, bx + l * math.cos(b2), by + l * math.sin(b2), 0.045))
+    a = np.maximum(a, np.clip((0.12 - np.sqrt(x * x + y * y)) * 30, 0, 1))
+    save_alpha("snowflake.tga", a, w, h)
+
+
+def _seg(x, y, x0, y0, x1, y1):
+    """Distance from each point to the segment (x0, y0)-(x1, y1)."""
+    dx, dy = x1 - x0, y1 - y0
+    t = np.clip(((x - x0) * dx + (y - y0) * dy) / (dx * dx + dy * dy), 0, 1)
+    return np.sqrt((x - x0 - t * dx) ** 2 + (y - y0 - t * dy) ** 2)
+
+
+
+
+def sword():
+    """128x128: a sword pointing up, in the middle (so it can turn in the
+    game without its ends cut off): a steel blade, a gold guard and pommel,
+    a leather grip. Its own colours."""
+    w = h = 128
+    x, y = grid(w, h)
+    col = np.zeros(x.shape + (3,))
+    alpha = np.zeros_like(x)
+    def put(mask, c):
+        nonlocal col, alpha
+        m = mask[..., None]
+        col = col * (1 - m) + c * m
+        alpha = np.maximum(alpha, mask)
+    # blade: from the guard to a point
+    t = np.clip((y + 0.36) / (0.9 + 0.36), 0, 1)
+    half = 0.085 * np.where(t < 0.82, 1 - 0.25 * t, (1 - t) / 0.18 * 0.8)
+    blade = np.clip((half - np.abs(x)) * 120, 0, 1) * (y > -0.37) * (y < 0.9)
+    side = np.where(x < 0, 1.0, 0.72)
+    ridge = np.exp(-(x / 0.012) ** 2) * 0.35
+    steel = np.array([0.78, 0.82, 0.88])[None, None, :] * (side + 0.12 * t)[..., None] + ridge[..., None]
+    put(blade, np.clip(steel, 0, 1))
+    # the edges catch the light
+    edge = np.exp(-((np.abs(x) - half + 0.008) / 0.008) ** 2) * blade * 0.5
+    col = np.clip(col + edge[..., None], 0, 1)
+    gold = lambda k: np.clip(np.array([0.95, 0.75, 0.25])[None, None, :] * k[..., None], 0, 1)
+    # guard: a bar with rounded ends, curving up a little
+    gy = -0.4 + 0.08 * (x / 0.34) ** 2
+    guard = np.clip((0.045 - np.sqrt(np.maximum(np.abs(x) - 0.30, 0) ** 2 + (y - gy) ** 2)) * 120, 0, 1) * (np.abs(x) < 0.36)
+    put(guard, gold(0.8 + 0.4 * np.clip((y - gy) / 0.045, -1, 1)))
+    # grip: leather, wrapped
+    grip = np.clip((0.04 - np.abs(x)) * 120, 0, 1) * (y < -0.43) * (y > -0.76)
+    wrap = 0.75 + 0.25 * np.sin((y + x * 0.8) * 70)
+    put(grip, np.clip(np.array([0.42, 0.25, 0.13])[None, None, :] * wrap[..., None] * (1.1 - 2 * x)[..., None], 0, 1))
+    # pommel
+    r = np.sqrt(x ** 2 + (y + 0.82) ** 2)
+    pom = np.clip((0.075 - r) * 120, 0, 1)
+    put(pom, gold(0.75 + 0.5 * np.clip((y + 0.82 - x) / 0.1, -1, 1)))
+    save_rgba("sword.tga", np.dstack([col, alpha]))
+
+
+def gem():
+    """64x64: a cut gem, grey (tinted in the game by the item's colour):
+    a flat top, facets of different brightness, a point below."""
+    w = h = 64
+    x, y = grid(w, h)
+    pts = [(-0.85, 0.3), (0, -0.9), (0.85, 0.3), (0.5, 0.65), (-0.5, 0.65)]
+    # inside: on the inner side of every edge
+    inside = np.ones_like(x)
+    n = len(pts)
+    for i in range(n):
+        (x0, y0), (x1, y1) = pts[i], pts[(i + 1) % n]
+        ex, ey = x1 - x0, y1 - y0
+        ln = math.hypot(ex, ey)
+        d = -((x - x0) * ey - (y - y0) * ex) / ln  # >0 inside
+        inside = np.minimum(inside, np.clip(d * 60, 0, 1))
+    # facets: the table, the crown (above the girdle), the pavilion (below)
+    ang = np.arctan2(y - 0.3, x)
+    crown = (y > 0.3)
+    table = crown & (y > 0.48) & (np.abs(x) < 0.36)
+    k = np.floor((ang + math.pi) / (math.pi / 5))
+    shade = np.where(table, 1.0, np.where(crown, 0.7 + 0.25 * np.mod(k, 2), 0.45 + 0.4 * np.mod(k + (x > 0), 3) / 2))
+    lines = np.exp(-(((y - 0.3) / 0.012) ** 2)) * 0.3
+    shade = np.clip(shade + lines, 0, 1)
+    sparkle = np.exp(-(((x + 0.25) / 0.08) ** 2 + ((y - 0.55) / 0.08) ** 2))
+    col = np.clip(np.dstack([shade] * 3) + sparkle[..., None], 0, 1)
+    save_rgba("gem.tga", np.dstack([col, inside]))
+
+
+def sack():
+    """64x64: a loot sack tied with a gold cord. Its own colours."""
+    w = h = 64
+    x, y = grid(w, h)
+    body = np.clip((1 - np.sqrt((x / 0.72) ** 2 + ((y + 0.28) / 0.6) ** 2)) * 18, 0, 1)
+    neckw = 0.14 + 0.5 * np.clip((y - 0.36) / 0.3, 0, 1) ** 1.3
+    neck = np.clip((neckw - np.abs(x)) * 60, 0, 1) * (y > 0.1) * (y < 0.72)
+    ruffle = 0.72 + 0.05 * np.sin(x * 30)
+    neck = neck * (y < ruffle)
+    a = np.maximum(body, neck)
+    light = 0.75 + 0.35 * np.clip(-x * 0.7 + y * 0.5, -1, 1)
+    folds = 0.92 + 0.08 * np.sin(x * 12 + y * 3)
+    col = np.array([0.62, 0.42, 0.22])[None, None, :] * (light * folds)[..., None]
+    cord = np.exp(-((y - 0.33 - 0.03 * np.sin(x * 10)) / 0.035) ** 2) * (np.abs(x) < 0.22)
+    col = col * (1 - cord[..., None]) + np.array([1, 0.8, 0.3]) * cord[..., None]
+    a = np.maximum(a, cord)
+    stitch = (np.exp(-((np.sqrt((x / 0.6) ** 2 + ((y + 0.28) / 0.5) ** 2) - 1) / 0.025) ** 2)
+              * (np.sin(np.arctan2(y + 0.28, x) * 24) > 0.3) * 0.35)
+    col = np.clip(col * (1 - stitch[..., None]), 0, 1)
+    save_rgba("sack.tga", np.dstack([col, a]))
+
+
+def petal():
+    """32x32: a rose petal, light grey (tinted red in the game): a rounded
+    end, narrowing to its base, darker towards the base."""
+    w = h = 32
+    x, y = grid(w, h)
+    t = np.clip((y + 0.9) / 1.8, 0, 1)            # 0 at the base .. 1 at the end
+    widen = 0.35 + 0.65 * np.sin(t * math.pi * 0.62)
+    r = np.sqrt((x / (0.62 * widen + 1e-3)) ** 2 + (y / 0.9) ** 2)
+    notch = np.exp(-(x / 0.1) ** 2) * 0.1
+    a = np.clip((1 - r) * 12, 0, 1) * (y < 0.9 - notch)
+    shade = 0.6 + 0.4 * np.clip(t, 0, 1) + 0.1 * (x < 0)
+    vein = np.exp(-(x / 0.03) ** 2) * 0.15
+    col = np.clip(np.dstack([shade - vein] * 3), 0, 1)
+    save_rgba("petal.tga", np.dstack([col, a]))
+
+
+def balloon():
+    """64x64: a balloon on a string, light grey (tinted in the game), with a
+    shine."""
+    w = h = 64
+    x, y = grid(w, h)
+    ry = np.where(y > 0.22, 0.62, 0.68)
+    r = np.sqrt((x / 0.5) ** 2 + ((y - 0.22) / ry) ** 2)
+    body = np.clip((1 - r) * 20, 0, 1)
+    knot = np.clip((0.07 - np.abs(x) - (y + 0.44) * 0.5) * 60, 0, 1) * (y > -0.56) * (y < -0.4)
+    sx = 0.06 * np.sin(y * 9)
+    string = np.clip((0.022 - np.abs(x - sx)) * 60, 0, 1) * (y < -0.5) * (y > -0.98)
+    shade = 0.62 + 0.38 * np.clip(1 - r, 0, 1) ** 0.5
+    shine = np.exp(-(((x + 0.2) / 0.1) ** 2 + ((y - 0.5) / 0.15) ** 2)) * 0.7
+    col = np.dstack([np.clip(shade + shine, 0, 1)] * 3)
+    col = np.where(string[..., None] > body[..., None], 0.85, col)
+    a = np.maximum(np.maximum(body, knot), string * 0.8)
+    save_rgba("balloon.tga", np.dstack([col, a]))
+
+
+def comet():
+    """128x128: a shooting star heading right: a bright head with a tail
+    thinning out behind it, white. Inside the middle circle, so it turns."""
+    w = h = 128
+    x, y = grid(w, h)
+    hx = 0.6
+    head = np.exp(-(((x - hx) ** 2 + y ** 2) / 0.004))
+    glow = np.exp(-(((x - hx) ** 2 + y ** 2) / 0.03)) * 0.5
+    t = np.clip((hx - x) / 1.45, 0, 1)                  # 0 at the head, 1 at the end
+    width = 0.05 * (1 - t) + 0.004
+    tail = np.exp(-(y / width) ** 2) * (1 - t) ** 1.6 * (x < hx) * (x > hx - 1.45)
+    spikes = (np.exp(-((y / 0.012) ** 2 + ((x - hx) / 0.14) ** 2)) + np.exp(-((((x - hx) / 0.012) ** 2 + (y / 0.14) ** 2)))) * 0.6
+    save_alpha("comet.tga", np.clip(head + glow + tail + spikes, 0, 1), w, h)
+
+
+def bolt():
+    """128x128: four lightning bolts side by side (32 px each), from the top
+    to the bottom, each with a branch: a white core in a soft glow."""
+    rng = np.random.default_rng(7)
+    w = h = 128
+    x, y = grid(w, h)
+    a = np.zeros_like(x)
+    for c in range(4):
+        cx0 = -0.75 + c * 0.5
+        lx = (x - cx0) * 4                              # the cell's own -1..1
+        pts = [(0.0, 1.0)]
+        for k in range(1, 9):
+            pts.append((float(np.clip(pts[-1][0] + rng.uniform(-0.45, 0.45), -0.55, 0.55)), 1 - k * 0.25))
+        d = np.full_like(x, 9.0)
+        for (x0, y0), (x1, y1) in zip(pts[:-1], pts[1:]):
+            d = np.minimum(d, _seg(lx, y, x0, y0, x1, y1) / 4)
+        bk = 3 + c % 3
+        bx, by = pts[bk]
+        ex = float(np.clip(bx + rng.choice([-1, 1]) * 0.5, -0.8, 0.8))
+        db = np.minimum(_seg(lx, y, bx, by, ex, by - 0.35), _seg(lx, y, ex, by - 0.35, ex * 0.9, by - 0.6)) / 4
+        cell = (np.abs(x - cx0) < 0.25)
+        core = np.clip((0.012 - d) * 400, 0, 1) + np.clip((0.007 - db) * 400, 0, 1) * 0.8
+        halo = np.exp(-(d / 0.04) ** 2) * 0.45 + np.exp(-(db / 0.03) ** 2) * 0.25
+        a = np.maximum(a, np.clip(core + halo, 0, 1) * cell)
+    save_alpha("bolt.tga", a, w, h)
+
+
+def lantern():
+    """64x64: a glowing paper lantern (drawn with ADD in the game): a warm
+    body with ribs, dark caps, a halo."""
+    w = h = 64
+    x, y = grid(w, h)
+    r = np.sqrt((x / 0.42) ** 2 + (y / 0.5) ** 2)
+    body = np.clip((1 - r) * 15, 0, 1)
+    ribs = 0.8 + 0.2 * np.cos(y * 22)
+    core = np.clip(1 - r, 0, 1) ** 0.4
+    col = np.array([1, 0.55, 0.15])[None, None, :] * (ribs * (0.45 + 0.75 * core))[..., None]
+    col = col + np.array([1, 0.85, 0.5])[None, None, :] * (np.exp(-(x ** 2 + y ** 2) / 0.04) * 0.6)[..., None]
+    halo = np.exp(-(x ** 2 + y ** 2) / 0.35) * 0.35
+    col = col * body[..., None] + np.array([1, 0.5, 0.15])[None, None, :] * (halo * (1 - body))[..., None]
+    caps = ((np.abs(y) > 0.45) & (np.abs(y) < 0.55) & (np.abs(x) < 0.18))
+    col = np.where(caps[..., None], 0, col)
+    save_rgba("lantern.tga", np.dstack([np.clip(col, 0, 1), np.ones_like(x)]))
+
+
 # The war banner: 1024x256, drawn for 640x160 px in the game. The cloth is
 # BANNER_W x BANNER_H at (20, 6), its edges waving; fringe below it.
 BANNER_W, BANNER_H = 600, 130
@@ -284,5 +553,6 @@ def banner():
 
 if __name__ == "__main__":
     os.makedirs(OUT, exist_ok=True)
-    glow(); star(); rays(); ring(); shine(); confetti(); thumb(); logo(); banner()
+    glow(); star(); rays(); ring(); shine(); confetti(); thumb(); logo(); logo_fire(); flame(); coin(); snowflake(); banner()
+    sword(); gem(); sack(); petal(); balloon(); comet(); bolt(); lantern()
     print("written to", OUT)

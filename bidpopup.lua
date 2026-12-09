@@ -307,6 +307,11 @@ function sepgp:CreateBidPopup()
   local prText = text(f, "GameFontHighlightSmall", 0.66, 0.66, 0.66, "LEFT")
   prText:SetWidth(INNER) prText.sepgpWidth = INNER
   f.prText = prText
+  -- where you'd stand: before you bid, your place for each bid; after, what
+  -- would move you up
+  local standText = text(f, "GameFontHighlightSmall", 0.66, 0.66, 0.66, "LEFT")
+  standText:SetWidth(INNER) standText.sepgpWidth = INNER
+  f.standText = standText
 
   -- Bid buttons, each with its cost under the keyword
   local buttonBar = CreateFrame("Frame", nil, f)
@@ -466,7 +471,7 @@ local function setWidth(f, fw)
   local inner = fw - 2 * PAD
   f.itemName:SetWidth(inner - 46) f.itemSub:SetWidth(inner - 46)
   f.itemBtn:SetWidth(inner)
-  for _, fs in ipairs({ f.gpText, f.historyText, f.prioText, f.prText, f.statusText }) do
+  for _, fs in ipairs({ f.gpText, f.historyText, f.prioText, f.prText, f.standText, f.statusText }) do
     fs:SetWidth(inner)
     if fs.sepgpWidth then fs.sepgpWidth = inner end
   end
@@ -545,7 +550,7 @@ local function anchorMode(f, mode)
     end
   end
   if slim then
-    f.prioText:Hide() f.historyText:Hide() f.equipped:Hide() f.prText:Hide()
+    f.prioText:Hide() f.historyText:Hide() f.equipped:Hide() f.prText:Hide() f.standText:Hide()
     f.yourBid:Hide() f.listSep:Hide() f.statusText:Hide()
     for _, row in ipairs(f.listRows) do row:Hide() end
     f.buttonBar:ClearAllPoints()
@@ -628,6 +633,7 @@ function sepgp:LayoutBidPopup()
   end
   y = y - 2
   info(f.prioText, "infoPrio") info(f.historyText, "infoHistory") info(f.equipped, "infoWorn", 12) info(f.prText, "infoPR")
+  info(f.standText, "infoStand")
   y = y + 2
 
   local showButtons = (not award) and (not f.closed) and (f.changing or not f.currentBid)
@@ -986,6 +992,8 @@ function sepgp:UpdateBidPopupList()
     f.placeText = txt
   end
 
+  f.standText:SetText(self:StandText(f) or "")
+
   -- hint line at the bottom
   if f.awardSection and f.awardSection:IsShown() then
     f.statusText:SetText("Award gives the item and charges GP once the game confirms it.")
@@ -1011,6 +1019,65 @@ function sepgp:PRAfterText(gp, osgp)
   local s = string.format("PR %.2f |cffa8a8a8if you win:|r MS/FLEX %.2f", pr(have), pr(have + gp))
   if osgp and osgp ~= gp then s = s .. string.format(" · OS %.2f", pr(have + osgp)) end
   return s
+end
+
+-- Where you'd stand. Before you bid: "If you bid now: MS 2nd · FLEX 2nd ·
+-- OS 1st" (green: you'd win). After a bid that isn't winning: how much EP
+-- would put you past the one ahead, and a bid that would place you higher.
+local GROUPS = { { "MS", "bids_main" }, { "FLEX", "bids_flex" }, { "OS", "bids_off" } }
+function sepgp:StandPlaces()
+  local name = me()
+  local holder = self:epgpHolder(name)
+  local ep, gp = self:get_ep_v3(holder), self:get_gp_v3(holder)
+  if not (ep and gp) then return nil end
+  local mine = { name, nil, ep, gp, ep / math.max(gp, sepgp.VARS.basegp, 1) }
+  local before, out = 0, {}
+  for _, g in ipairs(GROUPS) do
+    local others = {}
+    for _, e in ipairs(self[g[2]] or {}) do if e[1] ~= name then table.insert(others, e) end end
+    table.sort(others, sepgp.bidSort)
+    local rank, ahead = before + 1, nil
+    for _, e in ipairs(others) do
+      if sepgp.bidSort(e, mine) then rank = rank + 1 ahead = e end
+    end
+    out[g[1]] = { rank = rank, ahead = ahead }
+    before = before + table.getn(others)
+  end
+  return out, mine
+end
+
+function sepgp:StandText(f)
+  if f.closed or (f.awardSection and f.awardSection:IsShown()) then return nil end
+  local places, mine = self:StandPlaces()
+  if not places then return nil end
+  local copies = f.copies or 1
+  local function show(spec)
+    local p = places[spec]
+    local o = ordinal(p.rank)
+    return string.format("%s %s", spec, p.rank <= copies and ("|cff7bd88f" .. o .. "|r") or o)
+  end
+  if not f.currentBid or f.changing then
+    return "If you bid now: " .. show("MS") .. " · " .. show("FLEX") .. " · " .. show("OS")
+  end
+  local p = places[f.currentBid]
+  if not p or p.rank <= copies then return nil end
+  local parts = {}
+  local a = p.ahead
+  if a then
+    -- EP that would lift your PR past theirs (and over the minimum EP)
+    local need = math.floor((tonumber(a[5]) or 0) * mine[4]) + 1 - mine[3]
+    local minep = tonumber(sepgp_minep) or 0
+    if minep > 0 and mine[3] < minep and (tonumber(a[3]) or 0) >= minep then need = math.max(need, minep - mine[3]) end
+    if need > 0 then table.insert(parts, string.format("%d more EP would put you ahead of %s", need, a[1])) end
+  end
+  for _, g in ipairs(GROUPS) do
+    if g[1] == f.currentBid then break end
+    if places[g[1]].rank < p.rank then
+      table.insert(parts, string.format("%s would be %s", g[1], ordinal(places[g[1]].rank)))
+      break
+    end
+  end
+  return table.getn(parts) > 0 and table.concat(parts, " · ") or nil
 end
 
 function sepgp:ShowBidPopup(itemLink, itemName, gpCost, mlName)

@@ -89,6 +89,7 @@ local function commit(e)
   e.id = string.format("%s:%d:%d", e.by, e.t, seq)
   H:insert(e)
   H:broadcast(e)
+  if sepgp_guard then sepgp_guard:Logged(e, true) end
   return e
 end
 
@@ -427,7 +428,7 @@ local function finishPartial(id)
   if p and table.getn(p.rows) >= p.need then
     partial[id] = nil
     p.need = nil
-    H:insert(p)
+    if H:insert(p) and sepgp_guard then sepgp_guard:Logged(p) end
   end
 end
 

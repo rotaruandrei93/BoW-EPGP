@@ -414,6 +414,20 @@ local admincmd, membercmd = {type = "group", handler = sepgp, args = {
       usage = "[item] | stop",
       order = 35,
     },
+    mynight = {
+      type = "execute",
+      name = "Your night",
+      desc = "What tonight did for you: EP, items, your PR and place among tonight's raiders.",
+      func = function() sepgp_mynight:Show() end,
+      order = 38,
+    },
+    checklist = {
+      type = "execute",
+      name = "Start of raid checklist",
+      desc = "Loot method, loot mode, soft-reserves, offline raiders, standby, on-time and boss EP, the addon check: what to look at before the first pull.",
+      func = function() sepgp_ui:Checklist() end,
+      order = 37,
+    },
     raidcheck = {
       type = "execute",
       name = "Raid addon check",
@@ -1515,6 +1529,7 @@ local PENDING_NOTE_TTL = 30
 
 function sepgp:clearPendingNotes()
   pendingNotes = {}
+  if sepgp_guard then sepgp_guard:Reset() end
 end
 
 -- Officer note of roster index idx as it stands after our own recent writes.
@@ -1543,6 +1558,8 @@ function sepgp:writeOfficerNote(idx, note)
     -- keep the original "before" while an earlier write is still pending
     local before = (p and self:currentOfficerNote(idx) == p.note) and p.before or (rosterNote or "")
     pendingNotes[key] = { note = note, before = before, t = GetTime() }
+    -- looked at again once the roster catches up (guard.lua)
+    if sepgp_guard then sepgp_guard:Wrote(name, before, note) end
   end
   GuildRosterSetOfficerNote(idx, note, true)
 end

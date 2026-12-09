@@ -657,7 +657,10 @@ local function menuFrame()
   flat(m, 0.05, 0.05, 0.06, 0.98, 0.42, 0.35, 0.12)
   m:EnableMouse(true)
   m:Hide()
-  m:SetScript("OnHide", function() catcher:Hide() m.owner = nil end)
+  m:SetScript("OnHide", function()
+    catcher:Hide() m.owner = nil
+    if m.onClose then local f = m.onClose m.onClose = nil f() end
+  end)
   m.catcher, m.rows = catcher, {}
   table.insert(UISpecialFrames, "BoWEPGPMenu")
   menu = m
@@ -673,10 +676,13 @@ function UI:MenuOpen(owner)
 end
 
 -- owner: the dropdown it hangs under (nil = at the mouse); width: at least this wide
-function UI:OpenMenu(owner, items, width, atCursor)
+-- an item: { text=, checked=, func=, title= (a heading), newColumn=,
+-- hover= (called when the mouse is on it) }; onClose: called once it shuts
+function UI:OpenMenu(owner, items, width, atCursor, onClose)
   local m = menuFrame()
   if m:IsShown() and m.owner == owner then self:CloseMenu() return end
-  m.owner = owner
+  if m:IsShown() then m:Hide() end
+  m.owner, m.onClose = owner, onClose
   local widest = width or 0
   for i, it in ipairs(items) do
     local r = m.rows[i]
@@ -694,7 +700,11 @@ function UI:OpenMenu(owner, items, width, atCursor)
       r.check = check
       r.label = text(r, "GameFontHighlightSmall", 0.93, 0.93, 0.93, "LEFT")
       r.label:SetPoint("LEFT", r, "LEFT", 22, 0)
-      r:SetScript("OnEnter", function() if not this.isTitle then this.hl:SetTexture(1, 0.82, 0, 0.12) end end)
+      r:SetScript("OnEnter", function()
+        if this.isTitle then return end
+        this.hl:SetTexture(1, 0.82, 0, 0.12)
+        if this.hover then this.hover() end
+      end)
       r:SetScript("OnLeave", function() this.hl:SetTexture(1, 1, 1, 0) end)
       r:SetScript("OnClick", function()
         local fn = this.func
@@ -703,20 +713,35 @@ function UI:OpenMenu(owner, items, width, atCursor)
       end)
       m.rows[i] = r
     end
-    r.func, r.isTitle = it.func, it.title
+    r.func, r.isTitle, r.hover = it.func, it.title, it.hover
     r.label:SetText(it.text or "")
     if it.title then r.label:SetTextColor(1, 0.82, 0) else r.label:SetTextColor(0.93, 0.93, 0.93) end
     if it.checked then r.check:Show() else r.check:Hide() end
     if it.title then r:Disable() else r:Enable() end
-    r:ClearAllPoints()
-    r:SetPoint("TOPLEFT", m, "TOPLEFT", 1, -3 - (i - 1) * MENU_ROW)
-    r:SetPoint("RIGHT", m, "RIGHT", -1, 0)
     r:Show()
-    widest = math.max(widest, (r.label:GetStringWidth() or 60) + 34)
   end
   for i = table.getn(items) + 1, table.getn(m.rows) do m.rows[i]:Hide() end
-  m:SetWidth(widest)
-  m:SetHeight(table.getn(items) * MENU_ROW + 6)
+  -- columns: an item with newColumn starts one; each as wide as its widest
+  local colOf, rowOf, colW, rowsMost = {}, {}, {}, 0
+  local col, row = 1, 0
+  for i, it in ipairs(items) do
+    if it.newColumn and i > 1 then col, row = col + 1, 0 end
+    row = row + 1
+    colOf[i], rowOf[i] = col, row
+    rowsMost = math.max(rowsMost, row)
+    colW[col] = math.max(colW[col] or 0, (m.rows[i].label:GetStringWidth() or 60) + 34)
+  end
+  if col == 1 then colW[1] = math.max(colW[1] or 0, widest) end
+  local x, colX = 1, {}
+  for c = 1, col do colX[c] = x x = x + colW[c] end
+  for i = 1, table.getn(items) do
+    local r = m.rows[i]
+    r:ClearAllPoints()
+    r:SetPoint("TOPLEFT", m, "TOPLEFT", colX[colOf[i]], -3 - (rowOf[i] - 1) * MENU_ROW)
+    r:SetWidth(colW[colOf[i]] - (col == 1 and 2 or 0))
+  end
+  m:SetWidth(x + 1)
+  m:SetHeight(rowsMost * MENU_ROW + 6)
   m:ClearAllPoints()
   if owner and not atCursor then
     m:SetPoint("TOPLEFT", owner, "BOTTOMLEFT", 0, -2)
@@ -731,7 +756,7 @@ function UI:OpenMenu(owner, items, width, atCursor)
 end
 
 -- A button that opens a small menu. choices() -> { {text=, value=, checked=}, ... }
-local function dropdown(parent, width, choices, onPick)
+local function dropdown(parent, width, choices, onPick, onHover, onClose)
   local b = button(parent, "", nil)
   b:SetWidth(width)
   b.label:ClearAllPoints()
@@ -748,9 +773,11 @@ local function dropdown(parent, width, choices, onPick)
     local items = {}
     for _, ch in ipairs(choices()) do
       local value = ch.value
-      table.insert(items, { text = ch.text, checked = ch.checked, func = function() onPick(value) end })
+      table.insert(items, { text = ch.text, checked = ch.checked, title = ch.title, newColumn = ch.newColumn,
+        func = not ch.title and function() onPick(value) end or nil,
+        hover = onHover and not ch.title and function() onHover(value) end or nil })
     end
-    UI:OpenMenu(this, items, this:GetWidth())
+    UI:OpenMenu(this, items, this:GetWidth(), nil, onClose)
   end)
   return b
 end
@@ -1977,6 +2004,60 @@ function UI.builders.log(p)
   kinds:SetPoint("LEFT", filter, "RIGHT", 10, 0)
   local count = text(p, "GameFontDisableSmall", 0.66, 0.66, 0.66, "RIGHT")
   count:SetPoint("TOPRIGHT", p, "TOPRIGHT", 0, -4)
+  -- one player's PR over the last 8 weeks: a bar a week, oldest first
+  local trend = CreateFrame("Frame", nil, p)
+  trend:SetWidth(200) trend:SetHeight(20)
+  trend:SetPoint("LEFT", kinds, "RIGHT", 14, 0)
+  trend:EnableMouse(true)
+  trend.label = text(trend, "GameFontDisableSmall", 0.66, 0.66, 0.66)
+  trend.label:SetPoint("LEFT", trend, "LEFT", 0, 0)
+  trend.label:SetText("PR, 8 weeks")
+  trend.bars = {}
+  for b = 1, 9 do
+    local t = trend:CreateTexture(nil, "ARTWORK")
+    t:SetTexture(1, 0.82, 0, 0.75)
+    t:SetWidth(6)
+    t:SetPoint("BOTTOMLEFT", trend, "BOTTOMLEFT", 66 + (b - 1) * 8, 1)
+    trend.bars[b] = t
+  end
+  trend.value = text(trend, "GameFontHighlightSmall")
+  trend.value:SetPoint("LEFT", trend, "LEFT", 66 + 9 * 8 + 4, 0)
+  trend:SetScript("OnEnter", function()
+    if not this.points then return end
+    GameTooltip:SetOwner(this, "ANCHOR_BOTTOM")
+    GameTooltip:AddLine("PR at the end of each week", 1, 0.82, 0)
+    for _, pt in ipairs(this.points) do
+      GameTooltip:AddDoubleLine(date("%b %d", pt.t), pt.pr and string.format("%.2f", pt.pr) or "-", 0.8, 0.8, 0.8, 1, 1, 1)
+    end
+    GameTooltip:Show()
+  end)
+  trend:SetScript("OnLeave", function() GameTooltip:Hide() end)
+  trend:Hide()
+  p.trend = trend
+  function p:ShowTrend(name)
+    local pts = name and sepgp:guildIndex(name) and sepgp_insights:PRTrend(name, 8)
+    if not pts then trend:Hide() trend.points = nil return end
+    local lo, hi
+    for _, pt in ipairs(pts) do
+      if pt.pr then lo = math.min(lo or pt.pr, pt.pr) hi = math.max(hi or pt.pr, pt.pr) end
+    end
+    for b, pt in ipairs(pts) do
+      local bar = trend.bars[b]
+      if pt.pr then
+        local k = (hi > lo) and ((pt.pr - lo) / (hi - lo)) or 0.5
+        bar:SetHeight(3 + 15 * k)
+        bar:SetAlpha(b == table.getn(pts) and 1 or 0.6)
+        bar:Show()
+      else
+        bar:Hide()
+      end
+    end
+    local first
+    for _, pt in ipairs(pts) do if pt.pr and not first then first = pt.pr end end
+    trend.value:SetText(string.format("%.2f > %.2f", first or 0, pts[table.getn(pts)].pr or 0))
+    trend.points = pts
+    trend:Show()
+  end
 
   local L = list(p, {
     { title = "Time", width = 70 }, { title = "Player", width = 130 },
@@ -2056,6 +2137,7 @@ function UI.builders.log(p)
       end
     end
     self.list:SetData(data)
+    self:ShowTrend(name)
     count:SetText(string.format("%d entries · shared with the guild", table.getn(data)))
     local labels = { EP = "EP only", GP = "GP only", LOOT = "Loot only" }
     kinds:SetLabel(labels[self.kindFilter or ""] or "EP and GP")
@@ -2146,12 +2228,17 @@ function UI.builders.raidnight(p)
   end)
   sel:SetPoint("LEFT", pick, "RIGHT", 10, 0)
   hint:SetPoint("LEFT", sel, "RIGHT", 8, 0)
-  hint:SetText("then Ctrl+C to copy (for Discord)")
-  local check = button(p, "Raid addon check", function() UI:RaidCheck() end)
+  hint:SetText("Ctrl+C")
+  local check = button(p, "Addon check", function() UI:RaidCheck() end)
   check:SetPoint("TOPRIGHT", p, "TOPRIGHT", 0, 0)
   local wanted = button(p, "Wanted tonight", function() UI:WantedTonight() end)
   wanted:SetPoint("RIGHT", check, "LEFT", -6, 0)
-  p.raidCheck, p.wanted = check, wanted
+  -- end of the raid: thank the raid with the night in one line
+  local thank = button(p, "Thank the raid", function() UI:ThankRaid() end)
+  thank:SetPoint("RIGHT", wanted, "LEFT", -6, 0)
+  local list = button(p, "Checklist", function() UI:Checklist() end)
+  list:SetPoint("RIGHT", thank, "LEFT", -6, 0)
+  p.raidCheck, p.wanted, p.thank, p.checklist = check, wanted, thank, list
 
   local bg = card(p)
   bg:SetPoint("TOPLEFT", p, "TOPLEFT", 0, -32)
@@ -2196,7 +2283,9 @@ function UI.builders.raidnight(p)
       label = string.format("Loot report (%d weeks)", wk)
       lines = sepgp_toolsMod:LootReport(wk)
     else
-      lines = I:Summary(self.night)
+      -- the latest night is the wrap-up: also how the standings moved
+      local latest = I:Nights(1)[1]
+      lines = (latest and latest.key == self.night) and I:WrapUp(self.night) or I:Summary(self.night)
     end
     pick:SetLabel(label)
     self.text = table.concat(lines, "\n")
@@ -2849,6 +2938,84 @@ function UI:NoteSpace()
     end })
 end
 
+-- start of the raid: what to look at before the first pull (tools.lua)
+local CHECK_MARK = { ok = "|cff7bd88fOK|r", warn = "|cffff8a6aLook|r", info = "|cffa8a8a8-|r" }
+function UI:Checklist()
+  local T = sepgp_toolsMod
+  if GetNumRaidMembers() > 0 then T:RaidCheck() end
+  local f = self:Report({ key = "checklist", title = "Start of raid checklist", width = 560, height = 360,
+    columns = { { title = "", width = 40 }, { title = "Check", width = 110 }, { title = "", width = 370 } },
+    buttons = { { "Check again", function() if GetNumRaidMembers() > 0 then T:RaidCheck() end end } },
+    rows = function()
+      local out = {}
+      for _, r in ipairs(T:Checklist()) do
+        table.insert(out, { cells = { CHECK_MARK[r.state], r.what, r.text } })
+      end
+      return out
+    end,
+    note = function()
+      local n = 0
+      for _, r in ipairs(T:Checklist()) do if r.state == "warn" then n = n + 1 end end
+      return n == 0 and "Nothing to look at. Have a good raid!" or string.format("%d to look at.", n)
+    end })
+  T.onChange = function() if f:IsShown() then f:Refresh() end end
+  f.wait = T.WAIT + 0.1
+  f:SetScript("OnUpdate", function()
+    if not this.wait then return end
+    this.wait = this.wait - (arg1 or 0)
+    if this.wait <= 0 then this.wait = nil this:Refresh() end
+  end)
+  return f
+end
+
+-- end of the raid: one line in raid chat (asks first)
+function UI:ThankRaid()
+  local line = sepgp_insights:WrapUpLine()
+  if GetNumRaidMembers() == 0 then say("You are not in a raid. It would say: " .. line) return end
+  StaticPopupDialogs["BOWEPGP_THANK_RAID"] = {
+    text = "Say in raid chat?\n\n" .. line, button1 = YES or "Yes", button2 = NO or "No",
+    OnAccept = function() SendChatMessage(line, "RAID") end,
+    timeout = 0, whileDead = 1, hideOnEscape = 1,
+  }
+  StaticPopup_Show("BOWEPGP_THANK_RAID")
+end
+
+-- officer notes against the EP/GP log (guard.lua)
+function UI:CheckNotes()
+  local G = sepgp_guard
+  if not G:Checkpoint() then G:Mark() end
+  local function result() local r, why, e = G:Compare() return r, why, e end
+  return self:Report({ key = "checknotes", title = "Officer notes against the log", width = 470,
+    columns = { { title = "Name", width = 110 }, { title = "Note", width = 75, justify = "RIGHT" },
+      { title = "Log says", width = 75, justify = "RIGHT" }, { title = "Difference", width = 170 } },
+    buttons = { { "Start again from now", function() G:Mark() end } },
+    rows = function()
+      local out = {}
+      local r = result()
+      for _, x in ipairs(r and r.rows or {}) do
+        local d = {}
+        if x.ep ~= x.lep then table.insert(d, string.format("%+d EP", x.ep - x.lep)) end
+        if x.gp ~= x.lgp then table.insert(d, string.format("%+d GP", x.gp - x.lgp)) end
+        table.insert(out, { name = x.name, cells = { x.name, x.ep .. ":" .. x.gp, x.lep .. ":" .. x.lgp,
+          "|cffff8a6a" .. table.concat(d, ", ") .. "|r" } })
+      end
+      return out
+    end,
+    note = function()
+      local r, why, e = result()
+      if why == "everyone" then
+        return string.format("%s on %s changed everyone's points after the starting point. Start again from now.",
+          e.reason or "A decay", date("%b %d", e.t))
+      elseif not r then
+        return "No officer notes to check yet."
+      elseif table.getn(r.rows) == 0 then
+        return string.format("Every note matches the log since %s (%d awards).", r.since, r.entries)
+      end
+      return string.format("%d notes don't match the log since %s: changed by hand, or an award missing from your log. "
+        .. "Their EP/GP Log shows what was given.", table.getn(r.rows), r.since)
+    end })
+end
+
 ---------------------------------------------------------------------------
 -- Soft-res: loot mode, the soft-reserve import, and who reserved what
 ---------------------------------------------------------------------------
@@ -3168,17 +3335,26 @@ function UI.builders.prefs(p)
     return c
   end
   -- a small dropdown after a checkbox's label or a text (or at x, y)
-  local function pick(parent, after, width, list, key, fmt, picked)
+  -- (an entry { title = "...", newColumn = true } is a heading; menu: a
+  -- list for the menu, with headings, instead of `list`)
+  local function pick(parent, after, width, list, key, fmt, picked, menuList, hover, closed)
     local d
     d = dropdown(parent, width, function()
       local out = {}
-      for _, v in ipairs(list) do
-        local value = type(v) == "table" and v[1] or v
-        local label = type(v) == "table" and v[2] or string.format(fmt, v)
-        table.insert(out, { text = label, value = value, checked = A:Pref(key) == value })
+      for _, v in ipairs(menuList or list) do
+        if type(v) == "table" and v.title then
+          table.insert(out, { text = v.title, title = true, newColumn = v.newColumn })
+        else
+          local value = type(v) == "table" and v[1] or v
+          local label = type(v) == "table" and v[2] or string.format(fmt, v)
+          table.insert(out, { text = label, value = value, checked = A:Pref(key) == value })
+        end
       end
       return out
-    end, function(v) A:SetPref(key, v) p:Refresh() if picked then picked(v) end end)
+    end, function(v) A:SetPref(key, v) p:Refresh() if picked then picked(v) end end,
+      -- the preview plays the option under the mouse
+      hover or function(v) sepgp_preview:Try(key, v) end,
+      closed or function() sepgp_preview:Try(key, nil) end)
     d:SetPoint("LEFT", after, "RIGHT", 8, 0)
     d.key, d.list, d.fmt = key, list, fmt
     return d
@@ -3258,6 +3434,7 @@ function UI.builders.prefs(p)
   opt(bc, "What you wear in that slot", "infoWorn", -242, true).onChange = bidChanged
   opt(bc, "Your PR if you win", "infoPR", -198, nil, nil, COL2).onChange = bidChanged
   opt(bc, "\"on your wishlist\"", "infoWish", -220, nil, nil, COL2).onChange = bidChanged
+  opt(bc, "Where you'd stand", "infoStand", -242, nil, nil, COL2).onChange = bidChanged
   grey(bc, "To have it pop up in a chat panel or a spot of your own: Docking.", 14, -282)
 
   -- Docking: where the bid window pops up, and how big it is there
@@ -3445,7 +3622,7 @@ function UI.builders.prefs(p)
   grey(ac, "Animations pause by themselves when the frame rate drops, if ticked.", COL2 + 10, -222, PW - COL2 - 24)
 
   -- Alerts
-  local lc = section("alerts", "Alerts", 230)
+  local lc = section("alerts", "Alerts", 278)
   local toasts = opt(lc, "Messages as toasts in this window, for", "toasts", -36)
   local toastS = pick(lc, toasts.labelText, 60, TOAST_S, "toastSeconds", "%d s")
   local banner = opt(lc, "\"You won\" banner, shown for", "banner", -68)
@@ -3455,9 +3632,18 @@ function UI.builders.prefs(p)
   local bannerStyle = pick(lc, bsL, 130, sepgp_fx.BANNER_STYLES, "bannerStyle")
   local tryBanner = button(lc, "Try it", function() sepgp_fx:Won(SAMPLE_ITEM, "MS  ·  50 GP") end)
   tryBanner:SetPoint("LEFT", bannerStyle, "RIGHT", 6, 0)
-  local confetti = opt(lc, "Confetti", "bannerConfetti", -122, true)
+  local confetti = opt(lc, "Celebration", "bannerConfetti", -122, true)
   confetti.sub = "banner"
-  opt(lc, "Minimap icon glows when something needs you", "glow", -160)
+  -- grouped in two columns; the preview plays the one under the mouse
+  local extraPick = pick(lc, confetti.labelText, 130, sepgp_fx.EXTRAS, "bannerExtra", nil, nil,
+    sepgp_fx:ExtrasMenu(), function(v) sepgp_preview:TryCelebration(v) end,
+    function() sepgp_preview:TryCelebration(nil) end)
+  local amL = lbl(lc, "Amount", 60, -152)
+  local amountPick = pick(lc, amL, 90, sepgp_fx.AMOUNTS, "bannerAmount")
+  local itemCol = opt(lc, "In the item's colours", "bannerExtraItem", -146, nil, nil, 220)
+  itemCol.sub = "bannerConfetti"
+  opt(lc, "Minimap icon glows when something needs you", "glow", -184)
+  opt(lc, "\"Your night\" when you leave the raid (EP, items, PR, place)", "nightSummary", -208)
 
   -- Sounds
   local sc = section("sounds", "Sounds", 210)
@@ -3554,7 +3740,7 @@ function UI.builders.prefs(p)
   p.winAlpha, p.popAlpha, p.pfNote = winAlpha, popAlpha, pfNote
   p.bidSoundPick, p.playBid, p.urgentPick = bidSoundPick, playBid, urgentPick
   p.textSize, p.rowH, p.autoHide = textSize, rowH, autoHide
-  p.bannerStyle, p.tryBanner = bannerStyle, tryBanner
+  p.bannerStyle, p.tryBanner, p.extraPick, p.amountPick, p.itemCol = bannerStyle, tryBanner, extraPick, amountPick, itemCol
 
   local function label(d)
     local v = A:Pref(d.key)
@@ -3579,10 +3765,14 @@ function UI.builders.prefs(p)
       enable(c, on)
     end
     for _, d in ipairs({ speed, fps, toastS, bannerS, soundPick, style, dock, dockAlign, dockStyle,
-        bidSoundPick, urgentPick, autoHide, bannerStyle }) do d:SetLabel(label(d)) end
+        bidSoundPick, urgentPick, autoHide, bannerStyle, extraPick, amountPick }) do d:SetLabel(label(d)) end
     for _, sl in ipairs(self.sliders) do sl:SetTo((tonumber(A:Pref(sl.key)) or 0) * sl.scale) end
     bannerStyle:SetEnabledState(A:Pref("banner"))
     tryBanner:SetEnabledState(A:Pref("banner"))
+    local celebrate = A:Pref("banner") and A:Pref("bannerConfetti") and true or false
+    extraPick:SetEnabledState(celebrate)
+    amountPick:SetEnabledState(celebrate)
+    amL:SetTextColor(celebrate and 1 or 0.5, celebrate and 1 or 0.5, celebrate and 1 or 0.5)
     if UI:State().previewHidden then showPreview:Show() else showPreview:Hide() end
     fromPick:SetLabel(p.copyFrom or (table.getn(UI:OtherChars()) > 0 and "Pick a character" or "No other character yet"))
     copyBtn:SetEnabledState(p.copyFrom and true or false)
@@ -3811,6 +4001,9 @@ function UI.builders.backups(p)
   local space = button(b, "Note space", function() UI:NoteSpace() end)
   space:SetPoint("RIGHT", now, "LEFT", -6, 0)
   p.noteSpace = space
+  local check = button(b, "Check notes", function() UI:CheckNotes() end)
+  check:SetPoint("RIGHT", asText, "LEFT", -6, 0)
+  p.checkNotes = check
   p.slots = {}
   for i = 1, 5 do
     local s = CreateFrame("Frame", nil, b)
@@ -3985,6 +4178,9 @@ function UI:MenuItems()
       item("Decay & Backups", function() UI:Open("backups") end),
     } })
     table.insert(items, { text = "Raid", sub = {
+      item("Start of raid checklist", function() UI:Checklist() end),
+      item("End of raid wrap-up", function() UI:Open("raidnight") end),
+      item("Your night", function() sepgp_mynight:Show() end),
       item("Show bid window", function() sepgp:RequestBidPopup() end),
       item(string.format("Pending trades (%d)", table.getn(sepgp._pendingTrades or {})), function() sepgp:listPendingTrades() end),
       item("Undo my last award", function() sepgp:undoLast() end),
@@ -3993,6 +4189,7 @@ function UI:MenuItems()
     } })
     table.insert(items, { text = "Tools", sub = {
       item("Rehearse a bid (no raid)", function() sepgp_rehearsal:Start() end),
+      item("Tour of the window", function() sepgp_tour:Start() end),
       item("Self-check", function() sepgp_diag:SelfCheckCommand() end),
       item(errors > 0 and string.format("Errors (%d)", errors) or "Errors", function() UI:Errors() end),
       item("Report a problem", function() sepgp_diag:ReportCommand() end),
@@ -4001,6 +4198,8 @@ function UI:MenuItems()
     add("Standings", function() UI:Open("standings") end)
     add("My EP/GP history", function() UI:OpenLog(UnitName("player")) end)
     add("My loot", function() UI:OpenLog(UnitName("player"), "LOOT") end)
+    add("My night", function() sepgp_mynight:Show() end)
+    add("Tour", function() sepgp_tour:Start() end)
     add("Wishlist", function() UI:Open("wishlist") end)
     add("Soft-res", function() UI:Open("softres") end)
     add("Settings", function() UI:Open("prefs") end)

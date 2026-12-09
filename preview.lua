@@ -21,6 +21,12 @@
 local P = { scenes = {} }
 sepgp_preview = P
 local A, UI = sepgp_anim, sepgp_ui
+-- a setting as the preview plays it: the option under the mouse in a
+-- Settings list (P:Try) wins over the saved one
+local function pref(k)
+  if P.try and P.try[k] ~= nil then return P.try[k] end
+  return A:Pref(k)
+end
 
 local PW, PH = 260, 394      -- the panel (as tall as the window's page area)
 P.WIDTH = PW
@@ -214,6 +220,23 @@ function P:Hide()
   if UI.Widen then UI:Widen(0) end
 end
 
+-- Settings > Alerts: the celebration under the mouse in its list plays in
+-- the preview at once (nil: back to the one picked)
+function P:TryCelebration(v)
+  self.tryExtra = v
+end
+
+-- any Settings list: the preview plays the option under the mouse (nil:
+-- back to the saved one)
+function P:Try(key, v)
+  if v == nil then
+    if self.try then self.try[key] = nil end
+    return
+  end
+  self.try = self.try or {}
+  self.try[key] = v
+end
+
 function P:Caption(s)
   if self.frame and self.frame.caption:GetText() ~= s then self.frame.caption:SetText(s) end
 end
@@ -265,10 +288,10 @@ end
 
 function P.scenes.bid:update(t)
   local s, w = self.frame, self.win
-  local style = A:Pref("bidStyle")
-  local folded0 = style == "slim" or (A:Pref("bidMinimized") and true or false)
-  local confirm = A:Pref("confirmPass")
-  local auto = A:Pref("bidAutoHide")
+  local style = pref("bidStyle")
+  local folded0 = style == "slim" or (pref("bidMinimized") and true or false)
+  local confirm = pref("confirmPass")
+  local auto = pref("bidAutoHide")
   -- the story's times
   local OPEN, END = 0.3, 7.6
   local unfoldAt = (folded0 and style ~= "slim") and 2.0 or nil
@@ -309,13 +332,13 @@ function P.scenes.bid:update(t)
     put(w.track, w, 1, 17, W - 2, 3) put(w.fill, w, 1, 17, 1, 3)
     put(w.icon, w, 7, 25, 20, 20) put(w.iconEdge, w, 6, 24, 22, 22) put(w.flash, w, 7, 25, 20, 20)
     put(w.name, w, 32, 25, 136, 10)
-    local wish = A:Pref("infoWish") ~= false
+    local wish = pref("infoWish") ~= false
     w.sub:SetText("Neck" .. (wish and "  ·  |cff7bd88fon your wishlist|r" or ""))
     put(w.sub, w, 32, 37, 136, 10) w.sub:Show()
     y = 52
     if style ~= "compact" then
       for _, l in ipairs(w.info) do
-        if A:Pref(l.key) ~= false then put(l.tex, w, 7, y, l.width, 3) l.tex:Show() y = y + 7 end
+        if pref(l.key) ~= false then put(l.tex, w, 7, y, l.width, 3) l.tex:Show() y = y + 7 end
       end
     end
     y = y + 3
@@ -376,7 +399,7 @@ function P.scenes.bid:update(t)
   end
   w.flash:SetAlpha((t >= OPEN) and 0.8 * (1 - seg(t, OPEN, OPEN + dur("bidflash", 0.7))) or 0)
   -- the sound note
-  local snd = A:Pref("bidSound")
+  local snd = pref("bidSound")
   if snd and snd ~= "off" and t >= OPEN and t < OPEN + 1.2 then
     put(self.note, s, SW / 2 + 40, 18) self.note:Show()
   else
@@ -460,9 +483,9 @@ function P.scenes.dock:build(s)
 end
 function P.scenes.dock:update(t)
   local s, w = self.frame, self.win
-  local where = A:Pref("bidDock") or "off"
-  local share = tonumber(A:Pref("bidDockSize")) or 1
-  local top = A:Pref("bidDockAlign") == "top"
+  local where = pref("bidDock") or "off"
+  local share = tonumber(pref("bidDockSize")) or 1
+  local top = pref("bidDockAlign") == "top"
   local dx, dy, dw, dh
   self.spot:Hide()
   if where == "right" then dx, dy, dw, dh = 136, 112, 100, 54
@@ -629,9 +652,9 @@ function P.scenes.windows:build(s)
 end
 function P.scenes.windows:update(t)
   local s, w = self.frame, self.list
-  local k = tonumber(A:Pref("textSize")) or 1
-  local rh = tonumber(A:Pref("listRowH")) or 18
-  local stripes = A:Pref("listStripes")
+  local k = tonumber(pref("textSize")) or 1
+  local rh = tonumber(pref("listRowH")) or 18
+  local stripes = pref("listStripes")
   local n = 0
   for i, r in ipairs(w.rows) do
     local y = 16 + (i - 1) * rh
@@ -650,7 +673,7 @@ function P.scenes.windows:update(t)
     end
   end
   -- drag the popup: it follows the pointer, or shakes when locked
-  local locked = A:Pref("bidLock")
+  local locked = pref("bidLock")
   local p = A.ease.inout(seg(t, 2.6, 3.8)) * (1 - A.ease.inout(seg(t, 4.8, 5.6)))
   local x = 30 + (locked and 0 or p * 110)
   if locked and t >= 2.6 and t < 3.8 then x = x + math.sin(t * 50) * 2 end
@@ -745,7 +768,7 @@ function P.scenes.anim:update(t)
       { "shine", "bar" }, { "changes", "row glow" } }) do
     if A:On(k[1]) then table.insert(kinds, k[2]) end
   end
-  local speed = ({ [1.6] = "slow", [1] = "normal", [0.6] = "fast" })[A:Pref("speed")] or "normal"
+  local speed = ({ [1.6] = "slow", [1] = "normal", [0.6] = "fast" })[pref("speed")] or "normal"
   if not on then P:Caption("Animations are off: everything jumps into place.")
   elseif table.getn(kinds) == 0 then P:Caption("Every kind is off: everything jumps.")
   else P:Caption("Speed " .. speed .. ". Moving: " .. table.concat(kinds, ", ") .. ".") end
@@ -788,9 +811,9 @@ end
 function P.scenes.alerts:update(t)
   local s = self.frame
   -- toast: slides up into the window's corner, stays, fades
-  local stay = math.min(A:Pref("toastSeconds") or 4, 6) * 0.5
+  local stay = math.min(pref("toastSeconds") or 4, 6) * 0.5
   local tin = dur("windows", 0.25)
-  if A:Pref("toasts") and t >= 0.6 and t < 0.6 + tin + stay + 0.3 then
+  if pref("toasts") and t >= 0.6 and t < 0.6 + tin + stay + 0.3 then
     local p = ease(seg(t, 0.6, 0.6 + tin))
     put(self.toast, self.win, 46, 150 - 26 - 6 + (1 - p) * 10, 128, 20)
     self.toast:SetAlpha(p * (1 - seg(t, 0.6 + tin + stay, 0.6 + tin + stay + 0.3)))
@@ -801,27 +824,37 @@ function P.scenes.alerts:update(t)
   -- banner: the real one in its style, played again on each loop (and at
   -- once when the style or confetti changes)
   local b = self.banner
-  local style = A:Pref("bannerStyle") or "classic"
-  local conf = A:Pref("bannerConfetti") and true or false
+  local style = pref("bannerStyle") or "classic"
+  -- (P.tryExtra: the celebration under the mouse in its list, played at once)
+  local trying = P.tryExtra
+  -- a style or celebration under the mouse plays at once
+  local now = trying or (P.try and P.try.bannerStyle ~= nil)
+  local conf = (trying or pref("bannerConfetti")) and ((trying or pref("bannerExtra") or "confetti")
+    .. (pref("bannerAmount") or "") .. tostring(pref("bannerExtraItem"))) or "none"
   if self.lastT and t < self.lastT then self.played = nil b:Hide() end
   self.lastT = t
-  if not A:Pref("banner") then
+  if not pref("banner") then
     b:Hide() self.played = nil
-  elseif t >= 3.4 and (not self.played or self.played ~= style .. tostring(conf)) then
-    self.played = style .. tostring(conf)
-    sepgp_fx:Play(b, SAMPLE, "MS  ·  50 GP", style, { silent = true, seconds = math.max(0.5, 8.6 - t) })
+  elseif (t >= 3.4 or now) and (not self.played or self.played ~= style .. conf) then
+    self.played = style .. conf
+    sepgp_fx:Play(b, SAMPLE, "MS  ·  50 GP", style, { silent = true, extra = trying,
+      seconds = now and 5 or math.max(0.5, 8.6 - t) })
   end
-  if A:Pref("banner") and A:Pref("sound") and t >= 3.4 and t < 3.4 + 1.2 then self.note:Show() else self.note:Hide() end
+  if pref("banner") and pref("sound") and t >= 3.4 and t < 3.4 + 1.2 then self.note:Show() else self.note:Hide() end
   -- minimap icon: glows while something needs you
-  self.glow:SetAlpha(A:Pref("glow") and (0.35 + 0.3 * math.sin(t * 4)) or 0)
-  local parts = {}
-  if A:Pref("toasts") then table.insert(parts, string.format("toasts (%d s)", A:Pref("toastSeconds") or 4)) end
-  if A:Pref("banner") then
-    local style = "Classic"
-    for _, st in ipairs(sepgp_fx.BANNER_STYLES) do if st[1] == A:Pref("bannerStyle") then style = st[2] end end
-    table.insert(parts, string.format("the %s \"You won\" banner (%d s%s%s)", style, A:Pref("bannerSeconds") or 6,
-      A:Pref("bannerConfetti") and ", confetti" or "", A:Pref("sound") and ", a sound" or ""))
+  self.glow:SetAlpha(pref("glow") and (0.35 + 0.3 * math.sin(t * 4)) or 0)
+  local function extraName()
+    for _, e in ipairs(sepgp_fx.EXTRAS) do if e[1] == pref("bannerExtra") then return e[2] end end
+    return "Confetti"
   end
-  if A:Pref("glow") then table.insert(parts, "the minimap glow") end
+  local parts = {}
+  if pref("toasts") then table.insert(parts, string.format("toasts (%d s)", pref("toastSeconds") or 4)) end
+  if pref("banner") then
+    local style = "Classic"
+    for _, st in ipairs(sepgp_fx.BANNER_STYLES) do if st[1] == pref("bannerStyle") then style = st[2] end end
+    table.insert(parts, string.format("the %s \"You won\" banner (%d s%s%s)", style, pref("bannerSeconds") or 6,
+      pref("bannerConfetti") and (", " .. string.lower(extraName())) or "", pref("sound") and ", a sound" or ""))
+  end
+  if pref("glow") then table.insert(parts, "the minimap glow") end
   P:Caption(table.getn(parts) > 0 and ("Shown: " .. table.concat(parts, ", ") .. ".") or "All alerts are off.")
 end

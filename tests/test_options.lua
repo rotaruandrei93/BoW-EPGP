@@ -261,6 +261,14 @@ test("You won banner: each style, sparks and confetti", function()
   local after, moved = tops(), false
   for i = 1, F.STRIPS do if math.abs(after[i] - before[i]) > 0.01 then moved = true end end
   ok(moved, "the cloth moves in the wind")
+  -- the logo's blue fire flickers and throws embers
+  ok(b.logoFire:IsShown() and b.tongues[1]:IsShown(), "the logo's fire")
+  local a1 = b.logoFire:GetAlpha()
+  F:BannerTick(b, 0.37)
+  ok(math.abs(b.logoFire:GetAlpha() - a1) > 0.001, "it flickers")
+  local embers = 0
+  for _, q in ipairs(b.particles) do if q.alive and q.kind == "ember" then embers = embers + 1 end end
+  ok(embers > 0, "embers rise from the logo")
   sepgp_anim_off = true
   eq(b.flatBg[4], 0, "no box: the cloth is the banner")
   -- Raid warning: one big line, no box
@@ -292,6 +300,87 @@ test("You won banner: each style, sparks and confetti", function()
   wow.advance(9)
   eq(alive(), 0, "gone after a few seconds")
   ok(not b.fx:IsShown(), "stopped")
+  -- the other celebrations
+  local count = function(kind)
+    local n = 0
+    for _, q in ipairs(b.particles) do if q.alive and q.kind == kind then n = n + 1 end end
+    return n
+  end
+  A:SetPref("bannerStyle", "classic")
+  local function others()
+    local n = 0
+    for _, q in ipairs(b.particles) do
+      if q.alive and q.kind ~= "spark" and q.kind ~= "star" and q.kind ~= "confetti" then n = n + 1 end
+    end
+    return n
+  end
+  for _, e in ipairs(F.EXTRAS) do
+    A:SetPref("bannerExtra", e[1])
+    b = F:Won(ITEMW, "MS")
+    if e[1] == "random" then ok(b.extra and b.extra ~= "random", "random picks one: " .. tostring(b.extra))
+    else eq(b.extra, e[1]) end
+    if e[1] == "confetti" then ok(count("confetti") > 0, "confetti")
+    elseif e[1] ~= "random" then ok(others() > 0, e[2] .. " flies") eq(count("confetti"), 0, e[2] .. ": no confetti") end
+    -- it runs to the end without an error
+    for _ = 1, 140 do wow.advance(0.1) end
+    eq(alive(), 0, e[2] .. " is over")
+  end
+  -- the crossed blades are behind the banner
+  A:SetPref("bannerExtra", "blades")
+  b = F:Won(ITEMW, "MS")
+  local blades = 0
+  for _, q in ipairs(b.particles) do if q.alive and q.kind == "blade" then blades = blades + 1 ok(q.behind, "behind") end end
+  eq(blades, 2)
+  ok(b.back:IsShown(), "the frame behind is shown")
+  wow.advance(9)
+  -- the loot bag bursts into coins and gems
+  A:SetPref("bannerExtra", "lootbag")
+  b = F:Won(ITEMW, "MS")
+  eq(count("bag"), 1)
+  for _ = 1, 15 do wow.advance(0.1) end
+  ok(count("coins") > 0 and count("gems") > 0, "it spills out")
+  wow.advance(9)
+  -- how much: light is fewer than heavy
+  A:SetPref("bannerExtra", "snow")
+  A:SetPref("bannerAmount", "light")
+  b = F:Won(ITEMW, "MS")
+  local few = count("snow")
+  wow.advance(12)
+  A:SetPref("bannerAmount", "heavy")
+  b = F:Won(ITEMW, "MS")
+  ok(count("snow") > few * 2, few .. " < " .. count("snow"))
+  wow.advance(12)
+  -- never more than MAX_PARTICLES on a banner, however much is asked for
+  A:SetPref("bannerExtra", "comets")
+  b = F:Won(ITEMW, "MS")
+  for _ = 1, 3 do F:Celebrate(b, "snow", "classic") end
+  for _ = 1, 30 do wow.advance(0.1) end
+  ok(table.getn(b.particles) <= F.MAX_PARTICLES, table.getn(b.particles) .. " textures")
+  wow.advance(14)
+  A:SetPref("bannerAmount", "normal")
+  -- in the item's colours: the confetti takes the item's quality colour
+  A:SetPref("bannerExtra", "confetti")
+  A:SetPref("bannerExtraItem", true)
+  b = F:Won(ITEMW, "MS")
+  local mine, others2 = 0, 0
+  for _, q in ipairs(b.particles) do
+    if q.alive and q.kind == "confetti" then
+      local in_ = false
+      for _, c in ipairs(b.itemPal) do if q.color == c then in_ = true end end
+      if in_ then mine = mine + 1 else others2 = others2 + 1 end
+    end
+  end
+  ok(mine > 0 and others2 == 0, "the item's colours only")
+  wow.advance(9)
+  A:SetPref("bannerExtraItem", false)
+  -- fireworks: the rockets burst into sparks
+  A:SetPref("bannerExtra", "fireworks")
+  b = F:Won(ITEMW, "MS")
+  local burst = false
+  for _ = 1, 20 do wow.advance(0.1) if count("burst") > 0 then burst = true end end
+  ok(burst, "rockets burst")
+  wow.advance(9)
+  A:SetPref("bannerExtra", "confetti")
   sepgp_anim_off = true
   b:Hide()
 end)
@@ -319,6 +408,17 @@ test("Settings > Alerts: banner style, Try it, confetti; the preview follows", f
     ok(string.find(P.frame.caption:GetText(), st[2], 1, true), P.frame.caption:GetText())
     ok(string.find(P.frame.caption:GetText(), "confetti", 1, true), "confetti said")
   end
+  -- the celebration picked is named, and its picker follows the tick box
+  A:SetPref("bannerExtra", "fireworks") p:Refresh()
+  eq(p.extraPick.label:GetText(), "Fireworks")
+  P.scenes.alerts:update(4)
+  ok(string.find(P.frame.caption:GetText(), "fireworks", 1, true), P.frame.caption:GetText())
+  eq(p.amountPick.label:GetText(), "Normal")
+  ok(p.itemCol:IsShown())
+  A:SetPref("bannerConfetti", false) p:Refresh()
+  eq(p.extraPick.enabledState, false)
+  eq(p.amountPick.enabledState, false)
+  A:SetPref("bannerExtra", "confetti") A:SetPref("bannerConfetti", true)
   -- banner off: its style can't be picked
   A:SetPref("banner", false) p:Refresh()
   eq(p.bannerStyle.enabledState, false)
@@ -444,6 +544,65 @@ test("dropdown lists open above the bid window and roll popup", function()
   eq(BoWEPGPMenu:GetFrameStrata(), "TOOLTIP")
   ok(BoWEPGPMenu:IsShown())
   UI:CloseMenu()
+end)
+
+test("Settings > Alerts: the celebrations, grouped in two columns, play in the preview under the mouse", function()
+  setup({})
+  UI:State().previewHidden = nil
+  UI:Open("prefs")
+  local p = UI.pages.prefs
+  p:ShowSection("alerts")
+  A:SetPref("bannerConfetti", true) p:Refresh()
+  click(p.extraPick)
+  local m = BoWEPGPMenu
+  ok(m:IsShown(), "open")
+  local titles, cols, picks = {}, {}, 0
+  for _, r in ipairs(m.rows) do
+    if r:IsShown() then
+      local _, _, _, x = r:GetPoint(1)
+      cols[x] = true
+      if r.isTitle then table.insert(titles, r.label:GetText()) else picks = picks + 1 end
+    end
+  end
+  eq(table.concat(titles, ","), "Party,Sky,Guild,Loot,Surprise")
+  eq(picks, table.getn(sepgp_fx.EXTRAS), "every one listed once")
+  local n = 0
+  for _ in pairs(cols) do n = n + 1 end
+  eq(n, 2, "two columns")
+  -- the mouse on "Lion's roar": the preview plays it; closing goes back
+  local roar
+  for _, r in ipairs(m.rows) do if r:IsShown() and r.label:GetText() == "Lion's roar" then roar = r end end
+  this = roar roar.__scripts.OnEnter()
+  eq(sepgp_preview.tryExtra, "roar")
+  sepgp_preview.scenes.alerts:update(1)
+  eq(sepgp_preview.scenes.alerts.banner.extra, "roar", "played at once")
+  -- picking it sets it
+  this = roar roar.__scripts.OnClick()
+  eq(A:Pref("bannerExtra"), "roar")
+  m.__scripts.OnHide()
+  eq(sepgp_preview.tryExtra, nil, "back to the one picked")
+  A:SetPref("bannerExtra", "confetti")
+  UI.frame:Hide()
+end)
+
+test("Settings lists: the preview plays the option under the mouse (here: banner style)", function()
+  setup({})
+  UI:State().previewHidden = nil
+  UI:Open("prefs")
+  local p = UI.pages.prefs
+  p:ShowSection("alerts")
+  A:SetPref("banner", true) A:SetPref("bannerStyle", "classic") p:Refresh()
+  click(p.bannerStyle)
+  local m, glory = BoWEPGPMenu
+  for _, r in ipairs(m.rows) do if r:IsShown() and r.label:GetText() == "Glory" then glory = r end end
+  this = glory glory.__scripts.OnEnter()
+  eq(sepgp_preview.try.bannerStyle, "glory")
+  sepgp_preview.scenes.alerts:update(1)
+  eq(sepgp_preview.scenes.alerts.banner.style, "glory", "played at once")
+  eq(A:Pref("bannerStyle"), "classic", "not saved")
+  m.__scripts.OnHide()
+  eq(sepgp_preview.try.bannerStyle, nil, "back")
+  UI.frame:Hide()
 end)
 
 test("settings: a text that wraps onto more lines pushes what's under it down", function()

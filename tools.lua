@@ -390,5 +390,109 @@ function T:ResetPlayers(names, reason)
   return n
 end
 
+---------------------------------------------------------------------------
+-- Start-of-raid checklist: what an officer looks at before the first pull,
+-- in one place. { {what=, state="ok"|"warn"|"info", text=} }
+---------------------------------------------------------------------------
+-- a few names, then "and N more" (a list row has one line)
+local function few(list, max)
+  max = max or 4
+  if table.getn(list) <= max then return table.concat(list, ", ") end
+  local t = {}
+  for i = 1, max do t[i] = list[i] end
+  return table.concat(t, ", ") .. string.format(" and %d more", table.getn(list) - max)
+end
+T.few = few
+
+function T:Checklist()
+  local rows = {}
+  local function add(what, state, s) table.insert(rows, { what = what, state = state, text = s }) end
+  local n = GetNumRaidMembers()
+  if n == 0 then
+    add("Raid", "warn", "You are not in a raid.")
+    return rows
+  end
+  local offline, outside = {}, {}
+  if sepgp.buildExternalMainsTable then pcall(sepgp.buildExternalMainsTable, sepgp) end
+  for i = 1, n do
+    local name, _, _, _, _, _, _, online = GetRaidRosterInfo(i)
+    if name then
+      if not online then table.insert(offline, name) end
+      if not sepgp:guildIndex(name) and not (sepgp.external_mains or {})[string.lower(name)] then
+        table.insert(outside, name)
+      end
+    end
+  end
+  add("Raid", "ok", string.format("%d in the raid.", n))
+  if table.getn(offline) > 0 then
+    add("Offline", "warn", string.format("%s%s", few(offline),
+      sepgp_raid_ep_online_only ~= false and ": no raid EP while offline." or "."))
+  end
+  if table.getn(outside) > 0 then
+    add("Not in the guild", "info", few(outside) .. ": no points to bid with.")
+  end
+  local SR = sepgp_softresMod
+  local sr = sepgp:IsSoftResMode()
+  add("Loot mode", "info", SR and SR:ModeText() or (sr and "Soft-reserve" or "EPGP"))
+  local method, _, raidID = GetLootMethod()
+  if sr then
+    if SR:HasData() then
+      local wrong = SR:WrongRaid()
+      if wrong then add("Soft-reserves", "warn", "Imported for " .. wrong .. ", not this raid.")
+      else add("Soft-reserves", "ok", string.format("%d players reserved.", SR:Info().players)) end
+      local none = SR:NoReserve()
+      if table.getn(none) > 0 then
+        add("No reservation", "warn", string.format("%s (Soft-res tab: Remind).", few(none, 3)))
+      end
+    else
+      add("Soft-reserves", "warn", "None imported: Soft-res tab, paste the raidres.fly.dev export.")
+    end
+    if method ~= "master" then
+      local auto = sepgp_autolootMod and sepgp_autolootMod:AutoMasterOn()
+      add("Loot method", auto and "info" or "warn", auto and "Master loot comes on when the raid leader targets a boss."
+        or "Not master loot, and the switch on the boss is off.")
+    end
+  else
+    if method == "master" then
+      local who = (raidID and GetRaidRosterInfo(raidID)) or "?"
+      add("Loot method", "ok", "Master loot: " .. who .. ".")
+    else
+      add("Loot method", "warn", "Not master loot: set it before the first boss, or bids can't be awarded.")
+    end
+  end
+  local S = sepgp_standbyMod
+  if S then
+    local names = S:Names()
+    add("Standby", "info", table.getn(names) > 0 and string.format("%s%s", few(names),
+      S:IncludeInRaidEP() and " (get raid EP)." or ".") or "Nobody on standby.")
+  end
+  local OT = sepgp_ontime
+  local ot = OT and OT.Summary and OT:Summary()
+  add("On-time EP", "info", ot or "RaidCalendar isn't loaded: give it by hand on the Points tab.")
+  add("Boss-kill EP", "info", sepgp_bossaward_auto and "Given by itself after each kill." or "Asked after each kill.")
+  local trades = table.getn(sepgp._pendingTrades or {})
+  if trades > 0 then add("Pending trades", "warn", string.format("%d from before: minimap menu > Raid > Pending trades.", trades)) end
+  -- the raid addon check (asked when the list opens)
+  local c = self.check
+  if c and GetTime() - c.at < 600 then
+    if GetTime() - c.at < self.WAIT then
+      add("Addon", "info", "Asking the raid...")
+    else
+      local without, old = {}, {}
+      for _, r in ipairs(self:CheckRows()) do
+        if r.state == "none" then table.insert(without, r.name) elseif r.state == "old" then table.insert(old, r.name) end
+      end
+      if table.getn(without) + table.getn(old) == 0 then add("Addon", "ok", "Everyone has BoW-EPGP, the newest version.")
+      else
+        local t = {}
+        if table.getn(without) > 0 then table.insert(t, "without: " .. few(without, 3)) end
+        if table.getn(old) > 0 then table.insert(t, "old: " .. few(old, 3)) end
+        add("Addon", "warn", table.concat(t, "; ") .. ". They bid by whisper.")
+      end
+    end
+  end
+  return rows
+end
+
 -- GLOBALS: sepgp, sepgp_toolsMod, sepgp_insights, sepgp_decay, sepgp_minep, sepgp_progress, sepgp_discount
 -- GLOBALS: sepgp_altspool, sepgp_altpercent, sepgp_settings_ts
