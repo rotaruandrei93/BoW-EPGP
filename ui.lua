@@ -1906,15 +1906,31 @@ end
 UI.kit.paintViewTab = paintViewTab
 
 -- an edit box that takes a shift-clicked item (bags or chat) while focused
+-- (or, with none focused, the one on the page in front of you)
+UI.linkBoxes = {}
 function UI.kit.linkBox(parent, width, onChange)
   local e = UI.kit.editbox(parent, width, onChange)
   e:SetScript("OnEditFocusGained", function() this.hasFocus = true UI.linkTarget = this end)
   e:SetScript("OnEditFocusLost", function() this.hasFocus = nil end)
+  table.insert(UI.linkBoxes, e)
   return e
 end
-function UI:TakeLink(link)
+-- the box a shift-click goes to: the focused one, else the only one shown
+function UI:LinkTarget()
   local e = self.linkTarget
-  if not (link and e and e.hasFocus and e:IsVisible()) then return false end
+  if e and e.hasFocus and e:IsVisible() then return e end
+  local found
+  for _, b in ipairs(self.linkBoxes) do
+    if b:IsVisible() then
+      if found then return nil end
+      found = b
+    end
+  end
+  return found
+end
+function UI:TakeLink(link)
+  local e = self:LinkTarget()
+  if not (link and e) then return false end
   e:SetText(link)
   local h = e:GetScript("OnTextChanged")
   if h then local old = this this = e h() this = old end

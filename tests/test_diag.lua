@@ -259,4 +259,14 @@ test("copy / paste window: text box inside the window, Import button inside it",
   wow.myRank = rank
 end)
 
+test("load check: quiet when every part loaded; names a part that didn't", function()
+  eq(table.getn(sepgp_loadcheck()), 0, "all loaded")
+  local was = sepgp.OpenMenu
+  sepgp.OpenMenu = nil -- as if ui.lua stopped before its end
+  local m = sepgp_loadcheck()
+  eq(table.getn(m), 1)
+  eq(m[1][1], "ui.lua")
+  sepgp.OpenMenu = was
+end)
+
 runTests()

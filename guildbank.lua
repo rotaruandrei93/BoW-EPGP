@@ -143,6 +143,8 @@ end
 
 function GB:Changed()
   if sepgp_ui and sepgp_ui.IsShown and sepgp_ui:IsShown("gbank") then sepgp_ui:RefreshSoon() end
+  -- the editor in the guild bank window (gbankster.lua) shows the same templates
+  if sepgp_gbankster and sepgp_gbankster.Refresh then sepgp_gbankster.Refresh() end
 end
 
 ---------------------------------------------------------------------------
@@ -345,6 +347,58 @@ end
 local function turtle() return type(GuildBank) == "table" and type(GuildBank.items) == "table" end
 GB.HasVault = turtle
 
+-- the item id of a vault slot's entry: a number, or the first number in a
+-- string ("13445", "13445:0:0:0", "item:13445:...") or in its link
+local function idOf(it)
+  if type(it) ~= "table" then return nil end
+  for _, f in ipairs({ "itemID", "itemId", "id", "link", "itemLink" }) do
+    local v = it[f]
+    -- (Turtle leaves an emptied slot as itemID 0, count 0)
+    local n = tonumber(v)
+    if not n and type(v) == "string" then
+      local _, _, d = string.find(v, "item:(%d+)")
+      if not d then _, _, d = string.find(v, "(%d+)") end
+      n = tonumber(d)
+    end
+    if n then
+      if n > 0 then return n end
+      return nil
+    end
+  end
+end
+GB.vaultId = idOf
+-- Shift+click on a vault slot (Turtle's GuildBankFrameItem<n> buttons call
+-- the global GuildBankSlot_OnClick) while one of our item boxes is shown:
+-- the slot goes to our page instead (GB.onVaultShiftClick); otherwise the
+-- game's own click runs as usual.
+function GB:HookVault()
+  if self.vaultHooked or type(GuildBankSlot_OnClick) ~= "function" then return end
+  self.vaultHooked = true
+  local orig = GuildBankSlot_OnClick
+  GuildBankSlot_OnClick = function(button)
+    if button == "LeftButton" and IsShiftKeyDown and IsShiftKeyDown() and GB.onVaultShiftClick then
+      local id = this and this.GetID and this:GetID()
+      local fr = id and getglobal("GuildBankFrameItem" .. id)
+      local tab = GuildBank and GuildBank.currentTab or 1
+      local it = fr and GB:VaultItem(tab, fr.slot or id)
+      local link
+      if it then
+        link = GB.linkOf(idOf(it), tonumber(it.randomProperty) or 0)
+      end
+      if fr and GB.onVaultShiftClick(tab, fr.slot or id, link, it and (tonumber(it.count) or 1)) then return end
+    end
+    return orig(button)
+  end
+end
+
+-- the vault entry in a tab's slot, or nil
+function GB:VaultItem(tab, slot)
+  if not turtle() then return nil end
+  local t = GuildBank.items[tab]
+  local it = type(t) == "table" and (t[slot] or t[tostring(slot)]) or nil
+  if idOf(it) then return it end
+end
+
 function GB:VaultOpen()
   return turtle() and GuildBankFrame and GuildBankFrame.IsVisible and GuildBankFrame:IsVisible() and true or false
 end
@@ -367,8 +421,9 @@ function GB:ReadVault()
   for _, t in ipairs(self:VaultTabs()) do
     tabs[t.tab] = t.name
     for _, it in pairs(GuildBank.items[t.tab] or {}) do
-      if type(it) == "table" and it.itemID then
-        local k = GB.key(tonumber(it.itemID), tonumber(it.randomProperty) or 0)
+      local id = idOf(it)
+      if id then
+        local k = GB.key(id, tonumber(it.randomProperty) or 0)
         items[k] = (items[k] or 0) + (tonumber(it.count) or 1)
       end
     end
@@ -401,6 +456,20 @@ function GB:VaultStock(filter)
   return out, v
 end
 
+-- a template slot: { itemID, itemLink, count } (the guild bank window's
+-- editor writes these too); older ones had only id
+function GB.normEntry(w)
+  if type(w) ~= "table" then return nil end
+  local id = tonumber(w.itemID) or tonumber(w.id)
+  if not id and w.itemLink then local _, _, d = string.find(w.itemLink, "item:(%d+)") id = tonumber(d) end
+  if not id then return nil end
+  w.itemID, w.id = id, nil
+  w.count = math.max(1, math.floor(tonumber(w.count) or 1))
+  if not w.itemLink then w.itemLink = (GB.linkOf(id)) end
+  return w
+end
+function GB.entry(id, count) return GB.normEntry({ itemID = id, count = count }) end
+
 -- templates: what each vault slot should hold, per guild and tab
 function GB:Template(tab)
   local g = self:GuildKey() or "?"
@@ -425,7 +494,14 @@ end
 function GB:TemplateRows(tab)
   local t = self:Template(tab)
   local out = {}
-  for slot, w in pairs(t) do table.insert(out, { slot = slot, id = w.id, count = w.count }) end
+  for slot, w in pairs(t) do
+    -- (a slot copied without an item id, by an older version, is dropped)
+    if GB.normEntry(w) then
+      table.insert(out, { slot = tonumber(slot) or slot, id = w.itemID, count = w.count })
+    else
+      t[slot] = nil
+    end
+  end
   table.sort(out, function(a, b) return a.slot < b.slot end)
   return out
 end
@@ -435,7 +511,7 @@ function GB:SetSlot(tab, slot, id, count)
   if not (slot and slot >= 1 and slot <= VAULT_SLOTS) then return nil, "A slot is 1 to " .. VAULT_SLOTS .. "." end
   local t = self:Template(tab)
   if not id then t[slot] = nil
-  else t[slot] = { id = id, count = math.max(1, math.floor(tonumber(count) or 1)) } end
+  else t[slot] = GB.entry(id, count) end
   self:Changed()
   return true
 end
@@ -445,8 +521,7 @@ function GB:FreeSlot(tab)
   local t = self:Template(tab)
   for s = 1, VAULT_SLOTS do
     if not t[s] then
-      local have = turtle() and GuildBank.items[tab] and GuildBank.items[tab][s]
-      if not have then return s end
+      if not self:VaultItem(tab, s) then return s end
     end
   end
 end
@@ -457,9 +532,9 @@ function GB:CopyLayout(tab)
   local t = self:Template(tab)
   local n = 0
   for s = 1, VAULT_SLOTS do
-    local it = GuildBank.items[tab] and GuildBank.items[tab][s]
-    if type(it) == "table" and it.itemID then
-      t[s] = { id = tonumber(it.itemID), count = tonumber(it.count) or 1 }
+    local it = self:VaultItem(tab, s)
+    if it then
+      t[s] = GB.entry(idOf(it), tonumber(it.count) or 1)
       n = n + 1
     end
   end
@@ -474,9 +549,9 @@ function GB:Shortfall()
   for _, t in ipairs(self:VaultTabs()) do
     if self:IsActive(t.tab) then
       for _, r in ipairs(self:TemplateRows(t.tab)) do
-        local it = GuildBank.items[t.tab] and GuildBank.items[t.tab][r.slot]
-        local have = (type(it) == "table" and tonumber(it.itemID) == r.id) and (tonumber(it.count) or 1) or 0
-        local wrong = type(it) == "table" and it.itemID and tonumber(it.itemID) ~= r.id
+        local it = self:VaultItem(t.tab, r.slot)
+        local have = (it and idOf(it) == r.id) and (tonumber(it.count) or 1) or 0
+        local wrong = it and idOf(it) ~= r.id
         if have < r.count then
           table.insert(out, { tab = t.tab, slot = r.slot, id = r.id, want = r.count, have = have,
             need = r.count - have, wrong = wrong and true or nil })
@@ -547,7 +622,7 @@ end
 
 local function vaultCount(tab, slot, id)
   local it = GuildBank.items[tab] and GuildBank.items[tab][slot]
-  if type(it) == "table" and tonumber(it.itemID) == id then return tonumber(it.count) or 1 end
+  if idOf(it) == id then return tonumber(it.count) or 1 end
   return 0
 end
 
@@ -783,7 +858,7 @@ function GB:ImportOld()
           local t = self:Template(tonumber(tab))
           for slot, w in pairs(slots) do
             if tonumber(slot) and type(w) == "table" and tonumber(w.itemID) and not t[tonumber(slot)] then
-              t[tonumber(slot)] = { id = tonumber(w.itemID), count = tonumber(w.count) or 1 }
+              t[tonumber(slot)] = GB.entry(tonumber(w.itemID), tonumber(w.count) or 1)
               n = n + 1
             end
           end
@@ -837,6 +912,7 @@ f:SetScript("OnUpdate", function()
   if GB.restock then GB:RestockStep() end
   -- the vault: read it while it's open
   if GB:VaultOpen() then
+    GB:HookVault()
     GB.vaultT = (GB.vaultT or 0) - (arg1 or 0)
     if GB.vaultT <= 0 then GB.vaultT = 5 GB:ReadVault() end
   end

@@ -224,4 +224,118 @@ test("the Guild tab: views, asking for an item, shift-click into a box", functio
   UI.frame:Hide()
 end)
 
+test("Turtle's vault: emptied slots (itemID 0) aren't items; Shift+click a slot fills Templates", function()
+  fresh()
+  vault()
+  GuildBank.tabs.numTabs = 3
+  GuildBank.tabs.info[3] = { name = "Consumables" }
+  GuildBank.items[3][1] = { itemID = 13446, count = 10, randomProperty = 0 }
+  GuildBank.items[3][2] = { tab = 3, slot = 2, itemID = 0, count = 0 } -- withdrawn
+  GuildBank.items[3][4] = { itemID = 13444, count = 5 }
+  eq(GB:CopyLayout(3), 2, "only the real items")
+  local rows = GB:TemplateRows(3)
+  eq(rows[1].id, 13446) eq(rows[2].slot, 4)
+  -- an old copy with a broken slot is dropped, not shown
+  GB:Template(3)[7] = { count = 3 }
+  eq(table.getn(GB:TemplateRows(3)), 2)
+  -- the Templates page lists them
+  UI:Open("templates")
+  local p = UI.pages.gbank
+  p.tab = 3 p:Refresh()
+  eq(table.getn(p.lists.templates.data), 2, "listed")
+  -- Turtle's slot buttons
+  local orig = 0
+  GuildBankSlot_OnClick = function() orig = orig + 1 end
+  for i = 1, 4 do
+    local b = CreateFrame("Button", "GuildBankFrameItem" .. i)
+    b.slot = i
+    b.GetID = function() return i end
+  end
+  GB:HookVault()
+  GuildBank.currentTab = 3
+  wow.shift = 1
+  this = GuildBankFrameItem4 GuildBankSlot_OnClick("LeftButton")
+  ok(string.find(p.tItem:GetText(), "13444"), "the item")
+  eq(p.tSlot:GetText(), "4") eq(p.tCount:GetText(), "5")
+  this = GuildBankFrameItem2 GuildBankSlot_OnClick("LeftButton")
+  eq(p.tItem:GetText(), "", "an empty slot: no item")
+  eq(p.tSlot:GetText(), "2", "just its number")
+  eq(orig, 0, "the game's click didn't run")
+  wow.shift = nil
+  this = GuildBankFrameItem4 GuildBankSlot_OnClick("LeftButton")
+  eq(orig, 1, "without Shift: the game's own click")
+  -- a bag item shift-clicked with no box focused goes to the page's box
+  UI.linkTarget = nil
+  ok(UI:TakeLink(link(14047, 0, "Runecloth")), "taken without focus")
+  ok(string.find(p.tItem:GetText(), "14047"))
+  UI.frame:Hide()
+  GuildBank, GuildBankFrame, GuildBankSlot_OnClick = nil, nil, nil
+end)
+
+test("GuildBankster's editor in the guild bank window: same templates, its Restock deposits", function()
+  fresh()
+  vault()
+  -- the parts of Turtle's guild bank window it hooks
+  GuildBankFrameSlots = CreateFrame("Frame", "GuildBankFrameSlots")
+  GuildBankFrameTab3 = CreateFrame("Button", "GuildBankFrameTab3")
+  GuildBankFrameTabTitle = CreateFrame("Frame", "GuildBankFrameTabTitle")
+  for i = 1, 5 do
+    local t = CreateFrame("CheckButton", "GuildBankFrameGuildTab" .. i)
+    t.GetPushedTexture = function() return nil end -- as Turtle's tabs: no pushed texture
+  end
+  NUM_BAG_SLOTS = 4
+  PanelTemplates_SetNumTabs = function() end
+  PanelTemplates_SetTab = function() end
+  SetDesaturation = function() end
+  local shown, bottom = 0, nil
+  GuildBankFrame_OnShow = function() shown = shown + 1 end
+  GuildBankFrame_OnHide = function() end
+  GuildBankFrameBottomTab_OnClick = function(id) bottom = id end
+  GuildBankFrameTab_OnClick = function() end
+  GuildBank.guildInfo = { name = "Blades of Wrynn" }
+  GuildBank.UpdateSlot = function() end
+  sepgp_gbankster = nil
+  sepgp_gbankster_start()
+  ok(sepgp_gbankster, "started")
+  ok(getglobal("GuildBankFrameTab4"), "a Templates tab on the guild bank")
+  GuildBankFrame_OnShow()
+  eq(shown, 1, "the game's own OnShow still runs")
+  GuildBankFrameBottomTab_OnClick(2)
+  eq(bottom, 2, "the other bottom tabs work as before")
+  -- one set of templates: set on BoW-EPGP's page, seen by the editor
+  GB:SetSlot(1, 1, 2589, 20)
+  GB:SetActive(1, true)
+  GuildBankFrameBottomTab_OnClick(4) -- the Templates tab: no error on tabs without a pushed texture
+  GuildBankFrameTab_OnClick(1)
+  ok(getglobal("GuildBankFrameTemplateSlots"), "the template grid")
+  local _, all = GB:Template(1)
+  eq(all.tabs[1][1].itemID, 2589, "itemID for the editor")
+  ok(string.find(all.tabs[1][1].itemLink, "2589"), "and its link")
+  -- with no template on, Restock says so
+  GB:SetActive(1, false)
+  wow.reset()
+  sepgp_gbankster.Restock()
+  local said
+  for _, c in ipairs(wow.chat) do if string.find(c[2] or "", "no template is on", 1, true) then said = true end end
+  ok(said, "says no template is on")
+  eq(table.getn(deposits), 0, "nothing deposited")
+  GB:SetActive(1, true)
+  -- its Restock: a deposit from the bags into the slot
+  bags[0] = { { link(2589), 20 } }
+  sepgp_gbankster.Restock()
+  ok(string.find(deposits[1] or "", "^DepositItem:0:1:1:1:"), "deposited: " .. tostring(deposits[1]))
+  -- a slot holding another item: never taken out of the bank, only reported
+  GuildBank.items[1][2] = { itemID = 999, count = 17 }
+  GB:SetSlot(1, 2, 14047, 10)
+  deposits = {}
+  wow.reset()
+  sepgp_gbankster.Restock()
+  for _, m in ipairs(deposits) do ok(not string.find(m, "^Withdraw"), "no withdraw: " .. m) end
+  eq(GuildBank.items[1][2].itemID, 999, "the guild's item stays")
+  local told
+  for _, c in ipairs(wow.chat) do if string.find(c[2] or "", "left alone", 1, true) then told = true end end
+  ok(told, "and the slot is named")
+  GuildBank, GuildBankFrame, sepgp_gbankster = nil, nil, nil
+end)
+
 runTests()

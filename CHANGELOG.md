@@ -1,5 +1,52 @@
 # Changelog
 
+## 5.5.3
+
+**Vault templates**
+- **GuildBankster built in** (by Weird Vibes, MIT, with the author's
+  permission): the guild bank window gets a **Templates** tab. Drag items
+  from your bags onto the slot grid; left-click a template slot to pick it
+  up and place it elsewhere, right-click to clear it; right-click a bank tab
+  to turn its template on (green) or off. Its **Restock** button fills the
+  active tabs from your bags and bank, merging partial stacks first. Unlike
+  GuildBankster it never withdraws: a slot holding another item than its
+  template is left alone and named in chat. The guild bank also
+  opens from the in-range bankers (Koma, Chesmu, Randolph Montague, the
+  Darnassus tellers, the caravan kodo and mule).
+- It uses BoW-EPGP's templates: the Templates page and the guild bank
+  window show and change the same ones, and the page's **Restock** uses the
+  same restock while the guild bank is open. Templates you made in
+  GuildBankster come over once. If GuildBankster itself is still installed,
+  BoW-EPGP leaves the guild bank window to it.
+- (Test build fix) Opening the Templates tab threw an error: Turtle's bank
+  tabs have no pressed texture to grey out. Only the textures a tab has are
+  tinted now.
+- Restock in the guild bank window said "restock finished" and did nothing
+  when no template was on. It now says how to turn one on (right-click a
+  bank tab in the Templates tab), or that the ones on are already full, and
+  it goes back to the tab you were on instead of the first one.
+- (Test build fix) Restock took items that didn't match the template out of
+  the guild bank into your bags (GuildBankster's way of making room). It no
+  longer withdraws anything.
+- **Shift+click a guild bank slot** while Templates is open: it fills the
+  Item, Slot and Count boxes (an empty slot fills just its number) and
+  switches to that tab. Without Templates open, the guild bank's own
+  Shift+click works as before.
+- Shift+click on a bag item or a chat link no longer needs the cursor in the
+  Item box first: it goes to the item box of the page you're on.
+- **Copy the vault's layout** counted slots emptied by a withdrawal (Turtle
+  keeps them as item 0) as items, and the Templates list could stay empty
+  after a copy. Emptied slots are now empty, and a slot saved without an
+  item is dropped instead of breaking the list. Copy again to refresh an
+  old template.
+
+**Fixes**
+- If part of BoW-EPGP fails to load (a broken or mixed-up install, or an
+  error from another addon), it now says which part in chat at login and
+  how to fix it. Before, the minimap icon just showed the library's stock
+  menu (Profile, Enabled, Debugging, About) and an empty tooltip, and
+  clicking it did nothing.
+
 ## 5.5.2
 
 **Fixes**

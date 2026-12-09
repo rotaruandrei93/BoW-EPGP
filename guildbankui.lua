@@ -298,8 +298,27 @@ function UI.builders.gbank(p)
     p:Refresh()
   end, true))
   row1(clearSlot, setSlot, 4)
+  -- Shift+click a slot of the open guild bank: on Templates it fills the
+  -- item, the slot and the count (an empty slot: just its number) and shows
+  -- that tab; on another page with an item box, the item goes in the box
+  GB.onVaultShiftClick = function(tab, slot, link, count)
+    if not (p:IsVisible()) then return false end
+    if p.view == "templates" then
+      if p.tab ~= tab then p.tab = tab p.sel = nil end
+      tItem:SetText(link or "")
+      tSlot:SetText(tostring(slot))
+      tCount:SetText(count and tostring(count) or "")
+      p:Refresh()
+      return true
+    end
+    return link and UI:TakeLink(link) or false
+  end
   local restock = at("templates", button(c, "Restock", function()
-    if GB.restock then GB:StopRestock("stopped.") else
+    if GB.restock then GB:StopRestock("stopped.")
+    elseif sepgp_gbankster and GB:VaultOpen() then
+      -- the guild bank window's own restock (merges stacks, clears wrong items)
+      sepgp_gbankster.Restock()
+    else
       local okR, why = GB:Restock()
       if not okR then say(why) end
     end
@@ -520,9 +539,9 @@ function UI.builders.gbank(p)
       for _, r in ipairs(GB:TemplateRows(p.tab)) do
         local have
         if open then
-          local it = GuildBank.items[p.tab] and GuildBank.items[p.tab][r.slot]
-          if type(it) == "table" and tonumber(it.itemID) == r.id then have = tonumber(it.count) or 1
-          elseif type(it) == "table" and it.itemID then have = -1
+          local it = GB:VaultItem(p.tab, r.slot)
+          if it and GB.vaultId(it) == r.id then have = tonumber(it.count) or 1
+          elseif it then have = -1
           else have = 0 end
         end
         local state = ""
@@ -538,7 +557,8 @@ function UI.builders.gbank(p)
       restock:SetEnabledState(open or GB.restock ~= nil)
       copy:SetEnabledState(open)
       clearSlot:SetEnabledState(p.sel ~= nil)
-      tHint:SetText("Shift+click an item into the box; Slot empty = the next free one. Restock fills the ticked tabs from your bags (and your bank, when open).")
+      tHint:SetText(sepgp_gbankster and "Or edit them in the guild bank window: its Templates tab (drag items onto the slots; right-click a tab to turn it on)."
+        or "Shift+click a guild bank slot or a bag item to fill these (no Slot = the next free one). Restock fills the ticked tabs from your bags and bank.")
     end
     if p.view == "crafters" then
       local all = CR:All(q, p.prof)
