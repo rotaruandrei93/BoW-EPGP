@@ -40,6 +40,13 @@
   item is dropped instead of breaking the list. Copy again to refresh an
   old template.
 
+**Fixes**
+- If part of BoW-EPGP fails to load (a broken or mixed-up install, or an
+  error from another addon), it now says which part in chat at login and
+  how to fix it. Before, the minimap icon just showed the library's stock
+  menu (Profile, Enabled, Debugging, About) and an empty tooltip, and
+  clicking it did nothing.
+
 ## 5.5.2
 
 **Fixes**

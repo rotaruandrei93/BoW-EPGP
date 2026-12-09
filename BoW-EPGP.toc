@@ -89,3 +89,4 @@ fx.lua
 mynight.lua
 tour.lua
 diag.lua
+loadcheck.lua
