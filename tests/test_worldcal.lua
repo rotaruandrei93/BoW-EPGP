@@ -163,6 +163,16 @@ test("the Resets page: cards with countdowns, bars, heads and boss lockouts", fu
   wow.time = wow.time + 60
   this, arg1 = RS, 1.1 RS.__scripts.OnUpdate()
   ok(string.find(RS.heads.O.big:GetText(), "1h 49m"), "a minute later: " .. RS.heads.O.big:GetText())
+  -- a hovered card keeps its highlight through the ticks
+  local border
+  mc.SetBackdropBorderColor = function(_, r, g, b) border = { r, g, b } end
+  this = mc mc.__scripts.OnEnter()
+  local lit = border
+  this, arg1 = RS, 1.1 RS.__scripts.OnUpdate()
+  eq(border, lit, "still lit after a tick")
+  this = mc mc.__scripts.OnLeave()
+  ok(border ~= lit, "back to its own colour")
+  mc.SetBackdropBorderColor = nil
   UI:ShowTab("calendar")
   ok(p.list.__shown and not RS.__shown, "back to the raids")
   UI.frame:Hide()

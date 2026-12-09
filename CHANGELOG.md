@@ -1,5 +1,23 @@
 # Changelog
 
+## 5.5.2
+
+**Fixes**
+- Resets: on the This week cards (battleground, Darkmoon Faire, Edge of
+  Madness) the bar ran through the bottom line of text. The cards are a
+  little taller and the bar sits under the text.
+- Resets: a card's tooltip now opens under the card, lined up with it, so it
+  no longer runs off the right of the screen (Timbermaw, ZG) or lands on
+  top of the cards beside it; it doesn't repeat the raid's name either.
+- Resets: a hovered card lost its gold highlight after a second (the
+  once-a-second countdown refresh repainted its border). It now stays lit
+  until the mouse leaves.
+- The card under the Raid menu called a raid that had already started the
+  "Next raid" (with only its start time). It now says **Raid now · started
+  55m ago** while a raid is on, and **Next raid · in 2d 4h · Fri 21:00**
+  before one. Times are your computer's clock; hover the card for the full
+  date and the server time.
+
 ## 5.5.1
 
 **Menus**

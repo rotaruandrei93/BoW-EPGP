@@ -255,4 +255,20 @@ test("the Soft-res tab uses a local SR sheet, and follows its picks", function()
   UI.frame:Hide()
 end)
 
+test("the next raid under the Raid menu: started or to come, on your clock", function()
+  local d = RC:DB()
+  local was = d.events
+  d.events = { a = { id = "a", title = "Hyjal Farm", startTime = time() - 55 * 60 } }
+  local ic, label, value, sub, tip = UI.summaries.raid()
+  ok(string.find(label, "Raid now"), "started: not called the next raid")
+  eq(value, "Hyjal Farm")
+  ok(string.find(sub, "started 55m ago", 1, true), sub)
+  ok(string.find(tip[2], "your clock", 1, true), "the tooltip says whose clock")
+  d.events = { b = { id = "b", title = "MC", startTime = time() + 2 * 86400 + 4 * 3600 + 30 } }
+  ic, label, value, sub = UI.summaries.raid()
+  eq(label, "Next raid")
+  ok(string.find(sub, "in 2d 4h", 1, true), sub)
+  d.events = was
+end)
+
 runTests()

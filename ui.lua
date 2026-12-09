@@ -1349,6 +1349,19 @@ function UI:Create()
   sum.sub = text(sum, "GameFontDisableSmall", 0.66, 0.66, 0.66, "LEFT")
   sum.sub:SetPoint("BOTTOMLEFT", sum, "BOTTOMLEFT", 8, 7)
   sum.sub:SetWidth(NAV_W - 16) sum.sub:SetHeight(12) sum.sub.sepgpTruncates = true
+  -- hover: more, when the menu gives it (a list of lines)
+  sum:EnableMouse(true)
+  sum:SetScript("OnEnter", function()
+    if not this.tip then return end
+    GameTooltip:SetOwner(this, "ANCHOR_NONE")
+    GameTooltip:ClearAllPoints()
+    GameTooltip:SetPoint("TOPLEFT", this, "BOTTOMLEFT", 0, -4)
+    for i, l in ipairs(this.tip) do
+      if i == 1 then GameTooltip:AddLine(l, 1, 0.82, 0) else GameTooltip:AddLine(l, 0.85, 0.85, 0.85, 1) end
+    end
+    GameTooltip:Show()
+  end)
+  sum:SetScript("OnLeave", function() GameTooltip:Hide() end)
   self.summary = sum
   local rule = f:CreateTexture(nil, "ARTWORK")
   rule:SetTexture(0.23, 0.23, 0.25, 1)
@@ -1568,13 +1581,14 @@ function UI:LayoutNav()
   end
   local sum = self.summary
   local fill = UI.summaries[g.key]
-  local okS, ic, label, value, sub = false
-  if fill then okS, ic, label, value, sub = pcall(fill) end
+  local okS, ic, label, value, sub, tip = false
+  if fill then okS, ic, label, value, sub, tip = pcall(fill) end
   if okS and ic then
     sum:ClearAllPoints()
     sum:SetPoint("TOPLEFT", f, "TOPLEFT", 14, -76 - y - 6)
     sum.icon:SetTexture(ICONS .. ic)
     sum.label:SetText(label or "") sum.value:SetText(value or "") sum.sub:SetText(sub or "")
+    sum.tip = type(tip) == "table" and tip or nil
     sum:Show()
   else
     sum:Hide()
@@ -1626,7 +1640,25 @@ UI.summaries.raid = function()
   local e = sepgp_raidcal:Upcoming()[1]
   if not e then return "INV_Misc_PocketWatch_01", "Next raid", "|cff808080none planned|r", "From Discord, when linked" end
   local t = tonumber(e.startTime) or 0
-  return "INV_Misc_PocketWatch_01", "Next raid", e.title or "?", date("%a %b %d, %H:%M", t)
+  local now = time()
+  local function span(secs)
+    secs = math.max(0, secs)
+    local d, h, m = math.floor(secs / 86400), math.floor(math.mod(secs, 86400) / 3600), math.floor(math.mod(secs, 3600) / 60)
+    if d > 0 then return d .. "d " .. h .. "h" end
+    if h > 0 then return h .. "h " .. m .. "m" end
+    return m .. "m"
+  end
+  -- (times are your computer's clock, not the server's)
+  local h, m
+  if GetGameTime then h, m = GetGameTime() end
+  local tip = { e.title or "Raid", date("%A %b %d, %H:%M", t) .. " on your clock.",
+    string.format("Server time now: %02d:%02d.", h or 0, m or 0), "From the Discord calendar; the Calendar page has the sign-ups." }
+  if t <= now then
+    return "INV_Misc_PocketWatch_01", "|cff40ff40Raid now|r", e.title or "?",
+      "started " .. span(now - t) .. " ago · " .. date("%H:%M", t), tip
+  end
+  return "INV_Misc_PocketWatch_01", "Next raid", e.title or "?",
+    "in " .. span(t - now) .. " · " .. date("%a %H:%M", t), tip
 end
 
 function UI:Footer()
