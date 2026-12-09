@@ -143,6 +143,8 @@ end
 
 function GB:Changed()
   if sepgp_ui and sepgp_ui.IsShown and sepgp_ui:IsShown("gbank") then sepgp_ui:RefreshSoon() end
+  -- the editor in the guild bank window (gbankster.lua) shows the same templates
+  if sepgp_gbankster and sepgp_gbankster.Refresh then sepgp_gbankster.Refresh() end
 end
 
 ---------------------------------------------------------------------------
@@ -454,6 +456,20 @@ function GB:VaultStock(filter)
   return out, v
 end
 
+-- a template slot: { itemID, itemLink, count } (the guild bank window's
+-- editor writes these too); older ones had only id
+function GB.normEntry(w)
+  if type(w) ~= "table" then return nil end
+  local id = tonumber(w.itemID) or tonumber(w.id)
+  if not id and w.itemLink then local _, _, d = string.find(w.itemLink, "item:(%d+)") id = tonumber(d) end
+  if not id then return nil end
+  w.itemID, w.id = id, nil
+  w.count = math.max(1, math.floor(tonumber(w.count) or 1))
+  if not w.itemLink then w.itemLink = (GB.linkOf(id)) end
+  return w
+end
+function GB.entry(id, count) return GB.normEntry({ itemID = id, count = count }) end
+
 -- templates: what each vault slot should hold, per guild and tab
 function GB:Template(tab)
   local g = self:GuildKey() or "?"
@@ -480,8 +496,8 @@ function GB:TemplateRows(tab)
   local out = {}
   for slot, w in pairs(t) do
     -- (a slot copied without an item id, by an older version, is dropped)
-    if type(w) == "table" and tonumber(w.id) then
-      table.insert(out, { slot = tonumber(slot) or slot, id = tonumber(w.id), count = tonumber(w.count) or 1 })
+    if GB.normEntry(w) then
+      table.insert(out, { slot = tonumber(slot) or slot, id = w.itemID, count = w.count })
     else
       t[slot] = nil
     end
@@ -495,7 +511,7 @@ function GB:SetSlot(tab, slot, id, count)
   if not (slot and slot >= 1 and slot <= VAULT_SLOTS) then return nil, "A slot is 1 to " .. VAULT_SLOTS .. "." end
   local t = self:Template(tab)
   if not id then t[slot] = nil
-  else t[slot] = { id = id, count = math.max(1, math.floor(tonumber(count) or 1)) } end
+  else t[slot] = GB.entry(id, count) end
   self:Changed()
   return true
 end
@@ -518,7 +534,7 @@ function GB:CopyLayout(tab)
   for s = 1, VAULT_SLOTS do
     local it = self:VaultItem(tab, s)
     if it then
-      t[s] = { id = idOf(it), count = tonumber(it.count) or 1 }
+      t[s] = GB.entry(idOf(it), tonumber(it.count) or 1)
       n = n + 1
     end
   end
@@ -842,7 +858,7 @@ function GB:ImportOld()
           local t = self:Template(tonumber(tab))
           for slot, w in pairs(slots) do
             if tonumber(slot) and type(w) == "table" and tonumber(w.itemID) and not t[tonumber(slot)] then
-              t[tonumber(slot)] = { id = tonumber(w.itemID), count = tonumber(w.count) or 1 }
+              t[tonumber(slot)] = GB.entry(tonumber(w.itemID), tonumber(w.count) or 1)
               n = n + 1
             end
           end

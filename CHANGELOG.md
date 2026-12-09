@@ -3,6 +3,20 @@
 ## 5.5.3
 
 **Vault templates**
+- **GuildBankster built in** (by Weird Vibes, MIT, with the author's
+  permission): the guild bank window gets a **Templates** tab. Drag items
+  from your bags onto the slot grid; left-click a template slot to pick it
+  up and place it elsewhere, right-click to clear it; right-click a bank tab
+  to turn its template on (green) or off. Its **Restock** button fills the
+  active tabs from your bags and bank, merging partial stacks first and
+  taking out an item that doesn't belong in a slot. The guild bank also
+  opens from the in-range bankers (Koma, Chesmu, Randolph Montague, the
+  Darnassus tellers, the caravan kodo and mule).
+- It uses BoW-EPGP's templates: the Templates page and the guild bank
+  window show and change the same ones, and the page's **Restock** uses the
+  same restock while the guild bank is open. Templates you made in
+  GuildBankster come over once. If GuildBankster itself is still installed,
+  BoW-EPGP leaves the guild bank window to it.
 - **Shift+click a guild bank slot** while Templates is open: it fills the
   Item, Slot and Count boxes (an empty slot fills just its number) and
   switches to that tab. Without Templates open, the guild bank's own

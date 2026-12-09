@@ -272,4 +272,47 @@ test("Turtle's vault: emptied slots (itemID 0) aren't items; Shift+click a slot 
   GuildBank, GuildBankFrame, GuildBankSlot_OnClick = nil, nil, nil
 end)
 
+test("GuildBankster's editor in the guild bank window: same templates, its Restock deposits", function()
+  fresh()
+  vault()
+  -- the parts of Turtle's guild bank window it hooks
+  GuildBankFrameSlots = CreateFrame("Frame", "GuildBankFrameSlots")
+  GuildBankFrameTab3 = CreateFrame("Button", "GuildBankFrameTab3")
+  GuildBankFrameTabTitle = CreateFrame("Frame", "GuildBankFrameTabTitle")
+  for i = 1, 5 do CreateFrame("CheckButton", "GuildBankFrameGuildTab" .. i) end
+  NUM_BAG_SLOTS = 4
+  PanelTemplates_SetNumTabs = function() end
+  PanelTemplates_SetTab = function() end
+  SetDesaturation = function() end
+  local shown, bottom = 0, nil
+  GuildBankFrame_OnShow = function() shown = shown + 1 end
+  GuildBankFrame_OnHide = function() end
+  GuildBankFrameBottomTab_OnClick = function(id) bottom = id end
+  GuildBankFrameTab_OnClick = function() end
+  GuildBank.guildInfo = { name = "Blades of Wrynn" }
+  GuildBank.UpdateSlot = function() end
+  sepgp_gbankster = nil
+  sepgp_gbankster_start()
+  ok(sepgp_gbankster, "started")
+  ok(getglobal("GuildBankFrameTab4"), "a Templates tab on the guild bank")
+  GuildBankFrame_OnShow()
+  eq(shown, 1, "the game's own OnShow still runs")
+  GuildBankFrameBottomTab_OnClick(2)
+  eq(bottom, 2, "the other bottom tabs work as before")
+  -- one set of templates: set on BoW-EPGP's page, seen by the editor
+  GB:SetSlot(1, 1, 2589, 20)
+  GB:SetActive(1, true)
+  GuildBankFrameBottomTab_OnClick(4)
+  local icon = getglobal("GuildBankTemplateSlot1Count")
+  ok(getglobal("GuildBankFrameTemplateSlots"), "the template grid")
+  local _, all = GB:Template(1)
+  eq(all.tabs[1][1].itemID, 2589, "itemID for the editor")
+  ok(string.find(all.tabs[1][1].itemLink, "2589"), "and its link")
+  -- its Restock: a deposit from the bags into the slot
+  bags[0] = { { link(2589), 20 } }
+  sepgp_gbankster.Restock()
+  ok(string.find(deposits[1] or "", "^DepositItem:0:1:1:1:"), "deposited: " .. tostring(deposits[1]))
+  GuildBank, GuildBankFrame, sepgp_gbankster = nil, nil, nil
+end)
+
 runTests()

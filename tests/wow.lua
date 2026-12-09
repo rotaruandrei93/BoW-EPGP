@@ -78,6 +78,12 @@ objMeta = {
       if k == "GetChecked" then return self.__checked end
       if k == "GetName" then return self.__name end
       if k == "CreateFontString" or k == "CreateTexture" then return newObject(k) end
+      -- a button's normal / pushed texture: made by its template or SetNormalTexture
+      if k == "GetNormalTexture" or k == "GetPushedTexture" or k == "GetHighlightTexture" then
+        self.__tex = self.__tex or {}
+        self.__tex[k] = self.__tex[k] or newObject("Texture")
+        return self.__tex[k]
+      end
       if k == "GetWidth" or k == "GetHeight" or k == "GetStringWidth"
         or k == "GetNumLines" or k == "GetFrameLevel" or k == "GetScale"
         or k == "GetEffectiveScale" or k == "GetLeft" or k == "GetRight"

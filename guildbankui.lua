@@ -314,7 +314,11 @@ function UI.builders.gbank(p)
     return link and UI:TakeLink(link) or false
   end
   local restock = at("templates", button(c, "Restock", function()
-    if GB.restock then GB:StopRestock("stopped.") else
+    if GB.restock then GB:StopRestock("stopped.")
+    elseif sepgp_gbankster and GB:VaultOpen() then
+      -- the guild bank window's own restock (merges stacks, clears wrong items)
+      sepgp_gbankster.Restock()
+    else
       local okR, why = GB:Restock()
       if not okR then say(why) end
     end
@@ -553,7 +557,8 @@ function UI.builders.gbank(p)
       restock:SetEnabledState(open or GB.restock ~= nil)
       copy:SetEnabledState(open)
       clearSlot:SetEnabledState(p.sel ~= nil)
-      tHint:SetText("Shift+click a guild bank slot or a bag item to fill these (no Slot = the next free one). Restock fills the ticked tabs from your bags and bank.")
+      tHint:SetText(sepgp_gbankster and "Or edit them in the guild bank window: its Templates tab (drag items onto the slots; right-click a tab to turn it on)."
+        or "Shift+click a guild bank slot or a bag item to fill these (no Slot = the next free one). Restock fills the ticked tabs from your bags and bank.")
     end
     if p.view == "crafters" then
       local all = CR:All(q, p.prof)
