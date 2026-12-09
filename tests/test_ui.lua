@@ -359,6 +359,28 @@ test("minimap tooltip: your points and place in the raid", function()
   eq(s.ep, 300) eq(s.gp, 100)
   eq(s.place, 2, "behind Bob (PR 5), ahead of Alice (PR 2)")
   eq(s.total, 3)
+  -- the card: place in the guild, the week's change, tonight
+  sepgp_historyMod:insert({ id = "c1", t = time() - 60, kind = "EP", rows = { { "Officer", 40 } } })
+  sepgp_historyMod:insert({ id = "c2", t = time() - 30, kind = "GP", rows = { { "Officer", 20 } }, item = "[Sword]" })
+  UI:MyCard(s)
+  eq(s.gplace, 2) eq(s.gtotal, 3)
+  eq(s.tep, 40) eq(s.tgp, 20) eq(s.titem, "[Sword]")
+  eq(string.format("%.2f", s.week), "-0.25", "3.25 a week ago (260/80), 3.00 now")
+  eq(UI.ordinal(1), "1st") eq(UI.ordinal(2), "2nd") eq(UI.ordinal(13), "13th") eq(UI.ordinal(22), "22nd")
+  -- the tooltip builds without errors
+  local lines = {}
+  local cat = { AddLine = function(_, ...) for i = 1, table.getn(arg) do table.insert(lines, tostring(arg[i])) end end }
+  local T = AceLibrary("Tablet-2.0")
+  local oldAdd, oldHint = T.AddCategory, T.SetHint
+  T.AddCategory = function() return cat end
+  T.SetHint = function(_, h) table.insert(lines, h) end
+  sepgp:OnTooltipUpdate()
+  T.AddCategory, T.SetHint = oldAdd, oldHint
+  local all = table.concat(lines, "\n")
+  ok(string.find(all, "2nd in the raid · 2nd in the guild"), all)
+  ok(string.find(all, "Tonight:.-%+40 EP.-%+20 GP.-%[Sword%]"), "tonight")
+  ok(string.find(all, "%-0%.25 PR this week"), "the week")
+  ok(string.find(all, "Click: window · Shift%+click: log · Right%-click: menu"), "hint")
 end)
 
 test("old entry points open the new window", function()

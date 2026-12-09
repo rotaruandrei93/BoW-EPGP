@@ -130,34 +130,38 @@ test("a failing window is reported by the self-check, not thrown", function()
   ok(D:Count() >= 1, "kept with the errors")
 end)
 
-test("minimap menu: officers get Tabs, Raid and Tools submenus", function()
+test("minimap menu: grouped under headings, Raid night first; raiders get a short one", function()
   guild()
   local top = UI:MenuItems()
-  local names, subs = {}, {}
+  local heads, subs = {}, {}
   for _, it in ipairs(top) do
-    if it.text then table.insert(names, it.text) end
+    if it.title then table.insert(heads, it.text) ok(not it.func, "a heading does nothing") end
     if it.sub then subs[it.text] = it.sub end
   end
-  eq(table.concat(names, ","), "Open window,Tabs,Raid,Tools,Hide minimap icon")
+  eq(table.concat(heads, ","), "RAID NIGHT,TABS,HELP")
+  eq(top[1].text, "Open window")
+  eq(top[table.getn(top)].text, "Hide minimap icon")
   -- FuBarPlugin adds the "Close" line itself: ours would show it twice
   for _, it in ipairs(UI:MenuFlat()) do ok(it.text ~= "Close", "no Close of our own") end
-  eq(table.getn(subs.Tabs), 10)
+  eq(table.getn(subs["Standings · Points · Log"]), 3)
+  eq(table.getn(subs["Loot · Raid night · Soft-res"]), 4)
+  eq(table.getn(subs["Settings · Guild config"]), 3)
   local flat = {}
   for _, it in ipairs(UI:MenuFlat()) do if it.text then flat[it.text] = true end end
-  ok(flat["Points"] and flat["Wanted tonight"] and flat["Self-check"] and flat["Errors"], "all in the submenus")
+  ok(flat["Points"] and flat["Wanted tonight"] and flat["Self-check"] and flat["Errors"], "all there")
   -- an error shows its count
   D:Record("BoW-EPGP x")
   flat = {}
   for _, it in ipairs(UI:MenuFlat()) do if it.text then flat[it.text] = true end end
   ok(flat["Errors (1)"], "count")
-  -- raiders: a short flat menu
+  -- raiders: a short menu without submenus
   wow.canEditOfficerNote = nil
-  names = {}
+  local names = {}
   for _, it in ipairs(UI:MenuItems()) do
     ok(not it.sub, "no submenus for raiders")
     if it.text then table.insert(names, it.text) end
   end
-  eq(table.concat(names, ","), "Open window,Standings,My EP/GP history,My loot,My night,Tour,Wishlist,Soft-res,Settings,Show bid window,Errors (1),Report a problem,Hide minimap icon")
+  eq(table.concat(names, ","), "Open window,YOU,Standings,My EP/GP history,My loot,My night,Wishlist,Soft-res,RAID NIGHT,Show bid window,HELP,Tour,Settings,Errors (1),Report a problem,Hide minimap icon")
   wow.canEditOfficerNote = 1
 end)
 

@@ -4491,20 +4491,96 @@ local function lastChange()
   end
 end
 
+-- my place in the guild (everyone with EP), the best PR there, my PR change
+-- this week and tonight's EP / GP
+function UI:MyCard(s)
+  local me = s.name
+  local holder = sepgp:epgpHolder(me) or me
+  local place, total, best = 1, 0, s.pr
+  for i = 1, GetNumGuildMembers(1) do
+    local name, _, _, _, _, _, _, onote = GetGuildRosterInfo(i)
+    local ep, gp = sepgp:parseEPGP(onote)
+    if name and ep and ep > 0 then
+      local pr = ep / math.max(gp or 0, sepgp.VARS.basegp, 1)
+      total = total + 1
+      if name ~= holder and pr > s.pr then place = place + 1 end
+      if pr > best then best = pr end
+    end
+  end
+  s.gplace, s.gtotal, s.best = place, total, best
+  local I = sepgp_insights
+  if I and I.WeekChange then s.week = I:WeekChange({ [holder] = { s.ep, s.gp } })[holder] end
+  -- tonight: what the log gave me since the night began
+  s.tep, s.tgp, s.titem = 0, 0, nil
+  local H = sepgp_historyMod
+  if H and I then
+    local key = I:NightKey()
+    local l = H:store()
+    for i = table.getn(l), 1, -1 do
+      local e = l[i]
+      if I:NightKey(e.t) ~= key then break end
+      if (e.kind == "EP" or e.kind == "GP") and not e.undone and not e.undoOf then
+        for _, r in ipairs(H:rowsFor(e, me)) do
+          if e.kind == "EP" then s.tep = s.tep + (r[2] or 0) else s.tgp = s.tgp + (r[2] or 0) end
+          if e.kind == "GP" and e.item and e.item ~= "" and not s.titem then s.titem = e.item end
+        end
+      end
+    end
+  end
+  return s
+end
+
+local function ordinal(n)
+  local m = math.mod(n, 100)
+  local suf = "th"
+  if m < 11 or m > 13 then
+    local d = math.mod(n, 10)
+    suf = (d == 1 and "st") or (d == 2 and "nd") or (d == 3 and "rd") or "th"
+  end
+  return n .. suf
+end
+UI.ordinal = ordinal
+
+-- a text bar for the tooltip: `n` of 24 blocks lit
+local function textBar(frac)
+  local n = math.max(0, math.min(24, math.floor(24 * frac + 0.5)))
+  return "|cffffd100" .. string.rep("|", n) .. "|r|cff3a3a3a" .. string.rep("|", 24 - n) .. "|r"
+end
+
+-- The tooltip is a small card: EP, GP and PR side by side, your place in the
+-- raid and the guild, the week's change, a PR bar and tonight's EP / GP.
 function sepgp:OnTooltipUpdate()
   local T = AceLibrary("Tablet-2.0")
-  local cat = T:AddCategory("columns", 1)
   local s = UI:MyStanding()
   if s then
-    cat:AddLine("text", string.format("%s · EP %d · GP %d", classText(s.name, UnitClass("player")), s.ep, s.gp))
-    if s.place and s.total and s.total > 0 then
-      cat:AddLine("text", string.format("PR |cffffd100%.2f|r · %d of %d in raid", s.pr, s.place, s.total))
-    else
-      cat:AddLine("text", string.format("PR |cffffd100%.2f|r", s.pr))
+    UI:MyCard(s)
+    local tiles = T:AddCategory("columns", 3, "child_justify", "CENTER", "child_justify2", "CENTER", "child_justify3", "CENTER")
+    tiles:AddLine("text", "|cffa8a8a8EP|r", "text2", "|cffa8a8a8GP|r", "text3", "|cffa8a8a8PR|r")
+    tiles:AddLine("text", "|cffffffff" .. s.ep .. "|r", "text2", "|cffffffff" .. s.gp .. "|r",
+      "text3", string.format("|cffffd100%.2f|r", s.pr))
+    local cat = T:AddCategory("columns", 1)
+    local where = {}
+    if s.place and s.total and s.total > 0 then table.insert(where, ordinal(s.place) .. " in the raid") end
+    if s.gtotal and s.gtotal > 0 then table.insert(where, ordinal(s.gplace) .. " in the guild") end
+    if table.getn(where) > 0 then cat:AddLine("text", table.concat(where, " · ")) end
+    if type(s.week) == "number" then
+      if s.week >= 0.005 then cat:AddLine("text", string.format("|cff7bd88f+%.2f PR this week|r", s.week))
+      elseif s.week <= -0.005 then cat:AddLine("text", string.format("|cffff8a6a%.2f PR this week|r", s.week))
+      else cat:AddLine("text", "|cffa8a8a8PR unchanged this week|r") end
+    end
+    if s.best and s.best > 0 then cat:AddLine("text", textBar(s.pr / s.best)) end
+    if s.tep ~= 0 or s.tgp ~= 0 then
+      local t = "|cffa8a8a8Tonight:|r"
+      if s.tep ~= 0 then t = t .. string.format(" |cff7bd88f%+d EP|r", s.tep) end
+      if s.tgp ~= 0 then t = t .. string.format("%s|cffff8a6a%+d GP|r", s.tep ~= 0 and " · " or " ", s.tgp) end
+      if s.titem then t = t .. " " .. s.titem end
+      cat:AddLine("text", t)
     end
   else
+    local cat = T:AddCategory("columns", 1)
     cat:AddLine("text", "|cffa8a8a8No EP/GP yet|r")
   end
+  local cat = T:AddCategory("columns", 1)
   local last, good, t = lastChange()
   if last then
     local new = t and time() - t < 600 and "  |cffffd100new|r" or ""
@@ -4514,7 +4590,7 @@ function sepgp:OnTooltipUpdate()
   if table.getn(need) > 0 then
     cat:AddLine("text", "|cffffd100Needs you:|r " .. table.concat(need, ", "))
   end
-  T:SetHint("|cffffff00Click|r open BoW-EPGP\n|cffffff00Right-click|r quick menu\n|cffffff00Shift+Click|r EP/GP Log\n|cffffff00Drag|r move the icon")
+  T:SetHint("Click: window · Shift+click: log · Right-click: menu · Drag: move")
 end
 
 function sepgp:OnClick(button)
@@ -4529,51 +4605,66 @@ function UI:MenuItems()
   local function item(label, fn) return { text = label, func = fn } end
   local function add(label, fn) table.insert(items, item(label, fn)) end
   local function sep() table.insert(items, { sep = true }) end
+  -- a heading: grouped in the order you use them on raid night
+  local function head(label) table.insert(items, { text = label, title = true }) end
+  local function sub(label, list) table.insert(items, { text = label, sub = list }) end
   local errors = sepgp_diag and sepgp_diag:Count() or 0
+  local errorsText = errors > 0 and string.format("Errors (%d)", errors) or "Errors"
   add("Open window", function() UI:Open() end)
   sep()
   if officer then
-    table.insert(items, { text = "Tabs", sub = {
+    head("RAID NIGHT")
+    add("Start of raid checklist", function() UI:Checklist() end)
+    add("Show bid window", function() sepgp:RequestBidPopup() end)
+    add("Wanted tonight", function() UI:WantedTonight() end)
+    add(string.format("Pending trades (%d)", table.getn(sepgp._pendingTrades or {})), function() sepgp:listPendingTrades() end)
+    add("Undo my last award", function() sepgp:undoLast() end)
+    add("Raid addon check", function() UI:RaidCheck() end)
+    add("Your night", function() sepgp_mynight:Show() end)
+    add("End of raid wrap-up", function() UI:Open("raidnight") end)
+    sep()
+    head("TABS")
+    sub("Standings · Points · Log", {
       item("Standings", function() UI:Open("standings") end),
       item("Points", function() UI:Open("points") end),
       item("EP/GP Log", function() UI:Open("log") end),
+    })
+    sub("Loot · Raid night · Soft-res", {
       item("Loot", function() UI:Open("loot") end),
       item("Raid night", function() UI:Open("raidnight") end),
       item("Soft-res", function() UI:Open("softres") end),
       item("Wishlist", function() UI:Open("wishlist") end),
+    })
+    sub("Settings · Guild config", {
       item("Settings", function() UI:Open("prefs") end),
       item("Guild config", function() UI:Open("settings") end),
       item("Decay & Backups", function() UI:Open("backups") end),
-    } })
-    table.insert(items, { text = "Raid", sub = {
-      item("Start of raid checklist", function() UI:Checklist() end),
-      item("End of raid wrap-up", function() UI:Open("raidnight") end),
-      item("Your night", function() sepgp_mynight:Show() end),
-      item("Show bid window", function() sepgp:RequestBidPopup() end),
-      item(string.format("Pending trades (%d)", table.getn(sepgp._pendingTrades or {})), function() sepgp:listPendingTrades() end),
-      item("Undo my last award", function() sepgp:undoLast() end),
-      item("Raid addon check", function() UI:RaidCheck() end),
-      item("Wanted tonight", function() UI:WantedTonight() end),
-    } })
-    table.insert(items, { text = "Tools", sub = {
-      item("Rehearse a bid (no raid)", function() sepgp_rehearsal:Start() end),
+    })
+    sep()
+    head("HELP")
+    sub("Tour · Self-check · Report", {
       item("Tour of the window", function() sepgp_tour:Start() end),
+      item("Rehearse a bid (no raid)", function() sepgp_rehearsal:Start() end),
       item("Self-check", function() sepgp_diag:SelfCheckCommand() end),
-      item(errors > 0 and string.format("Errors (%d)", errors) or "Errors", function() UI:Errors() end),
+      item(errorsText, function() UI:Errors() end),
       item("Report a problem", function() sepgp_diag:ReportCommand() end),
-    } })
+    })
   else
+    head("YOU")
     add("Standings", function() UI:Open("standings") end)
     add("My EP/GP history", function() UI:OpenLog(UnitName("player")) end)
     add("My loot", function() UI:OpenLog(UnitName("player"), "LOOT") end)
     add("My night", function() sepgp_mynight:Show() end)
-    add("Tour", function() sepgp_tour:Start() end)
     add("Wishlist", function() UI:Open("wishlist") end)
     add("Soft-res", function() UI:Open("softres") end)
-    add("Settings", function() UI:Open("prefs") end)
     sep()
+    head("RAID NIGHT")
     add("Show bid window", function() sepgp:RequestBidPopup() end)
-    if errors > 0 then add(string.format("Errors (%d)", errors), function() UI:Errors() end) end
+    sep()
+    head("HELP")
+    add("Tour", function() sepgp_tour:Start() end)
+    add("Settings", function() UI:Open("prefs") end)
+    if errors > 0 then add(errorsText, function() UI:Errors() end) end
     add("Report a problem", function() sepgp_diag:ReportCommand() end)
   end
   sep()
@@ -4606,6 +4697,8 @@ function sepgp:OnMenuRequest(level, value)
   for _, it in ipairs(list) do
     if it.sep then
       D:AddLine()
+    elseif it.title then
+      D:AddLine("text", it.text, "isTitle", true, "textR", 1, "textG", 0.82, "textB", 0)
     elseif it.sub then
       D:AddLine("text", it.text, "hasArrow", true, "value", it.text)
     else
