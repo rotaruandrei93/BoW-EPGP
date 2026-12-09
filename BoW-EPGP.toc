@@ -76,4 +76,5 @@ ui.lua
 preview.lua
 fx.lua
 mynight.lua
+tour.lua
 diag.lua

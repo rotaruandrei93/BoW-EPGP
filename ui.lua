@@ -4186,6 +4186,7 @@ function UI:MenuItems()
     } })
     table.insert(items, { text = "Tools", sub = {
       item("Rehearse a bid (no raid)", function() sepgp_rehearsal:Start() end),
+      item("Tour of the window", function() sepgp_tour:Start() end),
       item("Self-check", function() sepgp_diag:SelfCheckCommand() end),
       item(errors > 0 and string.format("Errors (%d)", errors) or "Errors", function() UI:Errors() end),
       item("Report a problem", function() sepgp_diag:ReportCommand() end),
@@ -4195,6 +4196,7 @@ function UI:MenuItems()
     add("My EP/GP history", function() UI:OpenLog(UnitName("player")) end)
     add("My loot", function() UI:OpenLog(UnitName("player"), "LOOT") end)
     add("My night", function() sepgp_mynight:Show() end)
+    add("Tour", function() sepgp_tour:Start() end)
     add("Wishlist", function() UI:Open("wishlist") end)
     add("Soft-res", function() UI:Open("softres") end)
     add("Settings", function() UI:Open("prefs") end)

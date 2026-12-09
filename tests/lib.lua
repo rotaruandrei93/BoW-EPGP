@@ -9,6 +9,7 @@ wow.rankFlags[2] = { 1,1,1,1,1,1,1,1,1,1,1,1,0 }  -- Officer: can edit officer n
 wow.rankFlags[3] = { 1,1,0,0,0,0,0,0,0,0,1,0,0 }  -- Squire: can only view them
 wow.rankFlags[4] = { 1,1,0,0,0,0,0,0,0,0,0,0,0 }  -- Member
 wow.loadAddon(root)
+if sepgp_tour then sepgp_tour.auto = false end   -- test_tour.lua turns it on
 
 local tests, failures = {}, 0
 

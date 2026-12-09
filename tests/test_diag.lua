@@ -157,7 +157,7 @@ test("minimap menu: officers get Tabs, Raid and Tools submenus", function()
     ok(not it.sub, "no submenus for raiders")
     if it.text then table.insert(names, it.text) end
   end
-  eq(table.concat(names, ","), "Open window,Standings,My EP/GP history,My loot,My night,Wishlist,Soft-res,Settings,Show bid window,Errors (1),Report a problem,Hide minimap icon")
+  eq(table.concat(names, ","), "Open window,Standings,My EP/GP history,My loot,My night,Tour,Wishlist,Soft-res,Settings,Show bid window,Errors (1),Report a problem,Hide minimap icon")
   wow.canEditOfficerNote = 1
 end)
 
