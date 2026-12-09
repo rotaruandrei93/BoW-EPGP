@@ -94,4 +94,68 @@ test("test mode: fake round with an injected bid runs to the end", function()
   ok(wow.said("Fakey"), "result mentions the fake bidder")
 end)
 
+-- Alt+click an item (loot window or bags) as master looter: bid call in raid
+local ASHKANDI = "|cffa335ee|Hitem:19364:0:0:0|h[Ashkandi]|h|r"
+local function masterLooter()
+  setup({ { "Alice", 3, "{100:50}" } })
+  raid({ { "Officer", 60, 1 }, { "Alice", 60, 1 } })
+  wow.raidLeader = 1
+  wow.lootMethod, wow.lootMasterPartyID, wow.lootMasterRaidID = "master", 0, 1
+  SELECTED_CHAT_FRAME = DEFAULT_CHAT_FRAME
+  wow.chat = {}
+end
+local function bidCall()
+  for _, c in ipairs(wow.chat) do
+    if c[1] == "RAID_WARNING" and string.find(c[2], "^Whisper Officer MS, FLEX, OS, or TM for ") then return c[2] end
+  end
+end
+
+test("Alt+middle-click on a pfUI-style loot slot (no quality kept) calls for bids and opens the bid window", function()
+  masterLooter()
+  wow.loot = { ASHKANDI }
+  local alt = IsAltKeyDown
+  IsAltKeyDown = function() return 1 end
+  local slot = CreateFrame("Button")
+  slot.GetID = function() return 1 end                 -- pfUI's slot: an ID, no .quality
+  this = slot
+  sepgp:LootFrameItem_OnClick("MiddleButton", slot)
+  local msg = bidCall()
+  ok(msg, "bid call said")
+  wow.fire("CHAT_MSG_RAID_WARNING", msg, "Officer")
+  ok(sepgp:CreateBidPopup():IsShown(), "bid window open")
+  IsAltKeyDown = alt
+end)
+
+test("the bag tooltip lets a bag addon's item button (pfUI bags) take the middle click", function()
+  masterLooter()
+  local gcl, ib, gmf = GetContainerItemLink, sepgp.itemBinding, GetMouseFocus
+  GetContainerItemLink = function(bag, slot) if bag == 2 and slot == 5 then return ASHKANDI end end
+  sepgp.itemBinding = function() return sepgp.VARS.boe end
+  local bagFrame = CreateFrame("Frame", "pfBag2")
+  bagFrame.GetID = function() return 2 end
+  local btn = CreateFrame("Button", "pfBag2item5", bagFrame)
+  btn.GetID = function() return 5 end
+  btn.GetParent = function() return bagFrame end
+  btn.IsFrameType = function(_, t) return t == "Button" end
+  local registered
+  btn.RegisterForClicks = function(_, a, b, c) registered = c end
+  local nl = GameTooltip.NumLines
+  GameTooltip.NumLines = function() return 1 end
+  GetMouseFocus = function() return btn end
+  GameTooltip:SetBagItem(2, 5)
+  eq(registered, "MiddleButtonUp", "middle click on")
+  -- another addon's button that isn't this bag slot: left alone
+  local other = CreateFrame("Button", "BagshuiItem1")
+  other.GetID = function() return 1 end
+  other.GetParent = function() return UIParent end
+  other.IsFrameType = btn.IsFrameType
+  local touched
+  other.RegisterForClicks = function() touched = true end
+  GetMouseFocus = function() return other end
+  GameTooltip:SetBagItem(2, 5)
+  ok(not touched, "not touched")
+  GetContainerItemLink, sepgp.itemBinding, GetMouseFocus = gcl, ib, gmf
+  GameTooltip.NumLines = nl
+end)
+
 runTests()
