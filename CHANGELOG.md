@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased
+
+- **Blades of Wrynn banner**: the blue flames of the lion logo burn: they
+  flicker, small tongues of fire lick upwards and blue embers rise off the
+  logo.
+- **More celebrations** with the "You won" banner (Settings > Alerts >
+  Celebration): Confetti, Gold coins (thrown from the corners, spinning),
+  Fireworks (rockets that burst into sparks), Stardust and Snow. The preview
+  plays the one picked.
+- New textures: restart the game (not just /reload) after updating.
+
 ## 5.2
 
 **New: Settings with a sidebar** (for this character)

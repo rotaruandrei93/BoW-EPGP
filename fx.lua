@@ -149,6 +149,8 @@ F.BANNER_STYLES = {
 F.TEXTURES = "Interface\\AddOns\\BoW-EPGP\\Textures\\"
 local TEX = F.TEXTURES
 local WHITE = "Interface\\Buttons\\WHITE8X8"
+-- where the logo's embers rise from (Blades of Wrynn), from its middle
+local EMBER_AT = { { -72, 4 }, { 72, 4 }, { 0, -46 } }
 local CONFETTI = { { 1, 0.82, 0.1 }, { 0.25, 0.6, 1 }, { 1, 0.38, 0.42 }, { 0.4, 0.9, 0.55 },
   { 0.78, 0.5, 1 }, { 1, 1, 1 }, { 1, 0.6, 0.2 } }
 local GOLD = { { 1, 0.82, 0.2 }, { 1, 0.93, 0.6 }, { 0.88, 0.66, 0.16 }, { 0.35, 0.55, 1 }, { 1, 1, 1 } }
@@ -243,6 +245,14 @@ local function edges(b)
   return top * k - cy, bottom * k - cy, left * k - cx, right * k - cx
 end
 
+-- The celebration that comes with the banner (Settings > Alerts), if on
+F.EXTRAS = {
+  { "confetti", "Confetti" }, { "coins", "Gold coins" }, { "fireworks", "Fireworks" },
+  { "stardust", "Stardust" }, { "snow", "Snow" },
+}
+local FIREWORK = { { 1, 0.35, 0.3 }, { 0.35, 0.7, 1 }, { 1, 0.85, 0.3 }, { 0.5, 1, 0.5 }, { 0.85, 0.5, 1 }, { 1, 1, 1 } }
+local STARDUST = { { 1, 0.85, 0.4 }, { 1, 0.95, 0.75 }, { 1, 1, 1 }, { 0.7, 0.85, 1 } }
+
 -- kind: "confetti" (shot up from the corners), "rain" (falls from the top
 -- of the parent), "spark" (flies off the icon), "star" (twinkles in place,
 -- somewhere in b.twinkleRect); palette: { {r, g, b}, ... }
@@ -251,12 +261,13 @@ function F:Burst(b, kind, palette, qc)
   palette = palette or CONFETTI
   local w, h = b:GetWidth() or 300, b:GetHeight() or 60
   local top, _, left, right = edges(b)
-  local n = ({ confetti = 60, rain = 90, spark = 18, star = 1 })[kind] or 10
+  local n = ({ confetti = 60, rain = 90, spark = 18, star = 1, ember = 1, coins = 40, fireworks = 6,
+    stardust = 70, snow = 70, burst = 28 })[kind] or 10
   local np = table.getn(palette)
   for i = 1, n do
     local p = particle(b)
     local t = p.tex
-    p.alive, p.kind, p.age, p.delay, p.anchor = true, kind, 0, 0, nil
+    p.alive, p.kind, p.age, p.delay, p.anchor, p.bursts = true, kind, 0, 0, nil, nil
     p.color = palette[math.mod(i + math.random(np), np) + 1]
     if kind == "confetti" or kind == "rain" then
       t:SetTexture(TEX .. "confetti")
@@ -282,6 +293,83 @@ function F:Burst(b, kind, palette, qc)
         p.life = 4 + math.random() * 1.5
         p.delay = math.random() * 2
       end
+    elseif kind == "coins" then
+      -- shot up from the corners, spinning, falling back
+      t:SetTexture(TEX .. "coin")
+      t:SetTexCoord(0, 1, 0, 1)
+      t:SetBlendMode("BLEND")
+      local side = (math.mod(i, 2) == 0) and -1 or 1
+      p.x, p.y = side * (w / 2 - 14) + (math.random() - 0.5) * 30, -h / 2 + 10
+      p.vx = -side * (20 + math.random() * 130)
+      p.vy = 230 + math.random() * 170
+      p.size = 12 + math.random() * 6
+      p.spin, p.phase = 5 + math.random() * 7, math.random() * 6.28
+      p.life = 2.6 + math.random() * 1.2
+      p.delay = math.random() * 0.5
+      p.color = { 1, 1, 1 }
+    elseif kind == "fireworks" then
+      -- rockets that go up from under the banner and burst
+      t:SetTexture(TEX .. "star")
+      t:SetTexCoord(0, 1, 0, 1)
+      t:SetBlendMode("ADD")
+      p.x, p.y = (math.random() - 0.5) * w * 0.9, -h / 2
+      p.vx, p.vy = (math.random() - 0.5) * 40, 260 + math.random() * 80
+      p.size = 7
+      p.life = 0.55 + math.random() * 0.25           -- then it bursts
+      p.delay = (i - 1) * 0.45 + math.random() * 0.25
+      p.color = FIREWORK[math.random(table.getn(FIREWORK))]
+      p.bursts = true
+    elseif kind == "burst" then
+      -- (a rocket's sparks: F:Burst(b, "burst", { colour }) with b.burstAt)
+      t:SetTexture(TEX .. "star")
+      t:SetTexCoord(0, 1, 0, 1)
+      t:SetBlendMode("ADD")
+      local at = b.burstAt or { 0, 0 }
+      local ang = (i / n) * 6.283 + math.random() * 0.2
+      local sp = 80 + math.random() * 70
+      p.x, p.y = at[1], at[2]
+      p.vx, p.vy = math.cos(ang) * sp, math.sin(ang) * sp
+      p.size = 7 + math.random() * 4
+      p.life = 1 + math.random() * 0.5
+      p.color = (math.mod(i, 5) == 0) and { 1, 1, 1 } or palette[1]
+    elseif kind == "stardust" then
+      -- glitter drifting down over the banner
+      t:SetTexture(TEX .. "star")
+      t:SetTexCoord(0, 1, 0, 1)
+      t:SetBlendMode("ADD")
+      p.x, p.y = (math.random() - 0.5) * w * 1.2, h / 2 + 20 + math.random() * 60
+      p.vx, p.vy = (math.random() - 0.5) * 10, -(22 + math.random() * 25)
+      p.phase = math.random() * 6.28
+      p.size = 5 + math.random() * 7
+      p.life = 3 + math.random() * 1.5
+      p.delay = math.random() * 2.5
+      p.color = STARDUST[math.random(table.getn(STARDUST))]
+    elseif kind == "snow" then
+      -- flakes falling from the top of the screen, swaying and turning
+      t:SetTexture(TEX .. "snowflake")
+      t:SetTexCoord(0, 1, 0, 1)
+      t:SetBlendMode("BLEND")
+      local span = (left and right) and (right - left) or math.max(w, 600)
+      p.x = (left or -span / 2) + math.random() * span
+      p.y = (top or h) + 12
+      p.vx, p.vy = (math.random() - 0.5) * 16, -(30 + math.random() * 30)
+      p.phase, p.spin = math.random() * 6.28, (math.random() - 0.5) * 1.6
+      p.size = 7 + math.random() * 9
+      p.life = 7 + math.random() * 2
+      p.delay = math.random() * 3
+      p.color = { 1, 1, 1 }
+    elseif kind == "ember" then
+      -- a blue spark rising off the logo's fire
+      t:SetTexture(TEX .. "star")
+      t:SetTexCoord(0, 1, 0, 1)
+      t:SetBlendMode("ADD")
+      local at = EMBER_AT[math.random(table.getn(EMBER_AT))]
+      p.x, p.y, p.anchor = at[1] + (math.random() - 0.5) * 16, at[2], b.logo
+      p.vx, p.vy = (math.random() - 0.5) * 12, 22 + math.random() * 20
+      p.phase = math.random() * 6.28
+      p.size = 4 + math.random() * 3
+      p.life = 0.9 + math.random() * 0.6
+      p.color = (math.mod(i, 3) == 0) and { 0.8, 0.9, 1 } or { 0.5, 0.75, 1 }
     elseif kind == "spark" then
       t:SetTexture(TEX .. "star")
       t:SetTexCoord(0, 1, 0, 1)
@@ -321,6 +409,11 @@ local function stepParticles(b, dt)
       if age >= p.life then
         p.alive = nil
         t:Hide()
+        -- a rocket at its height bursts
+        if p.bursts then
+          b.toBurst = b.toBurst or {}
+          table.insert(b.toBurst, { p.x, p.y, p.color })
+        end
       elseif age < 0 then
         any = true
       else
@@ -343,6 +436,46 @@ local function stepParticles(b, dt)
           if bottom and (p.y < bottom - 8 or p.x < left - 8 or p.x > right + 8) then
             p.alive = nil
           end
+        elseif p.kind == "coins" then
+          p.vy = p.vy - 420 * dt
+          if p.vy < -170 then p.vy = -170 end
+          p.vx = p.vx * (1 - 1.2 * dt)
+          p.x, p.y = p.x + p.vx * dt, p.y + p.vy * dt
+          local flip = math.abs(math.cos(age * p.spin + p.phase))
+          w = p.size * (0.12 + 0.88 * flip)
+          local sh = 0.65 + 0.35 * flip
+          c = { sh, sh, sh }
+          a = 1 - math.max(0, (age - (p.life - 0.5)) / 0.5)
+          if bottom and p.y < bottom - 10 then p.alive = nil end
+        elseif p.kind == "fireworks" then
+          p.vy = p.vy - 220 * dt
+          p.x, p.y = p.x + p.vx * dt, p.y + p.vy * dt
+          w, h = 5, 9
+        elseif p.kind == "burst" then
+          p.vx, p.vy = p.vx * (1 - 1.4 * dt), p.vy * (1 - 1.4 * dt) - 60 * dt
+          p.x, p.y = p.x + p.vx * dt, p.y + p.vy * dt
+          local k = 1 - age / p.life
+          -- a crackle as they fade
+          local tw = (k < 0.5) and (0.6 + 0.4 * math.sin(age * 40 + p.x)) or 1
+          w, h, a = p.size * (0.4 + 0.6 * k), p.size * (0.4 + 0.6 * k), k * tw
+        elseif p.kind == "stardust" then
+          p.x = p.x + (p.vx + math.sin(age * 1.8 + p.phase) * 8) * dt
+          p.y = p.y + p.vy * dt
+          local k = 0.55 + 0.45 * math.sin(age * 7 + p.phase)
+          w, h = p.size * k, p.size * k
+          a = math.min(1, age * 2) * (1 - math.max(0, (age - (p.life - 0.8)) / 0.8)) * (0.5 + 0.5 * k)
+          if bottom and p.y < bottom - 8 then p.alive = nil end
+        elseif p.kind == "snow" then
+          p.x = p.x + (p.vx + math.sin(age * 1.3 + p.phase) * 18) * dt
+          p.y = p.y + p.vy * dt
+          rotate(t, age * p.spin + p.phase)
+          a = 0.9 * math.min(1, age * 2) * (1 - math.max(0, (age - (p.life - 1)) / 1))
+          if bottom and p.y < bottom - 8 then p.alive = nil end
+        elseif p.kind == "ember" then
+          p.x = p.x + (p.vx + math.sin(age * 5 + p.phase) * 10) * dt
+          p.y = p.y + p.vy * dt
+          local k = 1 - age / p.life
+          w, h, a = p.size * (0.5 + 0.5 * k), p.size * (0.5 + 0.5 * k), k
         elseif p.kind == "spark" then
           p.vx, p.vy = p.vx * (1 - 3.2 * dt), p.vy * (1 - 3.2 * dt)
           p.x, p.y = p.x + p.vx * dt, p.y + p.vy * dt
@@ -364,6 +497,16 @@ local function stepParticles(b, dt)
         end
       end
     end
+  end
+  -- rockets that reached their height: their sparks
+  if b.toBurst then
+    local list = b.toBurst
+    b.toBurst = nil
+    for _, at in ipairs(list) do
+      b.burstAt = at
+      F:Burst(b, "burst", { at[3] })
+    end
+    any = true
   end
   if not any then b.fx:Hide() end
 end
@@ -389,6 +532,27 @@ end
 -- Blades of Wrynn: the cloth (Textures\banner, 640x160) in strips, a wave
 -- of wind running through them, and the whole banner at GUILD_SCALE
 F.STRIPS = 40
+-- flame tongues on the logo's side flames: root x, y from the logo's middle
+-- (its 184 px), width, height, phase
+F.TONGUES = { { -70, -22, 16, 40, 0 }, { -78, -10, 13, 32, 1.7 }, { -62, -30, 12, 30, 3.1 },
+  { 70, -22, 16, 40, 0.9 }, { 78, -10, 13, 32, 2.5 }, { 62, -30, 12, 30, 4.2 } }
+local function logoFire(b, t, moving)
+  if not moving then
+    b.logoFire:SetAlpha(0.45)
+    for _, f in ipairs(b.tongues) do f:SetAlpha(0.6) end
+  else
+    b.logoFire:SetAlpha(math.max(0, 0.45 + 0.2 * math.sin(t * 7.3) + 0.12 * math.sin(t * 13.1 + 1) + 0.08 * math.sin(t * 23.7)))
+  end
+  for i, f in ipairs(b.tongues) do
+    local d = F.TONGUES[i]
+    local ph = d[5]
+    local k = moving and (0.8 + 0.14 * math.sin(t * 9 + ph) + 0.06 * math.sin(t * 17.3 + ph * 2)) or 0.9
+    f:SetWidth(d[3]) f:SetHeight(d[4] * k)
+    f:ClearAllPoints()
+    f:SetPoint("BOTTOM", b.logo, "CENTER", d[1] + (moving and 2 * math.sin(t * 5 + ph) or 0), d[2])
+    if moving then f:SetAlpha(math.max(0, 0.55 + 0.3 * math.sin(t * 11 + ph * 1.3))) end
+  end
+end
 F.GUILD_SCALE = 0.75
 local STRIP_W = 640 / F.STRIPS
 local function wind(b, t)
@@ -424,6 +588,11 @@ function F:BannerTick(b, dt)
   if b.gRays:IsShown() then
     -- Blades of Wrynn: the light turning, the cloth in the wind
     if moving then rotate(b.gRays, b.t * 0.15) wind(b, b.t) end
+    logoFire(b, b.t, moving)
+    if moving and not b.animClosing and b.t >= (b.nextEmber or 0) then
+      b.nextEmber = b.t + 0.12
+      self:Burst(b, "ember")
+    end
     b.gGlow:SetAlpha(0.6 * (A:On("shine") and (0.8 + 0.2 * math.sin(b.t * 2.4)) or 1))
   end
   if b.twinkle and moving and b.t >= (b.nextStar or 0) and not b.animClosing then
@@ -464,6 +633,10 @@ function F:NewBanner(parent, name)
     b.strips[i] = t
   end
   b.logo = tex(TEX .. "bowlogo", "ARTWORK")
+  -- the logo's blue fire: a glow over its blue parts and flame tongues
+  b.logoFire = tex(TEX .. "bowfire", "OVERLAY", "ADD")
+  b.tongues = {}
+  for i = 1, table.getn(F.TONGUES) do b.tongues[i] = tex(TEX .. "flame", "OVERLAY", "ADD") end
   b.under = tex(WHITE, "ARTWORK")            -- Minimal's line
   b.sweep = tex(TEX .. "shine", "OVERLAY", "ADD")
   b.ring = tex(TEX .. "ring", "OVERLAY", "ADD")
@@ -521,7 +694,8 @@ function F:StyleBanner(b, style, qc, link, detail)
     return math.max(b.title:IsShown() and b.title:GetStringWidth() or 0, b.item:GetStringWidth() or 0, b.sub:GetStringWidth() or 0)
   end
   for _, s in ipairs({ b.band, b.wash, b.lineT, b.lineB }) do s[1]:Hide() s[2]:Hide() end
-  for _, t in ipairs({ b.tint, b.rays, b.glow, b.under, b.sweep, b.ring, b.gRays, b.gGlow, b.logo }) do t:Hide() end
+  for _, t in ipairs({ b.tint, b.rays, b.glow, b.under, b.sweep, b.ring, b.gRays, b.gGlow, b.logo, b.logoFire }) do t:Hide() end
+  for _, t in ipairs(b.tongues) do t:Hide() end
   for _, t in ipairs(b.strips) do t:Hide() end
   b.style, b.sweepOn, b.twinkle, b.twinkleRect, b.ringTo = style, nil, nil, nil, nil
   b.inset = 1
@@ -646,6 +820,12 @@ function F:StyleBanner(b, style, qc, link, detail)
     b.logo:SetPoint("CENTER", b, "TOP", 0, 50)
     b.logo:SetWidth(184) b.logo:SetHeight(184)
     b.logo:Show()
+    b.logoFire:ClearAllPoints()
+    b.logoFire:SetAllPoints(b.logo)
+    b.logoFire:Show()
+    for _, f in ipairs(b.tongues) do f:SetVertexColor(0.35, 0.65, 1) f:Show() end
+    logoFire(b, 0, false)
+    b.nextEmber = 0.3
     b.gRays:ClearAllPoints()
     b.gRays:SetPoint("CENTER", b, "TOP", 0, 34)
     b.gRays:SetWidth(440) b.gRays:SetHeight(440)
@@ -756,7 +936,12 @@ function F:Play(b, link, detail, style, opts)
   end
   if style == "glory" or style == "center" or style == "guild" then self:Burst(b, "spark", nil, qc) end
   if A:Pref("bannerConfetti") then
-    self:Burst(b, style == "center" and "rain" or "confetti", style == "guild" and GOLD or nil)
+    local extra = A:Pref("bannerExtra") or "confetti"
+    if extra == "confetti" then
+      self:Burst(b, style == "center" and "rain" or "confetti", style == "guild" and GOLD or nil)
+    else
+      self:Burst(b, extra)
+    end
   end
   if not opts.silent and A:Pref("sound") then self:PlayWinSound() end
   return b

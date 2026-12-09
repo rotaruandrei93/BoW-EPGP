@@ -3455,8 +3455,9 @@ function UI.builders.prefs(p)
   local bannerStyle = pick(lc, bsL, 130, sepgp_fx.BANNER_STYLES, "bannerStyle")
   local tryBanner = button(lc, "Try it", function() sepgp_fx:Won(SAMPLE_ITEM, "MS  ·  50 GP") end)
   tryBanner:SetPoint("LEFT", bannerStyle, "RIGHT", 6, 0)
-  local confetti = opt(lc, "Confetti", "bannerConfetti", -122, true)
+  local confetti = opt(lc, "Celebration", "bannerConfetti", -122, true)
   confetti.sub = "banner"
+  local extraPick = pick(lc, confetti.labelText, 120, sepgp_fx.EXTRAS, "bannerExtra")
   opt(lc, "Minimap icon glows when something needs you", "glow", -160)
 
   -- Sounds
@@ -3554,7 +3555,7 @@ function UI.builders.prefs(p)
   p.winAlpha, p.popAlpha, p.pfNote = winAlpha, popAlpha, pfNote
   p.bidSoundPick, p.playBid, p.urgentPick = bidSoundPick, playBid, urgentPick
   p.textSize, p.rowH, p.autoHide = textSize, rowH, autoHide
-  p.bannerStyle, p.tryBanner = bannerStyle, tryBanner
+  p.bannerStyle, p.tryBanner, p.extraPick = bannerStyle, tryBanner, extraPick
 
   local function label(d)
     local v = A:Pref(d.key)
@@ -3579,10 +3580,11 @@ function UI.builders.prefs(p)
       enable(c, on)
     end
     for _, d in ipairs({ speed, fps, toastS, bannerS, soundPick, style, dock, dockAlign, dockStyle,
-        bidSoundPick, urgentPick, autoHide, bannerStyle }) do d:SetLabel(label(d)) end
+        bidSoundPick, urgentPick, autoHide, bannerStyle, extraPick }) do d:SetLabel(label(d)) end
     for _, sl in ipairs(self.sliders) do sl:SetTo((tonumber(A:Pref(sl.key)) or 0) * sl.scale) end
     bannerStyle:SetEnabledState(A:Pref("banner"))
     tryBanner:SetEnabledState(A:Pref("banner"))
+    extraPick:SetEnabledState(A:Pref("banner") and A:Pref("bannerConfetti") and true or false)
     if UI:State().previewHidden then showPreview:Show() else showPreview:Hide() end
     fromPick:SetLabel(p.copyFrom or (table.getn(UI:OtherChars()) > 0 and "Pick a character" or "No other character yet"))
     copyBtn:SetEnabledState(p.copyFrom and true or false)

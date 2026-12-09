@@ -247,8 +247,8 @@ the last 5 seconds.
 - **You won**: when the raid announcement says you won an item, a banner with
   the item comes in at the top of the screen, in one of six styles (Classic,
   Glory, Minimal, Center stage, Blades of Wrynn (a royal blue war banner with
-  the guild's lion logo), Raid warning; confetti if
-  you like), with a sound
+  the guild's lion logo, its blue flames burning), Raid warning; and if
+  you like a celebration: confetti, gold coins, fireworks, stardust or snow), with a sound
   (Settings tab: Legendary by default, Loot drop, the game's coin sounds and
   Jackpot, or your
   own `win.wav` in the addon's `Sounds` folder; `/bowepgp winsound off` mutes

@@ -204,6 +204,81 @@ def logo():
     out.save(os.path.join(OUT, "bowlogo.tga"))
 
 
+def logo_fire():
+    """256x256: the blue fire of the logo (its flames, the crystal under
+    the letters, the letters' edge, the eyes) on its own, drawn over the
+    logo additively so it can flicker."""
+    from PIL import ImageFilter
+    src = np.asarray(Image.open(os.path.join(OUT, "bowlogo.tga")).convert("RGBA"), float) / 255
+    r, g, b, a = src[..., 0], src[..., 1], src[..., 2], src[..., 3]
+    m = np.clip((b - np.maximum(r, g) * 0.9) * 3, 0, 1) * np.clip((b - 0.35) * 3, 0, 1) * a
+    soft = np.asarray(Image.fromarray((m * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(2.2)), float) / 255
+    m = np.clip(np.maximum(m, soft * 0.8), 0, 1)
+    rgb = np.clip(src[..., :3] * 0.6 + np.array([0.25, 0.55, 1.0]) * 0.5, 0, 1)
+    out = np.dstack([rgb, m])
+    Image.fromarray((out * 255 + 0.5).astype(np.uint8), "RGBA").save(os.path.join(OUT, "bowfire.tga"))
+
+
+def flame():
+    """32x64: a flame tongue, white (tinted blue in the game), bright at its
+    root, flickering to a point."""
+    w, h = 32, 64
+    x, y = grid(w, h)                 # y: -1 bottom .. 1 top
+    t = (y + 1) / 2                   # 0 at the root .. 1 at the tip
+    width = 0.75 * np.sin(np.clip(t, 0, 1) ** 0.55 * math.pi) * (1 - 0.55 * t)
+    cx = 0.12 * np.sin(t * 5.5) * t
+    d = np.abs(x - cx) / np.maximum(width, 1e-3)
+    a = np.clip(1 - d, 0, 1) ** 1.2 * np.clip((y + 1) * 4, 0, 1) * (t < 1)
+    core = np.clip(1 - d * 1.8, 0, 1) * np.clip(1 - t * 1.4, 0, 1)
+    save_alpha("flame.tga", np.clip(a * 0.85 + core * 0.4, 0, 1), w, h)
+
+
+def coin():
+    """64x64: a gold coin: a rim, a raised ring, a star struck in the
+    middle, a shine (its own colours; it spins by narrowing in the game)."""
+    w = h = 64
+    x, y = grid(w, h)
+    r = np.sqrt(x * x + y * y)
+    disc = np.clip((0.95 - r) * 40, 0, 1)
+    ang = np.arctan2(y, x)
+    # a five-pointed star
+    k = np.cos(5 * (ang - math.pi / 2)) * 0.5 + 0.5
+    star = np.clip(((0.28 + 0.22 * k ** 3) - r) * 30, 0, 1)
+    base = np.array([0.95, 0.72, 0.2])
+    light = 0.75 + 0.35 * np.clip(y * 0.6 - x * 0.4, -1, 1)
+    col = base[None, None, :] * light[..., None]
+    rim = np.exp(-((r - 0.86) / 0.05) ** 2)
+    ring = np.exp(-((r - 0.68) / 0.03) ** 2)
+    col = col * (1 - 0.35 * rim[..., None]) + np.array([1, 0.92, 0.55]) * (0.45 * ring[..., None])
+    col = col * (1 - 0.25 * star[..., None]) + np.array([1, 0.9, 0.5]) * 0.35 * star[..., None]
+    shine = np.exp(-(((x + 0.35) / 0.25) ** 2 + ((y - 0.4) / 0.18) ** 2)) * 0.5
+    col = np.clip(col + shine[..., None], 0, 1)
+    save_rgba("coin.tga", np.dstack([col, disc]))
+
+
+def snowflake():
+    """64x64: a six-armed snowflake, white."""
+    w = h = 64
+    x, y = grid(w, h)
+    a = np.zeros_like(x)
+    def seg(x0, y0, x1, y1, th):
+        dx, dy = x1 - x0, y1 - y0
+        t = np.clip(((x - x0) * dx + (y - y0) * dy) / (dx * dx + dy * dy), 0, 1)
+        d = np.sqrt((x - x0 - t * dx) ** 2 + (y - y0 - t * dy) ** 2)
+        return np.clip((th - d) * 30, 0, 1)
+    for i in range(6):
+        ang = i * math.pi / 3
+        c, s_ = math.cos(ang), math.sin(ang)
+        a = np.maximum(a, seg(0, 0, 0.9 * c, 0.9 * s_, 0.06))
+        for d, l in ((0.45, 0.28), (0.68, 0.18)):
+            bx, by = d * c, d * s_
+            for side in (-1, 1):
+                b2 = ang + side * math.pi / 3
+                a = np.maximum(a, seg(bx, by, bx + l * math.cos(b2), by + l * math.sin(b2), 0.045))
+    a = np.maximum(a, np.clip((0.12 - np.sqrt(x * x + y * y)) * 30, 0, 1))
+    save_alpha("snowflake.tga", a, w, h)
+
+
 # The war banner: 1024x256, drawn for 640x160 px in the game. The cloth is
 # BANNER_W x BANNER_H at (20, 6), its edges waving; fringe below it.
 BANNER_W, BANNER_H = 600, 130
@@ -284,5 +359,5 @@ def banner():
 
 if __name__ == "__main__":
     os.makedirs(OUT, exist_ok=True)
-    glow(); star(); rays(); ring(); shine(); confetti(); thumb(); logo(); banner()
+    glow(); star(); rays(); ring(); shine(); confetti(); thumb(); logo(); logo_fire(); flame(); coin(); snowflake(); banner()
     print("written to", OUT)

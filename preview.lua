@@ -802,25 +802,29 @@ function P.scenes.alerts:update(t)
   -- once when the style or confetti changes)
   local b = self.banner
   local style = A:Pref("bannerStyle") or "classic"
-  local conf = A:Pref("bannerConfetti") and true or false
+  local conf = A:Pref("bannerConfetti") and (A:Pref("bannerExtra") or "confetti") or "none"
   if self.lastT and t < self.lastT then self.played = nil b:Hide() end
   self.lastT = t
   if not A:Pref("banner") then
     b:Hide() self.played = nil
-  elseif t >= 3.4 and (not self.played or self.played ~= style .. tostring(conf)) then
-    self.played = style .. tostring(conf)
+  elseif t >= 3.4 and (not self.played or self.played ~= style .. conf) then
+    self.played = style .. conf
     sepgp_fx:Play(b, SAMPLE, "MS  ·  50 GP", style, { silent = true, seconds = math.max(0.5, 8.6 - t) })
   end
   if A:Pref("banner") and A:Pref("sound") and t >= 3.4 and t < 3.4 + 1.2 then self.note:Show() else self.note:Hide() end
   -- minimap icon: glows while something needs you
   self.glow:SetAlpha(A:Pref("glow") and (0.35 + 0.3 * math.sin(t * 4)) or 0)
+  local function extraName()
+    for _, e in ipairs(sepgp_fx.EXTRAS) do if e[1] == A:Pref("bannerExtra") then return e[2] end end
+    return "Confetti"
+  end
   local parts = {}
   if A:Pref("toasts") then table.insert(parts, string.format("toasts (%d s)", A:Pref("toastSeconds") or 4)) end
   if A:Pref("banner") then
     local style = "Classic"
     for _, st in ipairs(sepgp_fx.BANNER_STYLES) do if st[1] == A:Pref("bannerStyle") then style = st[2] end end
     table.insert(parts, string.format("the %s \"You won\" banner (%d s%s%s)", style, A:Pref("bannerSeconds") or 6,
-      A:Pref("bannerConfetti") and ", confetti" or "", A:Pref("sound") and ", a sound" or ""))
+      A:Pref("bannerConfetti") and (", " .. string.lower(extraName())) or "", A:Pref("sound") and ", a sound" or ""))
   end
   if A:Pref("glow") then table.insert(parts, "the minimap glow") end
   P:Caption(table.getn(parts) > 0 and ("Shown: " .. table.concat(parts, ", ") .. ".") or "All alerts are off.")

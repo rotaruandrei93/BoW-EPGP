@@ -261,6 +261,14 @@ test("You won banner: each style, sparks and confetti", function()
   local after, moved = tops(), false
   for i = 1, F.STRIPS do if math.abs(after[i] - before[i]) > 0.01 then moved = true end end
   ok(moved, "the cloth moves in the wind")
+  -- the logo's blue fire flickers and throws embers
+  ok(b.logoFire:IsShown() and b.tongues[1]:IsShown(), "the logo's fire")
+  local a1 = b.logoFire:GetAlpha()
+  F:BannerTick(b, 0.37)
+  ok(math.abs(b.logoFire:GetAlpha() - a1) > 0.001, "it flickers")
+  local embers = 0
+  for _, q in ipairs(b.particles) do if q.alive and q.kind == "ember" then embers = embers + 1 end end
+  ok(embers > 0, "embers rise from the logo")
   sepgp_anim_off = true
   eq(b.flatBg[4], 0, "no box: the cloth is the banner")
   -- Raid warning: one big line, no box
@@ -292,6 +300,28 @@ test("You won banner: each style, sparks and confetti", function()
   wow.advance(9)
   eq(alive(), 0, "gone after a few seconds")
   ok(not b.fx:IsShown(), "stopped")
+  -- the other celebrations
+  local count = function(kind)
+    local n = 0
+    for _, q in ipairs(b.particles) do if q.alive and q.kind == kind then n = n + 1 end end
+    return n
+  end
+  A:SetPref("bannerStyle", "classic")
+  for _, e in ipairs(F.EXTRAS) do
+    A:SetPref("bannerExtra", e[1])
+    b = F:Won(ITEMW, "MS")
+    if e[1] == "confetti" then ok(count("confetti") > 0, "confetti")
+    else ok(count(e[1]) > 0, e[2] .. " flies") eq(count("confetti"), 0, e[2] .. ": no confetti") end
+    wow.advance(9)
+  end
+  -- fireworks: the rockets burst into sparks
+  A:SetPref("bannerExtra", "fireworks")
+  b = F:Won(ITEMW, "MS")
+  local burst = false
+  for _ = 1, 20 do wow.advance(0.1) if count("burst") > 0 then burst = true end end
+  ok(burst, "rockets burst")
+  wow.advance(9)
+  A:SetPref("bannerExtra", "confetti")
   sepgp_anim_off = true
   b:Hide()
 end)
@@ -319,6 +349,14 @@ test("Settings > Alerts: banner style, Try it, confetti; the preview follows", f
     ok(string.find(P.frame.caption:GetText(), st[2], 1, true), P.frame.caption:GetText())
     ok(string.find(P.frame.caption:GetText(), "confetti", 1, true), "confetti said")
   end
+  -- the celebration picked is named, and its picker follows the tick box
+  A:SetPref("bannerExtra", "fireworks") p:Refresh()
+  eq(p.extraPick.label:GetText(), "Fireworks")
+  P.scenes.alerts:update(4)
+  ok(string.find(P.frame.caption:GetText(), "fireworks", 1, true), P.frame.caption:GetText())
+  A:SetPref("bannerConfetti", false) p:Refresh()
+  eq(p.extraPick.enabledState, false)
+  A:SetPref("bannerExtra", "confetti") A:SetPref("bannerConfetti", true)
   -- banner off: its style can't be picked
   A:SetPref("banner", false) p:Refresh()
   eq(p.bannerStyle.enabledState, false)
