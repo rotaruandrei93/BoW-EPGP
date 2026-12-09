@@ -3351,7 +3351,10 @@ function UI.builders.prefs(p)
         end
       end
       return out
-    end, function(v) A:SetPref(key, v) p:Refresh() if picked then picked(v) end end, hover, closed)
+    end, function(v) A:SetPref(key, v) p:Refresh() if picked then picked(v) end end,
+      -- the preview plays the option under the mouse
+      hover or function(v) sepgp_preview:Try(key, v) end,
+      closed or function() sepgp_preview:Try(key, nil) end)
     d:SetPoint("LEFT", after, "RIGHT", 8, 0)
     d.key, d.list, d.fmt = key, list, fmt
     return d

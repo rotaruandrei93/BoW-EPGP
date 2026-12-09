@@ -585,6 +585,26 @@ test("Settings > Alerts: the celebrations, grouped in two columns, play in the p
   UI.frame:Hide()
 end)
 
+test("Settings lists: the preview plays the option under the mouse (here: banner style)", function()
+  setup({})
+  UI:State().previewHidden = nil
+  UI:Open("prefs")
+  local p = UI.pages.prefs
+  p:ShowSection("alerts")
+  A:SetPref("banner", true) A:SetPref("bannerStyle", "classic") p:Refresh()
+  click(p.bannerStyle)
+  local m, glory = BoWEPGPMenu
+  for _, r in ipairs(m.rows) do if r:IsShown() and r.label:GetText() == "Glory" then glory = r end end
+  this = glory glory.__scripts.OnEnter()
+  eq(sepgp_preview.try.bannerStyle, "glory")
+  sepgp_preview.scenes.alerts:update(1)
+  eq(sepgp_preview.scenes.alerts.banner.style, "glory", "played at once")
+  eq(A:Pref("bannerStyle"), "classic", "not saved")
+  m.__scripts.OnHide()
+  eq(sepgp_preview.try.bannerStyle, nil, "back")
+  UI.frame:Hide()
+end)
+
 test("settings: a text that wraps onto more lines pushes what's under it down", function()
   setup({})
   local sct = CreateFrame("Frame", nil, UIParent)
