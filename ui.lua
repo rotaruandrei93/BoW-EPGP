@@ -1014,7 +1014,8 @@ local function list(parent, columns, nrows, decorate)
   L.nrows, L.maxRows = nrows, nrows
   L.rowH = tonumber(A:Pref("listRowH")) or ROW_H
   UI.lists[L] = true
-  local x = 6
+  -- columns.indent: room before the first column (a place number, say)
+  local x = 6 + (columns.indent or 0)
   L.headers = {}
   for i, col in ipairs(columns) do
     -- a header is a button: L.onHeaderClick(i), when set, sorts by it
@@ -1586,21 +1587,69 @@ local function attText(n, of)
   return string.format("|cff%s%d/%d|r", c, n, of)
 end
 
+-- a button that works as a tab in a page (Standings: In the raid / Guild / Alts)
+local function paintViewTab(b, on)
+  if on then
+    local t, bg, bd = UI:Accent()
+    b.bgColor = bg
+    UI.SetBg(b, bg) b:SetBackdropBorderColor(bd[1], bd[2], bd[3], 1)
+    b.label:SetTextColor(t[1], t[2], t[3])
+  else
+    b.bgColor = { 0.08, 0.08, 0.09 }
+    UI.SetBg(b, b.bgColor) b:SetBackdropBorderColor(0.23, 0.23, 0.25, 1)
+    b.label:SetTextColor(0.8, 0.8, 0.8)
+  end
+end
+
+local function weekText(d)
+  if d == nil then return "|cffa8a8a8-|r" end
+  if d == "new" then return "|cffa8a8a8new|r" end
+  if d >= 0.005 then return string.format("|cff7bd88f+%.2f|r", d) end
+  if d <= -0.005 then return string.format("|cffff8a6a%.2f|r", d) end
+  return "|cffa8a8a80|r"
+end
+
+local PR_BAR_X, PR_BAR_W = 40, 60   -- inside the PR column: the number, then the bar
+local ME_BG = { 0.3, 0.5, 0.9, 0.14 }
+
 function UI.builders.standings(p)
-  local find = editbox(p, 150, function() p:Refresh() end)
-  local findL = text(p, "GameFontDisableSmall", 0.66, 0.66, 0.66)
-  findL:SetText("Find")
-  findL:SetPoint("TOPLEFT", p, "TOPLEFT", 0, -4)
-  find:SetPoint("LEFT", findL, "RIGHT", 6, 0)
-  local raidOnly = checkbox(p, "In raid only", function(_, v)
-    sepgp_raidonly = v
-    sepgp:SetRefresh(true)
-    p:Refresh()
-  end)
-  raidOnly:SetPoint("LEFT", find, "RIGHT", 10, 0)
   local state = UI:State()
   p.classFilter = state.classFilter
   p.sortBy, p.sortDesc = state.sortBy, state.sortDesc
+  p.view = state.standView or (sepgp_raidonly and "raid" or "guild")
+
+  -- one line: In the raid / Guild / Alts, Group by class ... class, Find
+  local views = {}
+  local function viewTab(key, label, x)
+    local b = button(p, label, function()
+      p.view = key
+      UI:State().standView = key
+      if key ~= "alts" then sepgp_raidonly = (key == "raid") sepgp:SetRefresh(true) end
+      p.list.offset = 0
+      p:Refresh()
+    end)
+    b.key = key
+    views[key] = b
+    return b
+  end
+  local vRaid = viewTab("raid", "In the raid")
+  vRaid:SetPoint("TOPLEFT", p, "TOPLEFT", 0, 0)
+  local vGuild = viewTab("guild", "Guild")
+  vGuild:SetPoint("LEFT", vRaid, "RIGHT", 4, 0)
+  local vAlts = viewTab("alts", "Alts")
+  vAlts:SetPoint("LEFT", vGuild, "RIGHT", 4, 0)
+  p.views = views
+  local group = checkbox(p, "Group by class", function(_, v)
+    sepgp_groupbyclass = v
+    sepgp_groupbyarmor, sepgp_groupbyrole = false, false
+    p:Refresh()
+  end)
+  group:SetPoint("LEFT", vAlts, "RIGHT", 16, 0)
+  local find = editbox(p, 150, function() p:Refresh() end)
+  find:SetPoint("TOPRIGHT", p, "TOPRIGHT", 0, -1)
+  local findL = text(p, "GameFontDisableSmall", 0.66, 0.66, 0.66)
+  findL:SetText("Find")
+  findL:SetPoint("RIGHT", find, "LEFT", -6, 0)
   local cls = dropdown(p, 110, function()
     local out = { { text = "All classes", value = false, checked = not p.classFilter } }
     for _, c in ipairs(CLASSES) do table.insert(out, { text = c, value = c, checked = p.classFilter == c }) end
@@ -1610,38 +1659,92 @@ function UI.builders.standings(p)
     UI:State().classFilter = p.classFilter
     p:Refresh()
   end)
-  cls:SetPoint("LEFT", raidOnly, "RIGHT", 90, 0)
-  local group = checkbox(p, "Group by class", function(_, v)
-    sepgp_groupbyclass = v
-    sepgp_groupbyarmor, sepgp_groupbyrole = false, false
-    p:Refresh()
+  cls:SetPoint("RIGHT", findL, "LEFT", -10, 0)
+
+  local COLS = {
+    indent = 22,
+    { title = "Name", width = 150 }, { title = "Class", width = 62 },
+    { title = "EP", width = 50, justify = "RIGHT" }, { title = "GP", width = 50, justify = "RIGHT" },
+    { title = "PR", width = 104 }, { title = "Att.", width = 40, justify = "RIGHT" },
+    { title = "Week", width = 46, justify = "RIGHT" },
+    { title = "Last item", width = 148 },
+  }
+  -- the place number before the name, and the PR bar after the number
+  local function decorate(row)
+    row.num = text(row, "GameFontDisableSmall", 0.55, 0.55, 0.55, "RIGHT")
+    row.num:SetPoint("LEFT", row, "LEFT", 2, 0)
+    row.num:SetWidth(20) row.num:SetHeight(14)
+    row.num.sepgpTruncates = true
+    local x = COLS[5].x + PR_BAR_X
+    row.prTrack = row:CreateTexture(nil, "BORDER")
+    row.prTrack:SetTexture(1, 1, 1, 0.08)
+    row.prTrack:SetHeight(4) row.prTrack:SetWidth(PR_BAR_W)
+    row.prTrack:SetPoint("LEFT", row, "LEFT", x, 0)
+    row.prBar = row:CreateTexture(nil, "ARTWORK")
+    row.prBar:SetTexture(1, 0.82, 0, 0.85)
+    row.prBar:SetHeight(4) row.prBar:SetWidth(1)
+    row.prBar:SetPoint("LEFT", row, "LEFT", x, 0)
+  end
+  local L = list(p, COLS, 18, decorate)
+  L:SetPoint("TOPLEFT", p, "TOPLEFT", 0, -58)
+  L:SetPoint("BOTTOMRIGHT", p, "BOTTOMRIGHT", 0, 28)
+  local function paintBar(row, item, maxPR)
+    local w = (maxPR > 0 and item.pr > 0) and math.max(1, math.floor(PR_BAR_W * math.min(1, item.pr / maxPR) + 0.5)) or 0
+    if w > 0 then row.prBar:SetWidth(w) row.prBar:Show() else row.prBar:Hide() end
+    if item.lowEP then row.prBar:SetTexture(0.5, 0.5, 0.5, 0.6) else row.prBar:SetTexture(1, 0.82, 0, 0.85) end
+  end
+  L.renderRow = function(row, item)
+    row.num:SetText(item.place and tostring(item.place) or "")
+    paintBar(row, item, p.maxPR or 0)
+  end
+
+  -- your own row, pinned above the list while it scrolls
+  local pin = CreateFrame("Button", nil, p)
+  pin:SetHeight(22)
+  pin:SetPoint("TOPLEFT", p, "TOPLEFT", 0, -30)
+  pin:SetPoint("RIGHT", p, "RIGHT", -14, 0)
+  flat(pin, 0.06, 0.09, 0.16, 1, 0.2, 0.32, 0.55)
+  pin.cells = {}
+  for i, col in ipairs(COLS) do
+    local c = text(pin, "GameFontHighlightSmall", nil, nil, nil, col.justify or "LEFT")
+    c:SetPoint("LEFT", pin, "LEFT", col.x, 0)
+    c:SetWidth(col.width) c:SetHeight(22)
+    c.sepgpTruncates = true
+    pin.cells[i] = c
+  end
+  decorate(pin)
+  pin.none = text(pin, "GameFontDisableSmall", 0.55, 0.55, 0.55, "LEFT")
+  pin.none:SetPoint("LEFT", pin, "LEFT", COLS[1].x, 0)
+  pin:SetScript("OnClick", function()
+    -- scroll the list to your row
+    local i = this.index
+    if i then
+      local max = math.max(0, table.getn(L.data) - L.nrows)
+      L.offset = math.max(0, math.min(max, i - math.floor(L.nrows / 2)))
+      L:SetData(L.data)
+    end
   end)
-  group:SetPoint("LEFT", cls, "RIGHT", 10, 0)
+  p.pin = pin
+
   local export = button(p, "Export", function() sepgp_standings:Export() end)
-  export:SetPoint("TOPRIGHT", p, "TOPRIGHT", 0, 0)
+  export:SetPoint("BOTTOMRIGHT", p, "BOTTOMRIGHT", 0, 0)
   local import = button(p, "Import", function() sepgp_standings:Import() end)
   import:SetPoint("RIGHT", export, "LEFT", -6, 0)
-  local alts = button(p, "Alts", function() UI:OpenAlts() end)
+  local alts = button(p, "Manage alts", function() UI:OpenAlts() end)
   alts:SetPoint("RIGHT", import, "LEFT", -6, 0)
-
-  local L = list(p, {
-    { title = "Name", width = 160 }, { title = "Class", width = 70 },
-    { title = "EP", width = 55, justify = "RIGHT" }, { title = "GP", width = 55, justify = "RIGHT" },
-    { title = "PR", width = 55, justify = "RIGHT" }, { title = "Att.", width = 50, justify = "RIGHT" },
-    { title = "Last item", width = 210 },
-  }, 18)
-  L:SetPoint("TOPLEFT", p, "TOPLEFT", 0, -32)
-  L:SetPoint("BOTTOMRIGHT", p, "BOTTOMRIGHT", 0, 18)
-  local note = text(p, "GameFontDisableSmall", 0.66, 0.66, 0.66)
-  note:SetPoint("BOTTOMLEFT", p, "BOTTOMLEFT", 0, 0)
-  p.list, p.find, p.note = L, find, note
+  local note = text(p, "GameFontDisableSmall", 0.66, 0.66, 0.66, "LEFT")
+  note:SetPoint("BOTTOMLEFT", p, "BOTTOMLEFT", 0, 5)
+  note:SetHeight(12)
+  note.sepgpTruncates = true
+  p.list, p.find, p.note, p.group = L, find, note, group
   -- click a header to sort by it, again to flip, a third time for PR order
-  local SORT_KEYS = { "name", "class", "ep", "gp", "pr", "att", "item" }
+  local SORT_KEYS = { "name", "class", "ep", "gp", "pr", "att", "week", "item" }
+  local ASC = { name = true, class = true, item = true }
   L.onHeaderClick = function(i)
     local key = SORT_KEYS[i]
     if p.sortBy ~= key then
-      p.sortBy, p.sortDesc = key, (key ~= "name" and key ~= "class" and key ~= "item")
-    elseif p.sortDesc == (key ~= "name" and key ~= "class" and key ~= "item") then
+      p.sortBy, p.sortDesc = key, not ASC[key]
+    elseif p.sortDesc == (not ASC[key]) then
       p.sortDesc = not p.sortDesc
     else
       p.sortBy, p.sortDesc = nil, nil
@@ -1653,62 +1756,133 @@ function UI.builders.standings(p)
 
   L.onClick = function(row, item, mouse)
     if mouse ~= "RightButton" then return end
+    local who = item.holder or item.name
     local items = { { text = item.name, title = true } }
     if admin() then
-      table.insert(items, { text = "Give EP", func = function() UI:Open("points") UI.pages.points:Prefill(item.name, "EP") end })
-      table.insert(items, { text = "Give GP", func = function() UI:Open("points") UI.pages.points:Prefill(item.name, "GP") end })
+      table.insert(items, { text = "Give EP", func = function() UI:Open("points") UI.pages.points:Prefill(who, "EP") end })
+      table.insert(items, { text = "Give GP", func = function() UI:Open("points") UI.pages.points:Prefill(who, "GP") end })
     end
-    table.insert(items, { text = "EP/GP history", func = function() UI:OpenLog(item.name) end })
-    table.insert(items, { text = "Loot history", func = function() UI:OpenLog(item.name, "LOOT") end })
+    table.insert(items, { text = "EP/GP history", func = function() UI:OpenLog(who) end })
+    table.insert(items, { text = "Loot history", func = function() UI:OpenLog(who, "LOOT") end })
     UI:OpenMenu(row, items, nil, true)
   end
 
+  local function plain(s) return (string.gsub(s or "", "|c%x%x%x%x%x%x%x%x(.-)|r", "%1")) end
+
   function p:Refresh()
-    raidOnly:SetChecked(sepgp_raidonly and true or false)
+    for k, b in pairs(self.views) do paintViewTab(b, k == self.view) end
     group:SetChecked(sepgp_groupbyclass and true or false)
     cls:SetLabel(self.classFilter or "All classes")
     if admin() then import:Show() alts:Show() else import:Hide() alts:Hide() end
+    local alts = self.view == "alts"
+    local keepRaid = sepgp_raidonly
+    if alts then sepgp_raidonly = nil end
     local rows = sepgp_standings:BuildStandingsTable()
+    sepgp_raidonly = keepRaid
     local items = lastItems()
     local att, nights = {}, 0
     if sepgp_insights then att, nights = sepgp_insights:Attendance() end
     local filter = string.lower(self.find:GetText() or "")
     local me, main = UnitName("player"), sepgp_main
-    local data = {}
-    for _, r in ipairs(rows) do
+    local minep = tonumber(sepgp_minep) or 0
+    -- the week's PR change, for everyone listed
+    local now = {}
+    for _, r in ipairs(rows) do now[r[1]] = { r[4] or 0, r[5] or 0 } end
+    local week = sepgp_insights and sepgp_insights.WeekChange and sepgp_insights:WeekChange(now) or {}
+    -- every player's line, in PR order (place = their place in this view)
+    local all = {}
+    local byName = {}
+    for i, r in ipairs(rows) do
       local name, class, ep, gp, pr, ext = r[1], r[2], r[4], r[5], r[6], r[7]
-      local shown = ext or name
-      local okFilter = (filter == "" or string.find(string.lower(shown), filter, 1, true) or string.find(string.lower(name), filter, 1, true))
-      local okClass = (not self.classFilter) or class == self.classFilter
-      if okFilter and okClass then
-        local label = classText(shown, class)
-        if ext then label = label .. " |cffa8a8a8(" .. name .. ")|r" end
-        local mine = (name == me) or (main and name == main) or (ext == me)
-        local a = att[ext or name] or att[name] or 0
-        table.insert(data, { name = ext or name, class = class or "", ep = ep or 0, gp = gp or 0, pr = pr or 0, att = a,
-          item = items[ext or name] or items[name] or "", cells = { label, "|cffa8a8a8" .. (class or "") .. "|r",
-          tostring(ep), tostring(gp), "|cffffd100" .. string.format("%.2f", pr or 0) .. "|r",
-          attText(att[ext or name] or att[name] or 0, nights), items[ext or name] or items[name] or "" },
-          bg = mine and { 1, 0.82, 0, 0.12 } or nil, link = items[ext or name] or items[name] })
-      end
+      local d = { holder = name, name = ext or name, class = class or "", ep = ep or 0, gp = gp or 0, pr = pr or 0,
+        att = att[ext or name] or att[name] or 0, week = week[name], place = i,
+        item = items[ext or name] or items[name] or "", link = items[ext or name] or items[name],
+        lowEP = minep > 0 and (ep or 0) < minep, ext = ext }
+      d.mine = (name == me) or (main and name == main) or (ext == me)
+      byName[name] = d
+      table.insert(all, d)
     end
-    self:NoteChanges(data)
+    -- Alts: each alt with its main's points
+    if alts then
+      local list = {}
+      for mainC, set in pairs(sepgp.alts or {}) do
+        local m = byName[plain(mainC)]
+        if m then
+          for alt, aclass in pairs(set) do
+            table.insert(list, { holder = m.holder, name = alt, main = m.name, class = aclass or "", ep = m.ep, gp = m.gp,
+              pr = m.pr, att = m.att, week = m.week, place = m.place, item = m.item, link = m.link, lowEP = m.lowEP,
+              mine = (alt == me) })
+          end
+        end
+      end
+      table.sort(list, function(a, b)
+        if a.place ~= b.place then return a.place < b.place end
+        return a.name < b.name
+      end)
+      all = list
+    end
+    local data = {}
+    local mineRow = nil
+    self.maxPR = 0
+    for _, d in ipairs(all) do
+      if d.pr > self.maxPR then self.maxPR = d.pr end
+      local okFilter = filter == "" or string.find(string.lower(d.name), filter, 1, true)
+        or string.find(string.lower(d.holder), filter, 1, true) or (d.main and string.find(string.lower(d.main), filter, 1, true))
+      local okClass = (not self.classFilter) or d.class == self.classFilter
+      local label = classText(d.name, d.class)
+      if d.ext then label = label .. " |cffa8a8a8(" .. d.holder .. ")|r" end
+      if d.main then label = label .. " |cffa8a8a8(" .. d.main .. ")|r" end
+      if d.lowEP then label = label .. " |cffa8a8a8below min EP|r" end
+      d.cells = { label, "|cffa8a8a8" .. d.class .. "|r",
+        tostring(d.ep), tostring(d.gp),
+        (d.lowEP and "|cffa8a8a8" or "|cffffd100") .. string.format("%.2f", d.pr) .. "|r",
+        attText(d.att, nights), weekText(d.week), d.item }
+      d.alpha = d.lowEP and 0.55 or nil
+      d.bg = d.mine and ME_BG or nil
+      if d.mine and not mineRow then mineRow = d end
+      if okFilter and okClass then table.insert(data, d) end
+    end
+    if not alts then self:NoteChanges(data) end
     local key, desc = self.sortBy, self.sortDesc
     if key then
       -- stable: ties keep the PR order
       for i, d in ipairs(data) do d.order = i end
+      local function val(d)
+        local v = d[key]
+        if key == "item" then return (string.gsub(v or "", "^.-%[", "")) end
+        if key == "week" then return type(v) == "number" and v or -1000 end
+        return v
+      end
       table.sort(data, function(x, y)
-        local a, b = x[key], y[key]
-        if key == "item" then a, b = string.gsub(a, "^.-%[", ""), string.gsub(b, "^.-%[", "") end
+        local a, b = val(x), val(y)
         if a ~= b then if desc then return a > b end return a < b end
         return x.order < y.order
       end)
     end
-    local cols = { name = 1, class = 2, ep = 3, gp = 4, pr = 5, att = 6, item = 7 }
+    local cols = { name = 1, class = 2, ep = 3, gp = 4, pr = 5, att = 6, week = 7, item = 8 }
     self.list:MarkSorted(key and cols[key], desc)
     self.list:SetData(data)
-    self.note:SetText(string.format("%d players. Your row is highlighted. Att. = nights with raid EP, of the last %d.%s Click a header to sort.", table.getn(data), nights,
-      admin() and " Right-click a name: Give EP, Give GP, history." or " Right-click a name for their history."))
+    -- the pinned row
+    pin.index = nil
+    if mineRow then
+      for i, d in ipairs(data) do if d == mineRow then pin.index = i end end
+      pin.num:SetText(tostring(mineRow.place))
+      local c = mineRow.cells
+      pin.cells[1]:SetText("|cffffffffYou|r · " .. c[1])
+      for i = 2, table.getn(COLS) do pin.cells[i]:SetText(c[i] or "") end
+      paintBar(pin, mineRow, self.maxPR)
+      pin.prTrack:Show()
+      pin.none:SetText("")
+    else
+      pin.num:SetText("")
+      for i = 1, table.getn(COLS) do pin.cells[i]:SetText("") end
+      pin.prBar:Hide() pin.prTrack:Hide()
+      pin.none:SetText(alts and "Your alts show here once they are linked to your main."
+        or (self.view == "raid" and "You aren't in this list: no EP yet, or not in the raid." or "You aren't in this list: no EP yet."))
+    end
+    self.note:SetWidth(math.max(100, (self:GetWidth() or 752) - (admin() and 250 or 70)))
+    self.note:SetText(string.format("%d players. Att. = nights with raid EP, of the last %d. Week = PR change in 7 days.%s",
+      table.getn(data), nights, admin() and " Right-click: Give EP / GP, history." or " Right-click: history."))
   end
   L.onEnter = function(row, item)
     local s = itemString(item.link)

@@ -92,6 +92,61 @@ test("standings list the guild by PR, with search", function()
   UI.frame:Hide()
 end)
 
+test("standings: In the raid / Guild / Alts, your row pinned, PR bars, the week's change, below min EP", function()
+  setup({ { "Alice", 3, "{100:50}", { class = "Mage" } }, { "Bob", 3, "{100:20}" }, { "Carl", 3, "{5:10}" },
+    { "Altie", 3, "{Alice}", { class = "Priest" } } })
+  raid({ { "Officer", 60, 1 }, { "Alice", 60, 1 }, { "Bob", 60, 1 } })
+  sepgp_history = nil
+  sepgp_minep = 10
+  wow.player.name = "Alice"
+  local day = 86400
+  sepgp_historyMod:insert({ id = "w1", t = time() - 2 * day, kind = "EP", rows = { { "Alice", 50 } } })
+  sepgp_historyMod:insert({ id = "w2", t = time() - 3 * day, kind = "EP", rows = { { "Carl", 5 } } })
+  sepgp_historyMod:insert({ id = "w3", t = time() - 20 * day, kind = "EP", rows = { { "Bob", 40 } } })
+  sepgp_ui_state = nil
+  UI:Open("standings")
+  local p = UI.pages.standings
+  click(p.views.guild)
+  eq(p.view, "guild")
+  eq(table.getn(p.list.data), 3, "Alice, Bob, Carl")
+  local by = {}
+  for _, d in ipairs(p.list.data) do by[d.name] = d end
+  -- place, the week's change
+  eq(by.Bob.place, 1) eq(by.Alice.place, 2)
+  ok(string.find(by.Alice.cells[7], "%+1%.00"), "Alice +1.00 this week: " .. by.Alice.cells[7])
+  ok(string.find(by.Bob.cells[7], "0"), "Bob unchanged: " .. by.Bob.cells[7])
+  ok(string.find(by.Carl.cells[7], "new"), "Carl is new: " .. by.Carl.cells[7])
+  -- below min EP: greyed in place, with a note
+  ok(by.Carl.lowEP and by.Carl.alpha < 1 and string.find(by.Carl.cells[1], "below min EP"), "Carl greyed")
+  -- the PR bar: the best PR fills it
+  local r1 = p.list.rows[1]
+  eq(r1.item.name, "Bob")
+  ok(r1.prBar:IsShown(), "a PR bar")
+  eq(r1.num:GetText(), "1")
+  -- your row, pinned on top
+  ok(string.find(p.pin.cells[1]:GetText(), "You.*Alice"), p.pin.cells[1]:GetText())
+  eq(p.pin.num:GetText(), "2")
+  ok(by.Alice.bg, "your row is marked in the list too")
+  -- In the raid: Carl isn't in it
+  click(p.views.raid)
+  eq(sepgp_raidonly, true)
+  eq(table.getn(p.list.data), 2, "the raid only")
+  -- Alts: each alt with its main's points
+  click(p.views.alts)
+  eq(table.getn(p.list.data), 1)
+  eq(p.list.data[1].name, "Altie")
+  ok(string.find(p.list.data[1].cells[1], "Altie.*Alice"), p.list.data[1].cells[1])
+  eq(p.list.data[1].ep, 100)
+  eq(sepgp_ui_state.standView, "alts", "the view is remembered")
+  -- the header line: the find box and class filter on the same line as the tabs
+  local _, _, _, _, fy = p.find:GetPoint(1)
+  ok(fy > -10, "find on the top line")
+  click(p.views.guild)
+  sepgp_minep = 0
+  wow.player.name = "Officer"
+  UI.frame:Hide()
+end)
+
 test("Points: EP to the raid with a reason", function()
   officerRaid()
   UI:Open("points")
