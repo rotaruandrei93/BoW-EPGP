@@ -62,7 +62,7 @@ function CR:Name(key)
   local d = self:DB()
   local _, _, kind, id = string.find(key or "", "^(%a):(%d+)$")
   if kind == "i" then
-    local name = GetItemInfo and GetItemInfo(tonumber(id))
+    local name = sepgp_gbank and sepgp_gbank.Info(id)
     if name then d.names[key] = name return name end
   end
   return d.names[key] or key
@@ -73,8 +73,10 @@ function CR:Link(key)
   local _, _, kind, id = string.find(key or "", "^(%a):(%d+)$")
   if kind ~= "i" then return nil end
   local name, link, q = GetItemInfo and GetItemInfo(tonumber(id))
-  if link and string.find(link, "|H") then return link end
-  if not name and sepgp_gbank and sepgp_gbank.Want then sepgp_gbank.Want(id) end
+  if link and string.find(link, "|H") then sepgp_gbank.Info(id) return link end
+  local cached
+  if not name then name, q, _, cached = sepgp_gbank.Info(id) end
+  if not name or cached then sepgp_gbank.Want(id) end
   local _, _, _, hex = GetItemQualityColor and GetItemQualityColor(q or 1)
   return (hex or "|cffffffff") .. "|Hitem:" .. id .. ":0:0:0|h[" .. (name or self:Name(key)) .. "]|h|r"
 end
@@ -98,8 +100,12 @@ function CR:Scan(isCraft)
   local d = self:DB()
   local rank = self:ReadRank(prof)
   if rank then d.read[me()] = d.read[me()] or {} d.read[me()][prof] = rank end
+  -- a category folded, or a filter on (a slot, a kind, "have materials"):
+  -- the window lists only some, so nothing is taken away this time
+  local partial = false
   for i = 1, n do
-    local name, kind = info(i)
+    local name, kind, _, expanded = info(i)
+    if kind == "header" and not expanded then partial = true end
     if name and kind ~= "header" then
       -- what it makes; an enchant has no item, its recipe link is a spell
       local key = CR.keyOf(itemLink and itemLink(i)) or CR.keyOf(recipeLink and recipeLink(i)) or CR.nameKey(name)
@@ -114,9 +120,18 @@ function CR:Scan(isCraft)
   d.mine[who] = true
   local c = d.chars[who] or { recipes = {} }
   local changed = false
-  -- this profession's recipes replace what it had (a recipe can be unlearned)
-  for key, p in pairs(c.recipes) do
-    if p == prof and not found[key] then c.recipes[key] = nil changed = true end
+  if not isCraft then
+    local okF, sub = pcall(function() return GetTradeSkillSubClassFilter and GetTradeSkillSubClassFilter(0) end)
+    local okS, slot = pcall(function() return GetTradeSkillInvSlotFilter and GetTradeSkillInvSlotFilter(0) end)
+    if (okF and GetTradeSkillSubClassFilter and not sub) or (okS and GetTradeSkillInvSlotFilter and not slot) then partial = true end
+  end
+  if TradeSkillFrameAvailableFilterCheckButton and TradeSkillFrameAvailableFilterCheckButton.GetChecked
+    and TradeSkillFrameAvailableFilterCheckButton:GetChecked() then partial = true end
+  -- a whole list replaces what the profession had (a recipe can be unlearned)
+  if not partial then
+    for key, p in pairs(c.recipes) do
+      if p == prof and not found[key] then c.recipes[key] = nil changed = true end
+    end
   end
   for key in pairs(found) do
     if c.recipes[key] ~= prof then c.recipes[key] = prof changed = true end
@@ -226,6 +241,14 @@ end
 function CR:ReadShown(isCraft)
   local win = isCraft and CraftFrame or TradeSkillFrame
   if win then win:SetAlpha(0) end
+  -- every category open and no filter, so the whole list is read
+  if isCraft then
+    if ExpandCraftSkillLine then pcall(ExpandCraftSkillLine, 0) end
+  else
+    if ExpandTradeSkillSubClass then pcall(ExpandTradeSkillSubClass, 0) end
+    if SetTradeSkillSubClassFilter then pcall(SetTradeSkillSubClassFilter, 0, 1, 1) end
+    if SetTradeSkillInvSlotFilter then pcall(SetTradeSkillInvSlotFilter, 0, 1, 1) end
+  end
   self.closeAt, self.closeCraft = GetTime() + 0.5, isCraft
   self.frame:Show()
 end

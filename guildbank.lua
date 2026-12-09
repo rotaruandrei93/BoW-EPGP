@@ -84,11 +84,30 @@ end
 -- ask the server for them, a few a second (a hidden tooltip set to the item
 -- makes the client fetch it), and redraw the page once they're known.
 ---------------------------------------------------------------------------
-GB.LOAD_GAP = 0.25 -- seconds between two asks
-GB.LOAD_TRIES = 3
-GB.LOAD_MAX = 600 -- the most waiting at once
-local wantQ, wantTried, queued = {}, {}, {}
+GB.LOAD_GAP = 0.1   -- seconds between two rounds of asks
+GB.LOAD_BATCH = 4   -- items asked each round (about 40 a second)
+GB.LOAD_TRIES = 4
+GB.LOAD_MAX = 2000  -- the most waiting at once
+GB.LOAD_RETRY = 1.5 -- seconds before the same item is asked again
+local wantQ, wantTried, queued, wantAt = {}, {}, {}, {}
 local loader, loadTip
+
+-- What we learned of an item, kept between sessions (sepgp_itemcache), so
+-- the names and icons are there at once next login, even when the game's
+-- own cache has forgotten them: name, quality, icon.
+function GB.Info(id)
+  id = tonumber(id)
+  if not id then return end
+  local name, _, q, _, _, _, _, _, tex = GetItemInfo(id)
+  if type(sepgp_itemcache) ~= "table" then sepgp_itemcache = {} end
+  if name then
+    local c = sepgp_itemcache[id]
+    if not c or c[1] ~= name or c[3] ~= tex then sepgp_itemcache[id] = { name, q, tex } end
+    return name, q, tex
+  end
+  local c = sepgp_itemcache[id]
+  if c then return c[1], c[2], c[3], true end
+end
 
 function GB.Want(id)
   id = tonumber(id)
@@ -100,35 +119,58 @@ function GB.Want(id)
   table.insert(wantQ, id)
   if not loader and CreateFrame then
     loader = CreateFrame("Frame")
-    loader.wait = 0
+    loader.wait, loader.asked, loader.redraw = 0, {}, 0
     loader:SetScript("OnUpdate", function()
       this.wait = this.wait - (arg1 or 0)
+      this.redraw = this.redraw - (arg1 or 0)
       if this.wait > 0 then return end
       this.wait = GB.LOAD_GAP
-      -- the last one asked arrived: redraw (at most once per ask)
-      if this.asked and GetItemInfo(this.asked) then
-        wantTried[this.asked] = -1
-        this.asked = nil
-        GB:Changed()
+      -- those asked that arrived: kept, and the page redrawn (twice a second at most)
+      local arrived = false
+      for i = table.getn(this.asked), 1, -1 do
+        local aid = this.asked[i]
+        if GetItemInfo(aid) then
+          wantTried[aid] = -1
+          GB.Info(aid)
+          table.remove(this.asked, i)
+          arrived = true
+        end
       end
-      local nextId = table.remove(wantQ, 1)
-      if nextId then queued[nextId] = nil end
-      if not nextId then
-        if not this.asked then this:Hide() end
-        this.asked = nil
+      if arrived then this.dirty = true end
+      if this.dirty and this.redraw <= 0 then this.dirty = nil this.redraw = 0.5 GB:Changed() end
+      if table.getn(wantQ) == 0 then
+        -- the last ones may still arrive: watched a moment longer
+        this.idle = (this.idle or 0) + GB.LOAD_GAP
+        if not this.dirty and (table.getn(this.asked) == 0 or this.idle > GB.LOAD_RETRY) then
+          this.asked, this.idle = {}, 0 this:Hide()
+        end
         return
       end
-      if GetItemInfo(nextId) then wantTried[nextId] = -1 GB:Changed() return end
-      wantTried[nextId] = (wantTried[nextId] or 0) + 1
+      this.idle = 0
       if not loadTip then
         loadTip = CreateFrame("GameTooltip", "BoWEPGPItemLoadTip", nil, "GameTooltipTemplate")
       end
-      loadTip:SetOwner(UIParent, "ANCHOR_NONE")
-      pcall(loadTip.SetHyperlink, loadTip, "item:" .. nextId .. ":0:0:0")
-      loadTip:Hide()
-      this.asked = nextId
-      -- not there yet: try again later (behind the others)
-      if wantTried[nextId] < GB.LOAD_TRIES then queued[nextId] = true table.insert(wantQ, nextId) end
+      local n, now, seen = 0, GetTime(), 0
+      while n < GB.LOAD_BATCH and seen < table.getn(wantQ) do
+        local nextId = table.remove(wantQ, 1)
+        seen = seen + 1
+        if GetItemInfo(nextId) then
+          queued[nextId] = nil
+          wantTried[nextId] = -1 GB.Info(nextId) this.dirty = true
+        elseif (wantAt[nextId] or 0) > now then
+          table.insert(wantQ, nextId) -- (asked a moment ago: its turn later)
+        else
+          n = n + 1
+          wantTried[nextId] = (wantTried[nextId] or 0) + 1
+          wantAt[nextId] = now + GB.LOAD_RETRY
+          loadTip:SetOwner(UIParent, "ANCHOR_NONE")
+          pcall(loadTip.SetHyperlink, loadTip, "item:" .. nextId .. ":0:0:0")
+          loadTip:Hide()
+          table.insert(this.asked, nextId)
+          -- not there yet: asked again later (behind the others)
+          if wantTried[nextId] < GB.LOAD_TRIES then table.insert(wantQ, nextId) else queued[nextId] = nil end
+        end
+      end
     end)
   end
   if loader then loader:Show() end
@@ -139,8 +181,11 @@ function GB.WantQueue() return wantQ end
 function GB.linkOf(id, suffix)
   local s = "item:" .. id .. ":0:" .. (suffix or 0) .. ":0"
   local name, _, q = GetItemInfo and GetItemInfo(s)
-  if not name then name = GetItemInfo and GetItemInfo(id) end
-  if not name then GB.Want(id) end
+  if not name then
+    local cached
+    name, q, _, cached = GB.Info(id)
+    if not name or cached then GB.Want(id) end
+  end
   local _, _, _, hex = GetItemQualityColor and GetItemQualityColor(q or 1)
   return (hex or "|cffffffff") .. "|H" .. s .. "|h[" .. (name or ("item " .. id)) .. "]|h|r", name
 end

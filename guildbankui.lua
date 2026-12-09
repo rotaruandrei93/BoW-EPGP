@@ -48,8 +48,8 @@ local function profIcon(prof) return PROF_ICON[prof] and (ICONS .. PROF_ICON[pro
 -- an item's icon, if the client knows the item
 local function itemIcon(id)
   if not id then return UNKNOWN end
-  local _, _, _, _, _, _, _, _, tex = GetItemInfo(id)
-  if not tex and sepgp_gbank and sepgp_gbank.Want then sepgp_gbank.Want(id) end
+  local _, _, tex, cached = sepgp_gbank.Info(id)
+  if not tex or cached then sepgp_gbank.Want(id) end
   return tex or UNKNOWN
 end
 local WHITE = "Interface\\Buttons\\WHITE8X8"

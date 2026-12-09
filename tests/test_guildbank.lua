@@ -384,4 +384,18 @@ test("items the client hasn't seen are fetched, a few a second, and the page red
   GB.Changed = was
 end)
 
+test("names and icons are kept for the next session", function()
+  fresh()
+  local GB = sepgp_gbank
+  sepgp_itemcache = nil
+  wow.items[11370] = { "Black Diamond", "|cffffffff|Hitem:11370:0:0:0|h[Black Diamond]|h|r", 1, 0, "Trade Goods", "", 20, "", "Interface\\Icons\\INV_Misc_Gem_Diamond_01" }
+  eq(GB.Info(11370), "Black Diamond")
+  -- next login: the game's own cache forgot it
+  wow.items[11370] = nil
+  local name, q, tex, cached = GB.Info(11370)
+  eq(name, "Black Diamond") eq(tex, "Interface\\Icons\\INV_Misc_Gem_Diamond_01") ok(cached, "from our cache")
+  ok(string.find(GB.linkOf(11370), "%[Black Diamond%]"), "named at once")
+  wow.advance(10)
+end)
+
 runTests()

@@ -20,7 +20,11 @@ end
 -- a profession window, as the client shows it
 local skills
 function GetNumTradeSkills() return table.getn(skills) end
-function GetTradeSkillInfo(i) return skills[i][1], skills[i][2] end
+function GetTradeSkillInfo(i)
+  local e = skills[i][4]
+  if e == nil then e = 1 end
+  return skills[i][1], skills[i][2], nil, e or nil
+end
 function GetTradeSkillItemLink(i) return skills[i][3] end
 function GetTradeSkillLine() return "Tailoring" end
 
@@ -105,6 +109,22 @@ test("Turtle WoW's own: a recipe without a link, a profession by its section", f
   local all = table.concat(CR:Professions(), ",")
   ok(string.find(all, "Jewelcrafting") and string.find(all, "Survival") and string.find(all, "Gemcutting"), all)
   GetTradeSkillLine, GetNumSkillLines, GetSkillLineInfo = line, nil, nil
+end)
+
+test("a folded category or a filter doesn't take recipes away", function()
+  fresh()
+  skills = { { "Robes", "header" }, { "Robe of the Archmage", "optimal", "|Hitem:14152:0:0:0|h" },
+    { "Cloth", "header" }, { "Bolt of Linen Cloth", "trivial", "|Hitem:2996:0:0:0|h" } }
+  CR:Scan(false)
+  -- "Cloth" folded: its recipes aren't listed
+  skills = { { "Robes", "header" }, { "Robe of the Archmage", "optimal", "|Hitem:14152:0:0:0|h" },
+    { "Cloth", "header", nil, false } }
+  CR:Scan(false)
+  ok(CR:DB().chars.Officer.recipes["i:2996"], "still known")
+  -- all open, and one really gone
+  skills = { { "Robes", "header" }, { "Robe of the Archmage", "optimal", "|Hitem:14152:0:0:0|h" } }
+  CR:Scan(false)
+  ok(not CR:DB().chars.Officer.recipes["i:2996"], "unlearned")
 end)
 
 test("others' lists: kept, newer wins, and the tooltip says who", function()
