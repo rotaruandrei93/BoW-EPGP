@@ -344,15 +344,18 @@ function UI.builders.calendar(p)
     end
   end
 
-  -- the resets: raid resets with your saved characters, the BG of the
-  -- day, the Darkmoon Faire, Edge of Madness, world bosses and world buffs
+  -- The resets, as a board of cards: the raid resets (a countdown, the
+  -- share of the lockout gone as a bar, who of yours is saved), this week
+  -- (the battleground, the Darkmoon Faire, Edge of Madness), the world buffs
+  -- (a head that can drop now glows) and the world bosses (your lockouts).
+  -- The countdowns tick every second; the cards fade in one after another.
   local WC = sepgp_worldcal
-  local RS = list(p, { { title = "", width = 200 }, { title = "Next", width = 150 }, { title = "In", width = 84 },
-    { title = "Your characters", width = 260 } }, 18)
-  -- (Refresh, Unlink and New SR sheet are for the raids)
-  RS:SetPoint("TOPLEFT", p, "TOPLEFT", 0, -34)
+  local A = sepgp_anim
+  local ICONS = "Interface\\Icons\\"
+  local PW = W - 28
+  local RS = CreateFrame("Frame", nil, p)
+  RS:SetPoint("TOPLEFT", p, "TOPLEFT", 0, -24)
   RS:SetPoint("BOTTOMRIGHT", p, "BOTTOMRIGHT", 0, 0)
-  for _, row in ipairs(RS.rows) do for _, c in ipairs(row.cells) do c.sepgpTruncates = true end end
   RS:Hide()
   p.resets = RS
   local function inText(t, now)
@@ -360,54 +363,315 @@ function UI.builders.calendar(p)
     if d <= 0 then return "now" end
     if d >= 86400 then return string.format("%dd %dh", math.floor(d / 86400), math.floor(math.mod(d, 86400) / 3600)) end
     if d >= 3600 then return string.format("%dh %dm", math.floor(d / 3600), math.floor(math.mod(d, 3600) / 60)) end
-    return string.format("%dm", math.ceil(d / 60))
+    return string.format("%dm %ds", math.floor(d / 60), math.mod(d, 60))
   end
-  local function at(t) return date("%a %b %d, %H:%M", t) end
-  local function head(rows, text)
-    table.insert(rows, { key = "h" .. text, cells = { "|cffffb84d" .. string.upper(text) .. "|r", "", "", "" } })
+  RS.inText = inText
+  -- the first icon the client has (a missing one would show as a green box)
+  local function setIcon(tex, names)
+    for _, n in ipairs(names) do
+      if tex:SetTexture(ICONS .. n) then return end
+    end
+    tex:SetTexture(ICONS .. names[1])
   end
+  local function heading(label, y, x)
+    local h = text(RS, "GameFontNormalSmall", 1, 0.72, 0.3, "LEFT")
+    h:SetPoint("TOPLEFT", RS, "TOPLEFT", x or 0, y)
+    h:SetText(string.upper(label))
+    return h
+  end
+  local tiles = {}
+  -- a card: icon, a title, a big line, a small line, a bar at the bottom
+  local function tile(x, y, w, h, iconS)
+    local t = CreateFrame("Button", nil, RS)
+    t:SetWidth(w) t:SetHeight(h)
+    t:SetPoint("TOPLEFT", RS, "TOPLEFT", x, y)
+    K.flat(t, 0.06, 0.06, 0.07, 0.95, 0.2, 0.2, 0.22)
+    t.border = { 0.2, 0.2, 0.22 }
+    -- a wash of colour behind (the glow of a head that can drop)
+    t.wash = t:CreateTexture(nil, "BORDER")
+    t.wash:SetTexture("Interface\\Buttons\\WHITE8X8")
+    t.wash:SetPoint("TOPLEFT", t, "TOPLEFT", 1, -1)
+    t.wash:SetPoint("BOTTOMRIGHT", t, "BOTTOMRIGHT", -1, 1)
+    t.wash:SetVertexColor(0.25, 0.9, 0.3, 0)
+    local frame = t:CreateTexture(nil, "BORDER")
+    frame:SetTexture(0, 0, 0, 0.9)
+    frame:SetWidth(iconS + 2) frame:SetHeight(iconS + 2)
+    frame:SetPoint("TOPLEFT", t, "TOPLEFT", 7, -7)
+    t.icon = t:CreateTexture(nil, "ARTWORK")
+    t.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+    t.icon:SetWidth(iconS) t.icon:SetHeight(iconS)
+    t.icon:SetPoint("CENTER", frame, "CENTER", 0, 0)
+    local tx = 7 + iconS + 8
+    t.title = text(t, "GameFontDisableSmall", 0.7, 0.7, 0.7, "LEFT")
+    t.title:SetPoint("TOPLEFT", t, "TOPLEFT", tx, -7)
+    t.title:SetWidth(w - tx - 8) t.title:SetHeight(12) t.title.sepgpTruncates = true
+    t.big = text(t, "GameFontNormal", 1, 0.82, 0, "LEFT")
+    t.big:SetPoint("TOPLEFT", t.title, "BOTTOMLEFT", 0, -2)
+    t.big:SetWidth(w - tx - 8) t.big:SetHeight(16) t.big.sepgpTruncates = true
+    t.sub = text(t, "GameFontHighlightSmall", 0.75, 0.75, 0.75, "LEFT")
+    t.sub:SetWidth(w - 14) t.sub:SetHeight(12) t.sub.sepgpTruncates = true
+    t.chip = text(t, "GameFontNormalSmall", 1, 1, 1, "RIGHT")
+    t.chip:SetPoint("TOPRIGHT", t, "TOPRIGHT", -7, -7)
+    t.track = t:CreateTexture(nil, "ARTWORK")
+    t.track:SetTexture(1, 1, 1, 0.08)
+    t.track:SetHeight(3)
+    t.track:SetPoint("BOTTOMLEFT", t, "BOTTOMLEFT", 7, 6)
+    t.track:SetPoint("BOTTOMRIGHT", t, "BOTTOMRIGHT", -7, 6)
+    t.track:Hide()
+    t.fill = t:CreateTexture(nil, "OVERLAY")
+    t.fill:SetTexture("Interface\\Buttons\\WHITE8X8")
+    t.fill:SetHeight(3)
+    t.fill:SetPoint("BOTTOMLEFT", t, "BOTTOMLEFT", 7, 6)
+    t.fill:Hide()
+    t.barW = w - 14
+    -- hover: the border lights in the accent, the tooltip says more
+    t:SetScript("OnEnter", function()
+      local a = UI:Accent()
+      this:SetBackdropBorderColor(a[1], a[2], a[3], 1)
+      if this.tip then
+        GameTooltip:SetOwner(this, "ANCHOR_RIGHT")
+        for i, l in ipairs(this.tip) do
+          if i == 1 then GameTooltip:AddLine(l, 1, 0.82, 0) else GameTooltip:AddLine(l, 0.85, 0.85, 0.85, 1) end
+        end
+        GameTooltip:Show()
+      end
+    end)
+    t:SetScript("OnLeave", function()
+      local b = this.border
+      this:SetBackdropBorderColor(b[1], b[2], b[3], 1)
+      GameTooltip:Hide()
+    end)
+    table.insert(tiles, t)
+    return t
+  end
+  -- the bar: share of a span gone (0..1), in a colour; grows in when shown
+  local function setBar(t, share, r, g, b)
+    if not share then t.track:Hide() t.fill:Hide() return end
+    share = math.max(0, math.min(1, share))
+    t.track:Show() t.fill:Show()
+    t.fill:SetVertexColor(r, g, b, 0.9)
+    local to = math.max(1, t.barW * share)
+    if t.grow then
+      t.grow = nil
+      A:Tween(t.fill, "grow", 1, to, A:Dur("tabs", 0.6), function(o, v) o:SetWidth(v) end)
+    elseif not A:Busy(t.fill, "grow") then
+      t.fill:SetWidth(to)
+    end
+  end
+  local function setBorder(t, r, g, b)
+    t.border = { r, g, b }
+    t:SetBackdropBorderColor(r, g, b, 1)
+  end
+
+  -- raid resets: five cards across
+  local RAID_TILE = {
+    raid40 = { short = "40-man raids", icon = { "INV_Misc_Head_Dragon_Black", "INV_Misc_Head_Dragon_01" } },
+    ony = { short = "Onyxia's Lair", icon = { "INV_Misc_Head_Dragon_01" } },
+    kara = { short = "Lower Karazhan", icon = { "Spell_Arcane_Blink", "Spell_Holy_MindVision" } },
+    zg = { short = "ZG and AQ20", icon = { "Ability_Mount_JungleTiger", "INV_Misc_Idol_03" } },
+    tmh = { short = "Timbermaw Hold", icon = { "INV_Misc_Pelt_Bear_01", "Ability_Racial_BearForm" } },
+  }
+  local GAP = 8
+  heading("Raid resets", 0)
+  local rw = math.floor((PW - 4 * GAP) / 5)
+  RS.raids = {}
+  for i, g in ipairs(WC.GROUPS) do
+    local t = tile((i - 1) * (rw + GAP), -16, rw, 86, 30)
+    local m = RAID_TILE[g.key] or { short = g.label, icon = { "INV_Misc_QuestionMark" } }
+    setIcon(t.icon, m.icon)
+    t.title:SetText(m.short)
+    t.big:SetFontObject("GameFontNormalLarge") t.big.fontObject = "GameFontNormalLarge"
+    t.big:SetWidth(rw - 45 - 8 - 40)
+    t.chip:ClearAllPoints()
+    t.chip:SetPoint("TOPRIGHT", t, "TOPRIGHT", -7, -24)
+    t.sub:SetPoint("TOPLEFT", t, "TOPLEFT", 7, -50)
+    t.group = g
+    RS.raids[g.key] = t
+  end
+
+  -- this week: three cards
+  heading("This week", -110)
+  local ww = math.floor((PW - 2 * GAP) / 3)
+  RS.bg = tile(0, -126, ww, 56, 34)
+  setIcon(RS.bg.icon, { "INV_BannerPVP_01", "INV_BannerPVP_02" })
+  RS.bg.title:SetText("Battleground of the day")
+  RS.faire = tile(ww + GAP, -126, ww, 56, 34)
+  setIcon(RS.faire.icon, { "INV_Misc_Ticket_Darkmoon_01", "INV_Misc_Ticket_Tarot_Madness", "INV_Misc_Bag_10" })
+  RS.faire.title:SetText("Darkmoon Faire")
+  RS.eom = tile(2 * (ww + GAP), -126, ww, 56, 34)
+  setIcon(RS.eom.icon, { "Spell_Shadow_ShadowWordDominate", "Spell_Shadow_Charm" })
+  RS.eom.title:SetText("Edge of Madness (Zul'Gurub)")
+  for _, t in ipairs({ RS.bg, RS.faire, RS.eom }) do
+    t.sub:SetPoint("TOPLEFT", t, "TOPLEFT", 7 + 34 + 8, -38)
+    t.sub:SetWidth(ww - 7 - 34 - 16)
+  end
+
+  -- world buffs: the two heads of your side
+  local BW = 236
+  heading("World buffs", -190)
+  RS.heads = {}
+  for i, boss in ipairs({ "O", "N" }) do
+    local t = tile(0, -206 - (i - 1) * 64, BW, 58, 34)
+    setIcon(t.icon, boss == "O" and { "INV_Misc_Head_Dragon_01" } or { "INV_Misc_Head_Dragon_Black", "INV_Misc_Head_Dragon_01" })
+    t.title:SetText(WC.HEAD[boss])
+    t.sub:SetPoint("TOPLEFT", t, "TOPLEFT", 7 + 34 + 8, -38)
+    t.sub:SetWidth(BW - 7 - 34 - 16)
+    t.boss = boss
+    RS.heads[boss] = t
+  end
+  RS.headsNote = text(RS, "GameFontDisableSmall", 0.55, 0.55, 0.55, "LEFT")
+  RS.headsNote:SetPoint("TOPLEFT", RS, "TOPLEFT", 0, -338)
+  RS.headsNote:SetWidth(BW) RS.headsNote:SetHeight(24)
+  RS.headsNote:SetText("Heard when a head goes up in your capital; shared with the guild.")
+
+  -- world bosses: a grid of small cards
+  local BX = BW + 12
+  heading("World bosses  |cff8a8a8a(a 7-day lockout each)|r", -190, BX)
+  local cols = 3
+  local bwid = math.floor((PW - BX - (cols - 1) * 6) / cols)
+  local BOSS_ICON = {
+    azuregos = { "INV_Misc_Head_Dragon_Blue", "Spell_Frost_FrostShock" },
+    kazzak = { "Spell_Shadow_SummonFelGuard", "Spell_Shadow_SummonFelHunter" },
+    emeriss = { "INV_Misc_Head_Dragon_Green" }, lethon = { "INV_Misc_Head_Dragon_Green" },
+    taerar = { "INV_Misc_Head_Dragon_Green" }, ysondre = { "INV_Misc_Head_Dragon_Green" },
+    nerubian = { "Spell_Nature_Web", "Spell_Shadow_Charm" },
+    reaver = { "Spell_Shadow_DeathScream", "Spell_Shadow_Charm" },
+    ostarius = { "INV_Misc_Head_Dragon_Bronze", "Spell_Holy_SealOfMight" },
+    concavius = { "Spell_Shadow_ShadesOfDarkness", "Spell_Shadow_Charm" },
+    cowking = { "Ability_Hunter_Pet_Bear", "INV_Misc_QuestionMark" },
+  }
+  RS.bosses = {}
+  for i, b in ipairs(WC.BOSSES) do
+    local c, r = math.mod(i - 1, cols), math.floor((i - 1) / cols)
+    local t = tile(BX + c * (bwid + 6), -206 - r * 40, bwid, 36, 22)
+    setIcon(t.icon, BOSS_ICON[b.key] or { "INV_Misc_QuestionMark" })
+    t.title:SetText(b.name)
+    t.title:SetFontObject("GameFontHighlightSmall") t.title.fontObject = "GameFontHighlightSmall"
+    t.big:SetFontObject("GameFontHighlightSmall") t.big.fontObject = "GameFontHighlightSmall"
+    t.big:SetHeight(12)
+    t.boss = b
+    RS.bosses[b.key] = t
+  end
+
+  -- a head that can drop: its card breathes green
+  local function breathe(t, on)
+    if on then
+      A:Loop(t, "breathe", function(o, tt)
+        local v = tt and (0.08 + 0.08 * math.sin(tt * 3)) or 0.12
+        o.wash:SetVertexColor(0.25, 0.9, 0.3, v)
+      end)
+    else
+      A:Stop(t, "breathe")
+      t.wash:SetVertexColor(0.25, 0.9, 0.3, 0)
+    end
+  end
+
   function p:Resets()
     local now = time()
-    local rows = {}
-    head(rows, "Raid resets")
+    local mySide = UnitFactionGroup and UnitFactionGroup("player") == "Horde" and "H" or "A"
     for _, g in ipairs(WC.GROUPS) do
-      local t = WC:NextReset(g.key, now)
+      local t = RS.raids[g.key]
+      local nextAt = WC:NextReset(g.key, now)
+      local period = (WC.REALMS[WC:Realm()][g.key] or { 7 })[1] * 86400
       local saved = WC:SavedFor(g, now)
-      table.insert(rows, { key = g.key, cells = { g.label, t and at(t) or "?", t and inText(t, now) or "",
-        table.getn(saved) > 0 and ("|cffff8a6aSaved: " .. table.concat(saved, ", ") .. "|r") or "|cff40ff40none saved|r" } })
+      t.big:SetText(nextAt and inText(nextAt, now) or "?")
+      t.sub:SetText(nextAt and date("%a %b %d, %H:%M", nextAt) or "")
+      if table.getn(saved) > 0 then
+        t.chip:SetText("|cffff6a6aSAVED|r")
+        setBorder(t, 0.45, 0.16, 0.16)
+      else
+        t.chip:SetText("|cff40ff40FREE|r")
+        setBorder(t, 0.2, 0.2, 0.22)
+      end
+      -- the bar: how much of this lockout is gone
+      setBar(t, nextAt and (1 - (nextAt - now) / period), 1, 0.72, 0.3)
+      t.tip = { g.label, "Resets " .. (nextAt and date("%A %b %d, %H:%M", nextAt) or "?") .. " (your clock).",
+        table.concat(g.raids, ", ") }
+      table.insert(t.tip, table.getn(saved) > 0 and ("Saved: " .. table.concat(saved, "; ")) or "None of your characters is saved.")
     end
-    head(rows, "This week")
     local bg, nextBg, bgAt = WC:Battleground(now)
-    table.insert(rows, { key = "bg", cells = { "Battleground of the day", bg, inText(bgAt, now), "tomorrow: " .. nextBg } })
+    RS.bg.big:SetText(bg)
+    RS.bg.sub:SetText("Tomorrow: " .. nextBg .. "  ·  in " .. inText(bgAt, now))
+    setBar(RS.bg, 1 - (bgAt - now) / 86400, 0.35, 0.6, 1)
+    RS.bg.tip = { "Battleground of the day", "Today: " .. bg, "Tomorrow: " .. nextBg, "Changes at midnight (server time)." }
     local place, moves, off = WC:Faire(now)
-    table.insert(rows, { key = "dmf", cells = { "Darkmoon Faire", off and ("closed today (" .. place .. ")") or place,
-      inText(moves, now), "moves on Sunday" } })
+    RS.faire.big:SetText(off and ("|cff8a8a8a" .. place .. "|r") or place)
+    RS.faire.sub:SetText((off and "Closed today (Wednesday)  ·  " or "") .. "moves in " .. inText(moves, now))
+    RS.faire.chip:SetText(off and "|cffff6a6aCLOSED|r" or "|cff40ff40OPEN|r")
+    setBar(RS.faire, 1 - (moves - now) / (7 * 86400), 0.8, 0.45, 1)
+    RS.faire.tip = { "Darkmoon Faire", place .. (off and " (closed on Wednesdays)" or ""),
+      "Moves on " .. date("%A %b %d", moves) .. "." }
     local eom, eomAt = WC:EdgeOfMadness(now)
-    table.insert(rows, { key = "eom", cells = { "Edge of Madness (ZG)", eom, inText(eomAt, now), "changes every 2 weeks" } })
-    head(rows, "World buffs")
-    local heads = WC:Heads(now)
-    if table.getn(heads) == 0 then
-      table.insert(rows, { key = "nohead", cells = { "|cff808080No head seen in the last hours|r", "", "", "" } })
+    RS.eom.big:SetText(eom)
+    RS.eom.sub:SetText("Next boss in " .. inText(eomAt, now))
+    setBar(RS.eom, 1 - (eomAt - now) / (14 * 86400), 0.55, 0.9, 0.45)
+    RS.eom.tip = { "Edge of Madness", "In Zul'Gurub these two weeks: " .. eom, "Changes " .. date("%A %b %d", eomAt) .. "." }
+
+    -- world buffs: your side's heads
+    local heard = {}
+    for _, h in ipairs(WC:Heads(now)) do
+      if h.side == mySide and not heard[h.boss] then heard[h.boss] = h end
     end
-    for _, h in ipairs(heads) do
-      local ready = h.ready <= now
-      table.insert(rows, { key = "head" .. h.boss .. h.side, cells = { WC.HEAD[h.boss] .. ", " .. WC.SIDE[h.side],
-        "up " .. date("%H:%M", h.t), ready and "|cff40ff40can drop|r" or inText(h.ready, now),
-        "seen by " .. (h.by or "?") } })
+    for boss, t in pairs(RS.heads) do
+      local h = heard[boss]
+      local city = WC.SIDE[mySide]
+      if h and h.ready > now then
+        t.big:SetText("|cffffd100Up|r  ·  can drop in " .. inText(h.ready, now))
+        t.sub:SetText("Seen " .. date("%H:%M", h.t) .. " by " .. (h.by or "?"))
+        t.chip:SetText("")
+        setBar(t, 1 - (h.ready - now) / (2 * 3600), 1, 0.82, 0)
+        breathe(t, false)
+      else
+        t.big:SetText("|cff40ff40Can drop now|r")
+        t.sub:SetText(h and ("Last seen " .. date("%H:%M", h.t) .. " by " .. (h.by or "?")) or ("None seen lately in " .. city))
+        t.chip:SetText("|cff40ff40READY|r")
+        setBar(t, nil)
+        breathe(t, true)
+      end
+      t.tip = { WC.HEAD[boss] .. " (" .. city .. ")", "The buff can go up once every 2 hours.",
+        h and ("Last one: " .. date("%H:%M", h.t) .. ", seen by " .. (h.by or "?") .. ".") or "None heard of in the last hours." }
     end
-    head(rows, "World bosses (7-day lockout)")
-    for _, b in ipairs(WC.BOSSES) do
-      local lock = WC:BossLock(b.key, nil, now)
-      local seen = WC:DB().seen[b.key]
-      table.insert(rows, { key = "wb" .. b.key, cells = { b.name, lock and ("you: free " .. at(lock)) or "|cff40ff40you can kill it|r",
-        lock and inText(lock, now) or "", seen and ("last kill heard of: " .. date("%b %d %H:%M", seen)) or "" } })
+
+    -- world bosses: your lockout on each
+    for key, t in pairs(RS.bosses) do
+      local lock = WC:BossLock(key, nil, now)
+      local seen = WC:DB().seen[key]
+      if lock then
+        t.big:SetText("|cffff6a6aLocked|r " .. inText(lock, now))
+        setBorder(t, 0.45, 0.16, 0.16)
+        t.icon:SetVertexColor(0.55, 0.55, 0.55)
+      else
+        t.big:SetText("|cff40ff40You can kill it|r")
+        setBorder(t, 0.2, 0.2, 0.22)
+        t.icon:SetVertexColor(1, 1, 1)
+      end
+      t.tip = { t.boss.name, t.boss.zone, lock and ("You can kill it again " .. date("%A %b %d, %H:%M", lock) .. ".") or "No lockout: you can kill it.",
+        seen and ("Last kill heard of: " .. date("%b %d %H:%M", seen) .. ".") or "No kill heard of yet." }
     end
-    RS:SetData(rows)
   end
+
+  -- shown: the cards fade in one after another, the bars grow in; then the
+  -- countdowns tick every second
+  function RS:Enter()
+    for i, t in ipairs(tiles) do
+      t.grow = true
+      A:Tween(t, "in", -i * 0.06, 1, A:Dur("tabs", 0.25 + i * 0.012), function(o, v) o:SetAlpha(math.max(0, v)) end)
+    end
+  end
+  RS:SetScript("OnUpdate", function()
+    this.tick = (this.tick or 0) - (arg1 or 0)
+    if this.tick > 0 then return end
+    this.tick = 1
+    p:Resets()
+  end)
+  RS:SetScript("OnHide", function()
+    for _, t in pairs(RS.heads) do breathe(t, false) end
+  end)
 
   function p:Refresh()
     if p.view == "resets" then
-      L:Hide() R:Hide() RS:Show()
+      L:Hide() R:Hide()
+      if not RS:IsShown() then RS:Show() RS:Enter() end
       newSheet:Hide() unlink:Hide() refresh:Hide()
       status:SetText("Realm: " .. WC:Realm() .. " · times in your clock")
       return self:Resets()

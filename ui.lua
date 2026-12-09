@@ -318,12 +318,10 @@ UI.tabs = TABS
 local ICONS = "Interface\\Icons\\"
 local NAV_W, NAV_GAP = 150, 12
 local GROUPS = {
-  { key = "epgp", label = "EPGP", icon = "INV_Misc_Coin_04", entries = {
+  { key = "raid", label = "Raid", icon = "INV_Misc_Head_Dragon_01", entries = {
     { key = "standings", label = "Standings", icon = "INV_Misc_Book_09" },
     { key = "log", label = "EP/GP Log", icon = "INV_Misc_Note_02" },
     { key = "wishlist", label = "Wishlist", icon = "INV_Scroll_03" },
-  } },
-  { key = "raid", label = "Raid", icon = "INV_Misc_Head_Dragon_01", entries = {
     { key = "calendar", label = "Calendar", icon = "INV_Misc_PocketWatch_01", view = "raids" },
     { key = "softres", label = "Soft-res", icon = "Spell_Holy_SealOfMight" },
     { key = "resets", tab = "calendar", label = "Resets", icon = "Spell_Holy_BorrowedTime", view = "resets" },
@@ -4919,85 +4917,80 @@ end
 function UI:MenuItems()
   local officer = admin()
   local items = {}
-  local function item(label, fn) return { text = label, func = fn } end
-  local function add(label, fn) table.insert(items, item(label, fn)) end
+  local I = "Interface\\Icons\\"
+  local function item(label, fn, icon) return { text = label, func = fn, icon = icon and (I .. icon) } end
+  local function add(label, fn, icon) table.insert(items, item(label, fn, icon)) end
   local function sep() table.insert(items, { sep = true }) end
   -- a heading: grouped in the order you use them on raid night
   local function head(label) table.insert(items, { text = label, title = true }) end
-  local function sub(label, list) table.insert(items, { text = label, sub = list }) end
+  local function sub(label, list, icon) table.insert(items, { text = label, sub = list, icon = icon and (I .. icon) }) end
   local errors = sepgp_diag and sepgp_diag:Count() or 0
   local errorsText = errors > 0 and string.format("Errors (%d)", errors) or "Errors"
-  add("Open window", function() UI:Open() end)
+  local trades = table.getn(sepgp._pendingTrades or {})
+  add("Open window", function() UI:Open() end, "INV_Misc_Book_09")
   sep()
   if officer then
     head("RAID NIGHT")
-    add("Start of raid checklist", function() UI:Checklist() end)
-    add("Show bid window", function() sepgp:RequestBidPopup() end)
-    add("Wanted tonight", function() UI:WantedTonight() end)
-    add(string.format("Pending trades (%d)", table.getn(sepgp._pendingTrades or {})), function() sepgp:listPendingTrades() end)
-    add("Undo my last award", function() sepgp:undoLast() end)
-    add("Raid addon check", function() UI:RaidCheck() end)
-    add("Your night", function() sepgp_mynight:Show() end)
-    add("End of raid wrap-up", function() UI:Open("raidnight") end)
+    add("Start of raid checklist", function() UI:Checklist() end, "INV_Misc_Note_05")
+    add("Show bid window", function() sepgp:RequestBidPopup() end, "INV_Misc_Coin_04")
+    add("Wanted tonight", function() UI:WantedTonight() end, "INV_Scroll_03")
+    table.insert(items, { text = string.format("Pending trades (%d)", trades), count = trades,
+      func = function() sepgp:listPendingTrades() end, icon = I .. "INV_Misc_Bag_10" })
+    add("Undo my last award", function() sepgp:undoLast() end, "Spell_Holy_BorrowedTime")
+    add("Raid addon check", function() UI:RaidCheck() end, "INV_Misc_Spyglass_02")
+    add("Your night", function() sepgp_mynight:Show() end, "Spell_Nature_TimeStop")
+    add("End of raid wrap-up", function() UI:Open("raidnight") end, "INV_Misc_PocketWatch_01")
     sep()
-    head("TABS")
-    sub("Standings · Points · Log", {
-      item("Standings", function() UI:Open("standings") end),
-      item("Points", function() UI:Open("points") end),
-      item("EP/GP Log", function() UI:Open("log") end),
-    })
-    sub("Loot · Raid night · Soft-res", {
-      item("Loot", function() UI:Open("loot") end),
-      item("Raid night", function() UI:Open("raidnight") end),
-      item("Soft-res", function() UI:Open("softres") end),
-      item("Wishlist", function() UI:Open("wishlist") end),
-      item("Calendar", function() UI:Open("calendar") end),
-      item("Guild bank", function() UI:OpenGuild("alts") end),
-      item("Crafters", function() UI:OpenGuild("crafters") end),
-      item("Attunements", function() UI:OpenGuild("attunes") end),
-    })
-    sub("Settings · Guild config", {
-      item("Settings", function() UI:Open("prefs") end),
-      item("Guild config", function() UI:Open("settings") end),
-      item("Decay & Backups", function() UI:Open("backups") end),
-    })
+    -- the window's menus, each with its pages
+    head("PAGES")
+    for _, g in ipairs(GROUPS) do
+      if not g.noNav then
+        local list = {}
+        for _, e in ipairs(g.entries) do
+          local key = e.key
+          table.insert(list, item(e.label, function() UI:Open(key) end, e.icon))
+        end
+        sub(g.label, list, g.icon)
+      end
+    end
+    add("Settings", function() UI:Open("prefs") end, "INV_Misc_Wrench_01")
     sep()
     head("HELP")
-    sub("Tour · Self-check · Report", {
-      item("Tour of the window", function() sepgp_tour:Start() end),
-      item("Rehearse a bid (no raid)", function() sepgp_rehearsal:Start() end),
-      item("Self-check", function() sepgp_diag:SelfCheckCommand() end),
-      item(errorsText, function() UI:Errors() end),
-      item("Report a problem", function() sepgp_diag:ReportCommand() end),
-    })
+    sub("Help & tools", {
+      item("Tour of the window", function() sepgp_tour:Start() end, "INV_Misc_Map_01"),
+      item("Rehearse a bid (no raid)", function() sepgp_rehearsal:Start() end, "INV_Misc_Coin_02"),
+      item("Self-check", function() sepgp_diag:SelfCheckCommand() end, "INV_Misc_Gear_01"),
+      item(errorsText, function() UI:Errors() end, "Spell_Shadow_Curse"),
+      item("Report a problem", function() sepgp_diag:ReportCommand() end, "INV_Letter_01"),
+    }, "INV_Misc_QuestionMark")
   else
     head("YOU")
-    add("Standings", function() UI:Open("standings") end)
-    add("My EP/GP history", function() UI:OpenLog(UnitName("player")) end)
-    add("My loot", function() UI:OpenLog(UnitName("player"), "LOOT") end)
-    add("My night", function() sepgp_mynight:Show() end)
-    add("Wishlist", function() UI:Open("wishlist") end)
-    add("Soft-res", function() UI:Open("softres") end)
-    add("Calendar & sign-ups", function() UI:Open("calendar") end)
-    add("Guild bank", function() UI:OpenGuild("alts") end)
-    add("Crafters", function() UI:OpenGuild("crafters") end)
-    add("Attunements", function() UI:OpenGuild("attunes") end)
+    add("Standings", function() UI:Open("standings") end, "INV_Misc_Book_09")
+    add("My EP/GP history", function() UI:OpenLog(UnitName("player")) end, "INV_Misc_Note_02")
+    add("My loot", function() UI:OpenLog(UnitName("player"), "LOOT") end, "INV_Misc_Bag_10")
+    add("My night", function() sepgp_mynight:Show() end, "Spell_Nature_TimeStop")
+    add("Wishlist", function() UI:Open("wishlist") end, "INV_Scroll_03")
+    add("Soft-res", function() UI:Open("softres") end, "Spell_Holy_SealOfMight")
+    add("Calendar & sign-ups", function() UI:Open("calendar") end, "INV_Misc_PocketWatch_01")
+    add("Guild bank", function() UI:OpenGuild("alts") end, "INV_Misc_Bag_08")
+    add("Crafters", function() UI:OpenGuild("crafters") end, "Trade_BlackSmithing")
+    add("Attunements", function() UI:OpenGuild("attunes") end, "INV_Misc_Key_01")
     sep()
     head("RAID NIGHT")
-    add("Show bid window", function() sepgp:RequestBidPopup() end)
+    add("Show bid window", function() sepgp:RequestBidPopup() end, "INV_Misc_Coin_04")
     sep()
     head("HELP")
-    add("Tour", function() sepgp_tour:Start() end)
-    add("Settings", function() UI:Open("prefs") end)
-    if errors > 0 then add(errorsText, function() UI:Errors() end) end
-    add("Report a problem", function() sepgp_diag:ReportCommand() end)
+    add("Tour", function() sepgp_tour:Start() end, "INV_Misc_Map_01")
+    add("Settings", function() UI:Open("prefs") end, "INV_Misc_Wrench_01")
+    if errors > 0 then add(errorsText, function() UI:Errors() end, "Spell_Shadow_Curse") end
+    add("Report a problem", function() sepgp_diag:ReportCommand() end, "INV_Letter_01")
   end
   sep()
-  add("Hide minimap icon", function()
+  table.insert(items, { text = "Hide minimap icon", muted = true, func = function()
     sepgp:Hide()
     say("Minimap icon hidden. Type /bowepgp minimap to show it again.")
-  end)
-  -- no "Close": FuBarPlugin adds one at the bottom of every menu
+  end })
+  -- no "Close": FuBarPlugin adds one at the bottom of its menu (ours has none)
   return items
 end
 
@@ -5009,6 +5002,269 @@ function UI:MenuFlat()
     for _, s in ipairs(it.sub or {}) do table.insert(out, s) end
   end
   return out
+end
+
+---------------------------------------------------------------------------
+-- The minimap right-click menu: our own, not the shared dropdown. A header
+-- with the addon's icon, icons on every line, gold headings, submenus that
+-- open on the side there is room for (their arrow points that way), a
+-- hover stripe and a quick fade/slide in.
+---------------------------------------------------------------------------
+local MM_ROW, MM_HEAD, MM_W = 22, 20, 214
+local ARROW = "Interface\\ChatFrame\\ChatFrameExpandArrow"
+
+local mmCatcher
+local function mmBuild(name, withHeader)
+  local m = CreateFrame("Frame", name, UIParent)
+  if sepgp_scale then sepgp_scale(m, "ui", true) end
+  m:SetFrameStrata("TOOLTIP")
+  m:SetClampedToScreen(true)
+  flat(m, 0.05, 0.05, 0.06, 0.97, 0.55, 0.45, 0.14)
+  m:EnableMouse(true)
+  m:Hide()
+  m.rows = {}
+  if withHeader then
+    local h = m:CreateTexture(nil, "BACKGROUND")
+    h:SetTexture(1, 0.82, 0, 0.07)
+    h:SetPoint("TOPLEFT", m, "TOPLEFT", 1, -1)
+    h:SetPoint("TOPRIGHT", m, "TOPRIGHT", -1, -1)
+    h:SetHeight(38)
+    local line = m:CreateTexture(nil, "ARTWORK")
+    line:SetTexture(1, 0.82, 0, 0.45)
+    line:SetHeight(1)
+    line:SetPoint("TOPLEFT", h, "BOTTOMLEFT", 0, 0)
+    line:SetPoint("TOPRIGHT", h, "BOTTOMRIGHT", 0, 0)
+    local ic = m:CreateTexture(nil, "ARTWORK")
+    ic:SetWidth(28) ic:SetHeight(28)
+    ic:SetPoint("TOPLEFT", m, "TOPLEFT", 8, -6)
+    ic:SetTexture(sepgp.hasIcon or "Interface\\Icons\\INV_Misc_Coin_04")
+    m.logo = ic
+    local t = text(m, "GameFontNormal", 1, 0.82, 0, "LEFT")
+    t:SetPoint("TOPLEFT", ic, "TOPRIGHT", 8, -1)
+    t:SetText("BoW-|cff3fa9ffEPGP|r")
+    local sub = text(m, "GameFontHighlightSmall", 0.66, 0.66, 0.66, "LEFT")
+    sub:SetPoint("TOPLEFT", t, "BOTTOMLEFT", 0, -2)
+    m.sub = sub
+    m.top = 40
+  else
+    m.top = 3
+  end
+  return m
+end
+
+local function mmRow(m, i)
+  local r = m.rows[i]
+  if r then return r end
+  r = CreateFrame("Button", nil, m)
+  r.menu = m
+  r:SetHeight(MM_ROW)
+  r.hl = r:CreateTexture(nil, "BACKGROUND")
+  r.hl:SetAllPoints(r)
+  r.hl:SetTexture(1, 0.82, 0, 0)
+  r.stripe = r:CreateTexture(nil, "ARTWORK")
+  r.stripe:SetTexture(1, 0.82, 0, 0.9)
+  r.stripe:SetWidth(2)
+  r.stripe:SetPoint("TOPLEFT", r, "TOPLEFT", 0, -2)
+  r.stripe:SetPoint("BOTTOMLEFT", r, "BOTTOMLEFT", 0, 2)
+  r.icon = r:CreateTexture(nil, "ARTWORK")
+  r.icon:SetWidth(16) r.icon:SetHeight(16)
+  r.icon:SetPoint("LEFT", r, "LEFT", 9, 0)
+  r.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+  r.label = text(r, "GameFontHighlightSmall", 0.93, 0.93, 0.93, "LEFT")
+  r.label:SetPoint("LEFT", r, "LEFT", 32, 0)
+  r.right = text(r, "GameFontNormalSmall", 1, 0.82, 0, "RIGHT")
+  r.right:SetPoint("RIGHT", r, "RIGHT", -8, 0)
+  r.arrow = r:CreateTexture(nil, "ARTWORK")
+  r.arrow:SetWidth(12) r.arrow:SetHeight(12)
+  r.arrow:SetPoint("RIGHT", r, "RIGHT", -6, 0)
+  r.arrow:SetTexture(ARROW)
+  r.line = r:CreateTexture(nil, "ARTWORK")
+  r.line:SetTexture(1, 0.82, 0, 0.25)
+  r.line:SetHeight(1)
+  r.line:SetPoint("LEFT", r.label, "RIGHT", 6, 0)
+  r.line:SetPoint("RIGHT", r, "RIGHT", -8, 0)
+  r:SetScript("OnEnter", function()
+    local it = this.item
+    if not it or it.title then return end
+    local mm = this.menu
+    if mm.hot and mm.hot ~= this then mm.hot.hl:SetTexture(1, 0.82, 0, 0) mm.hot.stripe:Hide() end
+    mm.hot = this
+    this.hl:SetTexture(1, 0.82, 0, 0.13)
+    this.stripe:Show()
+    this.label:SetTextColor(1, 1, 1)
+    if mm.isRoot then
+      if it.sub then UI:MinimapSub(this, it) else UI:MinimapSub(nil) end
+    end
+  end)
+  r:SetScript("OnLeave", function()
+    local it = this.item
+    if not it or it.title then return end
+    -- a submenu's row stays lit while its submenu is open
+    if it.sub and UI.mmSub and UI.mmSub:IsShown() and UI.mmSub.from == this then return end
+    this.hl:SetTexture(1, 0.82, 0, 0)
+    this.stripe:Hide()
+    if it.muted then this.label:SetTextColor(0.6, 0.6, 0.6) else this.label:SetTextColor(0.93, 0.93, 0.93) end
+  end)
+  r:SetScript("OnClick", function()
+    local it = this.item
+    if not it or it.title then return end
+    if it.sub then UI:MinimapSub(this, it) return end
+    UI:CloseMinimapMenu()
+    if it.func then it.func() end
+  end)
+  m.rows[i] = r
+  return r
+end
+
+-- lay the lines out; returns the menu's height
+local function mmFill(m, items, side)
+  local y, n = m.top, 0
+  m.hot = nil
+  for _, it in ipairs(items) do
+    if it.sep then
+      y = y + 5
+    else
+      n = n + 1
+      local r = mmRow(m, n)
+      r.item = it
+      r:ClearAllPoints()
+      r:SetPoint("TOPLEFT", m, "TOPLEFT", 1, -y)
+      r:SetPoint("TOPRIGHT", m, "TOPRIGHT", -1, -y)
+      r.hl:SetTexture(1, 0.82, 0, 0)
+      r.stripe:Hide()
+      r.label:ClearAllPoints()
+      if it.title then
+        r:SetHeight(MM_HEAD)
+        r.label:SetPoint("LEFT", r, "LEFT", 10, -2)
+        r.label:SetTextColor(1, 0.82, 0)
+        r.label:SetText(string.upper(it.text or ""))
+        r.icon:Hide() r.arrow:Hide() r.right:SetText("")
+        r.line:Show()
+        y = y + MM_HEAD
+      else
+        r:SetHeight(MM_ROW)
+        r.label:SetPoint("LEFT", r, "LEFT", 32, 0)
+        r.label:SetText(it.text or "")
+        if it.muted then r.label:SetTextColor(0.6, 0.6, 0.6) else r.label:SetTextColor(0.93, 0.93, 0.93) end
+        r.line:Hide()
+        if it.icon then r.icon:SetTexture(it.icon) r.icon:Show() else r.icon:Hide() end
+        r.right:SetText(it.count and it.count > 0 and tostring(it.count) or "")
+        if it.sub then
+          r.arrow:Show()
+          -- the arrow points where the submenu opens
+          if side == "LEFT" then r.arrow:SetTexCoord(1, 0, 0, 1) else r.arrow:SetTexCoord(0, 1, 0, 1) end
+        else
+          r.arrow:Hide()
+        end
+        y = y + MM_ROW
+      end
+      r:Show()
+    end
+  end
+  for i = n + 1, table.getn(m.rows) do m.rows[i]:Hide() end
+  return y + 4
+end
+
+local function mmAppear(m, dx)
+  m:SetAlpha(0)
+  m:Show()
+  local p, rel, rp, x0, y0 = m:GetPoint()
+  A:Tween(m, "mmIn", 0, 1, A:Dur("windows", 0.12), function(f, v)
+    f:SetAlpha(v)
+    if p and dx ~= 0 then
+      f:ClearAllPoints()
+      f:SetPoint(p, rel, rp, (x0 or 0) + dx * (1 - v), y0 or 0)
+    end
+  end)
+end
+
+function UI:CloseMinimapMenu()
+  if self.mmSub then self.mmSub:Hide() end
+  if self.mmMenu then self.mmMenu:Hide() end
+  if mmCatcher then mmCatcher:Hide() end
+end
+
+function UI:MinimapMenuOpen()
+  return self.mmMenu and self.mmMenu:IsShown() and true or false
+end
+
+-- open (row, item) or close (nil) the submenu
+function UI:MinimapSub(row, it)
+  local s = self.mmSub
+  if not row then if s then s:Hide() end return end
+  if not s then
+    s = mmBuild("BoWEPGPMiniMenuSub", false)
+    self.mmSub = s
+  end
+  if s:IsShown() and s.from == row then return end
+  local prev = s.from
+  s.from = row
+  if prev and prev ~= row and prev.item and not prev.item.title then
+    prev.hl:SetTexture(1, 0.82, 0, 0) prev.stripe:Hide()
+    prev.label:SetTextColor(0.93, 0.93, 0.93)
+  end
+  local side = self.mmMenu and self.mmMenu.side or "RIGHT"
+  s:SetWidth(MM_W - 24)
+  s:SetHeight(mmFill(s, it.sub, side))
+  s:ClearAllPoints()
+  if side == "LEFT" then
+    s:SetPoint("TOPRIGHT", row, "TOPLEFT", -3, 3)
+  else
+    s:SetPoint("TOPLEFT", row, "TOPRIGHT", 3, 3)
+  end
+  mmAppear(s, side == "LEFT" and 6 or -6)
+end
+
+function UI:MinimapMenu(owner)
+  if self:MinimapMenuOpen() then self:CloseMinimapMenu() return end
+  if not mmCatcher then
+    mmCatcher = CreateFrame("Button", "BoWEPGPMiniMenuCatcher", UIParent)
+    mmCatcher:SetAllPoints(UIParent)
+    mmCatcher:SetFrameStrata("FULLSCREEN")
+    mmCatcher:EnableMouse(true)
+    mmCatcher:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+    mmCatcher:SetScript("OnClick", function() UI:CloseMinimapMenu() end)
+    mmCatcher:Hide()
+  end
+  local m = self.mmMenu
+  if not m then
+    m = mmBuild("BoWEPGPMiniMenu", true)
+    m.isRoot = true
+    m:SetScript("OnHide", function()
+      if UI.mmSub then UI.mmSub:Hide() end
+      if mmCatcher then mmCatcher:Hide() end
+    end)
+    table.insert(UISpecialFrames, "BoWEPGPMiniMenu")
+    self.mmMenu = m
+  end
+  pcall(function() AceLibrary("Tablet-2.0"):Close() end)
+  pcall(function() AceLibrary("Dewdrop-2.0"):Close() end)
+  m.sub:SetText(admin() and "Officer menu" or "Raider menu")
+  -- the side with room: away from the screen edge the button is on
+  local sw = GetScreenWidth() or 1024
+  local ox = owner and owner.GetCenter and owner:GetCenter()
+  local onRight = ox and ox > sw / 2
+  m.side = onRight and "LEFT" or "RIGHT"
+  m:SetWidth(MM_W)
+  m:SetHeight(mmFill(m, self:MenuItems(), m.side))
+  m:ClearAllPoints()
+  if owner then
+    if onRight then
+      m:SetPoint("TOPRIGHT", owner, "BOTTOMLEFT", 4, 4)
+    else
+      m:SetPoint("TOPLEFT", owner, "BOTTOMRIGHT", -4, 4)
+    end
+  else
+    m:SetPoint("CENTER", UIParent, "CENTER", 0, 0)
+  end
+  mmCatcher:Show()
+  mmAppear(m, 0)
+  return m
+end
+
+-- right-click on the minimap / FuBar icon: ours instead of the shared dropdown
+function sepgp:OpenMenu(frame)
+  UI:MinimapMenu(frame or (self.GetFrame and self:GetFrame()))
 end
 
 function sepgp:OnMenuRequest(level, value)

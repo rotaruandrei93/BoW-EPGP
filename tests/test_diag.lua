@@ -138,14 +138,16 @@ test("minimap menu: grouped under headings, Raid night first; raiders get a shor
     if it.title then table.insert(heads, it.text) ok(not it.func, "a heading does nothing") end
     if it.sub then subs[it.text] = it.sub end
   end
-  eq(table.concat(heads, ","), "RAID NIGHT,TABS,HELP")
+  eq(table.concat(heads, ","), "RAID NIGHT,PAGES,HELP")
   eq(top[1].text, "Open window")
   eq(top[table.getn(top)].text, "Hide minimap icon")
   -- FuBarPlugin adds the "Close" line itself: ours would show it twice
   for _, it in ipairs(UI:MenuFlat()) do ok(it.text ~= "Close", "no Close of our own") end
-  eq(table.getn(subs["Standings · Points · Log"]), 3)
-  eq(table.getn(subs["Loot · Raid night · Soft-res"]), 8)
-  eq(table.getn(subs["Settings · Guild config"]), 3)
+  eq(table.getn(subs["Raid"]), 6, "the window's menus, each with its pages")
+  eq(table.getn(subs["Guild"]), 6)
+  eq(table.getn(subs["Officer"]), 6)
+  eq(subs["Raid"][1].text, "Standings")
+  ok(subs["Raid"][1].icon, "with icons")
   local flat = {}
   for _, it in ipairs(UI:MenuFlat()) do if it.text then flat[it.text] = true end end
   ok(flat["Points"] and flat["Wanted tonight"] and flat["Self-check"] and flat["Errors"], "all there")
@@ -165,6 +167,43 @@ test("minimap menu: grouped under headings, Raid night first; raiders get a shor
   wow.canEditOfficerNote = 1
 end)
 
+
+test("minimap menu: our own, with icons; submenus open on the side with room", function()
+  guild()
+  local owner = CreateFrame("Button", nil, UIParent)
+  owner.GetCenter = function() return 1000, 600 end -- near the right edge
+  sepgp:OpenMenu(owner)
+  ok(UI:MinimapMenuOpen(), "open")
+  local m = UI.mmMenu
+  eq(m.side, "LEFT", "the screen edge is on the right")
+  local raidRow, openRow
+  for _, r in ipairs(m.rows) do
+    if r.__shown and r.item and r.item.text == "Raid" then raidRow = r end
+    if r.__shown and r.item and r.item.text == "Open window" then openRow = r end
+  end
+  ok(raidRow and raidRow.arrow.__shown, "a submenu shows its arrow")
+  ok(openRow.icon.__shown, "lines have icons")
+  this = raidRow raidRow.__scripts.OnEnter()
+  ok(UI.mmSub:IsShown(), "hover opens the submenu")
+  local p, _, rp = UI.mmSub:GetPoint()
+  eq(p, "TOPRIGHT", "to the left")
+  eq(rp, "TOPLEFT")
+  local opened
+  local was = UI.Open
+  UI.Open = function(_, k) opened = k end
+  local first = UI.mmSub.rows[1]
+  eq(first.item.text, "Standings")
+  this = first first.__scripts.OnClick()
+  UI.Open = was
+  eq(opened, "standings")
+  ok(not UI:MinimapMenuOpen() and not UI.mmSub:IsShown(), "a pick closes it")
+  -- the other side
+  owner.GetCenter = function() return 100, 600 end
+  sepgp:OpenMenu(owner)
+  eq(UI.mmMenu.side, "RIGHT")
+  sepgp:OpenMenu(owner)
+  ok(not UI:MinimapMenuOpen(), "right-click again closes it")
+end)
 
 test("problem report: everything to fix a problem, in one text, without names", function()
   guild()

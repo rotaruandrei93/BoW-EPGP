@@ -134,26 +134,38 @@ test("my characters' raid lockouts", function()
   GetNumSavedInstances, GetSavedInstanceInfo = nil, nil
 end)
 
-test("the Resets view of the Calendar tab", function()
+test("the Resets page: cards with countdowns, bars, heads and boss lockouts", function()
   fresh()
   WC:Head("O", "A", wow.time - 600, "Alice")
   WC:Killed("ostarius", wow.time - DAY, true)
+  WC:DB().saved.Officer = { ["Molten Core"] = { id = 1, ends = wow.time + DAY } }
   UI:Open("calendar")
   local p = UI.pages.calendar
   ok(UI.tabButtons.resets.__shown, "Resets in the Raid menu")
   UI:ShowTab("resets")
-  ok(p.resets.__shown and not p.list.__shown, "the resets, not the raids")
-  local found = {}
-  for _, r in ipairs(p.resets.data) do found[r.key] = r end
-  ok(found.raid40 and string.find(found.raid40.cells[4], "none saved"), "raid resets")
-  ok(found.bg and found.dmf and found.eom, "the week")
-  ok(found["headOA"] and string.find(found["headOA"].cells[3], "1h 50m"), "a head, ready in 1h 50m")
-  ok(found.wbostarius and string.find(found.wbostarius.cells[2], "free"), "my world-boss lockout")
-  ok(string.find(found.wbazuregos.cells[2], "can kill"), "a free one")
-  ok(string.find(p.status:GetText(), "Realm"), "the realm")
+  local RS = p.resets
+  ok(RS.__shown and not p.list.__shown, "the resets, not the raids")
   eq(UI:State().calView, "resets", "remembered")
+  local mc = RS.raids.raid40
+  ok(string.find(mc.chip:GetText(), "SAVED"), "saved to MC")
+  ok(string.find(RS.raids.ony.chip:GetText(), "FREE"), "free for Onyxia")
+  ok(string.find(mc.big:GetText(), "%d"), "a countdown: " .. mc.big:GetText())
+  ok(mc.fill.__shown, "the lockout's bar")
+  ok(string.find(table.concat(mc.tip, " "), "Saved: you"), "the tooltip says who")
+  eq(RS.bg.big:GetText(), (WC:Battleground(wow.time)), "the battleground of the day")
+  ok(string.find(RS.faire.chip:GetText(), "CLOSED"), "the faire is closed on Wednesdays")
+  ok(string.find(RS.heads.O.big:GetText(), "can drop in 1h 50m"), RS.heads.O.big:GetText())
+  ok(string.find(RS.heads.N.big:GetText(), "Can drop now"), "Nefarian's can drop")
+  ok(string.find(RS.bosses.ostarius.big:GetText(), "Locked"), "my Ostarius lockout")
+  ok(string.find(RS.bosses.azuregos.big:GetText(), "can kill"), "a free one")
+  ok(string.find(p.status:GetText(), "Realm"), "the realm")
+  -- the countdowns tick
+  wow.time = wow.time + 60
+  this, arg1 = RS, 1.1 RS.__scripts.OnUpdate()
+  ok(string.find(RS.heads.O.big:GetText(), "1h 49m"), "a minute later: " .. RS.heads.O.big:GetText())
   UI:ShowTab("calendar")
-  ok(p.list.__shown and not p.resets.__shown, "back to the raids")
+  ok(p.list.__shown and not RS.__shown, "back to the raids")
+  UI.frame:Hide()
 end)
 
 runTests()

@@ -244,4 +244,24 @@ test("Take all: coins and items under the threshold are clicked; bind-on-pickup 
   done()
 end)
 
+test("Take all: what the game won't hand over opens its own loot window", function()
+  masterRaid()
+  wow.loot = { ASHKANDI, "|cffffffff|Hitem:14047:0:0:0|h[Runecloth]|h|r" }
+  wow.lootQuality = { [2] = 1 }
+  LootFrame = CreateFrame("Frame", "LootFrame")
+  LootFrame:Hide()
+  if LW.frame then LW.frame:Hide() end
+  wow.fire("LOOT_OPENED")
+  local real = LootSlot
+  LootSlot = function() end -- the game ignores the click
+  click(LW.frame.take)
+  eq(LootFrame:IsShown() and true or false, false, "not yet")
+  wow.advance(1.5)
+  eq(LootFrame:IsShown() and true or false, true, "the game's window comes up")
+  eq(LW.frame:IsShown() and true or false, true, "ours stays for the big items")
+  LootSlot = real
+  LootFrame = nil
+  done()
+end)
+
 runTests()
