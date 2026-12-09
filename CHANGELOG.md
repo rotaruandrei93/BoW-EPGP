@@ -15,6 +15,14 @@
 - A slot's tooltip adds what the bank holds there against the template.
 
 **Fixes**
+- The raiders' roll window follows the bid window: with the bid window
+  docked, it opens in the same place at the same size, no wider than the
+  dock, instead of full size in the middle of the screen. Its texts are
+  measured again at its new size, so the title, the MS / OS / TMOG buttons
+  and the X are no longer cut off ("BoW-", "TMO", an empty X).
+- The colour wheel in Settings has a smooth edge: the game draws the wheel
+  at a low resolution, so a mask in the card's colour and a thin ring cover
+  its jagged rim.
 - With ShaguTweaks' "Hide Errors" on (it makes Lua's error() do nothing),
   the raid calendar's reader could half-read bad data from the Discord bot
   or loop on it. It keeps the real error() now.
