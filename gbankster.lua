@@ -81,6 +81,7 @@ local function start()
   --==============================================================================
   -- Restock variables (defined early so OnUpdate can access them)
   local restock_jobs = {} -- Array of job tables; always shift after completion
+  local wrong_slots = {} -- (BoW-EPGP) template slots holding another item
   local missing_totals = {} -- [itemID] = total_missing
   local last_action_time = 0
   local current_operation = {} -- Track current operation for debugging
@@ -1459,6 +1460,7 @@ local function start()
       return
     end
     gb_print("Beginning Guildbank restock...")
+    wrong_slots = {}
     -- Clear previous jobs by nil'ing all values
     for i = 1, table.getn(restock_jobs) do restock_jobs[i] = nil end
     last_action_time = 0  -- Reset timeout tracking
@@ -1496,22 +1498,10 @@ local function start()
                 end
               end
             elseif have and have.count > 0 then
-              -- Remove wrong item first
-              restock_jobs[job_i] = { tab=tab, slot=slot, itemID=have.itemID, need=-have.count, isRemoval=true }
-              job_i = job_i + 1
-              -- Queue efficient fill after removal
-              local fill_plan = PlanEfficientFill(itemID, want_count)
-              if fill_plan and fill_plan.type == "consolidate_then_deposit" then
-                restock_jobs[job_i] = {
-                  tab=tab, slot=slot, itemID=itemID,
-                  type="consolidation",
-                  plan=fill_plan
-                }
-                job_i = job_i + 1
-              else
-                restock_jobs[job_i] = { tab=tab, slot=slot, itemID=itemID, need=want_count }
-                job_i = job_i + 1
-              end
+              -- BoW-EPGP: a slot holding another item is left alone. (GuildBankster
+              -- took it out into your bags first; guild items never leave the bank
+              -- unasked here.)
+              table.insert(wrong_slots, { tab = tab, slot = slot, have = have.itemID, want = itemID })
             else
               -- Empty slot, need full amount
               local fill_plan = PlanEfficientFill(itemID, want_count)
@@ -1532,8 +1522,19 @@ local function start()
       end
     end
 
+    local nw = table.getn(wrong_slots)
+    if nw > 0 then
+      local names = {}
+      for i = 1, math.min(nw, 3) do
+        local w = wrong_slots[i]
+        table.insert(names, string.format("slot %d has %s (template: %s)", w.slot,
+          GetItemInfo(w.have) or ("item " .. w.have), GetItemInfo(w.want) or ("item " .. w.want)))
+      end
+      gb_print(string.format("Restock: %d slot(s) hold another item and were left alone: %s%s. Move them, or change the template.",
+        nw, table.concat(names, "; "), nw > 3 and "; ..." or ""))
+    end
     if not restock_jobs[1] then
-      gb_print("Restock: the templates that are on are already full.")
+      if nw == 0 then gb_print("Restock: the templates that are on are already full.") end
       if GuildBankFrameRestockButton then GuildBankFrameRestockButton:SetChecked(false) end
       return
     end

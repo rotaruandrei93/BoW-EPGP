@@ -8,8 +8,9 @@
   from your bags onto the slot grid; left-click a template slot to pick it
   up and place it elsewhere, right-click to clear it; right-click a bank tab
   to turn its template on (green) or off. Its **Restock** button fills the
-  active tabs from your bags and bank, merging partial stacks first and
-  taking out an item that doesn't belong in a slot. The guild bank also
+  active tabs from your bags and bank, merging partial stacks first. Unlike
+  GuildBankster it never withdraws: a slot holding another item than its
+  template is left alone and named in chat. The guild bank also
   opens from the in-range bankers (Koma, Chesmu, Randolph Montague, the
   Darnassus tellers, the caravan kodo and mule).
 - It uses BoW-EPGP's templates: the Templates page and the guild bank
@@ -24,6 +25,9 @@
   when no template was on. It now says how to turn one on (right-click a
   bank tab in the Templates tab), or that the ones on are already full, and
   it goes back to the tab you were on instead of the first one.
+- (Test build fix) Restock took items that didn't match the template out of
+  the guild bank into your bags (GuildBankster's way of making room). It no
+  longer withdraws anything.
 - **Shift+click a guild bank slot** while Templates is open: it fills the
   Item, Slot and Count boxes (an empty slot fills just its number) and
   switches to that tab. Without Templates open, the guild bank's own

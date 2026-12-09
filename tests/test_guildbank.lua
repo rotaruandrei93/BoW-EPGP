@@ -324,6 +324,17 @@ test("GuildBankster's editor in the guild bank window: same templates, its Resto
   bags[0] = { { link(2589), 20 } }
   sepgp_gbankster.Restock()
   ok(string.find(deposits[1] or "", "^DepositItem:0:1:1:1:"), "deposited: " .. tostring(deposits[1]))
+  -- a slot holding another item: never taken out of the bank, only reported
+  GuildBank.items[1][2] = { itemID = 999, count = 17 }
+  GB:SetSlot(1, 2, 14047, 10)
+  deposits = {}
+  wow.reset()
+  sepgp_gbankster.Restock()
+  for _, m in ipairs(deposits) do ok(not string.find(m, "^Withdraw"), "no withdraw: " .. m) end
+  eq(GuildBank.items[1][2].itemID, 999, "the guild's item stays")
+  local told
+  for _, c in ipairs(wow.chat) do if string.find(c[2] or "", "left alone", 1, true) then told = true end end
+  ok(told, "and the slot is named")
   GuildBank, GuildBankFrame, sepgp_gbankster = nil, nil, nil
 end)
 
