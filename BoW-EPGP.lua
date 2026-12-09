@@ -414,6 +414,13 @@ local admincmd, membercmd = {type = "group", handler = sepgp, args = {
       usage = "[item] | stop",
       order = 35,
     },
+    checklist = {
+      type = "execute",
+      name = "Start of raid checklist",
+      desc = "Loot method, loot mode, soft-reserves, offline raiders, standby, on-time and boss EP, the addon check: what to look at before the first pull.",
+      func = function() sepgp_ui:Checklist() end,
+      order = 37,
+    },
     raidcheck = {
       type = "execute",
       name = "Raid addon check",

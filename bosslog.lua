@@ -147,6 +147,15 @@ end)
 -- For the Raid night summary
 ---------------------------------------------------------------------------
 -- lines for the night `key` (insights NightKey), or nil when nothing was logged
+-- how many bosses were killed that night
+function B:Kills(key)
+  local n = 0
+  for _, e in ipairs(self:store()) do
+    if e.kind == "kill" and sepgp_insights:NightKey(e.t) == key then n = n + 1 end
+  end
+  return n > 0 and n or nil
+end
+
 function B:Lines(key)
   local I = sepgp_insights
   local kills, wipes, order = {}, {}, {}

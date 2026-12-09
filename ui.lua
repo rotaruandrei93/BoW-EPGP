@@ -2173,12 +2173,17 @@ function UI.builders.raidnight(p)
   end)
   sel:SetPoint("LEFT", pick, "RIGHT", 10, 0)
   hint:SetPoint("LEFT", sel, "RIGHT", 8, 0)
-  hint:SetText("then Ctrl+C to copy (for Discord)")
-  local check = button(p, "Raid addon check", function() UI:RaidCheck() end)
+  hint:SetText("Ctrl+C")
+  local check = button(p, "Addon check", function() UI:RaidCheck() end)
   check:SetPoint("TOPRIGHT", p, "TOPRIGHT", 0, 0)
   local wanted = button(p, "Wanted tonight", function() UI:WantedTonight() end)
   wanted:SetPoint("RIGHT", check, "LEFT", -6, 0)
-  p.raidCheck, p.wanted = check, wanted
+  -- end of the raid: thank the raid with the night in one line
+  local thank = button(p, "Thank the raid", function() UI:ThankRaid() end)
+  thank:SetPoint("RIGHT", wanted, "LEFT", -6, 0)
+  local list = button(p, "Checklist", function() UI:Checklist() end)
+  list:SetPoint("RIGHT", thank, "LEFT", -6, 0)
+  p.raidCheck, p.wanted, p.thank, p.checklist = check, wanted, thank, list
 
   local bg = card(p)
   bg:SetPoint("TOPLEFT", p, "TOPLEFT", 0, -32)
@@ -2223,7 +2228,9 @@ function UI.builders.raidnight(p)
       label = string.format("Loot report (%d weeks)", wk)
       lines = sepgp_toolsMod:LootReport(wk)
     else
-      lines = I:Summary(self.night)
+      -- the latest night is the wrap-up: also how the standings moved
+      local latest = I:Nights(1)[1]
+      lines = (latest and latest.key == self.night) and I:WrapUp(self.night) or I:Summary(self.night)
     end
     pick:SetLabel(label)
     self.text = table.concat(lines, "\n")
@@ -2874,6 +2881,48 @@ function UI:NoteSpace()
       if n == 0 then return string.format("Every officer note has more than %d characters free.", T.NOTE_WARN) end
       return string.format("%d notes have %d or fewer of 31 characters left. EP and GP grow a digit as they rise; shorten the free text.", n, T.NOTE_WARN)
     end })
+end
+
+-- start of the raid: what to look at before the first pull (tools.lua)
+local CHECK_MARK = { ok = "|cff7bd88fOK|r", warn = "|cffff8a6aLook|r", info = "|cffa8a8a8-|r" }
+function UI:Checklist()
+  local T = sepgp_toolsMod
+  if GetNumRaidMembers() > 0 then T:RaidCheck() end
+  local f = self:Report({ key = "checklist", title = "Start of raid checklist", width = 560, height = 360,
+    columns = { { title = "", width = 40 }, { title = "Check", width = 110 }, { title = "", width = 370 } },
+    buttons = { { "Check again", function() if GetNumRaidMembers() > 0 then T:RaidCheck() end end } },
+    rows = function()
+      local out = {}
+      for _, r in ipairs(T:Checklist()) do
+        table.insert(out, { cells = { CHECK_MARK[r.state], r.what, r.text } })
+      end
+      return out
+    end,
+    note = function()
+      local n = 0
+      for _, r in ipairs(T:Checklist()) do if r.state == "warn" then n = n + 1 end end
+      return n == 0 and "Nothing to look at. Have a good raid!" or string.format("%d to look at.", n)
+    end })
+  T.onChange = function() if f:IsShown() then f:Refresh() end end
+  f.wait = T.WAIT + 0.1
+  f:SetScript("OnUpdate", function()
+    if not this.wait then return end
+    this.wait = this.wait - (arg1 or 0)
+    if this.wait <= 0 then this.wait = nil this:Refresh() end
+  end)
+  return f
+end
+
+-- end of the raid: one line in raid chat (asks first)
+function UI:ThankRaid()
+  local line = sepgp_insights:WrapUpLine()
+  if GetNumRaidMembers() == 0 then say("You are not in a raid. It would say: " .. line) return end
+  StaticPopupDialogs["BOWEPGP_THANK_RAID"] = {
+    text = "Say in raid chat?\n\n" .. line, button1 = YES or "Yes", button2 = NO or "No",
+    OnAccept = function() SendChatMessage(line, "RAID") end,
+    timeout = 0, whileDead = 1, hideOnEscape = 1,
+  }
+  StaticPopup_Show("BOWEPGP_THANK_RAID")
 end
 
 -- officer notes against the EP/GP log (guard.lua)
@@ -4069,6 +4118,8 @@ function UI:MenuItems()
       item("Decay & Backups", function() UI:Open("backups") end),
     } })
     table.insert(items, { text = "Raid", sub = {
+      item("Start of raid checklist", function() UI:Checklist() end),
+      item("End of raid wrap-up", function() UI:Open("raidnight") end),
       item("Show bid window", function() sepgp:RequestBidPopup() end),
       item(string.format("Pending trades (%d)", table.getn(sepgp._pendingTrades or {})), function() sepgp:listPendingTrades() end),
       item("Undo my last award", function() sepgp:undoLast() end),

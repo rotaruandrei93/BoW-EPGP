@@ -303,4 +303,90 @@ function I:Summary(key)
   return lines
 end
 
+---------------------------------------------------------------------------
+-- A night's changes per player: what they got, their PR and place before
+-- and after (end-of-raid wrap-up, "Your night")
+---------------------------------------------------------------------------
+local function pr(ep, gp) return (gp and gp > 0) and (ep / gp) or 0 end
+
+-- { [holder] = { ep=, gp=, items = { {item=, gp=, spec=} }, bosses = n } }
+function I:Tonight(key)
+  key = key or self:NightKey()
+  local out = {}
+  for _, e in ipairs(log()) do
+    if (e.kind == "EP" or e.kind == "GP") and self:NightKey(e.t) == key then
+      for _, r in ipairs(e.rows or {}) do
+        local h = r[1]
+        local p = out[h] or { ep = 0, gp = 0, items = {}, awards = 0 }
+        out[h] = p
+        if e.kind == "EP" then
+          p.ep = p.ep + (r[2] or 0)
+          if not e.undoOf and not e.undone then p.awards = p.awards + 1 end
+        else
+          p.gp = p.gp + (r[2] or 0)
+          if e.item and e.item ~= "" and not e.undoOf and not e.undone then
+            table.insert(p.items, { item = e.item, gp = r[2], spec = e.spec, alt = r[3] })
+          end
+        end
+      end
+    end
+  end
+  return out
+end
+
+-- the night's players with EP/GP now and before, and their place among
+-- them by PR: { {name=, ep=, gp=, ep0=, gp0=, pr=, pr0=, place=, place0=, got=} }
+function I:NightStandings(key)
+  local base = sepgp.VARS.basegp
+  local rows = {}
+  for name, got in pairs(self:Tonight(key)) do
+    local ep, gp = sepgp:get_ep_v3(name), sepgp:get_gp_v3(name)
+    if ep and gp then
+      local ep0, gp0 = math.max(0, ep - got.ep), math.max(base, gp - got.gp)
+      table.insert(rows, { name = name, ep = ep, gp = gp, ep0 = ep0, gp0 = gp0, pr = pr(ep, gp), pr0 = pr(ep0, gp0), got = got })
+    end
+  end
+  local function place(field, pf)
+    table.sort(rows, function(a, b) if a[field] ~= b[field] then return a[field] > b[field] end return a.name < b.name end)
+    for i, r in ipairs(rows) do r[pf] = i end
+  end
+  place("pr0", "place0")
+  place("pr", "place")
+  return rows
+end
+
+-- End-of-raid wrap-up: the night's summary and how the standings moved
+function I:WrapUp(key)
+  key = key or self:NightKey()
+  local lines = self:Summary(key)
+  local rows = self:NightStandings(key)
+  if table.getn(rows) > 0 then
+    table.insert(lines, "")
+    table.insert(lines, string.format("Standings after tonight (%d players):", table.getn(rows)))
+    for _, r in ipairs(rows) do
+      local move = r.place0 - r.place
+      local arrow = (move > 0 and ("up " .. move)) or (move < 0 and ("down " .. -move)) or "same"
+      table.insert(lines, string.format("  %2d. %s  PR %.2f (was %.2f, %s)  %+d EP  %+d GP", r.place, r.name, r.pr, r.pr0,
+        arrow, r.got.ep, r.got.gp))
+    end
+  end
+  return lines
+end
+
+-- one line for raid chat
+function I:WrapUpLine(key)
+  key = key or self:NightKey()
+  local per, items, players = 0, 0, 0
+  for _, e in ipairs(log()) do
+    if self:NightKey(e.t) == key and not e.undoOf and not e.undone then
+      if e.kind == "EP" and table.getn(e.rows or {}) >= self.RAID_ROWS then per = per + (e.rows[1][2] or 0) end
+      if e.kind == "GP" and e.item and e.item ~= "" then items = items + table.getn(e.rows or {}) end
+    end
+  end
+  for _ in pairs(self:Tonight(key)) do players = players + 1 end
+  local bosses = sepgp_bossLog and sepgp_bossLog.Kills and sepgp_bossLog:Kills(key)
+  return string.format("BoW-EPGP tonight: %s%d EP for each raider, %d items given to %d players. Thanks all!",
+    bosses and (bosses .. " bosses, ") or "", per, items, players)
+end
+
 -- GLOBALS: sepgp, sepgp_historyMod, sepgp_insights

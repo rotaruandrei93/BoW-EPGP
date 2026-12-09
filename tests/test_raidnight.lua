@@ -1,0 +1,78 @@
+-- Start of raid checklist, end of raid wrap-up (tools.lua, insights.lua)
+dofile((arg[1] or ".") .. "/tests/lib.lua")
+
+local T, I, UI = sepgp_toolsMod, sepgp_insights, sepgp_ui
+local function find(rows, what)
+  for _, r in ipairs(rows) do if r.what == what then return r end end
+end
+
+test("checklist: not in a raid", function()
+  setup({})
+  local rows = T:Checklist()
+  eq(rows[1].state, "warn")
+  ok(string.find(rows[1].text, "not in a raid"))
+end)
+
+test("checklist: loot method, offline raiders, outsiders, standby, boss EP", function()
+  setup({ { "Alice", 3, "{100:50}" }, { "Bob", 3, "{80:50}" } })
+  raid({ { "Officer", 60, 1 }, { "Alice", 60, 1 }, { "Bob", 60, nil }, { "Pugzor", 60, 1 } })
+  sepgp_lootmode = "epgp"
+  wow.lootMethod = "group"
+  local rows = T:Checklist()
+  eq(find(rows, "Raid").text, "4 in the raid.")
+  eq(find(rows, "Loot method").state, "warn")
+  ok(string.find(find(rows, "Offline").text, "Bob"), "offline")
+  ok(string.find(find(rows, "Not in the guild").text, "Pugzor"), "outsider")
+  ok(find(rows, "Standby"), "standby line")
+  ok(find(rows, "Boss-kill EP"), "boss EP line")
+  wow.lootMethod, wow.lootMasterRaidID = "master", 1
+  eq(find(T:Checklist(), "Loot method").state, "ok")
+  sepgp_lootmode = nil
+end)
+
+test("checklist: soft-reserve raid without an import", function()
+  setup({ { "Alice", 3, "{100:50}" } })
+  raid({ { "Officer", 60, 1 }, { "Alice", 60, 1 } })
+  sepgp_lootmode = "sr"
+  sepgp_softres = nil
+  local r = find(T:Checklist(), "Soft-reserves")
+  eq(r.state, "warn")
+  sepgp_lootmode = nil
+end)
+
+test("checklist window: lists the checks and counts what to look at", function()
+  setup({ { "Alice", 3, "{100:50}" } })
+  raid({ { "Officer", 60, 1 }, { "Alice", 60, nil } })
+  sepgp_lootmode = "epgp"
+  wow.lootMethod = "group"
+  local f = UI:Checklist()
+  ok(f:IsShown())
+  ok(string.find(f.note:GetText(), "to look at"), f.note:GetText())
+  f:Hide()
+  sepgp_lootmode = nil
+end)
+
+test("a long list of names is cut to one line", function()
+  eq(T.few({ "A", "B", "C", "D", "E", "F" }), "A, B, C, D and 2 more")
+  eq(T.few({ "A", "B" }), "A, B")
+end)
+
+test("wrap-up: the night's standings, before and after, and one line for raid chat", function()
+  setup({ { "Alice", 3, "{100:50}" }, { "Bob", 3, "{100:40}" } })
+  raid({ { "Officer", 60, 1 }, { "Alice", 60, 1 }, { "Bob", 60, 1 } })
+  sepgp_history = nil
+  sepgp:givename_ep("Alice", 50)          -- 150:50 -> PR 3.0 (was 2.0)
+  sepgp:givename_gp("Bob", 40)            -- 100:80 -> PR 1.25 (was 2.5)
+  local rows = I:NightStandings()
+  local by = {}
+  for _, r in ipairs(rows) do by[r.name] = r end
+  eq(by.Alice.place, 1) eq(by.Alice.place0, 2)
+  eq(by.Bob.place, 2) eq(by.Bob.place0, 1)
+  local text = table.concat(I:WrapUp(), "\n")
+  ok(string.find(text, "Standings after tonight %(2 players%)"), text)
+  ok(string.find(text, "1%. Alice  PR 3%.00 %(was 2%.00, up 1%)  %+50 EP  %+0 GP"), text)
+  local line = I:WrapUpLine()
+  ok(string.find(line, "^BoW%-EPGP tonight: "), line)
+end)
+
+runTests()
