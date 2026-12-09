@@ -1,0 +1,198 @@
+-- tests/layout.lua: pictures of every screen, without the game.
+-- Opens each page (and the popups) in the emulated client, works out where
+-- every frame, text and texture lands from its anchors, and writes one dump
+-- per screen; tests/layout_draw.py turns the dumps into PNGs to look at.
+-- Text widths are estimated (the game measures them), so a picture shows the
+-- layout (boxes, edges, alignment), not the exact glyphs.
+-- Usage: lua5.1 tests/layout.lua . OUTDIR
+dofile((arg[1] or ".") .. "/tests/lib.lua")
+local OUT = arg[2] or "out/layout"
+os.execute("mkdir -p " .. OUT)
+
+local FONT = {
+  GameFontNormal = 12, GameFontHighlight = 12, GameFontDisable = 12, GameFontNormalLarge = 16,
+  GameFontHighlightLarge = 16, GameFontNormalHuge = 20, GameFontNormalSmall = 10,
+  GameFontHighlightSmall = 10, GameFontDisableSmall = 10, GameFontRedSmall = 10, GameFontGreenSmall = 10,
+  NumberFontNormal = 12, NumberFontNormalSmall = 10, ChatFontNormal = 12, GameTooltipText = 12,
+}
+local SW, SH = 1365, 768 -- UIParent in its own units (16:9)
+
+local function plain(t)
+  t = string.gsub(t or "", "|c%x%x%x%x%x%x%x%x", "")
+  t = string.gsub(t, "|r", "")
+  t = string.gsub(t, "|H.-|h", "")
+  t = string.gsub(t, "|h", "")
+  t = string.gsub(t, "|T.-|t", "  ")
+  return t
+end
+local function lines(t)
+  local n = 1
+  for _ in string.gfind(t, "\n") do n = n + 1 end
+  return n
+end
+local function fontSize(o)
+  return o.__fontSize or FONT[o.__fontObject or ""] or 12
+end
+-- the text's own width, as the game would measure it (roughly)
+local function textW(o)
+  local t, w = plain(o.__text), 0
+  for l in string.gfind(t .. "\n", "(.-)\n") do w = math.max(w, string.len(l)) end
+  return w * fontSize(o) * 0.52
+end
+
+local function escale(o)
+  local s, n = 1, 0
+  while o and n < 40 do s = s * (o.__scale or 1) o = o.__parent n = n + 1 end
+  return s
+end
+
+local rects
+local function rect(o, depth)
+  if o == UIParent or o == WorldFrame then return 0, 0, SW, SH end
+  if rects[o] == false then return nil end
+  if rects[o] ~= nil then return unpack(rects[o]) end
+  rects[o] = false
+  if (depth or 0) > 60 then return nil end
+  local pts = o.__points
+  if not pts or table.getn(pts) == 0 then return nil end
+  local s = escale(o)
+  local w, h = (o.__w or 0) * s, (o.__h or 0) * s
+  if o.__kind == "CreateFontString" then
+    if not o.__w or o.__w == 0 then w = textW(o) * s end
+    if not o.__h or o.__h == 0 then h = fontSize(o) * 1.2 * lines(plain(o.__text)) * s end
+  end
+  local l, r, cx, b, t, cy
+  for _, p in ipairs(pts) do
+    local rel = p[2]
+    if type(rel) == "string" then rel = _G[rel] end
+    rel = rel or o.__parent or UIParent
+    local rp = p[3] or p[1]
+    local rl, rb, rr, rt = rect(rel, (depth or 0) + 1)
+    if not rl then return nil end
+    local ax = string.find(rp, "LEFT") and rl or (string.find(rp, "RIGHT") and rr or (rl + rr) / 2)
+    local ay = string.find(rp, "TOP") and rt or (string.find(rp, "BOTTOM") and rb or (rb + rt) / 2)
+    local x, y = ax + (p[4] or 0) * s, ay + (p[5] or 0) * s
+    local pt = p[1]
+    if string.find(pt, "LEFT") then l = x elseif string.find(pt, "RIGHT") then r = x else cx = x end
+    if string.find(pt, "TOP") then t = y elseif string.find(pt, "BOTTOM") then b = y else cy = y end
+  end
+  if l and r then elseif l then r = l + w elseif r then l = r - w elseif cx then l, r = cx - w / 2, cx + w / 2 end
+  if t and b then elseif t then b = t - h elseif b then t = b + h elseif cy then b, t = cy - h / 2, cy + h / 2 end
+  if not (l and b) then return nil end
+  rects[o] = { l, b, r, t }
+  return l, b, r, t
+end
+
+local function shown(o)
+  local n = 0
+  while o and n < 40 do
+    if o.__shown == false then return false end
+    if (o.__alpha or 1) <= 0.01 then return false end
+    o = o.__parent n = n + 1
+  end
+  return true
+end
+
+local function esc(v) return (string.gsub(string.gsub(tostring(v or ""), "\t", " "), "\n", "\\n")) end
+local function col(c) if not c then return "" end return string.format("%.2f,%.2f,%.2f,%.2f", c[1] or 0, c[2] or 0, c[3] or 0, c[4] or 1) end
+
+local function dump(root, name)
+  rects = {}
+  local f = assert(io.open(OUT .. "/" .. name .. ".txt", "w"))
+  local rl, rb, rr, rt = rect(root)
+  f:write(string.format("ROOT\t%.1f\t%.1f\t%.1f\t%.1f\n", rl or 0, rb or 0, rr or 0, rt or 0))
+  local function walk(o, depth)
+    if not shown(o) then return end
+    local l, b, r, t = rect(o)
+    if l then
+      local kind = o.__kind
+      if kind == "CreateFontString" then
+        if o.__text and o.__text ~= "" then
+          -- no width of its own: the game sizes it to the text, which then
+          -- sits on the side it is anchored by
+          local just = o.__justify or "CENTER"
+          local p1 = o.__points and o.__points[1]
+          if (not o.__w or o.__w == 0) and o.__points and table.getn(o.__points) == 1 and p1 then
+            just = string.find(p1[1], "LEFT") and "LEFT" or (string.find(p1[1], "RIGHT") and "RIGHT" or "CENTER")
+          end
+          f:write(string.format("TEXT\t%d\t%.1f\t%.1f\t%.1f\t%.1f\t%s\t%.1f\t%s\t%.1f\t%s\n", depth, l, b, r, t,
+            just, fontSize(o) * escale(o), col(o.__color), textW(o) * escale(o), esc(plain(o.__text))))
+        end
+      elseif kind == "CreateTexture" then
+        -- the texture's colour times its vertex colour
+        local c = o.__color or { 1, 1, 1, 1 }
+        local v = o.__vcolor or { 1, 1, 1, 1 }
+        local m = (o.__color or o.__vcolor) and { (c[1] or 1) * (v[1] or 1), (c[2] or 1) * (v[2] or 1),
+          (c[3] or 1) * (v[3] or 1), (c[4] or 1) * (v[4] or 1) } or nil
+        f:write(string.format("TEX\t%d\t%.1f\t%.1f\t%.1f\t%.1f\t%s\t%s\n", depth, l, b, r, t, col(m), esc(o.__tex)))
+      else
+        f:write(string.format("FRAME\t%d\t%.1f\t%.1f\t%.1f\t%.1f\t%s\t%s\t%s\n", depth, l, b, r, t, kind, col(o.__bg), col(o.__border)))
+      end
+    end
+    for _, x in ipairs(o.__regions or {}) do walk(x, depth + 1) end
+    for _, x in ipairs(o.__kids or {}) do walk(x, depth + 1) end
+  end
+  walk(root, 0)
+  f:close()
+end
+
+-- the addon asks for sizes and edges as it lays out: answer as the game would
+wow.measure = function(o, k)
+  if k == "GetEffectiveScale" then return escale(o) end
+  if k == "GetStringWidth" then return textW(o) end
+  local saved = rects
+  rects = {}
+  local l, b, r, t = rect(o)
+  rects = saved
+  local s = escale(o)
+  if k == "GetWidth" then
+    if l then return (r - l) / s end
+    if o.__kind == "CreateFontString" and not o.__w then return textW(o) end
+    return o.__w or 0
+  elseif k == "GetHeight" then
+    if l then return (t - b) / s end
+    return o.__h or 0
+  end
+  if not l then return nil end
+  if k == "GetLeft" then return l / s elseif k == "GetRight" then return r / s
+  elseif k == "GetTop" then return t / s elseif k == "GetBottom" then return b / s
+  elseif k == "GetCenter" then return (l + r) / 2 / s, (b + t) / 2 / s end
+end
+
+---------------------------------------------------------------------------
+-- a guild with some data in it
+---------------------------------------------------------------------------
+local members = {}
+local names = { "Ironshield", "Alice", "Arameoss", "Benji", "Azoran", "Lagodass", "Toomato", "Flashheal",
+  "Holeecow", "Zeno", "Berenar", "Guenhyvvar", "Seltis", "Lirownz", "Bazouka", "Alphaq" }
+for i, n in ipairs(names) do
+  table.insert(members, { n, i == 1 and 1 or (i < 4 and 2 or 4), string.format("{%d:%d}", 100 + i * 37, 50 + i * 11) })
+end
+setup(members)
+wow.canEditOfficerNote = 1
+UnitName = function(u) if u == "player" then return "Ironshield" end return nil end
+local UI = sepgp_ui
+
+local screens = {}
+local function shot(name) table.insert(screens, name) dump(UI.frame, name) end
+
+UI:Open("standings")
+for _, g in ipairs(UI.groups) do
+  for _, e in ipairs(g.entries) do
+    local okS, err = pcall(function() UI:ShowTab(e.key) end)
+    if okS then
+      local okD, errD = pcall(shot, g.key .. "-" .. e.key)
+      if not okD then print("dump " .. e.key .. ": " .. tostring(errD)) end
+    else print("open " .. e.key .. ": " .. tostring(err)) end
+  end
+end
+-- each Settings section
+local p = UI.pages.prefs
+if p and p.sectionButtons then
+  for k, b in pairs(p.sectionButtons) do
+    this = b
+    if b.__scripts.OnClick then pcall(b.__scripts.OnClick) end
+    pcall(shot, "settings-" .. k)
+  end
+end
+print(table.getn(screens) .. " screens")

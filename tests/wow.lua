@@ -40,6 +40,21 @@ objMeta = {
       if k == "SetFrameStrata" then self.__strata = arg[1] return end
       if k == "GetFrameStrata" then return self.__strata or "MEDIUM" end
       if k == "GetAlpha" then return self.__alpha or 1 end
+      -- (recorded for the layout pictures: tests/layout.lua)
+      if k == "SetWidth" then self.__w = arg[1] return end
+      if k == "SetHeight" then self.__h = arg[1] return end
+      if k == "SetAllPoints" then
+        self.__points = { { "TOPLEFT", arg[1], "TOPLEFT", 0, 0 }, { "BOTTOMRIGHT", arg[1], "BOTTOMRIGHT", 0, 0 } }
+        return
+      end
+      if k == "SetJustifyH" then self.__justify = arg[1] return end
+      if k == "SetFont" then self.__fontSize = arg[2] return end
+      if k == "SetTextColor" then self.__color = { arg[1], arg[2], arg[3] } return end
+      if k == "SetTexture" then self.__tex = type(arg[1]) == "string" and arg[1] or self.__tex
+        if type(arg[1]) == "number" then self.__color = { arg[1], arg[2], arg[3], arg[4] } end return end
+      if k == "SetBackdropColor" then self.__bg = { arg[1], arg[2], arg[3], arg[4] } return end
+      if k == "SetBackdropBorderColor" then self.__border = { arg[1], arg[2], arg[3], arg[4] } return end
+      if k == "SetVertexColor" then self.__vcolor = { arg[1], arg[2], arg[3], arg[4] } return end
       if k == "SetPoint" then
         self.__points = self.__points or {}
         table.insert(self.__points, { arg[1], arg[2], arg[3], arg[4], arg[5] })
@@ -77,12 +92,24 @@ objMeta = {
       if k == "SetChecked" then self.__checked = arg[1] and 1 or nil return end
       if k == "GetChecked" then return self.__checked end
       if k == "GetName" then return self.__name end
-      if k == "CreateFontString" or k == "CreateTexture" then return newObject(k) end
+      if k == "CreateFontString" or k == "CreateTexture" then
+        local o = newObject(k)
+        o.__parent = self
+        if k == "CreateFontString" then o.__fontObject = arg[3] end
+        self.__regions = self.__regions or {}
+        table.insert(self.__regions, o)
+        return o
+      end
       -- a button's normal / pushed texture: made by its template or SetNormalTexture
       if k == "GetNormalTexture" or k == "GetPushedTexture" or k == "GetHighlightTexture" then
         self.__tex = self.__tex or {}
         self.__tex[k] = self.__tex[k] or newObject("Texture")
         return self.__tex[k]
+      end
+      -- (tests/layout.lua measures for real, to draw the screens)
+      if wow.measure and (k == "GetWidth" or k == "GetHeight" or k == "GetStringWidth" or k == "GetLeft"
+          or k == "GetRight" or k == "GetTop" or k == "GetBottom" or k == "GetCenter" or k == "GetEffectiveScale") then
+        return wow.measure(self, k)
       end
       if k == "GetWidth" or k == "GetHeight" or k == "GetStringWidth"
         or k == "GetNumLines" or k == "GetFrameLevel" or k == "GetScale"
@@ -101,6 +128,9 @@ local allFrames = {}
 function CreateFrame(kind, name, parent)
   local f = newObject(kind, name)
   f.__name = name
+  if type(parent) == "string" then parent = _G[parent] end
+  f.__parent = parent
+  if parent then parent.__kids = parent.__kids or {} table.insert(parent.__kids, f) end
   if name then wow.namedFrames[name] = true end
   table.insert(allFrames, f)
   return f

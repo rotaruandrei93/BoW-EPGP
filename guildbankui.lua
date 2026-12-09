@@ -625,15 +625,16 @@ function UI.builders.gbank(p)
     for _, n in ipairs(names) do
       if q == "" or string.find(string.lower(n), string.lower(q), 1, true) then
         table.insert(p.attNames, n)
-        local d, t = AT:Of(n)
+        local d, t, src = AT:Of(n)
         local cells = { p.classOf[n] and K.classText(n, p.classOf[n]) or n }
         for _, rd in ipairs(AT.RAIDS) do
           if not d or d[rd.key] == nil then table.insert(cells, "|cff808080?|r")
           elseif d[rd.key] then table.insert(cells, "|cff40ff40Yes|r")
           else table.insert(cells, "|cffff6a6aNo|r") end
         end
-        table.insert(cells, n == UnitName("player") and "You" or (t and (string.upper(string.sub(K.ago(t), 1, 1)) .. string.sub(K.ago(t), 2)) or "No data"))
-        if d then have = have + 1 if not d[p.aRaid] then missing = missing + 1 end end
+        table.insert(cells, n == UnitName("player") and "You" or (src == "kills" and "Boss kills")
+          or (t and (string.upper(string.sub(K.ago(t), 1, 1)) .. string.sub(K.ago(t), 2)) or "No data"))
+        if d then have = have + 1 if d[p.aRaid] == false then missing = missing + 1 end end
         local row = { key = n, cells = cells, alpha = d and 1 or 0.6 }
         if p.sel == n then row.bg = selBg() p.selName = n end
         table.insert(rows, row)
@@ -641,7 +642,7 @@ function UI.builders.gbank(p)
     end
     if not p.sel then p.selName = nil end
     local rd = AT:Raid(p.aRaid)
-    info:SetText(string.format("%d of %d with BoW-EPGP (or Attunely) data. %d of them not attuned to %s.",
+    info:SetText(string.format("%d of %d known (their addon, or the boss kills you saw). %d of them not attuned to %s.",
       have, table.getn(p.attNames), missing, rd.label))
     whoDrop:SetLabel(p.who == "raid" and "In the raid" or (p.who == "online" and "Online" or "Guild"))
     raidDrop:SetLabel(rd.label)

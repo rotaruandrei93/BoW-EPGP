@@ -430,6 +430,46 @@ sizeText = function(fs, rescaled)
   fs.resized = k ~= 1 or nil
   reset(fs)
 end
+-- a text wider than its box (a small screen, a long name): a smaller font,
+-- down to three quarters of its size, rather than cut off with "..."
+function UI.FitText(fs)
+  local obj = getglobal(fs.fontObject or "")
+  if type(obj) ~= "table" or not obj.GetFont then return end
+  local path, size, flags = obj:GetFont()
+  if not (path and size) then return end
+  local full = size * (tonumber(A:Pref("textSize")) or 1)
+  if fs.fitSize then
+    fs:SetFont(path, full, flags)
+    fs.fitSize = nil
+    reset(fs)
+  end
+  local w, sw = fs:GetWidth() or 0, fs:GetStringWidth() or 0
+  if w > 0 and sw > w + 1 then
+    local s = math.max(full * 0.75, math.floor(full * w / sw * 10) / 10)
+    fs:SetFont(path, s, flags)
+    fs.fitSize, fs.resized = s, true
+    reset(fs)
+  end
+end
+-- the sorted column's arrow (down: high to low), next to its title
+function UI.SortArrow(hb, desc)
+  local a = hb.arrow
+  if not a then
+    a = hb:CreateTexture(nil, "OVERLAY")
+    a:SetTexture("Interface\\AddOns\\BoW-EPGP\\Textures\\caret")
+    a:SetWidth(12) a:SetHeight(12)
+    a:SetVertexColor(1, 0.72, 0.3)
+    hb.arrow = a
+  end
+  local sw = hb.text:GetStringWidth() or 0
+  local j = hb.justify or "LEFT"
+  a:ClearAllPoints()
+  if j == "RIGHT" then a:SetPoint("RIGHT", hb, "RIGHT", -sw - 1, 0)
+  elseif j == "CENTER" then a:SetPoint("LEFT", hb, "CENTER", sw / 2 - 1, 0)
+  else a:SetPoint("LEFT", hb, "LEFT", sw - 1, 0) end
+  if desc then a:SetTexCoord(0, 1, 0, 1) else a:SetTexCoord(0, 1, 1, 0) end
+  a:Show()
+end
 -- every text in a window set again, after the window's scale changed
 function UI:ResetTexts(win)
   for fs in pairs(texts) do
@@ -852,9 +892,12 @@ local function dropdown(parent, width, choices, onPick, onHover, onClose)
   b.label:SetJustifyH("LEFT")
   b.accentLabel = nil
   b.label:SetTextColor(0.93, 0.93, 0.93)
-  local arrow = text(b, "GameFontNormalSmall")
-  arrow:SetText("v")
-  arrow:SetPoint("RIGHT", b, "RIGHT", -6, 0)
+  local arrow = b:CreateTexture(nil, "OVERLAY")
+  arrow:SetTexture("Interface\\AddOns\\BoW-EPGP\\Textures\\caret")
+  arrow:SetWidth(14) arrow:SetHeight(14)
+  arrow:SetVertexColor(1, 0.78, 0.35)
+  arrow:SetPoint("RIGHT", b, "RIGHT", -3, 0)
+  b.arrow = arrow
   function b:SetLabel(t) self.label:SetText(t) end
   b:SetScript("OnClick", function()
     local items = {}
@@ -1095,7 +1138,7 @@ local function list(parent, columns, nrows, decorate)
     local h = text(hb, "GameFontNormalSmall", 1, 0.72, 0.3, col.justify or "LEFT")
     h:SetAllPoints(hb)
     h:SetText(string.upper(col.title or ""))
-    hb.text, hb.title, hb.index = h, string.upper(col.title or ""), i
+    hb.text, hb.title, hb.index, hb.justify = h, string.upper(col.title or ""), i, col.justify
     hb:SetScript("OnClick", function() if L.onHeaderClick then L.onHeaderClick(this.index) end end)
     hb:SetScript("OnEnter", function() if L.onHeaderClick then this.text:SetTextColor(1, 0.9, 0.6) end end)
     hb:SetScript("OnLeave", function() this.text:SetTextColor(1, 0.72, 0.3) end)
@@ -1103,10 +1146,11 @@ local function list(parent, columns, nrows, decorate)
     col.x = x
     x = x + col.width + 8
   end
-  -- mark the sorted column with an arrow
+  -- mark the sorted column with an arrow, by its title
   function L:MarkSorted(i, desc)
     for j, hb in ipairs(self.headers) do
-      hb.text:SetText(hb.title .. ((j == i) and (desc and " v" or " ^") or ""))
+      hb.text:SetText(hb.title)
+      if j == i then UI.SortArrow(hb, desc) elseif hb.arrow then hb.arrow:Hide() end
     end
   end
   local line = L:CreateTexture(nil, "ARTWORK")
@@ -1142,25 +1186,6 @@ local function list(parent, columns, nrows, decorate)
       local b = this.base or { 1, 1, 1, 0 }
       UI.FadeRow(this, { b[1], b[2], b[3], math.max(b[4] or 0, 0) + 0.07 }, 0.1)
       if this.item and L.onEnter then L.onEnter(this, this.item) end
-      -- a text cut off ("...", on a small screen): the whole of it on hover
-      local cut = {}
-      for ci, c in ipairs(this.cells) do
-        local t = c:IsShown() and c:GetText()
-        if t and t ~= "" and (c:GetStringWidth() or 0) > (c:GetWidth() or 0) + 1 then
-          table.insert(cut, { columns[ci] and columns[ci].title or "", t })
-        end
-      end
-      if table.getn(cut) > 0 then
-        if not (GameTooltip:IsShown() and GameTooltip:GetOwner() == this) then
-          GameTooltip:SetOwner(this, "ANCHOR_CURSOR")
-          GameTooltip:ClearLines()
-        end
-        for _, l in ipairs(cut) do
-          if l[1] ~= "" then GameTooltip:AddDoubleLine(l[1], l[2], 1, 0.72, 0.3, 1, 1, 1)
-          else GameTooltip:AddLine(l[2], 1, 1, 1, 1) end
-        end
-        GameTooltip:Show()
-      end
     end)
     row:SetScript("OnLeave", function()
       UI.FadeRow(this, this.base or { 1, 1, 1, 0 }, 0.2)
@@ -1255,7 +1280,10 @@ local function list(parent, columns, nrows, decorate)
       local item = self.data[r + self.offset]
       row.item = item
       if item then
-        for i = 1, table.getn(columns) do row.cells[i]:SetText(item.cells[i] or "") end
+        for i = 1, table.getn(columns) do
+          row.cells[i]:SetText(item.cells[i] or "")
+          UI.FitText(row.cells[i])
+        end
         -- every other row a little lighter, if chosen
         local stripe = A:Pref("listStripes") and math.mod(r + self.offset, 2) == 0
         row.base = item.bg or (stripe and { 1, 1, 1, 0.035 }) or { 1, 1, 1, 0 }

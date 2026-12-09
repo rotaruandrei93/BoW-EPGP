@@ -16,6 +16,16 @@
   ticked still sees it, to untick it.)
 - Attunements: the filters, Post who's missing, Ask everyone and the
   marking buttons are for officers only.
+- **Crafters read your recipes by themselves**: no need to open each
+  profession and press "Send my recipes". At login, a profession that was
+  never read, went up in rank, or just learned a recipe from a book is
+  opened out of sight for a moment, read and closed (never in combat,
+  while casting, shapeshifted, on a flight or with a game window open).
+- **Attunements fill in by themselves** too: your raid lockouts are asked
+  for at login, and the boss kills your client saw count: everyone in the
+  raid group at a Blackwing Lair kill is attuned to it, also those without
+  the addon ("Boss kills" in Seen). A raid nobody knows about shows "?",
+  and is no longer counted as "not attuned".
 
 **Look**
 - The colour wheel in Settings is drawn smooth: the game's own wheel (low
@@ -25,9 +35,12 @@
   its width.
 - Capital letters: "Officer" / "Raider" at the top, "Everyone" in the log,
   "You" / "No data" / "10 days ago" on Attunements.
-- Lists: the last column uses the rest of the row, and a text cut off with
-  "..." (smaller screens) shows in full when you hover its row. The hints at
-  the bottom of the Guild pages use the full width.
+- Lists: the last column uses the rest of the row, and a text too long for
+  its column (smaller screens) is written a little smaller to fit, instead
+  of being cut off with "...". The hints at the bottom of the Guild pages
+  use the full width.
+- Real arrows on the drop-down buttons and on the sorted column, instead
+  of the letters "v" and "^" (a new picture file: restart the game).
 
 **Fixes**
 - "Preview bid window" said "A bid is open" with no bid open (a looted
