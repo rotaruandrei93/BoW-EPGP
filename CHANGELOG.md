@@ -1,5 +1,14 @@
 # Changelog
 
+## 5.5.1
+
+**Fixes**
+- The master looter's award box docked in a chat panel was still small: its
+  header took half its height. Docked, the header is now one row (a small
+  icon, the item's name, the close button) and the bidding info lines step
+  aside, so the box is about a third shorter and shows that much bigger in
+  the same panel. Undocked it looks as before.
+
 ## 5.5
 
 **Award box** (master looter, when bidding closes)

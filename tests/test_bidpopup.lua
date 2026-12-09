@@ -271,17 +271,21 @@ test("docked in a wide, short chat panel: the award box is made short, not tiny"
   sepgp:OnBidCountdownEnd()
   local sec = f.awardSection
   ok(f.docked, "docked") ok(sec and sec:IsShown(), "award box")
-  ok(sec.w > 300, "as wide as the window: " .. sec.w)
   ok(sec.selBank:IsShown(), "nobody bid: Bank / Disenchant")
   local _, rel = sec.award:GetPoint(1)
   ok(rel == sec.selDE, "Award on the same row as Bank / Disenchant")
   ok(not f.statusText:IsShown(), "no hint line")
   ok(f:GetHeight() * f:GetScale() <= 190, "inside the panel")
+  ok(f.tightHead and not f.title:IsShown() and not f.gpText:IsShown() and not f.itemSub:IsShown(), "a one-row header")
+  ok(f:GetHeight() < 160, "short: " .. f:GetHeight())
+  ok(f:GetScale() > 1, "so it's bigger in the panel: " .. f:GetScale())
   sepgp_anim:SetPref("bidDock", "off")
   pfUI, pfChatRight = nil, nil
   click(sec.cancel)
   sepgp:PlaceBidPopup()
   eq(sec.w, 280, "free again: its own width")
+  sepgp:ShowAwardWindow(sepgp._awardInfo or { rows = {}, list = {}, copies = 1 })
+  ok(not f.tightHead and f.title:IsShown(), "free: the usual header")
   wow.lootMethod, wow.lootMasterPartyID = nil, nil
 end)
 

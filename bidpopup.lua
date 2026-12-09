@@ -488,7 +488,7 @@ local function setWidth(f, fw)
   f.fw = fw
   f:SetWidth(fw)
   local inner = fw - 2 * PAD
-  f.itemName:SetWidth(inner - 46) f.itemSub:SetWidth(inner - 46)
+  f.itemName:SetWidth(inner - (f.tightHead and 60 or 46)) f.itemSub:SetWidth(inner - 46)
   f.itemBtn:SetWidth(inner)
   for _, fs in ipairs({ f.gpText, f.historyText, f.prioText, f.prText, f.standText, f.statusText }) do
     fs:SetWidth(inner)
@@ -586,6 +586,27 @@ local function anchorMode(f, mode)
   end
 end
 
+-- The award box docked in a chat panel: the header is one row (a small icon,
+-- the item's name, the close button) so the box is short and can be bigger
+-- in the panel. off: the usual header again.
+local function tightHeader(f, on)
+  if (f.tightHead and true or false) == (on and true or false) then return end
+  if not on then f.tightHead = nil anchorMode(f, f.mode or "normal") return end
+  f.tightHead = true
+  f.title:Hide() f.subTitle:Hide() f.headLine:Hide() f.gpText:Hide() f.itemSub:Hide()
+  f.iconFrame:SetWidth(24) f.iconFrame:SetHeight(24)
+  f.iconFrame:ClearAllPoints()
+  f.iconFrame:SetPoint("TOPLEFT", f, "TOPLEFT", PAD, -6)
+  f.itemName:ClearAllPoints()
+  f.itemName:SetPoint("TOPLEFT", f, "TOPLEFT", PAD + 32, -6)
+  f.itemName:SetHeight(24)
+  f.itemName:SetWidth((f.fw or W) - 2 * PAD - 60)
+  f.itemName.sepgpTruncates = true
+  f.itemBtn:ClearAllPoints()
+  f.itemBtn:SetPoint("TOPLEFT", f, "TOPLEFT", PAD, -6)
+  f.itemBtn:SetWidth((f.fw or W) - 2 * PAD - 30) f.itemBtn:SetHeight(24)
+end
+
 -- the bid buttons: your bid lit in its colour; greyed out once bidding closes
 local function paintButtons(f)
   for _, b in ipairs(f.bidButtons) do
@@ -629,7 +650,9 @@ function sepgp:LayoutBidPopup()
   -- the master looter's award box needs the full window
   local mode = (style == "slim" and not award) and "slim" or "normal"
   local was = f.mode
-  if was ~= mode then anchorMode(f, mode) end
+  if was ~= mode then f.tightHead = nil anchorMode(f, mode) end
+  local tight = award and f.docked and mode == "normal"
+  tightHeader(f, tight)
   paintButtons(f)
   -- + / -: only where folding makes sense (not with the award box)
   if award then f.minBtn:Hide() else f.minBtn:Show() end
@@ -639,8 +662,8 @@ function sepgp:LayoutBidPopup()
     if was ~= mode or (f.docked and math.abs((f.dockFitH or 0) - SLIM_H) > 1) then self:PlaceBidPopup() end
     return
   end
-  local compact = style == "compact"
-  local y = 104
+  local compact = style == "compact" or tight
+  local y = tight and 36 or 104
   local function place(frame, h, gap)
     frame:ClearAllPoints()
     frame:SetPoint("TOPLEFT", f, "TOPLEFT", PAD, -y)
