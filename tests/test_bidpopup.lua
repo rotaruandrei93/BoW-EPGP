@@ -282,7 +282,26 @@ test("scale, and docking in a pfUI chat panel", function()
   ok(math.abs(k - 236 / 300) < 0.01, "fits the panel's width: " .. k)
   ok(math.abs(x * k - 120) < 0.01, "its middle")
   ok(math.abs(y * k - (17 + 3 + 2)) < 0.01, "above pfUI's info bar: " .. y * k)
-  this = f f.__scripts.OnDragStart()  -- can't be dragged
+  -- dragged while docked: moved from its dock spot, and kept
+  f.GetLeft, f.GetBottom = function() return 100 end, function() return 10 end
+  this = f f.__scripts.OnDragStart()
+  f.GetLeft, f.GetBottom = function() return 80 end, function() return 60 end
+  f.__scripts.OnDragStop()
+  f.GetLeft, f.GetBottom = nil, nil
+  ok(f.docked, "still docked")
+  local x2, y2
+  pt, rel, rp, x2, y2 = f:GetPoint(1)
+  ok(rel == panel and math.abs((x2 - x) * k + 20 * k) < 0.01 and math.abs((y2 - y) * k - 50 * k) < 0.01,
+    "moved with the drag: " .. (x2 - x) * k .. "," .. (y2 - y) * k)
+  -- Put back in place: in its dock again
+  sepgp:ResetBidPopupPlace()
+  pt, rel, rp, x2, y2 = f:GetPoint(1)
+  ok(math.abs(x2 - x) < 0.01 and math.abs(y2 - y) < 0.01, "back in the dock")
+  -- locked: not dragged
+  sepgp_anim:SetPref("bidLock", true)
+  this = f f.__scripts.OnDragStart()
+  ok(not f.dragging, "locked")
+  sepgp_anim:SetPref("bidLock", false)
   -- taller than the dock: as tall as the dock instead
   local realH = f.GetHeight
   f.GetHeight = function() return 400 end
@@ -317,23 +336,16 @@ test("scale, and docking in a pfUI chat panel", function()
   pfUI = { panel = { right = bar } }
   local a = sepgp:BidDockArea()
   ok(a.anchor == bar and a.y == 20 and a.h == 180, "above the bar")
-  -- your own spot, any UI: dragged and sized in a box
+  -- your own spot, any UI: the bottom right corner at first, or a spot
+  -- set in an older version
   pfUI = nil
   sepgp_anim:SetPref("bidDock", "custom")
-  local bx = sepgp:EditBidDock()
-  ok(bx:IsShown() and bx.editing, "a box to drag")
-  at(bx, 100, 300, 320, 120)
-  click(bx.done)
-  ok(not bx:IsShown(), "Done")
-  eq(table.concat(sepgp_ui:State().bidDockRect, ","), "100,300,320,120")
-  ok(f.docked, "docked in it")
+  sepgp:PlaceBidPopup()
+  ok(f.docked, "docked in the corner")
+  sepgp_ui:State().bidDockRect = { 100, 300, 320, 120 }
+  sepgp:PlaceBidPopup()
   pt, rel, rp, x, y = f:GetPoint(1)
   ok(rel == UIParent and math.abs(x * f:GetScale() - 260) < 0.01, "its middle")
-  -- show where: a box for a few seconds
-  bx = sepgp:ShowBidDock()
-  ok(bx:IsShown() and not bx.editing)
-  wow.advance(3.5)
-  ok(not bx:IsShown(), "gone")
   sepgp_anim:SetPref("bidDock", "off")
   sepgp_ui:State().bidDockRect = nil
   sepgp:PlaceBidPopup()
@@ -473,6 +485,45 @@ test("where you'd stand: your place for each bid, then what would move you up", 
   sepgp:UpdateBidPopupList()
   ok(not f.standText:IsShown(), "off")
   sepgp_anim:SetPref("infoStand", true)
+end)
+
+test("bid window at 150%: the countdown bar stays inside, and the button labels are set again", function()
+  local f = sepgp:CreateBidPopup()
+  local bar = f.timerFill
+  -- the game gives the stretched bar's width in other units on a scaled window
+  local realW = bar.GetWidth
+  bar.GetWidth = function() return 448 end
+  local fw = f:GetWidth()
+  local fillW
+  local sw = bar.fill.SetWidth
+  bar.fill.SetWidth = function(self, v) fillW = v end
+  bar:SetProgress(1)
+  ok(fillW <= fw - 2 + 0.01, "fill " .. fillW .. " in a window of " .. fw)
+  bar:SetProgress(0.5)
+  ok(math.abs(fillW - (fw - 2) / 2) < 0.01, "half")
+  bar.GetWidth, bar.fill.SetWidth = realW, sw
+  -- a new scale: the labels are set again (else "FLE" for FLEX)
+  local lbl = f.bidButtons[2].label
+  lbl.GetParent = function() return f.bidButtons[2] end
+  f.bidButtons[2].GetParent = function() return f.buttonBar end
+  f.buttonBar.GetParent = function() return f end
+  local sets = 0
+  local st = lbl.SetText
+  lbl.SetText = function(self, t) sets = sets + 1 return st(self, t) end
+  sepgp_anim:SetPref("bidScale", 1.5)
+  sepgp_ui:ApplyScales()
+  ok(sets >= 2, "set again: " .. sets)
+  eq(lbl:GetText(), "FLEX")
+  sets = 0
+  pfUI = nil sepgp_anim:SetPref("bidDock", "off")
+  f.textScale = 1.5
+  f.SetScale(f, 1) f.GetScale = function() return 0.8 end
+  sepgp:PlaceBidPopup()
+  ok(sets >= 2, "docked or scaled by the window: set again")
+  f.GetScale = nil
+  lbl.SetText, lbl.GetParent = st, nil
+  sepgp_anim:SetPref("bidScale", 1)
+  sepgp_ui:ApplyScales()
 end)
 
 runTests()

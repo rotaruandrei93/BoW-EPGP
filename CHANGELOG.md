@@ -1,5 +1,19 @@
 # Changelog
 
+## 5.3.2
+
+- **Docking**: the bid window can be dragged while docked. It keeps how far
+  you moved it from its dock (each dock its own); *Put the bid window and
+  roll popup back in place* (Windows) puts it back in the dock. *Lock the
+  bid window and roll popup in place* still stops it moving.
+- *Set my spot...* and *Show where it docks* are gone. *My own spot* starts
+  in the bottom right corner (or the spot you set before): drag the window
+  to move it.
+- **Bid window scaled up** (Windows > Bid window and roll popup, e.g. 150%):
+  the countdown bar ran out of the window; now it stays inside (the roll
+  popup's too). The bid buttons' labels were cut off ("FLE" for FLEX, "PAS")
+  after a scale change; they're set again at the new scale.
+
 ## 5.3.1
 
 - **Alt+middle-click opens bids again** from bags made by other add-ons

@@ -161,7 +161,7 @@ function UI:ApplyLook()
     self:LookFrame(f)
   end
   for f in pairs(cards) do paintCard(f) end
-  for fs in pairs(texts) do sizeText(fs) end
+  for fs in pairs(texts) do sizeText(fs, true) end
   for b in pairs(buttons) do if not b.fixedWidth and b.SetLabel then b:SetLabel(b.label:GetText() or "") end end
   if self.frame and self.LayoutTabs then self:LayoutTabs() end
   self:ApplyAccent()
@@ -351,9 +351,19 @@ end
 
 -- a text with a font object and colour
 -- every text made here follows Settings > Windows > Text size
-sizeText = function(fs)
+-- (the game keeps a text's width from when it was set: a bigger font, or
+-- its window scaled up, would cut it off, "FLE" for FLEX, until it is set
+-- again)
+local function reset(fs)
+  local t = fs:GetText()
+  if t and t ~= "" then fs:SetText("") fs:SetText(t) end
+end
+sizeText = function(fs, rescaled)
   local k = tonumber(A:Pref("textSize")) or 1
-  if k == 1 and not fs.resized then return end
+  if k == 1 and not fs.resized then
+    if rescaled then reset(fs) end
+    return
+  end
   local obj = getglobal(fs.fontObject or "")
   if type(obj) ~= "table" or not obj.GetFont then return end
   local path, size, flags = obj:GetFont()
@@ -362,10 +372,17 @@ sizeText = function(fs)
   -- client keeps it, and SetFontObject alone would leave it as it was
   fs:SetFont(path, size * k, flags)
   fs.resized = k ~= 1 or nil
-  -- (the game keeps a text's width from when it was set: a bigger font
-  -- would cut it off, "FLE" for FLEX, until it is set again)
-  local t = fs:GetText()
-  if t and t ~= "" then fs:SetText("") fs:SetText(t) end
+  reset(fs)
+end
+-- every text in a window set again, after the window's scale changed
+function UI:ResetTexts(win)
+  for fs in pairs(texts) do
+    local p, n = fs:GetParent(), 0
+    while p and n < 8 do
+      if p == win then reset(fs) break end
+      p = p.GetParent and p:GetParent() n = n + 1
+    end
+  end
 end
 local function text(parent, font, r, g, b, justify)
   local fs = parent:CreateFontString(nil, "OVERLAY", font or "GameFontHighlightSmall")
@@ -557,6 +574,20 @@ local function glowBar(parent, height)
   bar.fill, bar.gloss, bar.pulse, bar.spark, bar.sheenL, bar.sheenR = fill, gloss, pulse, spark, sheenL, sheenR
   bar.progress, bar.t = 1, 0
 
+  -- its width: a bar stretched across its window by two anchors goes by
+  -- the window's own width (set, in the window's units). The game can give
+  -- such a bar's width in other units on a scaled window (Windows > Bid
+  -- window at 150%): the fill then ran out of the window.
+  function bar:FitTo(win, inset)
+    self.fitWin, self.fitInset = win, inset or 0
+  end
+  function bar:BarWidth()
+    local win = self.fitWin
+    local w = win and win.GetWidth and win:GetWidth()
+    if w and w > 0 then return math.max(1, w - self.fitInset) end
+    return self:GetWidth() or 1
+  end
+
   function bar:SetColor(r, g, b)
     self.color = { r, g, b }
     fill:SetGradient("HORIZONTAL", r * 0.35, g * 0.35, b * 0.35, r, g, b)
@@ -565,7 +596,7 @@ local function glowBar(parent, height)
   function bar:SetProgress(p)
     p = math.max(0, math.min(1, p or 0))
     self.progress = p
-    local w = math.max(1, (self:GetWidth() or 1) * p)
+    local w = math.max(1, self:BarWidth() * p)
     fill:SetWidth(w)
     if p <= 0 then spark:Hide() else spark:Show() end
   end
@@ -576,7 +607,7 @@ local function glowBar(parent, height)
       pulse:SetAlpha(0) spark:SetAlpha(1) sheenL:Hide() sheenR:Hide()
       return
     end
-    local w = (this:GetWidth() or 1) * this.progress
+    local w = this:BarWidth() * this.progress
     -- pulse, faster near the end, fastest and brightest in the last seconds
     local speed = this.urgent and 14 or ((this.progress < 0.25) and 9 or 4)
     local amp = this.urgent and 0.22 or 0.12
@@ -3417,7 +3448,7 @@ function UI.builders.prefs(p)
   opt(wc, "Lock the bid window and roll popup in place", "bidLock", -248)
   local resetPos = button(wc, "Put the bid window and roll popup back in place", function()
     if sepgp.ResetBidPopupPlace then sepgp:ResetBidPopupPlace() end
-    say("Bid window and roll popup back at the top of the screen (unless docked).")
+    say("Bid window and roll popup back in place: at the top of the screen, or in their dock.")
   end)
   resetPos:SetPoint("TOPLEFT", wc, "TOPLEFT", 12, -284)
 
@@ -3438,7 +3469,7 @@ function UI.builders.prefs(p)
   grey(bc, "To have it pop up in a chat panel or a spot of your own: Docking.", 14, -282)
 
   -- Docking: where the bid window pops up, and how big it is there
-  local dc = section("dock", "Docking", 320)
+  local dc = section("dock", "Docking", 290)
   local dock = at(pick(dc, lbl(dc, "Dock the bid window", 12, -40), 170, DOCKS, "bidDock", nil, bidChanged), dc, -40)
   local dockText = grey(dc, "", 12, -62)
   lbl(dc, "Size in the dock", 12, -104)
@@ -3448,18 +3479,9 @@ function UI.builders.prefs(p)
   local dockAlign = at(pick(dc, alignL, 110, DOCK_ALIGN, "bidDockAlign", nil, bidChanged), dc, -136)
   local dsL = lbl(dc, "Style in the dock", 12, -168)
   local dockStyle = at(pick(dc, dsL, 170, DOCK_STYLES, "bidDockStyle", nil, bidChanged), dc, -168)
-  local spotBtn = button(dc, "Set my spot...", function()
-    if A:Pref("bidDock") ~= "custom" then A:SetPref("bidDock", "custom") p:Refresh() end
-    if sepgp.EditBidDock then sepgp:EditBidDock() end
-  end)
-  spotBtn:SetPoint("TOPLEFT", dc, "TOPLEFT", 12, -206)
-  local showDock = button(dc, "Show where it docks", function()
-    if sepgp.ShowBidDock then sepgp:ShowBidDock() end
-  end)
-  showDock:SetPoint("LEFT", spotBtn, "RIGHT", 6, 0)
-  local dockState = grey(dc, "", 12, -240)
+  local dockState = grey(dc, "", 12, -206)
   p.dockStyle, p.dsL = dockStyle, dsL
-  p.dockSize, p.dockAlign, p.spotBtn, p.showDock, p.dockState = dockSize, dockAlign, spotBtn, showDock, dockState
+  p.dockSize, p.dockAlign, p.dockState = dockSize, dockAlign, dockState
 
   -- Colours: one of background, border or accent, picked on a colour
   -- wheel or from presets; the opacity
@@ -3803,17 +3825,16 @@ function UI.builders.prefs(p)
     local where = A:Pref("bidDock")
     local docked = where ~= "off"
     if where == "custom" then
-      dockText:SetText("It pops up in a spot you set: Set my spot... shows a box to drag and size. Docked, it can't be dragged.")
+      dockText:SetText("It pops up in a spot of your own: at first the bottom right corner. Drag the bid window to move it there.")
     elseif docked and not hasPf then
       dockText:SetText("|cffff8a6aThat needs pfUI. Without it, pick My own spot.|r")
     elseif docked then
-      dockText:SetText("It pops up in pfUI's " .. where .. " chat panel (or where it would be, if the panel has no chat: next to a meter like DPSMate). Docked, it can't be dragged.")
+      dockText:SetText("It pops up in pfUI's " .. where .. " chat panel (or where it would be, if the panel has no chat: next to a meter like DPSMate). Drag it to move it from there; Windows > Put back in place undoes that.")
     else
       dockText:SetText("It pops up where you last dragged it. Dock it in a pfUI chat panel, or in a spot of your own (any UI).")
     end
     dockSize:SetEnabledState(docked)
     dockAlign:SetEnabledState(docked)
-    showDock:SetEnabledState(docked)
     alignL:SetAlpha(docked and 1 or 0.4)
     dockStyle:SetEnabledState(docked)
     dsL:SetAlpha(docked and 1 or 0.4)
