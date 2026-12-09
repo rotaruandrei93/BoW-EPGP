@@ -20,6 +20,10 @@
 - (Test build fix) Opening the Templates tab threw an error: Turtle's bank
   tabs have no pressed texture to grey out. Only the textures a tab has are
   tinted now.
+- Restock in the guild bank window said "restock finished" and did nothing
+  when no template was on. It now says how to turn one on (right-click a
+  bank tab in the Templates tab), or that the ones on are already full, and
+  it goes back to the tab you were on instead of the first one.
 - **Shift+click a guild bank slot** while Templates is open: it fills the
   Item, Slot and Count boxes (an empty slot fills just its number) and
   switches to that tab. Without Templates open, the guild bank's own

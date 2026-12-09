@@ -311,6 +311,15 @@ test("GuildBankster's editor in the guild bank window: same templates, its Resto
   local _, all = GB:Template(1)
   eq(all.tabs[1][1].itemID, 2589, "itemID for the editor")
   ok(string.find(all.tabs[1][1].itemLink, "2589"), "and its link")
+  -- with no template on, Restock says so
+  GB:SetActive(1, false)
+  wow.reset()
+  sepgp_gbankster.Restock()
+  local said
+  for _, c in ipairs(wow.chat) do if string.find(c[2] or "", "no template is on", 1, true) then said = true end end
+  ok(said, "says no template is on")
+  eq(table.getn(deposits), 0, "nothing deposited")
+  GB:SetActive(1, true)
   -- its Restock: a deposit from the bags into the slot
   bags[0] = { { link(2589), 20 } }
   sepgp_gbankster.Restock()

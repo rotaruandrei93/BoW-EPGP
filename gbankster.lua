@@ -401,9 +401,10 @@ local function start()
     restockButton:SetScript("OnClick", function()
       -- Switch back to main guild bank view
       if TemplateMode then
-        -- Click on tab 1 (main view) bottom tab
+        -- back to the bank, on the tab you were looking at (BoW-EPGP: not tab 1)
+        local tab = CurrentTemplateTab or 1
         GuildBankFrameBottomTab_OnClick(1)
-        GuildBankFrameTab_OnClick(1)
+        GuildBankFrameTab_OnClick(tab)
       end
       -- Start restock process
       BoWGBS:RestockBankStepwise()
@@ -1447,6 +1448,16 @@ local function start()
   -- Purpose: Main entry point - analyzes templates vs current state and builds job queue
   -- Called by: Restock button click handler in template system
   function BoWGBS:RestockBankStepwise()
+    -- (BoW-EPGP: say why nothing happens when no template is on)
+    local on = {}
+    for tab = 1, MAX_TABS do
+      local t = CurrentGuildSettings.templates[tab]
+      if CurrentGuildSettings.templateActiveStates[tab] and t and next(t) then table.insert(on, tab) end
+    end
+    if table.getn(on) == 0 then
+      gb_print("Restock: no template is on. In the guild bank's Templates tab, right-click a bank tab to turn its template on (its title says Active), then Restock.")
+      return
+    end
     gb_print("Beginning Guildbank restock...")
     -- Clear previous jobs by nil'ing all values
     for i = 1, table.getn(restock_jobs) do restock_jobs[i] = nil end
@@ -1521,6 +1532,11 @@ local function start()
       end
     end
 
+    if not restock_jobs[1] then
+      gb_print("Restock: the templates that are on are already full.")
+      if GuildBankFrameRestockButton then GuildBankFrameRestockButton:SetChecked(false) end
+      return
+    end
     BoWGBS:RestockBankster_NextJob()
   end
 
