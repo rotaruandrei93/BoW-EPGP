@@ -260,19 +260,60 @@ test("scale, and docking in a pfUI chat panel", function()
   local p, _, _, x = f:GetPoint(1)
   eq(p .. x, "TOPLEFT50")
   -- docked: at the bottom of pfUI's right chat panel, made smaller to fit
-  local panel = CreateFrame("Frame", "pfChatRight", UIParent)
-  panel:Show()
-  panel.GetWidth = function() return 240 end
+  local function at(fr, l, b, w, h)
+    fr.GetLeft = function() return l end
+    fr.GetBottom = function() return b end
+    fr.GetWidth = function() return w end
+    fr.GetHeight = function() return h end
+    return fr
+  end
+  local panel = at(CreateFrame("Frame", "pfChatRight", UIParent), 700, 20, 240, 160)
   pfUI = { chat = { right = panel } }
   sepgp_anim:SetPref("bidDock", "right")
   sepgp:PlaceBidPopup()
-  local pt, rel = f:GetPoint(1)
-  eq(pt, "BOTTOM") ok(rel == panel, "in the panel")
+  local pt, rel, rp, x, y = f:GetPoint(1)
+  eq(pt .. rp, "BOTTOMBOTTOMLEFT") ok(rel == UIParent)
   ok(f.docked, "docked")
-  ok(math.abs(f:GetScale() - 236 / 300) < 0.01, "fits the panel: " .. f:GetScale())
+  local k = f:GetScale()
+  ok(math.abs(k - 236 / 300) < 0.01, "fits the panel: " .. k)
+  ok(math.abs(x * k - 820) < 0.01 and math.abs(y * k - 22) < 0.01, "its middle, at the bottom")
   this = f f.__scripts.OnDragStart()  -- can't be dragged
-  -- the panel hidden (or pfUI gone): free again
+  -- the chat panel hidden (no chat in it, a meter there): still docks
   panel:Hide()
+  sepgp:PlaceBidPopup()
+  ok(f.docked, "hidden panel: docked all the same")
+  -- a smaller share, at the top
+  sepgp_anim:SetPref("bidDockSize", 0.5) sepgp_anim:SetPref("bidDockAlign", "top")
+  sepgp:PlaceBidPopup()
+  pt, rel, rp, x, y = f:GetPoint(1)
+  k = f:GetScale()
+  ok(math.abs(k - 116 / 300) < 0.01, "half its width: " .. k)
+  eq(pt, "TOP") ok(math.abs(y * k - 178) < 0.01, "at its top")
+  sepgp_anim:SetPref("bidDockSize", 1) sepgp_anim:SetPref("bidDockAlign", "bottom")
+  -- no chat panel at all: above pfUI's info bar on that side
+  pfChatRight = nil
+  pfUI = { panel = { right = at(CreateFrame("Frame"), 600, 0, 400, 20) } }
+  local l, b, w, h = sepgp:BidDockArea()
+  eq(l .. "," .. b .. "," .. w .. "," .. h, "600,20,400,180")
+  -- your own spot, any UI: dragged and sized in a box
+  pfUI = nil
+  sepgp_anim:SetPref("bidDock", "custom")
+  local bx = sepgp:EditBidDock()
+  ok(bx:IsShown() and bx.editing, "a box to drag")
+  at(bx, 100, 300, 320, 120)
+  click(bx.done)
+  ok(not bx:IsShown(), "Done")
+  eq(table.concat(sepgp_ui:State().bidDockRect, ","), "100,300,320,120")
+  ok(f.docked, "docked in it")
+  pt, rel, rp, x, y = f:GetPoint(1)
+  ok(math.abs(x * f:GetScale() - 260) < 0.01, "its middle")
+  -- show where: a box for a few seconds
+  bx = sepgp:ShowBidDock()
+  ok(bx:IsShown() and not bx.editing)
+  wow.advance(3.5)
+  ok(not bx:IsShown(), "gone")
+  sepgp_anim:SetPref("bidDock", "off")
+  sepgp_ui:State().bidDockRect = nil
   sepgp:PlaceBidPopup()
   ok(not f.docked, "free")
   eq(f:GetScale(), 1.2)
@@ -296,9 +337,16 @@ test("Settings: a sidebar of sections, for raiders too", function()
   ok(p.sections.bid:IsShown() and not p.sections.windows:IsShown(), "Bid window")
   eq(sepgp_ui:State().prefsSection, "bid", "remembered")
   eq(p.style.label:GetText(), "Normal")
-  eq(p.popScale.label:GetText(), "100%")
-  ok(string.find(p.dockText:GetText(), "Needs pfUI"), "no pfUI: " .. p.dockText:GetText())
-  eq(p.dock.enabledState, false)
+  eq(p.popScale.valueText:GetText(), "100%")
+  -- Docking: a pfUI panel needs pfUI; your own spot doesn't
+  sepgp_anim:SetPref("bidDock", "right") p:Refresh()
+  ok(string.find(p.dockText:GetText(), "needs pfUI"), "no pfUI: " .. p.dockText:GetText())
+  ok(string.find(p.dockState:GetText(), "No dock found"), p.dockState:GetText())
+  sepgp_anim:SetPref("bidDock", "custom") p:Refresh()
+  ok(string.find(p.dockState:GetText(), "Dock found: 400 x 200"), p.dockState:GetText())
+  eq(p.dockSize.valueText:GetText(), "100% of its width")
+  sepgp_anim:SetPref("bidDock", "off") p:Refresh()
+  eq(p.dockSize:GetAlpha(), 0.4, "size greyed out")
   sepgp_anim:SetPref("bidStyle", "slim") p:Refresh()
   eq(p.style.label:GetText(), "Slim bar")
   ok(string.find(p.styleText:GetText(), "One bar"), p.styleText:GetText())

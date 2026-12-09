@@ -28,7 +28,7 @@ end
 
 test("each section with a preview shows it beside the window; the others don't", function()
   local p = prefs()
-  for _, k in ipairs({ "windows", "bid", "colors", "anim", "alerts" }) do
+  for _, k in ipairs({ "windows", "bid", "dock", "colors", "anim", "alerts" }) do
     click(p.sectionButtons[k])
     ok(P.frame:IsShown(), k .. ": shown")
     eq(P.current, k)
@@ -88,7 +88,7 @@ test("windows preview: rows, stripes, text size, lock", function()
   local s = P.scenes.windows
   A:SetPref("listRowH", 22) A:SetPref("listStripes", true) A:SetPref("textSize", 1.2)
   s:update(1)
-  ok(string.find(P.frame.caption:GetText(), "Comfortable rows with stripes, text 120%%"), P.frame.caption:GetText())
+  ok(string.find(P.frame.caption:GetText(), "22 px rows with stripes, text 120%%"), P.frame.caption:GetText())
   local _, _, _, _, y = s.list.rows[2]:GetPoint(1)
   eq(y, -(16 + 22), "row height")
   -- dragged, or locked

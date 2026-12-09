@@ -238,7 +238,12 @@ test("You won banner: each style, sparks and confetti", function()
   eq(b.h, 32)
   -- Blades of Wrynn
   b = F:Won(ITEMW, "MS", "guild")
-  ok(string.find(b.title:GetText(), "Blades of Wrynn"), b.title:GetText())
+  eq(b.headerText:GetText(), "Blades of Wrynn")
+  ok(b.crest:IsShown(), "the crest")
+  -- Raid warning: one big line, no box
+  b = F:Won(ITEMW, "MS", "warning")
+  ok(string.find(b.item:GetText(), "^You won .-Choker.-!$"), b.item:GetText())
+  eq(b.flatBg[4], 0)
   -- the chosen style by default
   A:SetPref("bannerStyle", "glory")
   b = F:Won(ITEMW, "MS")
@@ -253,9 +258,15 @@ test("You won banner: each style, sparks and confetti", function()
   sepgp_anim_off = nil
   A:SetPref("bannerConfetti", true)
   b = F:Won(ITEMW, "MS")
-  eq(alive(), 14 + 36, "sparks and confetti")
+  eq(alive(), 18 + 60, "sparks and confetti")
   ok(b.fx:IsShown(), "moving")
-  wow.advance(4)
+  -- confetti from the banner's corners, turning over (its width changes)
+  local piece
+  for _, q in ipairs(b.particles) do if q.kind == "confetti" then piece = q break end end
+  wow.advance(0.5)
+  ok(piece.tex:IsShown(), "flying")
+  -- stars twinkle while it is shown; all gone once it has closed
+  wow.advance(9)
   eq(alive(), 0, "gone after a few seconds")
   ok(not b.fx:IsShown(), "stopped")
   sepgp_anim_off = true
@@ -289,6 +300,119 @@ test("Settings > Alerts: banner style, Try it, confetti; the preview follows", f
   A:SetPref("banner", false) p:Refresh()
   eq(p.bannerStyle.enabledState, false)
   UI.frame:Hide()
+end)
+
+test("Settings: sliders for sizes and opacity (sizes once let go, opacity at once)", function()
+  setup({})
+  UI:State().previewHidden = nil
+  UI:Open("prefs")
+  local p = UI.pages.prefs
+  p:ShowSection("windows")
+  eq(p.uiScale.valueText:GetText(), "100%")
+  -- dragging the window size: nothing until let go
+  p.uiScale:SetValue(85)
+  eq(p.uiScale.valueText:GetText(), "85%", "the value as it moves")
+  eq(A:Pref("uiScale"), 1, "not yet")
+  this = p.uiScale p.uiScale.__scripts.OnMouseUp()
+  eq(A:Pref("uiScale"), 0.85)
+  eq(UI.frame:GetScale(), 0.85, "applied")
+  -- steps: 87 snaps to 85, the mouse wheel steps by 5
+  p.uiScale:SetValue(112) this = p.uiScale p.uiScale.__scripts.OnMouseUp()
+  eq(A:Pref("uiScale"), 1.1)
+  this, arg1 = p.uiScale, 1 p.uiScale.__scripts.OnMouseWheel()
+  eq(A:Pref("uiScale"), 1.15)
+  -- the popups' size: at once
+  p.popScale:SetValue(70)
+  eq(A:Pref("bidScale"), 0.7, "live")
+  -- rows in pixels
+  p.rowH:SetValue(21) this = p.rowH p.rowH.__scripts.OnMouseUp()
+  eq(A:Pref("listRowH"), 21)
+  eq(p.rowH.valueText:GetText(), "21 px")
+  -- opacity, at once
+  p:ShowSection("colors")
+  p.winAlpha:SetValue(60)
+  eq(A:Pref("winAlpha"), 0.6)
+  eq(UI:Opacity("ui"), 0.6)
+  -- Defaults: the sliders go back too
+  click(p.previews.reset)
+  eq(p.uiScale.valueText:GetText(), "100%")
+  eq(p.winAlpha.valueText:GetText(), "95%")
+  UI.frame:Hide()
+end)
+
+test("Colours: a wheel and presets for background, border or accent; over pfUI too", function()
+  setup({})
+  UI:Open("prefs")
+  local p = UI.pages.prefs
+  p:ShowSection("colors")
+  local m = UI.frame
+  m.SetBackdropColor = function(self, r, g, b, a) self.bgc = { r, g, b, a } end
+  -- the wheel: your own background colour, at once (once a frame)
+  eq(p.colorTarget, "bg")
+  p.wheel:SetColorRGB(0.2, 0.1, 0.3)
+  this = p.wheel p.wheel.__scripts.OnColorSelect()
+  eq(A:Pref("bgColor"), "custom")
+  wow.advance(0.1)
+  eq(table.concat({ m.bgc[1], m.bgc[2], m.bgc[3] }, ","), "0.2,0.1,0.3", "on the window")
+  ok(string.find(p.colorName:GetText(), "Your own colour"), p.colorName:GetText())
+  -- presets for the border
+  click(p.colorTargets.border)
+  eq(p.colorTarget, "border")
+  local gold
+  for _, sw in ipairs(p.presets) do if sw.id == "gold" then gold = sw end end
+  click(gold)
+  eq(A:Pref("borderColor"), "gold")
+  ok(string.find(p.colorName:GetText(), "Border: .*Gold"), p.colorName:GetText())
+  -- the accent: on the wheel too
+  click(p.colorTargets.accent)
+  p.wheel:SetColorRGB(0.1, 0.9, 0.4)
+  this = p.wheel p.wheel.__scripts.OnColorSelect()
+  eq(A:Pref("accent"), "custom")
+  local t = UI:Accent()
+  eq(table.concat(t, ","), "0.1,0.9,0.4")
+  click(p.defaultBtn)
+  eq(A:Pref("accent"), "gold")
+  -- with pfUI: its colours until you pick one, then yours over them
+  local bd = CreateFrame("Frame")
+  bd.GetBackdropColor = function() return 0.1, 0.1, 0.1, 1 end
+  bd.GetBackdropBorderColor = function() return 0.2, 0.2, 0.2, 1 end
+  bd.SetBackdropColor = function(self, r, g, b, a) self.bgc = { r, g, b, a } end
+  bd.SetBackdropBorderColor = function(self, r, g, b, a) self.bdc = { r, g, b, a } end
+  local w = CreateFrame("Frame")
+  sepgp_scale(w, "ui")
+  w.backdrop = bd
+  A:SetPref("bgColor", "dark") A:SetPref("borderColor", "grey")
+  UI:LookFrame(w)
+  eq(table.concat(bd.bgc, ","), "0.1,0.1,0.1,0.95", "pfUI's colour, our opacity")
+  eq(bd.bdc[1], 0.2)
+  A:SetPref("bgColor", "slate") A:SetPref("borderColor", "gold")
+  UI:LookFrame(w)
+  eq(table.concat(bd.bgc, ","), "0.04,0.05,0.1,0.95", "ours over pfUI")
+  eq(bd.bdc[1], 0.62)
+  A:SetPref("bgColor", "dark")
+  UI:LookFrame(w)
+  eq(bd.bgc[1], 0.1, "back to pfUI's")
+  sepgp_anim_prefs = nil
+  UI:ApplyLook()
+  UI.frame:Hide()
+end)
+
+test("the Settings preview is inside the window: it widens, and back", function()
+  setup({})
+  UI:State().previewHidden = nil
+  UI:Open("standings")
+  local f = UI.frame
+  local widths = {}
+  f.SetWidth = function(self, v) table.insert(widths, v) self.w = v end
+  UI:ShowTab("prefs")
+  UI.pages.prefs:ShowSection("bid")
+  eq(widths[table.getn(widths)], 780 + sepgp_preview.WIDTH + 10, "wider")
+  eq(sepgp_preview.side, "inside")
+  local pt, rel = sepgp_preview.frame:GetPoint(1)
+  ok(rel == UI.content, "right of the page")
+  UI:ShowTab("standings")
+  eq(widths[table.getn(widths)], 780, "back")
+  f:Hide()
 end)
 
 runTests()

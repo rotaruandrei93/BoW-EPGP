@@ -1,16 +1,20 @@
 -- preview.lua
--- Live, animated previews for the Settings tab: a panel beside the main
--- window that plays a short loop for the section you are looking at, built
+-- Live, animated previews for the Settings tab: a panel inside the main
+-- window, on the right of the Settings page (the window widens for it), that
+-- plays a short loop for the section you are looking at, built
 -- from your current choices (and your animation settings, so with them off
 -- the loop jumps instead of moving):
 --   Windows and text  list rows (height, stripes, text size), dragging a
 --                     popup (or not, when locked)
 --   Bid window        a whole bid: it pops up (folded?), a sound, PASS asks
 --                     first, you bid MS, the last seconds, it closes
+--   Docking           the screen: the bid window popping up in its dock, at
+--                     its size and side, or floating
 --   Colours           a window and a popup over a moving game world
 --   Animations        a window opening, tabs, hover / press, a timer bar,
 --                     a changed row glowing
---   Alerts            a toast, the "You won" banner, the minimap glow
+--   Alerts            a toast, the "You won" banner (a small real one, from
+--                     fx.lua), the minimap glow
 -- Nothing here touches the real windows. Loaded after ui.lua.
 -- WoW 1.12 / Lua 5.0 compatible.
 
@@ -18,8 +22,9 @@ local P = { scenes = {} }
 sepgp_preview = P
 local A, UI = sepgp_anim, sepgp_ui
 
-local PW, PH = 260, 330      -- the panel
-local SW, SH = 240, 236      -- the scene inside it
+local PW, PH = 260, 394      -- the panel (as tall as the window's page area)
+P.WIDTH = PW
+local SW, SH = 240, 280      -- the scene inside it
 local WHITE = "Interface\\Buttons\\WHITE8X8"
 local CURSOR = "Interface\\Cursor\\Point"
 
@@ -166,21 +171,13 @@ function P:Panel()
   return f
 end
 
--- beside the main window: on its right, or its left if there is no room
+-- inside the main window, right of the page (UI:Widen makes the room)
 function P:Place()
-  local f, main = self.frame, UI.frame
+  local f = self.frame
   f:ClearAllPoints()
-  local right = main:GetRight()
-  local eff = main:GetEffectiveScale() or 1
-  local screen = UIParent:GetRight()
-  local ueff = UIParent:GetEffectiveScale() or 1
-  if right and screen and (right + PW + 8) * eff > screen * ueff then
-    f:SetPoint("TOPRIGHT", main, "TOPLEFT", -6, -40)
-    self.side = "left"
-  else
-    f:SetPoint("TOPLEFT", main, "TOPRIGHT", 6, -40)
-    self.side = "right"
-  end
+  f:SetPoint("TOPLEFT", UI.content, "TOPRIGHT", 10, 0)
+  f:SetHeight(PH)
+  self.side = "inside"
 end
 
 -- show `section`'s preview (none for sections without one)
@@ -200,12 +197,14 @@ function P:Show(section)
   self.current = section
   f.t = 0
   self:Place()
+  if UI.Widen then UI:Widen(PW + 10) end
   f:Show()
 end
 
 function P:Hide()
   self.current = nil
   if self.frame then self.frame:Hide() end
+  if UI.Widen then UI:Widen(0) end
 end
 
 function P:Caption(s)
@@ -417,6 +416,89 @@ function P.scenes.bid:update(t)
 end
 
 ---------------------------------------------------------------------------
+-- Docking: a small screen, the dock, the bid window popping up in it
+---------------------------------------------------------------------------
+P.scenes.dock = { title = "Docking", period = 6 }
+function P.scenes.dock:build(s)
+  local screen = tex(s, 0.13, 0.16, 0.12, 1, "BACKGROUND")
+  put(screen, s, 0, 0, SW, 170)
+  self.screen = screen
+  -- pfUI-ish panels at the bottom corners, a meter in the right one
+  self.panels = {}
+  for i = 1, 2 do
+    local pnl = panel(s)
+    pnl:SetBackdropColor(0.05, 0.05, 0.06, 0.9) pnl:SetBackdropBorderColor(0.25, 0.25, 0.27, 1)
+    put(pnl, s, i == 1 and 4 or 136, 112, 100, 54)
+    self.panels[i] = pnl
+  end
+  self.meter = {}
+  for i = 1, 4 do
+    local bar = tex(self.panels[2], ({ 0.78, 0.6, 0.4, 0.9 })[i], ({ 0.6, 0.3, 0.8, 0.5 })[i], ({ 0.4, 0.3, 0.9, 0.3 })[i], 0.85)
+    put(bar, self.panels[2], 4, 6 + (i - 1) * 11, ({ 86, 70, 52, 34 })[i], 8)
+    self.meter[i] = bar
+  end
+  -- your own spot
+  self.spot = panel(s)
+  self.spot:SetBackdropColor(0.1, 0.35, 0.8, 0.3) self.spot:SetBackdropBorderColor(0.4, 0.7, 1, 1)
+  put(self.spot, s, 60, 40, 120, 60)
+  -- the bid window
+  local w = panel(s)
+  w.title = mini(w, 8) w.title:SetPoint("TOPLEFT", w, "TOPLEFT", 4, -3)
+  w.title:SetText("|cffffd100BoW-|r|cff2f8cffEPGP|r")
+  w.fill = tex(w, 1, 0.82, 0)
+  w.icon = tex(w, ITEMQ[1], ITEMQ[2], ITEMQ[3])
+  w.btns = {}
+  for i = 1, 5 do w.btns[i] = tex(w, SPEC[i][2], SPEC[i][3], SPEC[i][4], 0.8) end
+  self.win = w
+end
+function P.scenes.dock:update(t)
+  local s, w = self.frame, self.win
+  local where = A:Pref("bidDock") or "off"
+  local share = tonumber(A:Pref("bidDockSize")) or 1
+  local top = A:Pref("bidDockAlign") == "top"
+  local dx, dy, dw, dh
+  self.spot:Hide()
+  if where == "right" then dx, dy, dw, dh = 136, 112, 100, 54
+  elseif where == "left" then dx, dy, dw, dh = 4, 112, 100, 54
+  elseif where == "custom" then dx, dy, dw, dh = 60, 40, 120, 60 self.spot:Show()
+  end
+  for i, pnl in ipairs(self.panels) do
+    local on = (where == "right" and i == 2) or (where == "left" and i == 1)
+    pnl:SetBackdropBorderColor(on and 1 or 0.25, on and 0.82 or 0.25, on and 0 or 0.27, 1)
+  end
+  -- the window: 130 x 70 floating, or a share of the dock's width
+  local W, H = 130, 70
+  local x, y
+  if dx then
+    local k = (dw * share - 2) / W
+    W, H = W * k, H * k
+    x = dx + (dw - W) / 2
+    y = top and (dy + 1) or (dy + dh - H - 1)
+  else
+    x, y = (SW - W) / 2, 18
+  end
+  -- it pops up, stays, closes
+  local a = ease(seg(t, 0.5, 0.5 + dur("bidflash", 0.3))) * (1 - seg(t, 5, 5 + dur("windows", 0.25)))
+  if t < 0.5 then a = 0 end
+  put(w, s, x, y, W, H)
+  theme(w, "popup")
+  w:SetAlpha(a)
+  local k = W / 130
+  w.title:SetAlpha(k > 0.55 and 1 or 0)
+  put(w.icon, w, 6 * k, 16 * k, 14 * k, 14 * k)
+  put(w.fill, w, 1, 12 * k, (W - 2) * (1 - seg(t, 0.5, 5)), math.max(1, 2 * k))
+  for i, b in ipairs(w.btns) do put(b, w, (6 + (i - 1) * 24) * k, 50 * k, 21 * k, 12 * k) end
+  if where == "off" then
+    P:Caption("Not docked: it pops up where you dragged it.")
+  elseif where == "custom" then
+    P:Caption(string.format("In your own spot: %d%% of its width, at its %s.", share * 100 + 0.5, top and "top" or "bottom"))
+  else
+    P:Caption(string.format("In pfUI's %s chat panel, over a meter if one is there: %d%% of its width, at its %s.",
+      where, share * 100 + 0.5, top and "top" or "bottom"))
+  end
+end
+
+---------------------------------------------------------------------------
 -- Colours: a window and a popup over a moving world
 ---------------------------------------------------------------------------
 P.scenes.colors = { title = "Colours", period = 12 }
@@ -469,15 +551,22 @@ function P.scenes.colors:build(s)
   pop.bar = tex(pop, 1, 0.82, 0) put(pop.bar, pop, 6, 36, 70, 3)
   self.pop = pop
 end
+-- a box cut at the stage's sides (frames don't clip what they hold)
+local function clipped(region, parent, x, y, w, h)
+  local l, r = math.max(0, x), math.min(SW, x + w)
+  if r - l < 1 then region:Hide() return end
+  put(region, parent, l, y, r - l, h)
+  region:Show()
+end
 function P.scenes.colors:update(t)
   local s = self.frame
   for i, h in ipairs(self.hills) do
     local x = math.mod(t * (4 + i * 3), SW + 120) - 60
-    put(h, s, x - 40 * i, SH - 40 - i * 18, 160, 40 + i * 18)
+    clipped(h, s, x - 40 * i, SH - 40 - i * 18, 160, 40 + i * 18)
   end
   for i, c in ipairs(self.clouds) do
     local x = math.mod(t * (10 + i * 5) + i * 70, SW + 60) - 40
-    put(c, s, x, 10 + i * 28, 40 + i * 6, 8)
+    clipped(c, s, x, 10 + i * 28, 40 + i * 6, 8)
   end
   self.fire:SetAlpha(0.5 + 0.3 * math.sin(t * 9))
   put(self.fire, s, 60, SH - 30, 14, 14)
@@ -500,7 +589,7 @@ function P.scenes.colors:update(t)
   local pf = sepgp_pfui and sepgp_pfui.IsEnabled and sepgp_pfui.IsEnabled()
   P:Caption(string.format("Windows %d%% and popups %d%% opaque, over the game.%s",
     UI:Opacity("ui") * 100 + 0.5, UI:Opacity("popup") * 100 + 0.5,
-    pf and " With pfUI, its colours stay." or ""))
+    (pf and UI:IsDefaultColor("bg") and UI:IsDefaultColor("border")) and " With pfUI: pfUI's colours." or ""))
 end
 
 ---------------------------------------------------------------------------
@@ -561,7 +650,7 @@ function P.scenes.windows:update(t)
   put(self.pop, s, x, 182, 76, 22)
   theme(self.pop, "popup")
   drive(self.cursor, s, t, { { 2.0, SW - 20, SH - 10 }, { 2.6, 66, 192, true }, { 3.8, locked and 176 or 176, 192 }, { 4.2, locked and 176 or 176, 192 } })
-  P:Caption(string.format("%s rows%s, text %d%%. %s", ({ [16] = "Compact", [18] = "Normal", [22] = "Comfortable" })[rh] or "Normal",
+  P:Caption(string.format("%d px rows%s, text %d%%. %s", rh,
     stripes and " with stripes" or "", k * 100 + 0.5,
     locked and "Locked: the popup stays put." or "Drag a popup: it stays where you put it, next time too."))
 end
@@ -659,6 +748,8 @@ end
 -- Alerts: toast, banner, minimap glow
 ---------------------------------------------------------------------------
 P.scenes.alerts = { title = "Alerts", period = 9 }
+local BANNER_K = 0.42
+local SAMPLE = "|cffa335ee|Hitem:18814:0:0:0|h[Choker of the Firelord]|h|r"
 function P.scenes.alerts:build(s)
   local w = panel(s)
   w:SetBackdropColor(0.03, 0.03, 0.04, 0.95) w:SetBackdropBorderColor(0.29, 0.29, 0.32, 1)
@@ -670,23 +761,15 @@ function P.scenes.alerts:build(s)
   toast.text = mini(toast, 8, 0.93, 0.93, 0.93, "LEFT") toast.text:SetPoint("LEFT", toast, "LEFT", 5, 0)
   toast.text:SetText("Award sent: Brannoc")
   self.toast = toast
-  -- the "You won" banner, in the chosen style
-  local banner = panel(s)
-  banner.grad = tex(banner, 1, 1, 1, 0, "BORDER")
-  banner.glow = tex(banner, ITEMQ[1], ITEMQ[2], ITEMQ[3], 0, "ARTWORK")
-  banner.glow:SetBlendMode("ADD")
-  banner.edge = tex(banner, ITEMQ[1], ITEMQ[2], ITEMQ[3], 1, "ARTWORK")
-  banner.icon = tex(banner, 0.25, 0.1, 0.3, 1, "OVERLAY")
-  banner.text = mini(banner, 9, 1, 0.82, 0, "LEFT")
-  banner.item = mini(banner, 8, 0.75, 0.55, 1, "LEFT")
-  banner.item:SetText("[Choker of the Firelord]")
-  self.banner = banner
-  -- sparks and confetti, above everything
-  local top = CreateFrame("Frame", nil, s)
-  top:SetAllPoints(s)
-  top:SetFrameLevel((s:GetFrameLevel() or 1) + 15)
-  self.bits = {}
-  for i = 1, 16 do self.bits[i] = tex(top, 1, 1, 1, 0, "OVERLAY") end
+  -- the "You won" banner: a real one (fx.lua), made small: it plays on a
+  -- stand-in "screen" the size of the stage
+  local holder = CreateFrame("Frame", nil, s)
+  holder:SetScale(BANNER_K)
+  holder:SetWidth(SW / BANNER_K) holder:SetHeight(SH / BANNER_K)
+  holder:SetPoint("TOPLEFT", s, "TOPLEFT", 0, 0)
+  holder:SetFrameLevel((s:GetFrameLevel() or 1) + 10)
+  self.holder = holder
+  self.banner = sepgp_fx:NewBanner(holder)
   -- the minimap and our icon on it
   local map = tex(s, 0.2, 0.28, 0.2, 1, "BORDER") put(map, s, 196, 8, 38, 38)
   self.glow = tex(s, 1, 0.82, 0, 0, "ARTWORK") put(self.glow, s, 214, 34, 20, 20)
@@ -695,93 +778,6 @@ function P.scenes.alerts:build(s)
   self.note = mini(s, 8, 0.48, 0.85, 0.56) put(self.note, s, 120, 36)
   self.note:SetText("(sound)")
 end
--- the mini banner, `t` seconds after it starts (bin: its entry time)
-function P.scenes.alerts:Banner(t, bin)
-  local s, b = self.frame, self.banner
-  local style = A:Pref("bannerStyle") or "classic"
-  local p = ease(seg(t, 0, bin))
-  b.grad:SetVertexColor(1, 1, 1, 0) b.glow:SetAlpha(0)
-  b.text:SetJustifyH("LEFT") b.item:SetJustifyH("LEFT")
-  b:SetScale(1)
-  if style == "minimal" then
-    put(b, s, 30, 8, 150, 18)
-    b:SetBackdropColor(0.05, 0.05, 0.06, 0.88) b:SetBackdropBorderColor(ITEMQ[1], ITEMQ[2], ITEMQ[3], 1)
-    put(b.edge, b, 3, 3, 12, 12) put(b.icon, b, 4, 4, 10, 10)
-    b.text:SetText("You won |cffa335ee[Choker]|r") put(b.text, b, 19, 4)
-    b.item:Hide()
-  elseif style == "center" then
-    -- no box; zooms in over the middle
-    local z = lerp(1.5, 1, ease(seg(t, 0, bin)))
-    b:SetScale(z)
-    put(b, s, (SW / 2 - 80) / z, (64) / z, 160, 70)
-    b:SetBackdropColor(0, 0, 0, 0) b:SetBackdropBorderColor(0, 0, 0, 0)
-    put(b.glow, b, 62, 0, 36, 36) b.glow:SetAlpha(0.6 + 0.3 * math.sin(t * 3))
-    put(b.edge, b, 70, 8, 20, 20) put(b.icon, b, 72, 10, 16, 16)
-    b.text:SetText("YOU WON!") b.text:SetJustifyH("CENTER")
-    put(b.text, b, 0, 32, 160, 14)
-    b.item:SetJustifyH("CENTER") put(b.item, b, 0, 48, 160, 10) b.item:Show()
-  else
-    local glory, guild = style == "glory", style == "guild"
-    local h = glory and 34 or 28
-    -- Glory pops in a little bigger first; the others slide down
-    local y = 6
-    if glory then
-      local z = lerp(0.7, 1, p) + (p < 1 and 0.08 * math.sin(p * 3.14) or 0)
-      b:SetScale(z)
-      put(b, s, (SW / 2 - 92) / z, y / z, 184, h)
-    else
-      put(b, s, 28, y - (1 - p) * 14, 176, h)
-    end
-    if glory then
-      b:SetBackdropColor(0.03, 0.03, 0.04, 0.97) b:SetBackdropBorderColor(ITEMQ[1], ITEMQ[2], ITEMQ[3], 1)
-      b.grad:SetVertexColor(ITEMQ[1], ITEMQ[2], ITEMQ[3], 0.3)
-      put(b.grad, b, 1, 1, 90, h - 2)
-      put(b.glow, b, 0, 0, 34, 34) b.glow:SetAlpha(0.5 + 0.3 * math.sin(t * 3))
-    elseif guild then
-      b:SetBackdropColor(0.03, 0.07, 0.17, 0.97) b:SetBackdropBorderColor(1, 0.82, 0, 1)
-      b.grad:SetVertexColor(0.15, 0.35, 0.75, 0.35) put(b.grad, b, 1, 1, 174, (h - 2) / 2)
-    else
-      b:SetBackdropColor(0.05, 0.05, 0.06, 0.96)
-      local k = seg(t, 0, dur("windows", 1.2))
-      b:SetBackdropBorderColor(lerp(1, ITEMQ[1], k), lerp(0.82, ITEMQ[2], k), lerp(0, ITEMQ[3], k), 1)
-    end
-    put(b.edge, b, 6, (h - 20) / 2, 20, 20) put(b.icon, b, 7, (h - 18) / 2, 18, 18)
-    b.text:SetText(glory and "YOU WON!" or (guild and "Blades of Wrynn · You won!" or "You won!"))
-    if glory then b.text:SetTextColor(0.9, 0.7, 1) else b.text:SetTextColor(1, 0.82, 0) end
-    put(b.text, b, 32, glory and 4 or 3)
-    put(b.item, b, 32, glory and 19 or 15) b.item:Show()
-  end
-end
-
--- sparks off the icon (Glory, Center stage) and confetti (if ticked);
--- t: seconds since the banner came, nil when it is gone
-local BITS = { { 1, 0.82, 0 }, { 0.2, 0.55, 1 }, { 1, 0.35, 0.35 }, { 0.45, 0.9, 0.5 }, { 0.8, 0.5, 1 }, { 1, 1, 1 } }
-function P.scenes.alerts:Bits(t)
-  local s = self.frame
-  local style = A:Pref("bannerStyle")
-  local sparks = (style == "glory" or style == "center") and t and t < 0.9 and A:On("windows")
-  local confetti = A:Pref("bannerConfetti") and t and t < 3 and A:On("windows")
-  local cx, cy = (style == "center") and SW / 2 or 46, (style == "center") and 82 or 22
-  for i, bit in ipairs(self.bits) do
-    if sparks and i <= 8 then
-      local a = (i / 8) * 6.283
-      local r = 8 + ease(t / 0.9) * 30
-      put(bit, s, cx + math.cos(a) * r, cy + math.sin(a) * r, 3, 3)
-      bit:SetVertexColor(ITEMQ[1], ITEMQ[2], ITEMQ[3], 1 - t / 0.9)
-      bit:SetBlendMode("ADD")
-    elseif confetti and (i > 8 or not sparks) then
-      local c = BITS[math.mod(i, 6) + 1]
-      local x = 20 + math.mod(i * 37, 200) + math.sin(t * 4 + i) * 6
-      local y = 30 + t * (35 + math.mod(i * 13, 30)) + t * t * 12
-      put(bit, s, x, y, 3 + math.mod(i, 3), 4)
-      bit:SetBlendMode("BLEND")
-      bit:SetVertexColor(c[1], c[2], c[3], 1 - math.max(0, (t - 2) / 1))
-    else
-      bit:SetVertexColor(1, 1, 1, 0)
-    end
-  end
-end
-
 function P.scenes.alerts:update(t)
   local s = self.frame
   -- toast: slides up into the window's corner, stays, fades
@@ -795,20 +791,20 @@ function P.scenes.alerts:update(t)
   else
     self.toast:Hide()
   end
-  -- banner: in its style, stays, fades
-  local bstay = math.min(A:Pref("bannerSeconds") or 6, 8) * 0.4
-  local bin = dur("windows", 0.3)
-  local shown = A:Pref("banner") and t >= 3.4 and t < 3.4 + bin + bstay + 0.3
-  if shown then
-    self:Banner(t - 3.4, bin)
-    self.banner:SetAlpha(ease(seg(t, 3.4, 3.4 + bin)) * (1 - seg(t, 3.4 + bin + bstay, 3.4 + bin + bstay + 0.3)))
-    self.banner:Show()
-    if A:Pref("sound") and t < 3.4 + 1.2 then self.note:Show() else self.note:Hide() end
-  else
-    self.banner:Hide()
-    self.note:Hide()
+  -- banner: the real one in its style, played again on each loop (and at
+  -- once when the style or confetti changes)
+  local b = self.banner
+  local style = A:Pref("bannerStyle") or "classic"
+  local conf = A:Pref("bannerConfetti") and true or false
+  if self.lastT and t < self.lastT then self.played = nil b:Hide() end
+  self.lastT = t
+  if not A:Pref("banner") then
+    b:Hide() self.played = nil
+  elseif t >= 3.4 and (not self.played or self.played ~= style .. tostring(conf)) then
+    self.played = style .. tostring(conf)
+    sepgp_fx:Play(b, SAMPLE, "MS  ·  50 GP", style, { silent = true, seconds = math.max(0.5, 8.6 - t) })
   end
-  self:Bits(shown and (t - 3.4) or nil)
+  if A:Pref("banner") and A:Pref("sound") and t >= 3.4 and t < 3.4 + 1.2 then self.note:Show() else self.note:Hide() end
   -- minimap icon: glows while something needs you
   self.glow:SetAlpha(A:Pref("glow") and (0.35 + 0.3 * math.sin(t * 4)) or 0)
   local parts = {}

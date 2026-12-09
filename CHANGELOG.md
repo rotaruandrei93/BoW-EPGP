@@ -4,32 +4,53 @@
 
 **New: Settings with a sidebar** (for this character)
 - The Settings tab is now split into sections on a sidebar: Windows, Bid
-  window, Colours, Animations, Alerts and Sounds. It remembers the last one.
-- **Colours**: background colour (Dark, Black, Slate blue, Warm brown, Forest
-  green, Wine red or any colour) and border colour (Grey, Gold, Blue, Red,
-  your class colour, none or any colour) of every BoW-EPGP window, the bid
-  window and the roll popup. With pfUI, pfUI's colours stay.
+  window, Docking, Colours, Animations, Alerts, Sounds and Share. It remembers
+  the last one.
+- **Colours**: a colour wheel (and presets) for the background, the border
+  and the accent of every BoW-EPGP window, the bid window and the roll popup.
+  The panels inside the windows take the background colour too.
+  - Background presets: Dark, Black, Slate blue, Warm brown, Forest green,
+    Wine red. Border: Grey, Gold, Blue, Red, your class colour, none. Accent:
+    Gold, Blue, Green, Purple, Red, Silver, your class colour.
+  - With pfUI, **Default** keeps pfUI's own colours; any other colour is used
+    over them.
 - **Opacity** of BoW-EPGP's windows, and on its own of the bid window and roll
-  popup (40% to 100%).
+  popup: sliders, 20% to 100%.
+- **Sliders** for the sizes: windows and popups 50% to 150%, text 80% to
+  140%, list rows 14 to 28 px. The windows' size applies when you let go of
+  the slider; the popups' size and the opacity change as you drag.
 - **Sounds**: a sound when the bid window pops up (off by default; any of the
   win sounds).
 
 **New: "You won" banner styles** (Settings > Alerts)
-- **Classic**: as before.
-- **Glory**: the item's colour glowing across the banner and around its
-  icon, a big title, sparks flying off the icon. It pops in.
-- **Minimal**: one slim line ("You won [item] MS · 50 GP"). It fades in.
-- **Center stage**: no box; big outlined "YOU WON!" in the middle of the
-  screen with the icon glowing above it and sparks. It zooms in.
-- **Blades of Wrynn**: deep blue with a gold border.
-- **Confetti**: with any style, it falls from the banner and flutters.
-- Picking a style shows it at once; **Try it** shows it again. The Alerts
-  preview plays the chosen style. The sparks and confetti follow the
-  animation settings (none with animations off).
+- **Classic**: the dark box, its gold border turning the item's colour, with
+  a light sweeping across it and a ring off the icon. It slides down.
+- **Glory**: no box. A dark band fading out at both ends, lines in the item's
+  colour above and below, light rays turning behind the icon, a ring and
+  sparks off it, twinkling stars, a big "YOU WON!". It pops in.
+- **Minimal**: one slim line ("You won [item] MS · 50 GP"), the item's colour
+  drawn in under it. It fades in.
+- **Center stage**: a band across the whole screen, a big icon in turning
+  light rays, a big "YOU WON!", stars. It zooms in; confetti rains from the
+  top of the screen.
+- **Blades of Wrynn**: the guild's crest, a royal blue box in a gold dialog
+  border with a "Blades of Wrynn" ribbon, a gold light sweeping across it,
+  gold stars and sparks. It slides down.
+- **Raid warning**: big outlined text like a raid warning ("You won
+  [item]!"), no box. It pops in.
+- **Confetti**: with any style. Paper strips, discs, curls and stars shot up
+  from the banner's corners, turning over as they flutter down.
+- New textures for these (the addon's `Textures` folder). **Restart the game
+  after updating** (a /reload doesn't find new files).
+- The Alerts preview plays a small real banner in the chosen style, again as
+  soon as you change it; **Try it** shows it on the screen. The rays, sparks,
+  stars and confetti follow the animation settings (none with animations
+  off).
 
 **New: live previews in Settings**
-- A preview panel beside the window plays a short animated loop for the
-  section you are in, built from your current choices. It follows your
+- A preview panel inside the window, on the right of the Settings page (the
+  window widens for it), plays a short animated loop for the section you are
+  in, built from your current choices. It follows your
   animation settings, so with an animation off that part jumps.
   - **Bid window**: a whole bid. It pops up (folded, with a sound?), PASS
     asks "Sure?", you bid MS, the last seconds pulse, and it closes by itself
@@ -40,9 +61,10 @@
     dragging a popup, which doesn't move when locked.
   - **Animations**: a window opening, tabs, hover and press, the timer bar,
     a changed row glowing, at your speed.
+  - **Docking**: the bid window popping up in its dock, at its size and side.
   - **Alerts**: a toast, the "You won" banner and the minimap glow.
-- It sits on the window's right, or its left if there is no room. Close it
-  with X; **Show preview** brings it back.
+- Close it with X (the window narrows again); **Show preview** brings it
+  back.
 
 **New: Report a problem**
 - One text with everything needed to fix a problem:
@@ -83,7 +105,7 @@
 
 **Window options:**
 - Size of BoW-EPGP's windows (the main window, the roll window, the other
-  windows), from 70% to 150%.
+  windows), from 50% to 150%.
 - Size of the bid window and the raiders' roll popup, on its own.
 - Bid window style:
   - **Normal**: as before.
@@ -92,9 +114,16 @@
   - **Slim bar**: one bar with the item, your bid and place, the five bid
     buttons with their cost, and the countdown. Click another button to change
     your bid. The master looter still gets the full window for the award box.
-- With pfUI: dock the bid window in the right or left chat panel. It pops up
-  at the bottom of the panel and is made smaller to fit. If the panel is
-  hidden, the window stays free.
+- **Docking** (its own section): the bid window pops up in a dock and can't
+  be dragged there.
+  - **pfUI: right or left chat panel**. It docks even when the panel has no
+    chat in it (a meter like DPSMate sitting there instead), and with no chat
+    panel at all, above pfUI's info bar on that side.
+  - **My own spot**, with any UI: **Set my spot...** shows a box to drag and
+    size; **Done** keeps it.
+  - **Size in the dock**: 40% to 100% of the dock's width; **Sits at its**
+    bottom or top. **Show where it docks** outlines the dock for a few
+    seconds.
 - The bid window now remembers where you dragged it. **Put the bid window back
   in place** moves it back to the top.
 - `/bowepgp selfcheck` also checks the Compact and Slim styles.
