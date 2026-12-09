@@ -1,5 +1,36 @@
 # Changelog
 
+## 5.5.4
+
+**The guild bank's Templates tab, in BoW-EPGP's style**
+- Each template slot has a coloured border for how it stands in the bank:
+  **green** full, **gold** short (with how many are there in the corner),
+  **red** holds another item, **grey** empty. Dimmer while the tab's
+  template is off.
+- A card beside the guild bank: the tab's name, an **ON / OFF** switch for
+  its template, a stock bar (how much of the template is in the bank, and
+  it grows in), the number of full / short / other-item / empty slots, and
+  **Restock**, **Copy this tab** and **Clear** (Shift+click) buttons. It
+  fades and slides in with the Templates tab.
+- A slot's tooltip adds what the bank holds there against the template.
+
+**Fixes**
+- The raiders' roll window follows the bid window: with the bid window
+  docked, it opens in the same place at the same size, no wider than the
+  dock, instead of full size in the middle of the screen. Its texts are
+  measured again at its new size, so the title, the MS / OS / TMOG buttons
+  and the X are no longer cut off ("BoW-", "TMO", an empty X).
+- The colour wheel in Settings has a smooth edge: the game draws the wheel
+  at a low resolution, so a mask in the card's colour and a thin ring cover
+  its jagged rim.
+- With ShaguTweaks' "Hide Errors" on (it makes Lua's error() do nothing),
+  the raid calendar's reader could half-read bad data from the Discord bot
+  or loop on it. It keeps the real error() now.
+- "Report a problem" stopped with "bad argument #2 to tonumber" instead of
+  opening the report (the game's memory count comes back as two numbers).
+- The "You: name · officer" line at the top of the window has a fixed box,
+  so the self-check no longer flags it as past the window's edge.
+
 ## 5.5.3
 
 **Vault templates**

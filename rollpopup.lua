@@ -162,7 +162,7 @@ function P:Frame()
   end)
   f:SetScript("OnDragStop", function()
     this:StopMovingOrSizing()
-    if this.dragging and sepgp.SavePopupPlace then sepgp.SavePopupPlace("rollPos", this) end
+    if this.dragging and not this.docked and sepgp.SavePopupPlace then sepgp.SavePopupPlace("rollPos", this) end
     this.dragging = nil
   end)
   f:SetFrameStrata("FULLSCREEN_DIALOG")
@@ -296,8 +296,49 @@ function P:Frame()
   return f
 end
 
+-- Where and how big: with the bid window docked (Settings > Bid window),
+-- the roll window takes its place and its size, no wider than the dock;
+-- otherwise the popup size, where it was last dragged to. Its texts are set
+-- again when its size on screen changes (the game keeps a text's width from
+-- when it was set: "TMO" for TMOG, "BoW-" for BoW-EPGP, an empty X).
+function P:Place()
+  local f = self.frame
+  if not f then return end
+  local bp = sepgp_bid_popup
+  local scale = sepgp_ui and sepgp_ui.ScaleOf and sepgp_ui:ScaleOf("popup") or 1
+  local point, rel, relPoint, x, y
+  if bp and bp.docked and bp.GetPoint then
+    point, rel, relPoint, x, y = bp:GetPoint(1)
+  end
+  if point and rel then
+    local bs = bp:GetScale() or 1
+    local room = (bp:GetWidth() or W) * bs
+    scale = math.max(0.3, math.min(bs, room / W))
+    f:SetScale(scale)
+    f:ClearAllPoints()
+    -- the same spot on screen at this frame's own scale
+    f:SetPoint(point, rel, relPoint, (x or 0) * bs / scale, (y or 0) * bs / scale)
+    f.docked = true
+  else
+    f:SetScale(scale)
+    if f.docked then
+      f:ClearAllPoints()
+      local saved = sepgp.SavedPopupPlace and sepgp.SavedPopupPlace("rollPos")
+      if saved then f:SetPoint(saved[1], saved[2], saved[3], saved[4], saved[5])
+      else f:SetPoint("TOP", UIParent, "TOP", 0, -260) end
+    end
+    f.docked = nil
+  end
+  local k = f:GetEffectiveScale()
+  if not f.textScale or math.abs(f.textScale - k) > 0.001 then
+    if sepgp_ui and sepgp_ui.ResetTexts then sepgp_ui:ResetTexts(f) end
+  end
+  f.textScale = k
+end
+
 function P:Show()
   local f = self:Frame()
+  self:Place()
   if sepgp_anim then sepgp_anim:Open(f, -18, "bidflash") else f:Show() end
   self:Refresh()
 end

@@ -614,4 +614,27 @@ test("raider popup: soft-reserve rolls and ties", function()
   done()
 end)
 
+test("the roll window takes the docked bid window's place, and its texts are set again", function()
+  local f = P:Frame()
+  local was = sepgp_bid_popup
+  local anchor = CreateFrame("Frame")
+  sepgp_bid_popup = CreateFrame("Frame")
+  sepgp_bid_popup.docked = true
+  sepgp_bid_popup:SetPoint("BOTTOM", anchor, "BOTTOMLEFT", 120, 30)
+  f.textScale = nil
+  P:Place()
+  local p1, rel, p2 = f:GetPoint(1)
+  eq(p1, "BOTTOM") eq(rel, anchor) eq(p2, "BOTTOMLEFT")
+  ok(f.docked, "docked")
+  eq(f.textScale, 1, "texts measured at this size")
+  -- the dock off: back to the popup's own place
+  sepgp_bid_popup.docked = nil
+  P:Place()
+  ok(not f.docked, "free again")
+  local q1, qrel = f:GetPoint(1)
+  eq(qrel, UIParent)
+  sepgp_bid_popup = was
+  done()
+end)
+
 runTests()

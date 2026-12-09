@@ -23,6 +23,10 @@
 -- Soft-reserves are not done here: they are picked in game (srsheet.lua).
 -- WoW 1.12 / Lua 5.0 compatible.
 
+-- the real error(), kept at load: "hide errors" addons (ShaguTweaks) swap
+-- the global for one that does nothing, and the parser below relies on it
+-- to stop on bad data (without it, it could loop)
+local error = error
 local RC = {}
 sepgp_raidcal = RC
 RC.PREFIX = "RaidCal"

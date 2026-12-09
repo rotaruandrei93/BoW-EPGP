@@ -108,10 +108,10 @@ function D:Report(note)
   -- the screen: scale is where most layout trouble comes from
   local useScale = safe(function() return GetCVar("useUiScale") end, "?")
   line("Screen", string.format("UI scale %s (%s), effective %.2f, %s", tostring(safe(function() return GetCVar("uiScale") end, "?")),
-    (useScale == "1") and "on" or "off", tonumber(safe(function() return UIParent:GetEffectiveScale() end, 0)) or 0,
+    (useScale == "1") and "on" or "off", tonumber((safe(function() return UIParent:GetEffectiveScale() end, 0))) or 0,
     tostring(safe(function() return GetCVar("gxResolution") end, "?"))))
-  line("Running", string.format("%.0f FPS, %d KB Lua memory", tonumber(safe(function() return GetFramerate() end, 0)) or 0,
-    tonumber(safe(function() return gcinfo() end, 0)) or 0))
+  line("Running", string.format("%.0f FPS, %d KB Lua memory", tonumber((safe(function() return GetFramerate() end, 0))) or 0,
+    tonumber((safe(function() return gcinfo() end, 0))) or 0))
   -- the player's situation, without their name
   local raid = safe(function() return GetNumRaidMembers() end, 0) or 0
   local method = safe(function() return GetLootMethod() end, "?")

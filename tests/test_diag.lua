@@ -215,12 +215,15 @@ test("problem report: everything to fix a problem, in one text, without names", 
   GetNumAddOns = function() return 3 end
   GetAddOnInfo = function(i) return ({ "BoW-EPGP", "pfUI", "Bagshui" })[i] end
   IsAddOnLoaded = function() return 1 end
+  local gci = gcinfo
+  gcinfo = function() return 2048, 4096 end -- the game's gcinfo returns two numbers
   D:ReportCommand("crash on right-click")
+  gcinfo = gci
   local f = UI.errorsFrame
   ok(f:IsShown(), "shown")
   eq(f.title:GetText(), "Problem report")
   local r = f.box:GetText()
-  for _, want in ipairs({ "What: +crash on right%-click", "Version:", "Client:", "Screen: +UI scale", "You: +officer",
+  for _, want in ipairs({ "What: +crash on right%-click", "Version:", "Client:", "Screen: +UI scale", "2048 KB Lua memory", "You: +officer",
       "Addons: +2 others loaded", "Bagshui, pfUI", "Settings: +BoWEPGP%-SET1;.-accent=s:blue",
       "Self%-check ", "attempt to index ||cffff0000nil||r", "Debug log %(last 2 of 2%)", "bid closed", "=== end ===" }) do
     ok(string.find(r, want), "has " .. want)

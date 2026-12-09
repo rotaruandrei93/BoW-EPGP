@@ -161,12 +161,14 @@ function UI:ApplyLook()
     self:LookFrame(f)
   end
   for f in pairs(cards) do paintCard(f) end
+  for w in pairs(self.wheels or {}) do w:PaintMask() end
   for fs in pairs(texts) do sizeText(fs, true) end
   for b in pairs(buttons) do if not b.fixedWidth and b.SetLabel then b:SetLabel(b.label:GetText() or "") end end
   if self.frame and self.LayoutTabs then self:LayoutTabs() end
   self:ApplyAccent()
   for l in pairs(self.lists) do l:SetRowHeight(tonumber(A:Pref("listRowH")) or 18) end
   if sepgp.PlaceBidPopup then sepgp:PlaceBidPopup() end
+  if sepgp_rollPopup and sepgp_rollPopup.Place then sepgp_rollPopup:Place() end
 end
 UI.ApplyScales = UI.ApplyLook
 
@@ -523,6 +525,7 @@ end
 function UI:ApplyColors()
   for f in pairs(scaled) do self:LookFrame(f) end
   for f in pairs(cards) do paintCard(f) end
+  for w in pairs(self.wheels or {}) do w:PaintMask() end
   self:ApplyAccent()
 end
 
@@ -971,9 +974,27 @@ end
 colorWheel = function(parent, onPick)
   local cs = CreateFrame("ColorSelect", nil, parent)
   cs:SetWidth(166) cs:SetHeight(128)
-  local wheel = cs:CreateTexture(nil, "ARTWORK")
+  local wheel = cs:CreateTexture(nil, "BORDER")
   wheel:SetWidth(128) wheel:SetHeight(128)
   wheel:SetPoint("TOPLEFT", cs, "TOPLEFT", 0, 0)
+  -- the game draws the wheel at a low resolution, with a jagged rim: a
+  -- smooth mask in the card's colour covers the rim, and a thin ring edges it
+  local mask = cs:CreateTexture(nil, "ARTWORK")
+  mask:SetTexture("Interface\\AddOns\\BoW-EPGP\\Textures\\wheelmask")
+  mask:SetAllPoints(wheel)
+  local rim = cs:CreateTexture(nil, "ARTWORK")
+  rim:SetTexture("Interface\\AddOns\\BoW-EPGP\\Textures\\wheelrim")
+  rim:SetAllPoints(wheel)
+  rim:SetVertexColor(0, 0, 0, 0.55)
+  cs.mask, cs.rim = mask, rim
+  function cs:PaintMask()
+    local c = parent.flatBg or { 0.05, 0.05, 0.06 }
+    mask:SetVertexColor(c[1], c[2], c[3], 1)
+  end
+  cs:PaintMask()
+  UI.wheels = UI.wheels or setmetatable({}, { __mode = "k" })
+  UI.wheels[cs] = true
+  cs:SetScript("OnShow", function() this:PaintMask() end)
   local wthumb = cs:CreateTexture(nil, "OVERLAY")
   wthumb:SetTexture("Interface\\Buttons\\UI-ColorPicker-Buttons")
   wthumb:SetWidth(10) wthumb:SetHeight(10)
@@ -1275,6 +1296,7 @@ function UI:Create()
   self.closeBtn = close
   local who = text(f, "GameFontHighlightSmall", 0.66, 0.66, 0.66, "RIGHT")
   who:SetPoint("RIGHT", close, "LEFT", -8, 0)
+  who:SetWidth(260) -- a fixed box: with only one anchor, the game guessed its edges
   self.who = who
 
   -- the menus at the top: an icon and a name
