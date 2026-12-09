@@ -14,6 +14,11 @@
   fades and slides in with the Templates tab.
 - A slot's tooltip adds what the bank holds there against the template.
 
+**Fixes**
+- With ShaguTweaks' "Hide Errors" on (it makes Lua's error() do nothing),
+  the raid calendar's reader could half-read bad data from the Discord bot
+  or loop on it. It keeps the real error() now.
+
 ## 5.5.3
 
 **Vault templates**

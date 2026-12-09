@@ -271,4 +271,12 @@ test("the next raid under the Raid menu: started or to come, on your clock", fun
   d.events = was
 end)
 
+test("the parser still refuses bad data when another addon makes error() do nothing", function()
+  local real = error
+  error = function() end -- ShaguTweaks' Hide Errors
+  local ok1, v = pcall(RC.parse, "{ title = \"x\", ")
+  error = real
+  ok(not ok1 or v == nil, "refused, not half-read")
+end)
+
 runTests()
