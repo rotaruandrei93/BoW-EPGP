@@ -145,6 +145,7 @@ function P:Frame()
   local U = sepgp_ui
   local text, flat, button, glowBar = U.text, U.flat, U.button, U.glowBar
   local f = CreateFrame("Frame", "BoWEPGPRollPopup", UIParent)
+  if sepgp_scale then sepgp_scale(f, "popup") end
   f:SetWidth(W) f:SetHeight(160)
   f:SetPoint("TOP", UIParent, "TOP", 0, -260)
   flat(f, 0.03, 0.03, 0.04, 0.95, 0.29, 0.29, 0.32)

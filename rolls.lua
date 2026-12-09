@@ -518,6 +518,7 @@ function R:Window()
   local U = sepgp_ui
   local text, flat, button = U.text, U.flat, U.button
   local f = CreateFrame("Frame", "BoWEPGPRollFrame", UIParent)
+  if sepgp_scale then sepgp_scale(f, "ui") end
   f:SetWidth(W) f:SetHeight(200)
   f:SetPoint("TOPLEFT", UIParent, "TOPLEFT", 380, -200)
   f:SetFrameStrata("DIALOG")

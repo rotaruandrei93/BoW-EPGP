@@ -8,6 +8,9 @@
 --   "Your bid: MS - 2nd in line" box with a Change button
 --   the master looter's award box (awardwindow.lua) once bidding closes
 --   everyone's bids, grouped MS / FLEX / OS / TM in winning order
+-- Styles (Settings > Windows): Normal (all of the above), Compact (no info
+-- lines or bid list) and Slim (one bar: item, your place, the five bid
+-- buttons, the countdown). With pfUI it can sit in a chat panel (docked).
 -- Split out of BoW-EPGP.lua; loaded right after it (see BoW-EPGP.toc).
 -- The style helpers come from ui.lua (loaded last); the window is only built
 -- the first time it is shown, when every file is loaded.
@@ -22,6 +25,18 @@ local PAD = 10         -- inner padding
 local INNER = W - 2 * PAD
 local ROW_H = 16
 local GROUP_H = 18
+local SLIM_W, SLIM_H = 600, 44   -- the Slim bar
+local SLIM_NAME = 150            -- its item name / status column
+local SLIM_BW = 62               -- its bid buttons
+local BW, GAP = 52, 5            -- the bid buttons (Normal, Compact)
+
+-- the chosen style: "normal", "compact" or "slim"
+local function bidStyle()
+  local s = sepgp_anim and sepgp_anim:Pref("bidStyle")
+  if s == "slim" or s == "compact" then return s end
+  return "normal"
+end
+sepgp.BidStyle = bidStyle
 
 -- colours per bid type (same as the buttons and the mockup)
 local SPEC = {
@@ -77,8 +92,14 @@ function sepgp:CreateBidPopup()
   f:EnableMouse(true)
   if f.SetClampedToScreen then f:SetClampedToScreen(true) end
   f:RegisterForDrag("LeftButton")
-  f:SetScript("OnDragStart", function() this:StartMoving() end)
-  f:SetScript("OnDragStop", function() this:StopMovingOrSizing() end)
+  -- docked in a pfUI panel it stays put; else where you drag it is kept
+  f:SetScript("OnDragStart", function() if not this.docked then this:StartMoving() end end)
+  f:SetScript("OnDragStop", function()
+    this:StopMovingOrSizing()
+    if this.docked then return end
+    local p, rel, rp, x, y = this:GetPoint(1)
+    if p then this.freePoint = { p, rel or UIParent, rp or p, x or 0, y or 0 } end
+  end)
   f:SetFrameStrata("FULLSCREEN_DIALOG")
   f:Hide()
 
@@ -90,6 +111,7 @@ function sepgp:CreateBidPopup()
   local sub = text(f, "GameFontHighlightSmall", 0.66, 0.66, 0.66)
   sub:SetPoint("LEFT", title, "RIGHT", 6, 0)
   sub:SetText("Loot bid")
+  f.subTitle = sub
 
   local close = CreateFrame("Button", nil, f)
   close:SetWidth(18) close:SetHeight(18)
@@ -113,6 +135,7 @@ function sepgp:CreateBidPopup()
   line:SetHeight(1)
   line:SetPoint("TOPLEFT", f, "TOPLEFT", 1, -29)
   line:SetPoint("TOPRIGHT", f, "TOPRIGHT", -1, -29)
+  f.headLine = line
   -- the countdown: a glowing bar under the header
   local fill = S().glowBar(f, 8)
   fill:SetPoint("TOPLEFT", f, "TOPLEFT", 1, -30)
@@ -208,7 +231,6 @@ function sepgp:CreateBidPopup()
   local buttonBar = CreateFrame("Frame", nil, f)
   buttonBar:SetWidth(INNER) buttonBar:SetHeight(34)
   f.buttonBar = buttonBar
-  local BW, GAP = 52, 5
   f.bidButtons = {}
   local keys = { "MS", "FLEX", "OS", "TM", "PASS" }
   for i = 1, 5 do
@@ -224,8 +246,9 @@ function sepgp:CreateBidPopup()
     local cost = text(b, "GameFontHighlightSmall", 0.81, 0.81, 0.81)
     cost:SetPoint("BOTTOM", b, "BOTTOM", 0, 4)
     b.label, b.cost, b.keyword = l, cost, k
+    b.bgc = { 0.06, 0.06, 0.07 }
     b:SetScript("OnEnter", function() this:SetBackdropColor(0.13, 0.13, 0.15, 1) end)
-    b:SetScript("OnLeave", function() this:SetBackdropColor(0.06, 0.06, 0.07, 1) end)
+    b:SetScript("OnLeave", function() local c = this.bgc this:SetBackdropColor(c[1], c[2], c[3], 1) end)
     b:SetScript("OnClick", function() sepgp:PlaceBid(this.keyword) end)
     f.bidButtons[i] = b
   end
@@ -262,6 +285,13 @@ function sepgp:CreateBidPopup()
   local hint = text(f, "GameFontHighlightSmall", 0.66, 0.66, 0.66, "LEFT")
   hint:SetWidth(INNER)
   f.statusText = hint
+
+  -- Slim: one short line under the item name (your bid and place, or the costs)
+  local slimInfo = text(f, "GameFontHighlightSmall", 0.66, 0.66, 0.66, "LEFT")
+  slimInfo:SetWidth(SLIM_NAME) slimInfo:SetHeight(12)
+  slimInfo:Hide()
+  f.slimInfo = slimInfo
+  f.mode = "normal"
 
   if sepgp_pfui and sepgp_pfui.Register then
     sepgp_pfui.Register(f, function()
@@ -331,11 +361,128 @@ local function listRow(f, i)
   return row
 end
 
+-- Anchors the header, item and bid buttons for "normal" (Normal and Compact,
+-- and the master looter's award box) or "slim" (the one-bar style).
+local function anchorMode(f, mode)
+  local slim = mode == "slim"
+  f.mode = mode
+  f:SetWidth(slim and SLIM_W or W)
+  -- Slim's name and status are one line each and end in "..." if longer
+  f.itemName.sepgpTruncates = slim or nil
+  f.slimInfo.sepgpTruncates = true
+  if slim then f.title:Hide() f.subTitle:Hide() f.headLine:Hide() f.gpText:Hide()
+  else f.title:Show() f.subTitle:Show() f.headLine:Show() f.gpText:Show() f.slimInfo:Hide() end
+  f.closeBtn:ClearAllPoints()
+  f.closeBtn:SetPoint("TOPRIGHT", f, "TOPRIGHT", -6, slim and -9 or -6)
+  f.timerFill:ClearAllPoints()
+  if slim then
+    f.timerFill:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 1, 1)
+    f.timerFill:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -1, 1)
+  else
+    f.timerFill:SetPoint("TOPLEFT", f, "TOPLEFT", 1, -30)
+    f.timerFill:SetPoint("TOPRIGHT", f, "TOPRIGHT", -1, -30)
+  end
+  local iconS = slim and 28 or 38
+  f.iconFrame:SetWidth(iconS) f.iconFrame:SetHeight(iconS)
+  f.iconFrame:ClearAllPoints()
+  f.iconFrame:SetPoint("TOPLEFT", f, "TOPLEFT", PAD, slim and -6 or -42)
+  f.itemName:ClearAllPoints()
+  f.itemSub:ClearAllPoints()
+  f.itemBtn:ClearAllPoints()
+  if slim then
+    f.itemName:SetPoint("TOPLEFT", f, "TOPLEFT", PAD + 36, -7)
+    f.itemName:SetWidth(SLIM_NAME) f.itemName:SetHeight(13)
+    f.itemSub:Hide()
+    f.slimInfo:ClearAllPoints()
+    f.slimInfo:SetPoint("TOPLEFT", f, "TOPLEFT", PAD + 36, -22)
+    f.itemBtn:SetPoint("TOPLEFT", f, "TOPLEFT", PAD, -6)
+    f.itemBtn:SetWidth(36 + SLIM_NAME) f.itemBtn:SetHeight(28)
+  else
+    f.itemName:SetPoint("TOPLEFT", f, "TOPLEFT", PAD + 46, -42)
+    f.itemName:SetWidth(INNER - 46) f.itemName:SetHeight(28)
+    f.itemSub:SetPoint("TOPLEFT", f, "TOPLEFT", PAD + 46, -70)
+    f.itemSub:Show()
+    f.itemBtn:SetPoint("TOPLEFT", f, "TOPLEFT", PAD, -42)
+    f.itemBtn:SetWidth(INNER) f.itemBtn:SetHeight(38)
+  end
+  -- the bid buttons: keyword over cost, or side by side in the bar
+  local bw, bh = slim and SLIM_BW or BW, slim and 26 or 34
+  f.buttonBar:SetWidth(5 * bw + 4 * (slim and 4 or GAP)) f.buttonBar:SetHeight(bh)
+  for i, b in ipairs(f.bidButtons) do
+    b:SetWidth(bw) b:SetHeight(bh)
+    b:ClearAllPoints()
+    b:SetPoint("TOPLEFT", f.buttonBar, "TOPLEFT", (i - 1) * (bw + (slim and 4 or GAP)), 0)
+    b.label:ClearAllPoints() b.cost:ClearAllPoints()
+    if slim then
+      b.label:SetPoint("LEFT", b, "LEFT", 6, 0)
+      b.cost:SetPoint("RIGHT", b, "RIGHT", -5, 0)
+    else
+      b.label:SetPoint("TOP", b, "TOP", 0, -4)
+      b.cost:SetPoint("BOTTOM", b, "BOTTOM", 0, 4)
+    end
+  end
+  if slim then
+    f.prioText:Hide() f.historyText:Hide() f.equipped:Hide() f.prText:Hide()
+    f.yourBid:Hide() f.listSep:Hide() f.statusText:Hide()
+    for _, row in ipairs(f.listRows) do row:Hide() end
+    f.buttonBar:ClearAllPoints()
+    f.buttonBar:SetPoint("TOPLEFT", f, "TOPLEFT", PAD + 36 + SLIM_NAME + 8, -9)
+  else
+    f.statusText:Show()
+  end
+end
+
+-- the bid buttons: your bid lit in its colour; greyed out once bidding closes
+local function paintButtons(f)
+  for _, b in ipairs(f.bidButtons) do
+    local c = SPEC[b.keyword]
+    if f.currentBid == b.keyword then b.bgc = { c.r * 0.3, c.g * 0.3, c.b * 0.3 }
+    else b.bgc = { 0.06, 0.06, 0.07 } end
+    b:SetBackdropColor(b.bgc[1], b.bgc[2], b.bgc[3], 1)
+    b:SetAlpha(f.closed and 0.4 or 1)
+    -- Slim has no room for "GP" (the line under the item says it) or "withdraw"
+    local cost = b.costFull or ""
+    if f.mode == "slim" then cost = (b.keyword == "PASS") and "" or string.gsub(cost, " GP$", "") end
+    b.cost:SetText(cost)
+  end
+end
+
+-- Slim: one bar. Your bid and place (or the costs) under the item name; the
+-- buttons stay, so a click on another one changes your bid.
+local function layoutSlim(f)
+  local txt
+  if f.closed then
+    txt = f.currentBid and ("Bid " .. f.currentBid .. " · closed") or "Bidding closed"
+  elseif f.currentBid then
+    local c = SPEC[f.currentBid] or SPEC.PASS
+    txt = string.format("|cff%s%s|r · %s", c.hex, f.currentBid, f.placeText or "")
+  else
+    txt = f.costText or ""
+  end
+  f.slimInfo:SetText(txt)
+  f.slimInfo:Show()
+  f.buttonBar:Show()
+  f:SetHeight(SLIM_H)
+end
+
 -- Puts every part in place from the top down and sizes the window.
 -- Call after anything that shows/hides a part (UpdateBidPopupList does).
 function sepgp:LayoutBidPopup()
   local f = sepgp_bid_popup
   if not f then return end
+  local award = f.awardSection and f.awardSection:IsShown()
+  local style = bidStyle()
+  -- the master looter's award box needs the full window
+  local mode = (style == "slim" and not award) and "slim" or "normal"
+  local was = f.mode
+  if was ~= mode then anchorMode(f, mode) end
+  paintButtons(f)
+  if mode == "slim" then
+    layoutSlim(f)
+    if was ~= mode then self:PlaceBidPopup() end
+    return
+  end
+  local compact = style == "compact"
   local y = 104
   local function place(frame, h, gap)
     frame:ClearAllPoints()
@@ -345,14 +492,15 @@ function sepgp:LayoutBidPopup()
   end
   -- info lines under the costs; a line that wraps takes the room it needs
   local function lineH(fs) return sepgp_textHeight(fs, 12) end
+  -- Compact leaves out the info lines and the bid list
+  local function info(fs, h)
+    if not compact and (fs.text or fs):GetText() and (fs.text or fs):GetText() ~= "" then place(fs, h or lineH(fs), 2)
+    else fs:Hide() end
+  end
   y = y - 2
-  if (f.prioText:GetText() or "") ~= "" then place(f.prioText, lineH(f.prioText), 2) else f.prioText:Hide() end
-  if (f.historyText:GetText() or "") ~= "" then place(f.historyText, lineH(f.historyText), 2) else f.historyText:Hide() end
-  if (f.equipped.text:GetText() or "") ~= "" then place(f.equipped, 12, 2) else f.equipped:Hide() end
-  if (f.prText:GetText() or "") ~= "" then place(f.prText, lineH(f.prText), 2) else f.prText:Hide() end
+  info(f.prioText) info(f.historyText) info(f.equipped, 12) info(f.prText)
   y = y + 2
 
-  local award = f.awardSection and f.awardSection:IsShown()
   local showButtons = (not award) and (not f.closed) and (f.changing or not f.currentBid)
   local showYours = (not award) and f.currentBid and not showButtons
 
@@ -370,7 +518,8 @@ function sepgp:LayoutBidPopup()
   f.listSep:ClearAllPoints()
   f.listSep:SetPoint("TOPLEFT", f, "TOPLEFT", 1, -y)
   y = y + 4
-  local n = f.listRowCount or 0
+  local n = compact and 0 or (f.listRowCount or 0)
+  if n == 0 then f.listSep:Hide() end
   for i = 1, n do
     local row = f.listRows[i]
     local h = row.isHead and GROUP_H or ROW_H
@@ -380,10 +529,59 @@ function sepgp:LayoutBidPopup()
   for i = n + 1, table.getn(f.listRows) do f.listRows[i]:Hide() end
 
   y = y + 4
-  f.statusText:ClearAllPoints()
-  f.statusText:SetPoint("TOPLEFT", f, "TOPLEFT", PAD, -y)
-  y = y + 12 + PAD
+  if compact and not award then
+    f.statusText:Hide()
+    y = y + PAD - 4
+  else
+    f.statusText:ClearAllPoints()
+    f.statusText:SetPoint("TOPLEFT", f, "TOPLEFT", PAD, -y)
+    f.statusText:Show()
+    y = y + 12 + PAD
+  end
   f:SetHeight(y)
+  if was ~= mode then self:PlaceBidPopup() end
+end
+
+-- the pfUI chat panel the bid window docks in, if that is on and pfUI has it
+function sepgp:BidDockPanel()
+  local where = sepgp_anim and sepgp_anim:Pref("bidDock")
+  if where ~= "right" and where ~= "left" then return nil end
+  local panel = pfUI and type(pfUI) == "table" and pfUI.chat and pfUI.chat[where]
+  if type(panel) ~= "table" then panel = getglobal(where == "right" and "pfChatRight" or "pfChatLeft") end
+  if type(panel) ~= "table" or not panel.GetWidth then return nil end
+  if panel.IsShown and not panel:IsShown() then return nil end
+  return panel
+end
+
+-- forget where it was dragged to
+function sepgp:ResetBidPopupPlace()
+  if sepgp_bid_popup then sepgp_bid_popup.freePoint = nil end
+  self:PlaceBidPopup()
+end
+
+-- Scale and place the bid window: docked at the bottom of a pfUI chat panel
+-- (made smaller if it is wider than the panel), or where you last dragged it.
+function sepgp:PlaceBidPopup()
+  local f = sepgp_bid_popup
+  if not f then return end
+  local scale = sepgp_ui and sepgp_ui.ScaleOf and sepgp_ui:ScaleOf("popup") or 1
+  local panel = self:BidDockPanel()
+  if sepgp_anim then sepgp_anim:Stop(f, "slide") end
+  f:ClearAllPoints()
+  if panel then
+    local pw = (panel:GetWidth() or 0) * (panel:GetEffectiveScale() or 1)
+    local fw = (f:GetWidth() or W) * (UIParent:GetEffectiveScale() or 1)
+    if pw > 8 and fw > 0 then scale = math.min(scale, (pw - 4) / fw) end
+    f:SetScale(scale)
+    f:SetPoint("BOTTOM", panel, "BOTTOM", 0, 2)
+    f.docked = true
+  else
+    f:SetScale(scale)
+    local p = f.freePoint
+    if p then f:SetPoint(p[1], p[2], p[3], p[4], p[5])
+    else f:SetPoint("TOP", UIParent, "TOP", 0, -260) end
+    f.docked = nil
+  end
 end
 
 -- Rebuilds the bid list from sepgp.bids_main/flex/off/tm, plus your place in
@@ -480,6 +678,7 @@ function sepgp:UpdateBidPopupList()
       txt = "Waiting for the master looter"
     end
     f.yourBid.place:SetText(txt)
+    f.placeText = txt
   end
 
   -- hint line at the bottom
@@ -558,22 +757,25 @@ function sepgp:ShowBidPopup(itemLink, itemName, gpCost, mlName)
   local gp, osgp = costs(gpCost)
   if gp then
     f.gpText:SetText(string.format("MS / FLEX |cffffd100%d GP|r     OS |cffffd100%d GP|r     TM |cffffd1000 GP|r", gp, osgp))
-    f.bidButtons[1].cost:SetText(gp .. " GP")
-    f.bidButtons[2].cost:SetText(gp .. " GP")
-    f.bidButtons[3].cost:SetText(osgp .. " GP")
+    f.costText = string.format("MS/FLEX |cffffd100%d|r  OS |cffffd100%d|r  TM |cffffd1000|r GP", gp, osgp)
+    f.bidButtons[1].costFull = gp .. " GP"
+    f.bidButtons[2].costFull = gp .. " GP"
+    f.bidButtons[3].costFull = osgp .. " GP"
   else
     f.gpText:SetText("TM |cffffd1000 GP|r")
-    f.bidButtons[1].cost:SetText("GP")
-    f.bidButtons[2].cost:SetText("GP")
-    f.bidButtons[3].cost:SetText("GP")
+    f.costText = "TM |cffffd1000 GP|r"
+    f.bidButtons[1].costFull = "GP"
+    f.bidButtons[2].costFull = "GP"
+    f.bidButtons[3].costFull = "GP"
   end
   f.prText:SetText(sepgp:PRAfterText(gp, osgp) or "")
-  f.bidButtons[4].cost:SetText("0 GP")
-  f.bidButtons[5].cost:SetText("withdraw")
+  f.bidButtons[4].costFull = "0 GP"
+  f.bidButtons[5].costFull = "withdraw"
 
   -- a new item: fresh state
-  f.currentBid, f.changing, f.closed = nil, nil, nil
+  f.currentBid, f.changing, f.closed, f.placeText = nil, nil, nil, nil
   self:UpdateBidPopupList()
+  if not f:IsShown() then self:PlaceBidPopup() end
   local A = sepgp_anim
   if not A then f:Show() return end
   -- slides down from the top of the screen; the item's colour flashes on

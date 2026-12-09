@@ -172,4 +172,137 @@ test("award box: a row that wraps pushes the next one down", function()
   wow.lootMethod, wow.lootMasterPartyID = nil, nil
 end)
 
+-- the mock keeps no sizes: remember them on the window
+local function sized(f)
+  f.SetWidth = function(self, w) self.w = w end
+  f.GetWidth = function(self) return self.w or 300 end
+  f.SetHeight = function(self, h) self.h = h end
+  f.GetHeight = function(self) return self.h or 200 end
+  return f
+end
+
+test("styles: Compact drops the info lines and the list; Slim is one bar", function()
+  local f = sized(open())
+  sepgp.bids_main = { { "Grumli", "Warrior", 100, 50, 2 } }
+  sepgp:UpdateBidPopupList()
+  ok(f.listRows[1]:IsShown(), "Normal: the bid list")
+  ok(f.prText:IsShown(), "Normal: your PR line")
+  local normalH = f:GetHeight()
+  sepgp_anim:SetPref("bidStyle", "compact")
+  sepgp:UpdateBidPopupList()
+  ok(not f.listRows[1]:IsShown(), "Compact: no list")
+  ok(not f.prText:IsShown() and not f.historyText:IsShown(), "Compact: no info lines")
+  ok(f.buttonBar:IsShown(), "Compact: the buttons")
+  -- Slim: one bar, wide and short, the five buttons with bare costs
+  sepgp_anim:SetPref("bidStyle", "slim")
+  sepgp:UpdateBidPopupList()
+  eq(f.mode, "slim")
+  ok(f:GetWidth() > 500 and f:GetHeight() < 50, "a bar: " .. f:GetWidth() .. "x" .. f:GetHeight())
+  ok(not f.title:IsShown() and not f.gpText:IsShown(), "no header or cost line")
+  ok(f.buttonBar:IsShown(), "buttons")
+  eq(f.bidButtons[1].cost:GetText(), "50")
+  eq(f.bidButtons[5].cost:GetText(), "")
+  ok(string.find(f.slimInfo:GetText(), "MS/FLEX .-50.-OS .-12"), f.slimInfo:GetText())
+  -- bid: the button lights up and stays; another click changes it
+  click(f.bidButtons[1])
+  ok(f.buttonBar:IsShown(), "buttons stay after a bid")
+  ok(not f.yourBid:IsShown(), "no Your bid box")
+  ok(string.find(f.slimInfo:GetText(), "MS.- · "), f.slimInfo:GetText())
+  ok(f.bidButtons[1].bgc[1] > 0.2, "your bid lit")
+  click(f.bidButtons[3])
+  eq(whispers(), "MS>Lootmaster,PASS>Lootmaster,OS>Lootmaster")
+  ok(f.bidButtons[1].bgc[1] < 0.1 and f.bidButtons[3].bgc[2] > 0.2, "OS lit now")
+  sepgp:SetBidPopupClosed(true)
+  ok(string.find(f.slimInfo:GetText(), "closed"), f.slimInfo:GetText())
+  eq(f.bidButtons[1]:GetAlpha(), 0.4, "greyed out")
+  -- back to Normal: everything where it was
+  sepgp_anim:SetPref("bidStyle", "normal")
+  sepgp:SetBidPopupClosed(false)
+  eq(f.mode, "normal")
+  eq(f:GetWidth(), 300)
+  ok(f.title:IsShown() and f.gpText:IsShown(), "header back")
+  eq(f.bidButtons[5].cost:GetText(), "withdraw")
+  eq(f.bidButtons[1].cost:GetText(), "50 GP")
+end)
+
+test("Slim: the master looter's award box still gets the full window", function()
+  local f = open()
+  sepgp_anim:SetPref("bidStyle", "slim")
+  wow.lootMethod, wow.lootMasterPartyID = "master", 0
+  sepgp.bid_item = { link = "item:19364:0:0:0", linkFull = "[Ashkandi]", name = "[Ashkandi]", price = 50, off_price = 12, copies = 1 }
+  bids({ { "Grumli", "Warrior", 100, 50, 2 } })
+  sepgp:OnBidCountdownEnd()
+  ok(f.awardSection:IsShown(), "award box")
+  eq(f.mode, "normal")
+  click(f.awardSection.cancel)
+  eq(f.mode, "slim", "a bar again")
+  wow.lootMethod, wow.lootMasterPartyID = nil, nil
+  sepgp_anim:SetPref("bidStyle", "normal")
+end)
+
+test("scale, and docking in a pfUI chat panel", function()
+  local f = sized(open())
+  f:Hide()
+  sepgp_anim:SetPref("bidScale", 1.2)
+  sepgp_anim:SetPref("uiScale", 0.8)
+  sepgp_ui:ApplyScales()
+  eq(f:GetScale(), 1.2, "bid window")
+  sepgp_ui:Open("standings")
+  eq(sepgp_ui.frame:GetScale(), 0.8, "main window")
+  sepgp_ui.frame:Hide()
+  -- dragged somewhere: kept the next time
+  f:ClearAllPoints()
+  f:SetPoint("TOPLEFT", UIParent, "TOPLEFT", 50, -50)
+  this = f f.__scripts.OnDragStop()
+  f:ClearAllPoints()
+  sepgp:PlaceBidPopup()
+  local p, _, _, x = f:GetPoint(1)
+  eq(p .. x, "TOPLEFT50")
+  -- docked: at the bottom of pfUI's right chat panel, made smaller to fit
+  local panel = CreateFrame("Frame", "pfChatRight", UIParent)
+  panel:Show()
+  panel.GetWidth = function() return 240 end
+  pfUI = { chat = { right = panel } }
+  sepgp_anim:SetPref("bidDock", "right")
+  sepgp:PlaceBidPopup()
+  local pt, rel = f:GetPoint(1)
+  eq(pt, "BOTTOM") ok(rel == panel, "in the panel")
+  ok(f.docked, "docked")
+  ok(math.abs(f:GetScale() - 236 / 300) < 0.01, "fits the panel: " .. f:GetScale())
+  this = f f.__scripts.OnDragStart()  -- can't be dragged
+  -- the panel hidden (or pfUI gone): free again
+  panel:Hide()
+  sepgp:PlaceBidPopup()
+  ok(not f.docked, "free")
+  eq(f:GetScale(), 1.2)
+  pfUI = nil
+  sepgp:ResetBidPopupPlace()
+  local p2, _, _, _, y2 = f:GetPoint(1)
+  eq(p2 .. y2, "TOP-260", "back at the top")
+end)
+
+test("Settings > Windows: the options, for raiders too", function()
+  wow.canEditOfficerNote = nil
+  open()
+  sepgp_ui:Open("prefs")
+  local p = sepgp_ui.pages.prefs
+  ok(p.general:IsShown() and not p.windows:IsShown(), "General first")
+  this = p.viewButtons.windows p.viewButtons.windows.__scripts.OnClick()
+  ok(p.windows:IsShown() and not p.general:IsShown(), "Windows")
+  eq(p.style.label:GetText(), "Normal")
+  eq(p.popScale.label:GetText(), "100%")
+  ok(string.find(p.dockText:GetText(), "Needs pfUI"), "no pfUI: " .. p.dockText:GetText())
+  eq(p.dock.enabledState, false)
+  sepgp_anim:SetPref("bidStyle", "slim") p:Refresh()
+  eq(p.style.label:GetText(), "Slim bar")
+  ok(string.find(p.styleText:GetText(), "One bar"), p.styleText:GetText())
+  -- Defaults puts them back
+  sepgp_anim:SetPref("uiScale", 1.3) sepgp_ui:ApplyScales()
+  this = p.previews.reset p.previews.reset.__scripts.OnClick()
+  eq(sepgp_anim:Pref("bidStyle"), "normal")
+  eq(sepgp_ui.frame:GetScale(), 1)
+  sepgp_ui.frame:Hide()
+  wow.canEditOfficerNote = 1
+end)
+
 runTests()

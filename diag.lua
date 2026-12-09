@@ -137,7 +137,7 @@ function D:Inspect(root, what, out)
         size = size or 12
         if f:GetObjectType() == "Button" and f.label == r and sw > (f:GetWidth() or 0) - 4 then
           add(string.format('the button text "%s" is wider than its button', string.sub(r:GetText(), 1, 40)))
-        elseif w > 0 and h > 0 and h < size * 3 and sw > w + TOL and math.ceil(sw / w) > math.max(1, math.floor(h / size)) then
+        elseif w > 0 and h > 0 and h < size * 3 and not r.sepgpTruncates and sw > w + TOL and math.ceil(sw / w) > math.max(1, math.floor(h / size)) then
           add(string.format('"%s" is cut off (%d px of text in %d px)', string.sub(r:GetText(), 1, 40), sw, w))
         end
         if rl and not inScroll then
@@ -256,6 +256,19 @@ function D:SelfCheck()
         self:Inspect(SepgpBidPopup, "Bid window (your bid)", problems)
         checked = checked + 1
         bf.currentBid = nil
+        -- the other styles too
+        local prefs = sepgp_anim and sepgp_anim:Prefs()
+        if prefs then
+          local was = prefs.bidStyle
+          for _, st in ipairs({ "compact", "slim" }) do
+            prefs.bidStyle = st
+            sepgp:UpdateBidPopupList()
+            self:Inspect(SepgpBidPopup, "Bid window (" .. st .. ")", problems)
+            checked = checked + 1
+          end
+          prefs.bidStyle = was
+          sepgp:UpdateBidPopupList()
+        end
       end
       sepgp:HideBidPopup()
     end)

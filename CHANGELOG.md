@@ -2,6 +2,24 @@
 
 ## Unreleased
 
+**New: Settings > Windows** (for this character)
+- Size of BoW-EPGP's windows (the main window, the roll window, the other
+  windows), from 70% to 150%.
+- Size of the bid window and the raiders' roll popup, on its own.
+- Bid window style:
+  - **Normal**: as before.
+  - **Compact**: the item, the costs and the bid buttons, then your bid. No
+    info lines or bid list.
+  - **Slim bar**: one bar with the item, your bid and place, the five bid
+    buttons with their cost, and the countdown. Click another button to change
+    your bid. The master looter still gets the full window for the award box.
+- With pfUI: dock the bid window in the right or left chat panel. It pops up
+  at the bottom of the panel and is made smaller to fit. If the panel is
+  hidden, the window stays free.
+- The bid window now remembers where you dragged it. **Put the bid window back
+  in place** moves it back to the top.
+- `/bowepgp selfcheck` also checks the Compact and Slim styles.
+
 **Fixes**
 - Text that wraps no longer overlaps the line below it at small UI scales
   (e.g. 0.64), where the game reports text heights too small. The height is now

@@ -43,6 +43,11 @@ A.DEFAULTS = {
   toasts = true, toastSeconds = 4,
   banner = true, bannerSeconds = 6, sound = true, winSound = "legendary",
   glow = true,          -- minimap icon glows when something needs you
+  -- Settings > Windows (not animations, but this character's look too)
+  uiScale = 1,          -- BoW-EPGP's own windows
+  bidScale = 1,         -- the raiders' popups: bid window and roll popup
+  bidStyle = "normal",  -- bid window: normal, compact or slim (one bar)
+  bidDock = "off",      -- with pfUI: off, right or left chat panel
 }
 
 function A:Prefs()

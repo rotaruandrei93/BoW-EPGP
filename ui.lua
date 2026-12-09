@@ -25,6 +25,25 @@ local UI = { pages = {}, tabButtons = {} }
 sepgp_ui = UI
 local A = sepgp_anim
 
+-- Window scales (Settings > Windows): "ui" is BoW-EPGP's own windows (this
+-- one, the roll window, the dialogs); "popup" is the raiders' popups (the
+-- roll popup here; the bid window places itself, see sepgp:PlaceBidPopup).
+local scaled = {}
+function UI:ScaleOf(kind)
+  local v = tonumber(A:Pref(kind == "popup" and "bidScale" or "uiScale")) or 1
+  if v < 0.5 or v > 2 then v = 1 end
+  return v
+end
+function sepgp_scale(f, kind)
+  if not (f and f.SetScale) then return end
+  scaled[f] = kind or "ui"
+  f:SetScale(UI:ScaleOf(kind))
+end
+function UI:ApplyScales()
+  for f, kind in pairs(scaled) do f:SetScale(self:ScaleOf(kind)) end
+  if sepgp.PlaceBidPopup then sepgp:PlaceBidPopup() end
+end
+
 local W, H = 780, 500
 local ROW_H = 18
 local FLAT = { bgFile = "Interface\\Buttons\\WHITE8X8", edgeFile = "Interface\\Buttons\\WHITE8X8",
@@ -323,6 +342,7 @@ local function menuFrame()
   catcher:SetScript("OnClick", function() UI:CloseMenu() end)
   catcher:Hide()
   local m = CreateFrame("Frame", "BoWEPGPMenu", UIParent)
+  if sepgp_scale then sepgp_scale(m, "ui") end
   m:SetFrameStrata("FULLSCREEN_DIALOG")
   flat(m, 0.05, 0.05, 0.06, 0.98, 0.42, 0.35, 0.12)
   m:EnableMouse(true)
@@ -621,6 +641,7 @@ end
 function UI:Create()
   if self.frame then return self.frame end
   local f = CreateFrame("Frame", "BoWEPGPMainFrame", UIParent)
+  if sepgp_scale then sepgp_scale(f, "ui") end
   f:SetWidth(W) f:SetHeight(H)
   f:SetFrameStrata("HIGH")
   if f.SetClampedToScreen then f:SetClampedToScreen(true) end
@@ -1642,6 +1663,7 @@ function UI:Errors()
   local f = self.errorsFrame
   if not f then
     f = CreateFrame("Frame", "BoWEPGPErrors", UIParent)
+    if sepgp_scale then sepgp_scale(f, "ui") end
     f:SetWidth(520) f:SetHeight(340)
     f:SetPoint("CENTER", UIParent, "CENTER", 0, 0)
     f:SetFrameStrata("DIALOG")
@@ -1723,6 +1745,7 @@ function UI:ItemDialog(id)
   local f = self.itemFrame
   if not f then
     f = CreateFrame("Frame", "BoWEPGPItemFrame", UIParent)
+    if sepgp_scale then sepgp_scale(f, "ui") end
     f:SetWidth(380) f:SetHeight(196)
     f:SetPoint("CENTER", UIParent, "CENTER", 0, 60)
     f:SetFrameStrata("DIALOG")
@@ -1782,6 +1805,7 @@ function UI:OpenAlts()
   local f = self.altsFrame
   if not f then
     f = CreateFrame("Frame", "BoWEPGPAltsFrame", UIParent)
+    if sepgp_scale then sepgp_scale(f, "ui") end
     f:SetWidth(ALTS_W) f:SetHeight(440)
     f:SetPoint("CENTER", UIParent, "CENTER", 0, 0)
     f:SetFrameStrata("DIALOG")
@@ -1881,6 +1905,7 @@ function UI:Report(o)
   if not f then
     local w = o.width or 460
     f = CreateFrame("Frame", "BoWEPGPReport_" .. o.key, UIParent)
+    if sepgp_scale then sepgp_scale(f, "ui") end
     f:SetWidth(w) f:SetHeight(o.height or 380)
     f:SetPoint("CENTER", UIParent, "CENTER", 0, 0)
     f:SetFrameStrata("DIALOG")
@@ -2102,6 +2127,7 @@ function UI:BackupText()
   local f = self.backupTextFrame
   if not f then
     f = CreateFrame("Frame", "BoWEPGPBackupText", UIParent)
+    if sepgp_scale then sepgp_scale(f, "ui") end
     f:SetWidth(460) f:SetHeight(300)
     f:SetPoint("CENTER", UIParent, "CENTER", 0, 0)
     f:SetFrameStrata("DIALOG")
@@ -2382,13 +2408,49 @@ previewTimer:SetScript("OnUpdate", function()
   end
 end)
 
+local SCALES = { { 0.7, "70%" }, { 0.8, "80%" }, { 0.9, "90%" }, { 1, "100%" },
+  { 1.1, "110%" }, { 1.2, "120%" }, { 1.3, "130%" }, { 1.5, "150%" } }
+local STYLES = { { "normal", "Normal" }, { "compact", "Compact" }, { "slim", "Slim bar" } }
+local STYLE_TEXT = {
+  normal = "Everything: the item, the costs, who had it before, what you wear, your PR after, the bid buttons and everyone's bids.",
+  compact = "The item, the costs and the bid buttons, then your bid and place in line. No info lines or bid list.",
+  slim = "One bar: the item, your bid and place, the five bid buttons with their cost and the countdown. Click another button to change your bid.",
+}
+local DOCKS = { { "off", "Off (free)" }, { "right", "Right chat panel" }, { "left", "Left chat panel" } }
+
 function UI.builders.prefs(p)
   local cw = (W - 28 - 14) / 2
-  local move, raidc = card(p, "Animations"), card(p, "Raid and loot")
-  move:SetPoint("TOPLEFT", p, "TOPLEFT", 0, 0)
-  move:SetWidth(cw) move:SetHeight(306)
+  -- two views: General (animations, raid and loot) and Windows (scale, bid window)
+  local general = CreateFrame("Frame", nil, p)
+  general:SetPoint("TOPLEFT", p, "TOPLEFT", 0, -30)
+  general:SetPoint("BOTTOMRIGHT", p, "BOTTOMRIGHT", 0, 30)
+  local windows = CreateFrame("Frame", nil, p)
+  windows:SetPoint("TOPLEFT", p, "TOPLEFT", 0, -30)
+  windows:SetPoint("BOTTOMRIGHT", p, "BOTTOMRIGHT", 0, 30)
+  windows:Hide()
+  p.general, p.windows = general, windows
+  local function view(which)
+    p.view = which
+    if which == "windows" then general:Hide() windows:Show() else windows:Hide() general:Show() end
+    for k, b in pairs(p.viewButtons) do
+      b.bgColor = (k == which) and { 0.16, 0.14, 0.06 } or { 0.08, 0.08, 0.09 }
+      UI.SetBg(b, b.bgColor)
+      b.label:SetTextColor(k == which and 1 or 0.8, k == which and 0.82 or 0.8, k == which and 0 or 0.8)
+    end
+  end
+  p.viewButtons = {
+    general = button(p, "Animations and alerts", function() view("general") end),
+    windows = button(p, "Windows", function() view("windows") end),
+  }
+  p.viewButtons.general:SetPoint("TOPLEFT", p, "TOPLEFT", 0, 0)
+  p.viewButtons.windows:SetPoint("LEFT", p.viewButtons.general, "RIGHT", 6, 0)
+  p.ShowView = function(_, which) view(which) end
+
+  local move, raidc = card(general, "Animations"), card(general, "Raid and loot")
+  move:SetPoint("TOPLEFT", general, "TOPLEFT", 0, 0)
+  move:SetWidth(cw) move:SetHeight(292)
   raidc:SetPoint("TOPLEFT", move, "TOPRIGHT", 14, 0)
-  raidc:SetWidth(cw) raidc:SetHeight(306)
+  raidc:SetWidth(cw) raidc:SetHeight(292)
   p.opts = {}
   -- an option: a checkbox for A:Pref(key); motion = greyed out while the
   -- animations are off
@@ -2461,9 +2523,61 @@ function UI.builders.prefs(p)
   own:SetText("Your own file: put a win.wav in the addon's Sounds folder.")
   opt(raidc, "Minimap icon glows when something needs you", "glow", -230)
 
-  local note = text(p, "GameFontDisableSmall", 0.66, 0.66, 0.66)
-  note:SetPoint("TOPLEFT", move, "BOTTOMLEFT", 0, -12)
+  local note = text(general, "GameFontDisableSmall", 0.66, 0.66, 0.66)
+  note:SetPoint("TOPLEFT", move, "BOTTOMLEFT", 0, -8)
   note:SetText("For this character only. Animations pause by themselves when the frame rate drops, if ticked.")
+
+  -- Windows: sizes, and the bid window's style and place
+  local sizes, bidc = card(windows, "Window size"), card(windows, "Bid window")
+  sizes:SetPoint("TOPLEFT", windows, "TOPLEFT", 0, 0)
+  sizes:SetWidth(cw) sizes:SetHeight(220)
+  bidc:SetPoint("TOPLEFT", sizes, "TOPRIGHT", 14, 0)
+  bidc:SetWidth(cw) bidc:SetHeight(220)
+  local function grey(parent, s, x, y, w)
+    local t = text(parent, "GameFontDisableSmall", 0.66, 0.66, 0.66, "LEFT")
+    t:SetPoint("TOPLEFT", parent, "TOPLEFT", x, y)
+    t:SetWidth(w or (cw - x - 12))
+    t:SetText(s)
+    return t
+  end
+  local function lbl(parent, s, x, y)
+    local t = text(parent, "GameFontHighlightSmall")
+    t:SetPoint("TOPLEFT", parent, "TOPLEFT", x, y)
+    t:SetText(s)
+    return t
+  end
+  local bidChanged = function()
+    if sepgp.UpdateBidPopupList then sepgp:UpdateBidPopupList() end
+    if sepgp.PlaceBidPopup then sepgp:PlaceBidPopup() end
+  end
+  local uiL = lbl(sizes, "BoW-EPGP windows", 12, -40)
+  local uiScale = pick(sizes, uiL, 80, SCALES, "uiScale", nil, function() UI:ApplyScales() end)
+  uiScale:ClearAllPoints() uiScale:SetPoint("TOPLEFT", sizes, "TOPLEFT", cw - 92, -35)
+  grey(sizes, "This window, the master looter's roll window and the other BoW-EPGP windows.", 12, -62)
+  local popL = lbl(sizes, "Bid window and roll popup", 12, -104)
+  local popScale = pick(sizes, popL, 80, SCALES, "bidScale", nil, function() UI:ApplyScales() end)
+  popScale:ClearAllPoints() popScale:SetPoint("TOPLEFT", sizes, "TOPLEFT", cw - 92, -99)
+  grey(sizes, "The windows every raider gets for a bid or a roll.", 12, -126)
+  local resetPos = button(sizes, "Put the bid window back in place", function()
+    if sepgp.ResetBidPopupPlace then sepgp:ResetBidPopupPlace() end
+    say("Bid window back at the top of the screen (unless it is docked).")
+  end)
+  resetPos:SetPoint("TOPLEFT", sizes, "TOPLEFT", 12, -168)
+
+  local styleL = lbl(bidc, "Style", 12, -40)
+  local style = pick(bidc, styleL, 120, STYLES, "bidStyle", nil, bidChanged)
+  style:ClearAllPoints() style:SetPoint("TOPLEFT", bidc, "TOPLEFT", cw - 132, -35)
+  local styleText = grey(bidc, "", 12, -64)
+  local dockL = lbl(bidc, "Dock in pfUI", 12, -150)
+  local dock = pick(bidc, dockL, 130, DOCKS, "bidDock", nil, bidChanged)
+  dock:ClearAllPoints() dock:SetPoint("TOPLEFT", bidc, "TOPLEFT", cw - 142, -145)
+  local dockText = grey(bidc, "", 12, -174)
+  p.uiScale, p.popScale, p.style, p.dock, p.styleText, p.dockText = uiScale, popScale, style, dock, styleText, dockText
+  local wnote = text(windows, "GameFontDisableSmall", 0.66, 0.66, 0.66)
+  wnote:SetPoint("TOPLEFT", sizes, "BOTTOMLEFT", 0, -8)
+  wnote:SetWidth(cw)
+  wnote:SetJustifyH("LEFT")
+  wnote:SetText("For this character only. Try them with Preview bid window below.")
   -- try them
   local pb = button(p, "Preview bid window", function()
     if sepgp._runningBid or (sepgp.bid_item and sepgp.bid_item.linkFull) then
@@ -2486,10 +2600,13 @@ function UI.builders.prefs(p)
   pt:SetPoint("LEFT", pw, "RIGHT", 6, 0)
   local reset = button(p, "Defaults", function()
     A:Reset()
+    UI:ApplyScales()
+    if sepgp.UpdateBidPopupList then sepgp:UpdateBidPopupList() end
     p:Refresh()
     say("Settings back to their defaults.")
   end)
   reset:SetPoint("BOTTOMRIGHT", p, "BOTTOMRIGHT", 0, 0)
+  view("general")
   p.master, p.speed, p.fps, p.toastS, p.bannerS, p.soundPick, p.play = master, speed, fps, toastS, bannerS, soundPick, play
   p.previews = { bid = pb, won = pw, toast = pt, reset = reset }
 
@@ -2514,7 +2631,17 @@ function UI.builders.prefs(p)
       if c.sub and not A:Pref(c.sub) then on = false end
       enable(c, on)
     end
-    for _, d in ipairs({ speed, fps, toastS, bannerS, soundPick }) do d:SetLabel(label(d)) end
+    for _, d in ipairs({ speed, fps, toastS, bannerS, soundPick, uiScale, popScale, style, dock }) do d:SetLabel(label(d)) end
+    styleText:SetText(STYLE_TEXT[A:Pref("bidStyle")] or STYLE_TEXT.normal)
+    local hasPf = pfUI and true or false
+    dock:SetEnabledState(hasPf)
+    if not hasPf then
+      dockText:SetText("Needs pfUI. With it, the bid window pops up at the bottom of the chat panel you pick, made smaller to fit.")
+    elseif A:Pref("bidDock") ~= "off" and not sepgp:BidDockPanel() then
+      dockText:SetText("|cffff8a6aThat pfUI chat panel isn't there or is hidden: the bid window stays free.|r")
+    else
+      dockText:SetText("The bid window pops up at the bottom of the chat panel you pick, made smaller to fit. It can't be dragged while docked.")
+    end
     local withSound = A:Pref("banner") and A:Pref("sound")
     soundPick:SetEnabledState(withSound)
     play:SetEnabledState(withSound)
