@@ -1,5 +1,13 @@
 # Changelog
 
+## 5.3.3
+
+- **Docking: Lock it to the dock** (on by default). Docked in pfUI's right
+  or left chat panel, the bid window stays in the dock and can't be
+  dragged. Untick it to drag it from there (where you moved it is kept).
+- **My own spot** is gone from *Dock the bid window*. If you had it, the bid
+  window floats: drag it where you want it.
+
 ## 5.3.2
 
 - **Docking**: the bid window can be dragged while docked. It keeps how far

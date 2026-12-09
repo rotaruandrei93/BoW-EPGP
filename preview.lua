@@ -490,7 +490,6 @@ function P.scenes.dock:update(t)
   self.spot:Hide()
   if where == "right" then dx, dy, dw, dh = 136, 112, 100, 54
   elseif where == "left" then dx, dy, dw, dh = 4, 112, 100, 54
-  elseif where == "custom" then dx, dy, dw, dh = 60, 40, 120, 60 self.spot:Show()
   end
   for i, pnl in ipairs(self.panels) do
     local on = (where == "right" and i == 2) or (where == "left" and i == 1)
@@ -520,8 +519,6 @@ function P.scenes.dock:update(t)
   for i, b in ipairs(w.btns) do put(b, w, (6 + (i - 1) * 24) * k, 50 * k, 21 * k, 12 * k) end
   if where == "off" then
     P:Caption("Not docked: it pops up where you dragged it.")
-  elseif where == "custom" then
-    P:Caption(string.format("In your own spot: %d%% of its width, at its %s.", share * 100 + 0.5, top and "top" or "bottom"))
   else
     P:Caption(string.format("In pfUI's %s chat panel, over a meter if one is there: %d%% of its width, at its %s.",
       where, share * 100 + 0.5, top and "top" or "bottom"))
