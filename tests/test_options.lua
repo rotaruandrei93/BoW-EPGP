@@ -417,4 +417,12 @@ test("the Settings preview is inside the window: it widens, and back", function(
   f:Hide()
 end)
 
+test("dropdown lists open above the bid window and roll popup", function()
+  setup({})
+  UI:OpenMenu(nil, { { text = "Off" }, { text = "Right chat panel" } }, 120, true)
+  eq(BoWEPGPMenu:GetFrameStrata(), "TOOLTIP")
+  ok(BoWEPGPMenu:IsShown())
+  UI:CloseMenu()
+end)
+
 runTests()

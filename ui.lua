@@ -654,7 +654,9 @@ local function menuFrame()
   catcher:Hide()
   local m = CreateFrame("Frame", "BoWEPGPMenu", UIParent)
   if sepgp_scale then sepgp_scale(m, "ui", true) end
-  m:SetFrameStrata("FULLSCREEN_DIALOG")
+  -- above everything else of ours, the bid window and roll popup included
+  -- (they are FULLSCREEN_DIALOG)
+  m:SetFrameStrata("TOOLTIP")
   flat(m, 0.05, 0.05, 0.06, 0.98, 0.42, 0.35, 0.12)
   m:EnableMouse(true)
   m:Hide()
