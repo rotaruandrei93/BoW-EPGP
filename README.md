@@ -53,6 +53,29 @@ window, pending trades, undo my last award, addon check, wanted tonight) and
 **Tools** (rehearse, self-check, errors). Raiders get a short list: their tabs,
 the bid window and, after an error, **Errors**. `/bowepgp minimap` shows the icon again after hiding it.
 
+## The loot window
+
+In a master-loot raid, opening a corpse shows BoW-EPGP's loot window in place
+of the game's (or pfUI's). Turn it off in Settings > Bid window.
+
+- **Master looter, EPGP raids**: each item with its GP (MS and OS), whether it
+  binds, and who wants it (wishlists, and the best PR among them). **Call
+  bids** and **Give** on each item (Give lists who wants it first, then the
+  banker or disenchanter, then the raid). While bids run, the item shows the
+  countdown and how many bids are in; once handed out, who got it.
+  **Call bids on all, one by one** calls the next item once the last is
+  given; **Bank / D/E the rest** gives what's left to the banker or
+  disenchanter (asks first). Alt+click still calls for bids.
+- **Master looter, soft-reserve raids**: who soft-reserved each item (or
+  hard-reserved, or free roll), **Roll** and **Give** (with Raid roll and the
+  soft-reservers first). While a roll runs, the countdown and how many have
+  rolled; then the winner, with **Award**.
+- **Raiders**: the price and your PR after it, items on your wishlist or
+  soft-reserved by you picked out, and what's happening to each item.
+- Greens, mats and coins sit on one line under the items, with **Take all**.
+- Shift+click an item to link it, Ctrl+click to try it on. Escape closes it
+  (and the loot).
+
 ## For raiders
 
 - `/bowepgp show` – the Standings tab. Your own row is highlighted.
