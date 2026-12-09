@@ -220,7 +220,10 @@ test("the Guild tab: views, asking for an item, shift-click into a box", functio
   ok(UI.current == "standings", "nor Templates")
   p.view = "templates" p:Refresh()
   ok(p.view == "alts", "the page won't show it either")
+  ok(not p.isBank.__shown, "raiders don't get the bank alt tick box")
   wow.canEditOfficerNote = 1
+  p:Refresh()
+  ok(p.isBank.__shown, "officers do")
   UI.frame:Hide()
 end)
 
@@ -349,6 +352,36 @@ test("GuildBankster's editor in the guild bank window: same templates, its Resto
   for _, c in ipairs(wow.chat) do if string.find(c[2] or "", "left alone", 1, true) then told = true end end
   ok(told, "and the slot is named")
   GuildBank, GuildBankFrame, sepgp_gbankster = nil, nil, nil
+end)
+
+test("items the client hasn't seen are fetched, a few a second, and the page redrawn", function()
+  fresh()
+  local GB = sepgp_gbank
+  wow.advance(60) -- (what earlier tests asked for: given up on)
+  eq(table.getn(GB.WantQueue()), 0, "empty to start")
+  wow.items[11370] = nil
+  ok(string.find(GB.linkOf(11370), "%[item 11370%]"), "unknown for now")
+  GB.Want(11370) GB.Want(11370)
+  eq(table.getn(GB.WantQueue()), 1, "asked once")
+  local redraws = 0
+  local was = GB.Changed
+  GB.Changed = function() redraws = redraws + 1 end
+  wow.advance(0.3)
+  -- the server answers
+  wow.items[11370] = { "Black Diamond", "|cffffffff|Hitem:11370:0:0:0|h[Black Diamond]|h|r", 1, 0, "Trade Goods", "", 20, "", "Interface\\Icons\\INV_Misc_Gem_Diamond_01" }
+  wow.advance(1)
+  ok(redraws >= 1, "redrawn")
+  eq(table.getn(GB.WantQueue()), 0, "done")
+  ok(string.find(GB.linkOf(11370), "Black Diamond"), "named")
+  GB.Want(11370)
+  eq(table.getn(GB.WantQueue()), 0, "known items aren't asked again")
+  -- one the server never answers: asked a few times, then left
+  GB.Want(99999)
+  wow.advance(5)
+  eq(table.getn(GB.WantQueue()), 0, "given up")
+  GB.Want(99999)
+  eq(table.getn(GB.WantQueue()), 0, "not again")
+  GB.Changed = was
 end)
 
 runTests()

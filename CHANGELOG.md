@@ -1,5 +1,15 @@
 # Changelog
 
+## 5.5.6
+
+**Guild pages**
+- Items your game hasn't seen yet no longer stay as "[item 11370]" with a
+  red "?" (the Vault, Bank alts and Crafters lists): BoW-EPGP asks the
+  server for them in the background, a few a second, and the list fills in
+  their names and icons as they arrive.
+- "This is a bank alt" is only offered to officers. (A character already
+  ticked still sees it, to untick it.)
+
 ## 5.5.5
 
 **Fixes**

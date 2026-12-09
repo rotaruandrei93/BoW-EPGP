@@ -63,6 +63,7 @@ function CR:Link(key)
   if kind ~= "i" then return nil end
   local name, link, q = GetItemInfo and GetItemInfo(tonumber(id))
   if link and string.find(link, "|H") then return link end
+  if not name and sepgp_gbank and sepgp_gbank.Want then sepgp_gbank.Want(id) end
   local _, _, _, hex = GetItemQualityColor and GetItemQualityColor(q or 1)
   return (hex or "|cffffffff") .. "|Hitem:" .. id .. ":0:0:0|h[" .. (name or self:Name(key)) .. "]|h|r"
 end

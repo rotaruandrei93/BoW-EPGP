@@ -49,6 +49,7 @@ local function profIcon(prof) return PROF_ICON[prof] and (ICONS .. PROF_ICON[pro
 local function itemIcon(id)
   if not id then return UNKNOWN end
   local _, _, _, _, _, _, _, _, tex = GetItemInfo(id)
+  if not tex and sepgp_gbank and sepgp_gbank.Want then sepgp_gbank.Want(id) end
   return tex or UNKNOWN
 end
 local WHITE = "Interface\\Buttons\\WHITE8X8"
@@ -456,6 +457,8 @@ function UI.builders.gbank(p)
     altDrop:SetLabel(p.alt or "All bank alts")
     ask:SetEnabledState(p.selItem ~= nil)
     isBank:SetChecked(GB:IsBankAlt())
+    -- (only officers make a character a bank alt; one already ticked can untick)
+    if officer or GB:IsBankAlt() then isBank:Show() else isBank:Hide() end
     if officer and p.alt then forget:Show() else forget:Hide() end
     if GB:IsBankAlt() then sendNow:Show() else sendNow:Hide() end
     sendNow:ClearAllPoints()
