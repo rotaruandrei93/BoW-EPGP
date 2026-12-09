@@ -97,6 +97,18 @@
 - Speaks Attunely's messages, so players with either addon see each other.
   Attunely's saved data comes over once.
 
+**Calendar tab: Resets** (TurtleCalendar's features; MIT, credited)
+- **Raids** / **Resets** at the top of the Calendar tab.
+- Raid resets for your realm (40-man raids, Onyxia, Lower Karazhan, ZG and
+  AQ20, Timbermaw Hold), when and in how long, and which of your characters
+  are saved (read from the raid info whenever you log in or it changes).
+- The battleground of the day and tomorrow's, the Darkmoon Faire (where,
+  closed on Wednesdays, when it moves), Edge of Madness's boss in ZG.
+- World buffs: a head going up in Stormwind or Orgrimmar is heard and told to
+  the guild; the list says when the next one can drop.
+- World bosses: a kill near you starts your 7-day lockout and is told to your
+  group and the guild; a kill by your raid locks you too.
+
 ## 5.4
 
 **A loot window of its own**

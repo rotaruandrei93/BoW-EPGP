@@ -65,8 +65,15 @@ function UI.builders.calendar(p)
   p.picking = false
 
   -- top: Discord and the bot
-  local status = line(p, "GameFontHighlightSmall", 430, 0.66, 0.66, 0.66)
-  status:SetPoint("TOPLEFT", p, "TOPLEFT", 0, -6)
+  -- two views: the raids (sign-ups, soft-reserves) and the resets
+  local st = UI:State()
+  p.view = st.calView or "raids"
+  local vRaids = button(p, "Raids", function() p.view = "raids" st.calView = "raids" p:Refresh() end)
+  vRaids:SetPoint("TOPLEFT", p, "TOPLEFT", 0, 0)
+  local vResets = button(p, "Resets", function() p.view = "resets" st.calView = "resets" p:Refresh() end)
+  vResets:SetPoint("LEFT", vRaids, "RIGHT", 4, 0)
+  local status = line(p, "GameFontHighlightSmall", 270, 0.66, 0.66, 0.66)
+  status:SetPoint("LEFT", vResets, "RIGHT", 10, 0)
   local refresh = button(p, "Refresh", function()
     if not RC:DB().bot then RC:AskBot() end
     RC:RequestEvents()
@@ -267,6 +274,7 @@ function UI.builders.calendar(p)
   empty:SetWidth(IN)
 
   p.status, p.refresh, p.unlink, p.newSheet, p.list, p.card = status, refresh, unlink, newSheet, L, R
+  p.vRaids, p.vResets = vRaids, vResets
   p.title, p.sub, p.roles, p.mine, p.roleDrop, p.sign, p.statusBtns = title, sub, roles, mine, role, sign, statusBtns
   p.linkL, p.linkName, p.link = linkL, linkName, link
   p.srHead, p.rules, p.picks, p.choose, p.apply, p.lock, p.del = srHead, rules, picks, choose, apply, lock, del
@@ -339,7 +347,76 @@ function UI.builders.calendar(p)
     end
   end
 
+  -- the resets: raid resets with your saved characters, the BG of the
+  -- day, the Darkmoon Faire, Edge of Madness, world bosses and world buffs
+  local WC = sepgp_worldcal
+  local RS = list(p, { { title = "", width = 200 }, { title = "Next", width = 150 }, { title = "In", width = 84 },
+    { title = "Your characters", width = 260 } }, 18)
+  RS:SetPoint("TOPLEFT", p, "TOPLEFT", 0, -34)
+  RS:SetPoint("BOTTOMRIGHT", p, "BOTTOMRIGHT", 0, 0)
+  for _, row in ipairs(RS.rows) do for _, c in ipairs(row.cells) do c.sepgpTruncates = true end end
+  RS:Hide()
+  p.resets = RS
+  local function inText(t, now)
+    local d = (t or now) - now
+    if d <= 0 then return "now" end
+    if d >= 86400 then return string.format("%dd %dh", math.floor(d / 86400), math.floor(math.mod(d, 86400) / 3600)) end
+    if d >= 3600 then return string.format("%dh %dm", math.floor(d / 3600), math.floor(math.mod(d, 3600) / 60)) end
+    return string.format("%dm", math.ceil(d / 60))
+  end
+  local function at(t) return date("%a %b %d, %H:%M", t) end
+  local function head(rows, text)
+    table.insert(rows, { key = "h" .. text, cells = { "|cffffb84d" .. string.upper(text) .. "|r", "", "", "" } })
+  end
+  function p:Resets()
+    local now = time()
+    local rows = {}
+    head(rows, "Raid resets")
+    for _, g in ipairs(WC.GROUPS) do
+      local t = WC:NextReset(g.key, now)
+      local saved = WC:SavedFor(g, now)
+      table.insert(rows, { key = g.key, cells = { g.label, t and at(t) or "?", t and inText(t, now) or "",
+        table.getn(saved) > 0 and ("|cffff8a6aSaved: " .. table.concat(saved, ", ") .. "|r") or "|cff40ff40none saved|r" } })
+    end
+    head(rows, "This week")
+    local bg, nextBg, bgAt = WC:Battleground(now)
+    table.insert(rows, { key = "bg", cells = { "Battleground of the day", bg, inText(bgAt, now), "tomorrow: " .. nextBg } })
+    local place, moves, off = WC:Faire(now)
+    table.insert(rows, { key = "dmf", cells = { "Darkmoon Faire", off and ("closed today (" .. place .. ")") or place,
+      inText(moves, now), "moves on Sunday" } })
+    local eom, eomAt = WC:EdgeOfMadness(now)
+    table.insert(rows, { key = "eom", cells = { "Edge of Madness (ZG)", eom, inText(eomAt, now), "changes every 2 weeks" } })
+    head(rows, "World buffs")
+    local heads = WC:Heads(now)
+    if table.getn(heads) == 0 then
+      table.insert(rows, { key = "nohead", cells = { "|cff808080No head seen in the last hours|r", "", "", "" } })
+    end
+    for _, h in ipairs(heads) do
+      local ready = h.ready <= now
+      table.insert(rows, { key = "head" .. h.boss .. h.side, cells = { WC.HEAD[h.boss] .. ", " .. WC.SIDE[h.side],
+        "up " .. date("%H:%M", h.t), ready and "|cff40ff40can drop|r" or inText(h.ready, now),
+        "seen by " .. (h.by or "?") } })
+    end
+    head(rows, "World bosses (7-day lockout)")
+    for _, b in ipairs(WC.BOSSES) do
+      local lock = WC:BossLock(b.key, nil, now)
+      local seen = WC:DB().seen[b.key]
+      table.insert(rows, { key = "wb" .. b.key, cells = { b.name, lock and ("you: free " .. at(lock)) or "|cff40ff40you can kill it|r",
+        lock and inText(lock, now) or "", seen and ("last kill heard of: " .. date("%b %d %H:%M", seen)) or "" } })
+    end
+    RS:SetData(rows)
+  end
+
   function p:Refresh()
+    K.paintViewTab(vRaids, p.view == "raids")
+    K.paintViewTab(vResets, p.view == "resets")
+    if p.view == "resets" then
+      L:Hide() R:Hide() RS:Show()
+      newSheet:Hide()
+      status:SetText("Realm: " .. WC:Realm() .. " · times in your clock")
+      return self:Resets()
+    end
+    RS:Hide() L:Show() R:Show()
     local d = RC:DB()
     local bot = d.bot
     local s
@@ -494,4 +571,4 @@ function UI.builders.calendar(p)
   end
 end
 
--- GLOBALS: sepgp, sepgp_ui, sepgp_raidcal, sepgp_srsheet
+-- GLOBALS: sepgp, sepgp_ui, sepgp_raidcal, sepgp_srsheet, sepgp_worldcal
