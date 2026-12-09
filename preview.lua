@@ -670,11 +670,23 @@ function P.scenes.alerts:build(s)
   toast.text = mini(toast, 8, 0.93, 0.93, 0.93, "LEFT") toast.text:SetPoint("LEFT", toast, "LEFT", 5, 0)
   toast.text:SetText("Award sent: Brannoc")
   self.toast = toast
+  -- the "You won" banner, in the chosen style
   local banner = panel(s)
-  banner:SetBackdropColor(0.1, 0.08, 0.03, 0.97) banner:SetBackdropBorderColor(1, 0.82, 0, 1)
-  banner.text = mini(banner, 9, 1, 0.82, 0) banner.text:SetPoint("CENTER", banner, "CENTER", 0, 0)
-  banner.text:SetText("You won |cffa335ee[Choker]|r")
+  banner.grad = tex(banner, 1, 1, 1, 0, "BORDER")
+  banner.glow = tex(banner, ITEMQ[1], ITEMQ[2], ITEMQ[3], 0, "ARTWORK")
+  banner.glow:SetBlendMode("ADD")
+  banner.edge = tex(banner, ITEMQ[1], ITEMQ[2], ITEMQ[3], 1, "ARTWORK")
+  banner.icon = tex(banner, 0.25, 0.1, 0.3, 1, "OVERLAY")
+  banner.text = mini(banner, 9, 1, 0.82, 0, "LEFT")
+  banner.item = mini(banner, 8, 0.75, 0.55, 1, "LEFT")
+  banner.item:SetText("[Choker of the Firelord]")
   self.banner = banner
+  -- sparks and confetti, above everything
+  local top = CreateFrame("Frame", nil, s)
+  top:SetAllPoints(s)
+  top:SetFrameLevel((s:GetFrameLevel() or 1) + 15)
+  self.bits = {}
+  for i = 1, 16 do self.bits[i] = tex(top, 1, 1, 1, 0, "OVERLAY") end
   -- the minimap and our icon on it
   local map = tex(s, 0.2, 0.28, 0.2, 1, "BORDER") put(map, s, 196, 8, 38, 38)
   self.glow = tex(s, 1, 0.82, 0, 0, "ARTWORK") put(self.glow, s, 214, 34, 20, 20)
@@ -683,6 +695,93 @@ function P.scenes.alerts:build(s)
   self.note = mini(s, 8, 0.48, 0.85, 0.56) put(self.note, s, 120, 36)
   self.note:SetText("(sound)")
 end
+-- the mini banner, `t` seconds after it starts (bin: its entry time)
+function P.scenes.alerts:Banner(t, bin)
+  local s, b = self.frame, self.banner
+  local style = A:Pref("bannerStyle") or "classic"
+  local p = ease(seg(t, 0, bin))
+  b.grad:SetVertexColor(1, 1, 1, 0) b.glow:SetAlpha(0)
+  b.text:SetJustifyH("LEFT") b.item:SetJustifyH("LEFT")
+  b:SetScale(1)
+  if style == "minimal" then
+    put(b, s, 30, 8, 150, 18)
+    b:SetBackdropColor(0.05, 0.05, 0.06, 0.88) b:SetBackdropBorderColor(ITEMQ[1], ITEMQ[2], ITEMQ[3], 1)
+    put(b.edge, b, 3, 3, 12, 12) put(b.icon, b, 4, 4, 10, 10)
+    b.text:SetText("You won |cffa335ee[Choker]|r") put(b.text, b, 19, 4)
+    b.item:Hide()
+  elseif style == "center" then
+    -- no box; zooms in over the middle
+    local z = lerp(1.5, 1, ease(seg(t, 0, bin)))
+    b:SetScale(z)
+    put(b, s, (SW / 2 - 80) / z, (64) / z, 160, 70)
+    b:SetBackdropColor(0, 0, 0, 0) b:SetBackdropBorderColor(0, 0, 0, 0)
+    put(b.glow, b, 62, 0, 36, 36) b.glow:SetAlpha(0.6 + 0.3 * math.sin(t * 3))
+    put(b.edge, b, 70, 8, 20, 20) put(b.icon, b, 72, 10, 16, 16)
+    b.text:SetText("YOU WON!") b.text:SetJustifyH("CENTER")
+    put(b.text, b, 0, 32, 160, 14)
+    b.item:SetJustifyH("CENTER") put(b.item, b, 0, 48, 160, 10) b.item:Show()
+  else
+    local glory, guild = style == "glory", style == "guild"
+    local h = glory and 34 or 28
+    -- Glory pops in a little bigger first; the others slide down
+    local y = 6
+    if glory then
+      local z = lerp(0.7, 1, p) + (p < 1 and 0.08 * math.sin(p * 3.14) or 0)
+      b:SetScale(z)
+      put(b, s, (SW / 2 - 92) / z, y / z, 184, h)
+    else
+      put(b, s, 28, y - (1 - p) * 14, 176, h)
+    end
+    if glory then
+      b:SetBackdropColor(0.03, 0.03, 0.04, 0.97) b:SetBackdropBorderColor(ITEMQ[1], ITEMQ[2], ITEMQ[3], 1)
+      b.grad:SetVertexColor(ITEMQ[1], ITEMQ[2], ITEMQ[3], 0.3)
+      put(b.grad, b, 1, 1, 90, h - 2)
+      put(b.glow, b, 0, 0, 34, 34) b.glow:SetAlpha(0.5 + 0.3 * math.sin(t * 3))
+    elseif guild then
+      b:SetBackdropColor(0.03, 0.07, 0.17, 0.97) b:SetBackdropBorderColor(1, 0.82, 0, 1)
+      b.grad:SetVertexColor(0.15, 0.35, 0.75, 0.35) put(b.grad, b, 1, 1, 174, (h - 2) / 2)
+    else
+      b:SetBackdropColor(0.05, 0.05, 0.06, 0.96)
+      local k = seg(t, 0, dur("windows", 1.2))
+      b:SetBackdropBorderColor(lerp(1, ITEMQ[1], k), lerp(0.82, ITEMQ[2], k), lerp(0, ITEMQ[3], k), 1)
+    end
+    put(b.edge, b, 6, (h - 20) / 2, 20, 20) put(b.icon, b, 7, (h - 18) / 2, 18, 18)
+    b.text:SetText(glory and "YOU WON!" or (guild and "Blades of Wrynn · You won!" or "You won!"))
+    if glory then b.text:SetTextColor(0.9, 0.7, 1) else b.text:SetTextColor(1, 0.82, 0) end
+    put(b.text, b, 32, glory and 4 or 3)
+    put(b.item, b, 32, glory and 19 or 15) b.item:Show()
+  end
+end
+
+-- sparks off the icon (Glory, Center stage) and confetti (if ticked);
+-- t: seconds since the banner came, nil when it is gone
+local BITS = { { 1, 0.82, 0 }, { 0.2, 0.55, 1 }, { 1, 0.35, 0.35 }, { 0.45, 0.9, 0.5 }, { 0.8, 0.5, 1 }, { 1, 1, 1 } }
+function P.scenes.alerts:Bits(t)
+  local s = self.frame
+  local style = A:Pref("bannerStyle")
+  local sparks = (style == "glory" or style == "center") and t and t < 0.9 and A:On("windows")
+  local confetti = A:Pref("bannerConfetti") and t and t < 3 and A:On("windows")
+  local cx, cy = (style == "center") and SW / 2 or 46, (style == "center") and 82 or 22
+  for i, bit in ipairs(self.bits) do
+    if sparks and i <= 8 then
+      local a = (i / 8) * 6.283
+      local r = 8 + ease(t / 0.9) * 30
+      put(bit, s, cx + math.cos(a) * r, cy + math.sin(a) * r, 3, 3)
+      bit:SetVertexColor(ITEMQ[1], ITEMQ[2], ITEMQ[3], 1 - t / 0.9)
+      bit:SetBlendMode("ADD")
+    elseif confetti and (i > 8 or not sparks) then
+      local c = BITS[math.mod(i, 6) + 1]
+      local x = 20 + math.mod(i * 37, 200) + math.sin(t * 4 + i) * 6
+      local y = 30 + t * (35 + math.mod(i * 13, 30)) + t * t * 12
+      put(bit, s, x, y, 3 + math.mod(i, 3), 4)
+      bit:SetBlendMode("BLEND")
+      bit:SetVertexColor(c[1], c[2], c[3], 1 - math.max(0, (t - 2) / 1))
+    else
+      bit:SetVertexColor(1, 1, 1, 0)
+    end
+  end
+end
+
 function P.scenes.alerts:update(t)
   local s = self.frame
   -- toast: slides up into the window's corner, stays, fades
@@ -696,25 +795,29 @@ function P.scenes.alerts:update(t)
   else
     self.toast:Hide()
   end
-  -- banner: slides down from the top, stays, fades
+  -- banner: in its style, stays, fades
   local bstay = math.min(A:Pref("bannerSeconds") or 6, 8) * 0.4
   local bin = dur("windows", 0.3)
-  if A:Pref("banner") and t >= 3.4 and t < 3.4 + bin + bstay + 0.3 then
-    local p = ease(seg(t, 3.4, 3.4 + bin))
-    put(self.banner, s, 10, 6 - (1 - p) * 14, 176, 26)
-    self.banner:SetAlpha(p * (1 - seg(t, 3.4 + bin + bstay, 3.4 + bin + bstay + 0.3)))
+  local shown = A:Pref("banner") and t >= 3.4 and t < 3.4 + bin + bstay + 0.3
+  if shown then
+    self:Banner(t - 3.4, bin)
+    self.banner:SetAlpha(ease(seg(t, 3.4, 3.4 + bin)) * (1 - seg(t, 3.4 + bin + bstay, 3.4 + bin + bstay + 0.3)))
     self.banner:Show()
     if A:Pref("sound") and t < 3.4 + 1.2 then self.note:Show() else self.note:Hide() end
   else
     self.banner:Hide()
     self.note:Hide()
   end
+  self:Bits(shown and (t - 3.4) or nil)
   -- minimap icon: glows while something needs you
   self.glow:SetAlpha(A:Pref("glow") and (0.35 + 0.3 * math.sin(t * 4)) or 0)
   local parts = {}
   if A:Pref("toasts") then table.insert(parts, string.format("toasts (%d s)", A:Pref("toastSeconds") or 4)) end
   if A:Pref("banner") then
-    table.insert(parts, string.format("the \"You won\" banner (%d s%s)", A:Pref("bannerSeconds") or 6, A:Pref("sound") and ", with a sound" or ""))
+    local style = "Classic"
+    for _, st in ipairs(sepgp_fx.BANNER_STYLES) do if st[1] == A:Pref("bannerStyle") then style = st[2] end end
+    table.insert(parts, string.format("the %s \"You won\" banner (%d s%s%s)", style, A:Pref("bannerSeconds") or 6,
+      A:Pref("bannerConfetti") and ", confetti" or "", A:Pref("sound") and ", a sound" or ""))
   end
   if A:Pref("glow") then table.insert(parts, "the minimap glow") end
   P:Caption(table.getn(parts) > 0 and ("Shown: " .. table.concat(parts, ", ") .. ".") or "All alerts are off.")

@@ -208,4 +208,87 @@ test("share: export / import as text, and copy from another character", function
   UI.frame:Hide()
 end)
 
+test("You won banner: each style, sparks and confetti", function()
+  setup({})
+  local F = sepgp_fx
+  local ITEMW = "|cffa335ee|Hitem:18814:0:0:0|h[Choker of the Firelord]|h|r"
+  local function sized(b)
+    b.SetWidth = function(self, v) self.w = v end
+    b.GetWidth = function(self) return self.w or 300 end
+    b.SetHeight = function(self, v) self.h = v end
+    b.GetHeight = function(self) return self.h or 64 end
+    return b
+  end
+  for _, st in ipairs(F.BANNER_STYLES) do
+    local b = F:Won(ITEMW, "MS  ·  50 GP", st[1])
+    if not b.w then sized(b) b = F:Won(ITEMW, "MS  ·  50 GP", st[1]) end
+    eq(b.style, st[1])
+    ok(b:IsShown(), st[1] .. " shown")
+  end
+  -- Center stage: no box, in the middle, big title
+  local b = F:Won(ITEMW, "MS", "center")
+  eq(b.flatBg[4], 0, "no box (and the fade-in won't put one back)")
+  local pt = b:GetPoint(1)
+  eq(pt, "CENTER")
+  eq(b.title:GetText(), "YOU WON!")
+  -- Minimal: one line with the item and the detail
+  b = F:Won(ITEMW, "MS", "minimal")
+  ok(not b.title:IsShown(), "no title")
+  ok(string.find(b.item:GetText(), "^You won .-Choker.-MS"), b.item:GetText())
+  eq(b.h, 32)
+  -- Blades of Wrynn
+  b = F:Won(ITEMW, "MS", "guild")
+  ok(string.find(b.title:GetText(), "Blades of Wrynn"), b.title:GetText())
+  -- the chosen style by default
+  A:SetPref("bannerStyle", "glory")
+  b = F:Won(ITEMW, "MS")
+  eq(b.style, "glory")
+  -- sparks (Glory) and confetti, only with animations on
+  local alive = function()
+    local n = 0
+    for _, p in ipairs(b.particles) do if p.alive then n = n + 1 end end
+    return n
+  end
+  eq(alive(), 0, "animations off: none")
+  sepgp_anim_off = nil
+  A:SetPref("bannerConfetti", true)
+  b = F:Won(ITEMW, "MS")
+  eq(alive(), 14 + 36, "sparks and confetti")
+  ok(b.fx:IsShown(), "moving")
+  wow.advance(4)
+  eq(alive(), 0, "gone after a few seconds")
+  ok(not b.fx:IsShown(), "stopped")
+  sepgp_anim_off = true
+  b:Hide()
+end)
+
+test("Settings > Alerts: banner style, Try it, confetti; the preview follows", function()
+  setup({})
+  UI:State().previewHidden = nil
+  UI:Open("prefs")
+  local p = UI.pages.prefs
+  p:ShowSection("alerts")
+  eq(p.bannerStyle.label:GetText(), "Classic")
+  local tried
+  local won = sepgp_fx.Won
+  sepgp_fx.Won = function(_, link, detail, style) tried = style or A:Pref("bannerStyle") end
+  click(p.tryBanner)
+  eq(tried, "classic")
+  sepgp_fx.Won = won
+  local P = sepgp_preview
+  for _, st in ipairs(sepgp_fx.BANNER_STYLES) do
+    A:SetPref("bannerStyle", st[1])
+    A:SetPref("bannerConfetti", true)
+    local t = 0
+    while t < P.scenes.alerts.period do P.scenes.alerts:update(t) t = t + 0.1 end
+    P.scenes.alerts:update(4)
+    ok(string.find(P.frame.caption:GetText(), st[2], 1, true), P.frame.caption:GetText())
+    ok(string.find(P.frame.caption:GetText(), "confetti", 1, true), "confetti said")
+  end
+  -- banner off: its style can't be picked
+  A:SetPref("banner", false) p:Refresh()
+  eq(p.bannerStyle.enabledState, false)
+  UI.frame:Hide()
+end)
+
 runTests()

@@ -2965,12 +2965,20 @@ function UI.builders.prefs(p)
   grey(ac, "Animations pause by themselves when the frame rate drops, if ticked.", COL2 + 10, -222, PW - COL2 - 24)
 
   -- Alerts
-  local lc = section("alerts", "Alerts", 170)
+  local lc = section("alerts", "Alerts", 230)
   local toasts = opt(lc, "Messages as toasts in this window, for", "toasts", -36)
   local toastS = pick(lc, toasts.labelText, 60, TOAST_S, "toastSeconds", "%d s")
   local banner = opt(lc, "\"You won\" banner, shown for", "banner", -68)
   local bannerS = pick(lc, banner.labelText, 60, BANNER_S, "bannerSeconds", "%d s")
-  opt(lc, "Minimap icon glows when something needs you", "glow", -100)
+  local bsL = lbl(lc, "Banner style", 36, -96)
+  local bannerStyle = pick(lc, bsL, 130, sepgp_fx.BANNER_STYLES, "bannerStyle", nil, function(v)
+    sepgp_fx:Won(SAMPLE_ITEM, "MS  ·  50 GP", v)
+  end)
+  local tryBanner = button(lc, "Try it", function() sepgp_fx:Won(SAMPLE_ITEM, "MS  ·  50 GP") end)
+  tryBanner:SetPoint("LEFT", bannerStyle, "RIGHT", 6, 0)
+  local confetti = opt(lc, "Confetti", "bannerConfetti", -122, true)
+  confetti.sub = "banner"
+  opt(lc, "Minimap icon glows when something needs you", "glow", -160)
 
   -- Sounds
   local sc = section("sounds", "Sounds", 210)
@@ -3067,6 +3075,7 @@ function UI.builders.prefs(p)
   p.bgPick, p.borderPick, p.winAlpha, p.popAlpha, p.pfNote = bgPick, borderPick, winAlpha, popAlpha, pfNote
   p.bidSoundPick, p.playBid, p.urgentPick = bidSoundPick, playBid, urgentPick
   p.textSize, p.rowH, p.autoHide, p.accent = textSize, rowH, autoHide, accent
+  p.bannerStyle, p.tryBanner = bannerStyle, tryBanner
 
   local function label(d)
     local v = A:Pref(d.key)
@@ -3090,7 +3099,9 @@ function UI.builders.prefs(p)
       enable(c, on)
     end
     for _, d in ipairs({ speed, fps, toastS, bannerS, soundPick, uiScale, popScale, style, dock,
-        bgPick, borderPick, winAlpha, popAlpha, bidSoundPick, urgentPick, textSize, rowH, autoHide, accent }) do d:SetLabel(label(d)) end
+        bgPick, borderPick, winAlpha, popAlpha, bidSoundPick, urgentPick, textSize, rowH, autoHide, accent, bannerStyle }) do d:SetLabel(label(d)) end
+    bannerStyle:SetEnabledState(A:Pref("banner"))
+    tryBanner:SetEnabledState(A:Pref("banner"))
     if UI:State().previewHidden then showPreview:Show() else showPreview:Hide() end
     fromPick:SetLabel(p.copyFrom or (table.getn(UI:OtherChars()) > 0 and "Pick a character" or "No other character yet"))
     copyBtn:SetEnabledState(p.copyFrom and true or false)

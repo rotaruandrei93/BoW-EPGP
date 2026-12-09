@@ -14,6 +14,19 @@
 - **Sounds**: a sound when the bid window pops up (off by default; any of the
   win sounds).
 
+**New: "You won" banner styles** (Settings > Alerts)
+- **Classic**: as before.
+- **Glory**: the item's colour glowing across the banner and around its
+  icon, a big title, sparks flying off the icon. It pops in.
+- **Minimal**: one slim line ("You won [item] MS · 50 GP"). It fades in.
+- **Center stage**: no box; big outlined "YOU WON!" in the middle of the
+  screen with the icon glowing above it and sparks. It zooms in.
+- **Blades of Wrynn**: deep blue with a gold border.
+- **Confetti**: with any style, it falls from the banner and flutters.
+- Picking a style shows it at once; **Try it** shows it again. The Alerts
+  preview plays the chosen style. The sparks and confetti follow the
+  animation settings (none with animations off).
+
 **New: live previews in Settings**
 - A preview panel beside the window plays a short animated loop for the
   section you are in, built from your current choices. It follows your
