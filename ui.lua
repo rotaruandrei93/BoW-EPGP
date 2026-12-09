@@ -1275,6 +1275,7 @@ function UI:Create()
   self.closeBtn = close
   local who = text(f, "GameFontHighlightSmall", 0.66, 0.66, 0.66, "RIGHT")
   who:SetPoint("RIGHT", close, "LEFT", -8, 0)
+  who:SetWidth(260) -- a fixed box: with only one anchor, the game guessed its edges
   self.who = who
 
   -- the menus at the top: an icon and a name

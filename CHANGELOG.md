@@ -18,6 +18,10 @@
 - With ShaguTweaks' "Hide Errors" on (it makes Lua's error() do nothing),
   the raid calendar's reader could half-read bad data from the Discord bot
   or loop on it. It keeps the real error() now.
+- "Report a problem" stopped with "bad argument #2 to tonumber" instead of
+  opening the report (the game's memory count comes back as two numbers).
+- The "You: name · officer" line at the top of the window has a fixed box,
+  so the self-check no longer flags it as past the window's edge.
 
 ## 5.5.3
 
