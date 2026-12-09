@@ -133,6 +133,25 @@ local function candidates()
   return out
 end
 
+-- the banker and the first disenchanter (/banker, /deadd), if set
+local function bankName()
+  local b = sepgp_banker
+  if b == "" then b = nil end
+  return b
+end
+local function deName() return sepgp.GetDisenchanter and sepgp:GetDisenchanter() or nil end
+-- who gets what nobody wants: kind "bank" or "de" first, else the other
+local function sendTarget(kind)
+  if kind == "bank" then
+    if bankName() then return bankName(), "bank" end
+    if deName() then return deName(), "de" end
+  else
+    if deName() then return deName(), "de" end
+    if bankName() then return bankName(), "bank" end
+  end
+end
+LW.SendTarget = sendTarget
+
 ---------------------------------------------------------------------------
 -- Actions
 ---------------------------------------------------------------------------
@@ -155,6 +174,7 @@ end
 function LW:Roll(e)
   local R = sepgp_rollsMod
   if not (R and e and present(e)) then return end
+  self.called[e.slot] = true
   R:Start({ link = e.link, slot = e.slot })
   R:ShowWindow(R:LootItems())
   self:Refresh()
@@ -185,10 +205,11 @@ function LW:GiveMenu(owner, e)
       for _, x in ipairs(w) do add(x.name, x.pr and string.format("PR %.2f", x.pr) or nil) end
     end
   end
-  local who, kind = sepgp.GetNoBidRecipient and sepgp:GetNoBidRecipient()
-  if who and cand[who] then
+  local bank, de = bankName(), deName()
+  if (bank and cand[bank] and not seen[bank]) or (de and cand[de] and not seen[de]) then
     table.insert(items, { text = "Bank / D/E", title = true })
-    add(who, kind == "bank" and "bank" or "D/E")
+    if bank then add(bank, "bank") end
+    if de then add(de, "D/E") end
   end
   local names = {}
   for n in pairs(cand) do if not seen[n] then table.insert(names, n) end end
@@ -204,33 +225,47 @@ function LW:GiveMenu(owner, e)
   sepgp_ui:OpenMenu(owner, items, 160)
 end
 
--- calls bids on each item still there, one after another: the next once
--- the one before is given
+-- starts the bids (EPGP) or the roll (soft-reserve) on one item
+function LW:Start(e)
+  if softRes() then self:Roll(e) else self:CallBids(e) end
+end
+-- the busy part: bids or a roll running
+local function busy()
+  if softRes() then
+    local R = sepgp_rollsMod
+    return R and R.cur and R.cur.rolling
+  end
+  return sepgp.BidTimerLeft and sepgp:BidTimerLeft()
+end
+-- calls bids (rolls) on each item still there, one after another: the next
+-- once the one before is given. Hard-reserved items are skipped.
 function LW:CallAll()
-  if self.queue then self.queue = nil self:Refresh() return end
+  if self.queue then self.queue = nil self.queueOn = nil self:Refresh() return end
   local q = {}
   for _, e in ipairs(self.items or {}) do
-    if present(e) and not self.called[e.slot] then table.insert(q, e) end
+    local hr = softRes() and sepgp_softresMod:IsHardReserved(e.link)
+    if present(e) and not self.called[e.slot] and not hr then table.insert(q, e) end
   end
-  if table.getn(q) == 0 then return end
+  if table.getn(q) == 0 or busy() then return end
   self.queue = q
   local first = table.remove(q, 1)
   self.queueOn = first
-  self:CallBids(first)
+  self:Start(first)
 end
 
 function LW:QueueTick()
   local q = self.queue
   if not q then return end
   -- the one being bid on: given (gone from its slot) -> the next
-  local busy = sepgp.BidTimerLeft and sepgp:BidTimerLeft()
   local cur = self.queueOn
   if cur and present(cur) then return end
-  if busy then return end
+  if busy() then return end
+  -- (given some other way meanwhile: skipped)
+  while q[1] and not present(q[1]) do table.remove(q, 1) end
   if table.getn(q) == 0 then self.queue = nil self.queueOn = nil self:Refresh() return end
   local nextE = table.remove(q, 1)
   self.queueOn = nextE
-  self:CallBids(nextE)
+  self:Start(nextE)
 end
 
 function LW:TakeAll()
@@ -246,15 +281,31 @@ StaticPopupDialogs["SEPGP_LOOTWIN_BANK_REST"] = {
   OnAccept = function() LW:BankRest(true) end,
   timeout = 0, whileDead = 1, hideOnEscape = 1,
 }
--- every item not bid on yet, to the banker / disenchanter
+-- the items nobody is in line for: not being bid on or rolled for, and (in
+-- soft-reserve raids) not soft-reserved by someone in the raid
+function LW:Rest()
+  local rest = {}
+  local onBid = sepgp.bid_item and sepgp.bid_item.linkFull
+  local R = sepgp_rollsMod
+  local rolling = R and R.cur and R.cur.rolling and R.cur.link
+  local resLink = R and R.result and not R.result.none and R.result.link
+  for _, e in ipairs(self.items or {}) do
+    local skip = (not present(e))
+    if softRes() then
+      skip = skip or (rolling and sameItem(rolling, e.link)) or (resLink and sameItem(resLink, e.link))
+        or table.getn(sepgp_softresMod:PresentFor(e.link)) > 0
+    else
+      skip = skip or (onBid and sameItem(onBid, e.link))
+    end
+    if not skip then table.insert(rest, e) end
+  end
+  return rest
+end
+-- every item nobody is in line for, to the banker / disenchanter
 function LW:BankRest(sure)
   local who = sepgp.GetNoBidRecipient and sepgp:GetNoBidRecipient()
   if not who then say("No banker or disenchanter set (/banker, /deadd).") return end
-  local rest = {}
-  local onBid = sepgp.bid_item and sepgp.bid_item.linkFull
-  for _, e in ipairs(self.items or {}) do
-    if present(e) and not (onBid and sameItem(onBid, e.link)) then table.insert(rest, e) end
-  end
+  local rest = self:Rest()
   if table.getn(rest) == 0 then return end
   if not sure then
     local d = StaticPopup_Show("SEPGP_LOOTWIN_BANK_REST",
@@ -365,8 +416,14 @@ function LW:Frame()
     r.give:SetHeight(20)
     r.give:SetPoint("RIGHT", r, "RIGHT", -PAD, 0)
     r.act = button(r, "Call bids", function()
-      local e = this.row.e
-      if softRes() then LW:Roll(e) else LW:CallBids(e) end
+      local row = this.row
+      local e = row.e
+      if row.actKind == "bank" or row.actKind == "de" then
+        local who = sendTarget(row.actKind)
+        if who then LW:Give(e, who) end
+      else
+        LW:Start(e)
+      end
     end)
     r.act.row = r
     r.act:SetHeight(20)
@@ -463,7 +520,7 @@ function LW:State(e, row)
         (R.cur.seconds or 8) > 0 and left / (R.cur.seconds or 8) or 0
     end
     if R and R.result and sameItem(R.result.link, e.link) then
-      if R.result.none then return "|cffa8a8a8no rolls|r" end
+      if R.result.none then return "|cffa8a8a8no rolls|r", nil, nil, true end
       return "|cff7bd88fwon by|r " .. (R:NextWinnerText() or "?"), nil, true
     end
     return nil
@@ -545,28 +602,43 @@ function LW:Refresh()
       end
       r.tags:SetText(table.concat(tags, " · "))
       -- the state, the countdown bar, the buttons
-      local st, prog, won = self:State(e, r)
+      local st, prog, won, none = self:State(e, r)
       r.act:Hide() r.give:Hide() r.award:Hide()
+      r.actKind = nil
       local rightW = 0
-      if here and ml and not st then
-        r.act:SetLabel(sr and "Roll" or "Call bids")
+      local hr = sr and sepgp_softresMod:IsHardReserved(e.link)
+      -- the main button: Call bids / Roll; Bank for a hard-reserved item;
+      -- D/E once nobody rolled (to the other one when that isn't set)
+      local kind
+      if here and ml then
+        if not st then kind = hr and "bank" or (sr and "roll" or "call")
+        elseif none then kind = "de" end
+      end
+      if kind == "bank" or kind == "de" then
+        local who, k = sendTarget(kind)
+        if who then kind = k else kind = (kind == "bank") and nil or "roll" end
+      end
+      r.state:ClearAllPoints()
+      if kind then
+        r.actKind = kind
+        r.act:SetLabel((kind == "bank" and "Bank") or (kind == "de" and "D/E") or (kind == "roll" and "Roll") or "Call bids")
         r.give:Show() r.act:Show()
         rightW = r.give:GetWidth() + r.act:GetWidth() + 4
-        r.state:SetText("")
+        r.state:SetPoint("RIGHT", r.act, "LEFT", -6, 0)
+      elseif here and ml and not st then
+        -- (hard-reserved, nobody to bank it: Give only)
+        r.give:Show()
+        rightW = r.give:GetWidth()
+        r.state:SetPoint("RIGHT", r.give, "LEFT", -6, 0)
       elseif here and ml and won and sr then
         r.award:SetLabel("Award")
         r.award:Show()
         rightW = r.award:GetWidth()
-        r.state:ClearAllPoints()
         r.state:SetPoint("RIGHT", r.award, "LEFT", -6, 0)
-        r.state:SetText(st or "")
       else
-        r.state:SetText(st or "")
-      end
-      if not r.award:IsShown() then
-        r.state:ClearAllPoints()
         r.state:SetPoint("RIGHT", r, "RIGHT", -PAD, 0)
       end
+      r.state:SetText(st or "")
       local sw = (st and (r.state:GetStringWidth() or 0) + 6 or 0) + rightW
       local textW = W - (PAD + 42) - PAD - sw - 4
       r.name:SetWidth(textW) r.info:SetWidth(textW) r.tags:SetWidth(textW)
@@ -619,13 +691,14 @@ function LW:Refresh()
   end
   -- the footer
   f.callAll:Hide() f.bankRest:Hide()
-  if ml and not sr and left > 0 then
+  if ml and left > 0 then
     y = y + 6
-    f.callAll:SetLabel(self.queue and string.format("Stop calling (%d left)", table.getn(self.queue)) or "Call bids on all, one by one")
+    local all = sr and "Roll all, one by one" or "Call bids on all, one by one"
+    f.callAll:SetLabel(self.queue and string.format("Stop (%d left)", table.getn(self.queue)) or all)
     f.callAll:ClearAllPoints()
     f.callAll:SetPoint("TOPLEFT", f, "TOPLEFT", PAD, -y)
     f.callAll:Show()
-    if sepgp.GetNoBidRecipient and sepgp:GetNoBidRecipient() then
+    if sepgp.GetNoBidRecipient and sepgp:GetNoBidRecipient() and table.getn(self:Rest()) > 0 then
       f.bankRest:ClearAllPoints()
       f.bankRest:SetPoint("TOPRIGHT", f, "TOPRIGHT", -PAD, -y)
       f.bankRest:Show()
