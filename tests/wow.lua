@@ -362,7 +362,13 @@ function GetLootSlotLink(i) return wow.loot[i] or nil end
 -- wow.lootQuality[slot] overrides the quality (default epic)
 wow.lootQuality = {}
 function GetLootSlotInfo(i) if wow.loot[i] then return "icon", "item", 1, wow.lootQuality[i] or 4 end end
-function LootSlotIsCoin() end
+-- wow.coin[slot] = "37 Gold 12 Silver" marks a coin slot
+wow.coin = {}
+function LootSlotIsCoin(i) return wow.coin[i] and true or nil end
+-- loot a slot yourself: it empties
+wow.looted = {}
+function LootSlot(i) table.insert(wow.looted, i) wow.loot[i] = false wow.coin[i] = nil end
+function CloseLoot() wow.lootClosed = (wow.lootClosed or 0) + 1 end
 -- the raid leader changes the loot method (master: the leader loots)
 function SetLootMethod(method, who)
   wow.lootMethod = method

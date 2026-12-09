@@ -3453,7 +3453,7 @@ function UI.builders.prefs(p)
   resetPos:SetPoint("TOPLEFT", wc, "TOPLEFT", 12, -284)
 
   -- Bid window: style and dock
-  local bc = section("bid", "Bid window", 364)
+  local bc = section("bid", "Bid window", 344)
   local style = at(pick(bc, lbl(bc, "Style", 12, -38), 130, STYLES, "bidStyle", nil, bidChanged), bc, -38)
   local styleText = grey(bc, "", 12, -58)
   local minimized = opt(bc, "Open as the Slim bar (+ shows the whole window)", "bidMinimized", -92)
@@ -3467,6 +3467,7 @@ function UI.builders.prefs(p)
   opt(bc, "\"on your wishlist\"", "infoWish", -220, nil, nil, COL2).onChange = bidChanged
   opt(bc, "Where you'd stand", "infoStand", -242, nil, nil, COL2).onChange = bidChanged
   grey(bc, "To have it pop up in a pfUI chat panel: Docking.", 14, -282)
+  opt(bc, "BoW-EPGP's loot window in master-loot raids (in place of the game's or pfUI's)", "lootWindow", -306)
 
   -- Docking: where the bid window pops up, and how big it is there
   local dc = section("dock", "Docking", 316)

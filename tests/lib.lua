@@ -35,6 +35,7 @@ function setup(members)
   wow.guild, wow.raid = {}, {}
   wow.delayNoteWrites, wow.pendingWrites = nil, {}
   wow.loot, wow.bagsFull, wow.given = {}, {}, {}
+  wow.coin, wow.looted, wow.lootClosed = {}, {}, nil
   sepgp_de_roster, sepgp_banker = {}, nil
   sepgp_backups, sepgp_last_decay = nil, nil
   wow.raidLeader, wow.lootMethod, wow.lootMasterPartyID, wow.lootMasterRaidID = nil, nil, nil, nil

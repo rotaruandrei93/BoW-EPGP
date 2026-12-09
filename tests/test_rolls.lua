@@ -30,6 +30,7 @@ local function zg()
   setup({ { "Alice", 3, "{100:50}" }, { "Bob", 3, "{100:20}" }, { "Carl", 3, "{50:20}" } })
   raid({ { "Officer", 60, 1 }, { "Alice", 60, 1 }, { "Bob", 60, 1 }, { "Carl", 60, 1 } })
   wow.zone = "Zul'Gurub"
+  sepgp_anim:SetPref("lootWindow", false)  -- (the roll window, not BoW-EPGP's loot window)
   wow.lootMethod, wow.lootMasterPartyID, wow.raidLeader = "master", 0, 1
   sepgp_lootmode, sepgp_softres, sepgp_roll_seconds, sepgp_roll_announce = nil, nil, nil, nil
   R.cur, R.result, R.awardIndex, R.announced, R.history = nil, nil, nil, {}, {}

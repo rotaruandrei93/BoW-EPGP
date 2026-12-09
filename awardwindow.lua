@@ -188,6 +188,12 @@ function sepgp:StartBidTimer(seconds)
   f.timerFill:Show()
 end
 
+-- the countdown now: seconds left and the whole, or nil when none runs
+function sepgp:BidTimerLeft()
+  if not timerActive then return nil end
+  return math.max(0, timerEnd - GetTime()), timerTotal
+end
+
 -- text (optional): shown instead of the time, e.g. "Closed"; it also marks
 -- the bid window as closed (no more bid buttons).
 function sepgp:StopBidTimer(text)

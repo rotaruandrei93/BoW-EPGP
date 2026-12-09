@@ -70,6 +70,7 @@ bossprompt.lua
 bosslog.lua
 ontime.lua
 awardwindow.lua
+lootwindow.lua
 unitmenu.lua
 anim.lua
 ui.lua

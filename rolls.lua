@@ -455,6 +455,26 @@ function R:Award(name, link)
   say(name .. " can't receive loot (not in range, or not eligible). Trade it after.")
 end
 
+-- gives the result's next winner their copy (the TMOG roller first)
+function R:AwardNext()
+  local w = self.result and self.result.winners[self.awardIndex or 1]
+  if w and self:Award(w.tm or w.name) then
+    if w.tm then
+      self:Announce(string.format("%s: transmog %s, then trade it to %s.", w.tm, self.result.link or "it", w.name))
+    end
+    self.awardIndex = (self.awardIndex or 1) + 1
+    if self.awardIndex > table.getn(self.result.winners) then self.result = nil self.awardIndex = nil end
+    self:Refresh()
+    return true
+  end
+end
+-- who gets the next copy: "Name" or "Tm (TMOG)"
+function R:NextWinnerText()
+  local w = self.result and self.result.winners[self.awardIndex or 1]
+  if not w then return nil end
+  return w.tm and (w.tm .. " (TMOG)") or w.name
+end
+
 ---------------------------------------------------------------------------
 -- Loot window opened (master looter, soft-reserve mode)
 ---------------------------------------------------------------------------
@@ -498,6 +518,7 @@ function R:OnLootOpened()
       self:Announce(string.format("%d. %s%s", i, it.link, extra))
     end
   end
+  if sepgp_lootWin and sepgp_lootWin:Wanted() then return end
   self:ShowWindow(items)
 end
 
@@ -580,17 +601,7 @@ function R:Window()
   end
   f.finish = button(f, "Finish now", function() R:FinishNow() end)
   f.cancel = button(f, "Cancel", function() R:Cancel() end, true)
-  f.award = button(f, "Award", function()
-    local w = R.result and R.result.winners[R.awardIndex or 1]
-    if w and R:Award(w.tm or w.name) then
-      if w.tm then
-        R:Announce(string.format("%s: transmog %s, then trade it to %s.", w.tm, R.result.link or "it", w.name))
-      end
-      R.awardIndex = (R.awardIndex or 1) + 1
-      if R.awardIndex > table.getn(R.result.winners) then R.result = nil R.awardIndex = nil end
-      R:Refresh()
-    end
-  end)
+  f.award = button(f, "Award", function() R:AwardNext() end)
   f.raidroll = button(f, "Raid roll", function()
     local r = R.result
     if r then R:RaidRoll({ link = r.link, slot = r.slot }, r.count) end

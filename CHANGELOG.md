@@ -1,5 +1,22 @@
 # Changelog
 
+## 5.4
+
+**A loot window of its own**
+In master-loot raids, opening a corpse shows BoW-EPGP's loot window instead
+of the game's (or pfUI's). Off in Settings > Bid window.
+- **Master looter, EPGP**: each item's GP, bind and who wants it
+  (wishlists, top PR); **Call bids** and **Give** per item (Give: who wants
+  it, then bank / D/E, then the raid); the countdown and bids while bidding;
+  who got it after. **Call bids on all, one by one** and **Bank / D/E the
+  rest**. Alt+click still calls for bids.
+- **Master looter, soft-reserve raids**: who reserved each item (or HR, or
+  free roll); **Roll** and **Give** (Raid roll, soft-reservers first); the
+  roll's countdown, then the winner with **Award**.
+- **Raiders**: the price and your PR after it; your wishlist and
+  soft-reserves picked out; what's happening to each item.
+- Greens, mats and coins on one line, with **Take all**.
+
 ## 5.3.3
 
 - **Docking: Lock it to the dock** (on by default). Docked in pfUI's right

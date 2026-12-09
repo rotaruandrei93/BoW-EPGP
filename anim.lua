@@ -51,7 +51,7 @@ A.DEFAULTS = {
   -- docked: off, pfUI's right or left chat panel, or a spot of your own;
   -- its size there (a share of the dock's width), at the bottom or the top
   -- and its style there: compact (default), slim, or "same" as outside
-  bidDock = "off", bidDockLock = true, bidDockSize = 1, bidDockAlign = "bottom", bidDockStyle = "compact",
+  bidDock = "off", bidDockLock = true, lootWindow = true, bidDockSize = 1, bidDockAlign = "bottom", bidDockStyle = "compact",
   bgColor = "dark", borderColor = "grey",   -- Settings > Colours
   winAlpha = 0.95, popAlpha = 0.95,         -- windows / bid window and roll popup
   bidSound = "off",     -- a sound when the bid window pops up
