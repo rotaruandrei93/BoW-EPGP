@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 5.3
 
 **Points that can't get lost**
 - **Two officers at the same moment**: each officer's game reads points from
