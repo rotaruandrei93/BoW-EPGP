@@ -144,7 +144,7 @@ test("minimap menu: grouped under headings, Raid night first; raiders get a shor
   -- FuBarPlugin adds the "Close" line itself: ours would show it twice
   for _, it in ipairs(UI:MenuFlat()) do ok(it.text ~= "Close", "no Close of our own") end
   eq(table.getn(subs["Standings · Points · Log"]), 3)
-  eq(table.getn(subs["Loot · Raid night · Soft-res"]), 6)
+  eq(table.getn(subs["Loot · Raid night · Soft-res"]), 8)
   eq(table.getn(subs["Settings · Guild config"]), 3)
   local flat = {}
   for _, it in ipairs(UI:MenuFlat()) do if it.text then flat[it.text] = true end end
@@ -161,7 +161,7 @@ test("minimap menu: grouped under headings, Raid night first; raiders get a shor
     ok(not it.sub, "no submenus for raiders")
     if it.text then table.insert(names, it.text) end
   end
-  eq(table.concat(names, ","), "Open window,YOU,Standings,My EP/GP history,My loot,My night,Wishlist,Soft-res,Calendar & sign-ups,Guild bank,RAID NIGHT,Show bid window,HELP,Tour,Settings,Errors (1),Report a problem,Hide minimap icon")
+  eq(table.concat(names, ","), "Open window,YOU,Standings,My EP/GP history,My loot,My night,Wishlist,Soft-res,Calendar & sign-ups,Guild bank,Crafters,Attunements,RAID NIGHT,Show bid window,HELP,Tour,Settings,Errors (1),Report a problem,Hide minimap icon")
   wow.canEditOfficerNote = 1
 end)
 

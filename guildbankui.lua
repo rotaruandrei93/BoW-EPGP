@@ -32,6 +32,8 @@ local VIEWS = {
   { key = "requests", label = "Requests" },
   { key = "boards", label = "Boards" },
   { key = "templates", label = "Templates", officer = true },
+  { key = "crafters", label = "Crafters" },
+  { key = "attunes", label = "Attunements" },
 }
 
 local STATUS_COLOR = { pending = "ffd100", approved = "40ff40", denied = "ff6a6a", done = "a8a8a8" }
@@ -98,6 +100,11 @@ function UI.builders.gbank(p)
     { title = "Qty", width = 36, justify = "RIGHT" }, { title = "From", width = 100 }, { title = "Status", width = 110 } })
   mk("boards", { { title = "Board", width = 70 }, { title = "Item", width = 250 }, { title = "Qty", width = 40, justify = "RIGHT" },
     { title = "Price / reward", width = 110, justify = "RIGHT" }, { title = "Posted by", width = 110 }, { title = "When", width = 80 } })
+  mk("crafters", { { title = "Makes", width = 250 }, { title = "Profession", width = 100 }, { title = "Known by", width = 360 } })
+  local acols = { { title = "Name", width = 120 } }
+  for _, rd in ipairs(sepgp_attune.RAIDS) do table.insert(acols, { title = rd.short, width = 58, justify = "CENTER" }) end
+  table.insert(acols, { title = "Seen", width = 76 })
+  mk("attunes", acols)
   mk("templates", { { title = "Slot", width = 40, justify = "RIGHT" }, { title = "Item", width = 300 },
     { title = "Want", width = 50, justify = "RIGHT" }, { title = "Have", width = 50, justify = "RIGHT" }, { title = "", width = 180 } }, -58, 84)
 
@@ -258,6 +265,93 @@ function UI.builders.gbank(p)
   local tHint = at("templates", line(p, "GameFontDisableSmall", W - 28, 0.66, 0.66, 0.66))
   row2(tHint)
 
+  -- crafters: the profession, whisper a crafter, officers tidy up
+  local CR, AT = sepgp_crafters, sepgp_attune
+  p.prof = nil
+  local profDrop = at("crafters", dropdown(p, 150, function()
+    local out = { { text = "All professions", value = "", checked = p.prof == nil } }
+    for _, pr in ipairs(CR:Professions()) do table.insert(out, { text = pr, value = pr, checked = p.prof == pr }) end
+    return out
+  end, function(v) p.prof = (v ~= "") and v or nil p.sel = nil p:Refresh() end))
+  row1(profDrop)
+  local craftSel = at("crafters", line(p, "GameFontHighlightSmall", 420))
+  row1(craftSel, profDrop, 10)
+  local askCraft = at("crafters", button(p, "Whisper a crafter", function()
+    local e = p.selCraft
+    if not (e and ChatFrame_OpenChat) then return end
+    local who = e.who[1]
+    -- someone online, if any
+    local online = {}
+    for i = 1, GetNumGuildMembers(true) do
+      local n, _, _, _, _, _, _, _, on = GetGuildRosterInfo(i)
+      if n and on then online[n] = true end
+    end
+    for _, w in ipairs(e.who) do if online[w] then who = w break end end
+    ChatFrame_OpenChat("/w " .. who .. " Could you make " .. (CR:Link(e.key) or e.name) .. " for me? ", DEFAULT_CHAT_FRAME)
+  end))
+  row2(askCraft)
+  local shareMine = at("crafters", button(p, "Send my recipes", function() CR:Share(UnitName("player")) say("Your recipes went to the guild.") end))
+  row2(shareMine, askCraft, 6)
+  local purge = at("crafters", button(p, "Purge who left", function()
+    local n, why = CR:Purge()
+    say(n and (n .. " characters no longer in the guild removed.") or why)
+    p:Refresh()
+  end, true))
+  purge:SetPoint("BOTTOMRIGHT", p, "BOTTOMRIGHT", 0, 0)
+  local forgetC = at("crafters", button(p, "Forget a player", function()
+    local e = p.selCraft
+    local who = e and e.who[1]
+    if who then local okF, why = CR:Forget(who) say(okF and (who .. "'s recipes removed.") or why) end
+    p:Refresh()
+  end, true))
+  forgetC:SetPoint("RIGHT", purge, "LEFT", -6, 0)
+  local craftHint = at("crafters", line(p, "GameFontDisableSmall", 230, 0.66, 0.66, 0.66))
+  row2(craftHint, shareMine, 12)
+
+  -- attunements: who, raid, post who's missing; officers set them
+  p.who, p.aRaid = "guild", "mc"
+  local whoDrop = at("attunes", dropdown(p, 120, function()
+    return { { text = "Guild", value = "guild", checked = p.who == "guild" },
+      { text = "Online", value = "online", checked = p.who == "online" },
+      { text = "In the raid", value = "raid", checked = p.who == "raid" } }
+  end, function(v) p.who = v p:Refresh() end))
+  row1(whoDrop)
+  local raidDrop = at("attunes", dropdown(p, 170, function()
+    local out = {}
+    for _, rd in ipairs(AT.RAIDS) do table.insert(out, { text = rd.label, value = rd.key, checked = p.aRaid == rd.key }) end
+    return out
+  end, function(v) p.aRaid = v p:Refresh() end))
+  row1(raidDrop, whoDrop, 6)
+  local postMissing = at("attunes", button(p, "Post who's missing", function()
+    AT:PostMissing(p.aRaid, p.attNames or {})
+  end))
+  row1(postMissing, raidDrop, 6)
+  local refreshAt = at("attunes", button(p, "Ask everyone", function()
+    local okA, why = AT:RequestAll()
+    if not okA then say(why) end
+  end))
+  refreshAt:SetPoint("BOTTOMRIGHT", p, "BOTTOMRIGHT", 0, 26)
+  local setAtt = at("attunes", button(p, "Mark attuned", function()
+    local n = p.selName
+    if not n then say("Click a player first.") return end
+    local okS, why = AT:Set(n, p.aRaid, true)
+    if not okS then say(why) end
+    p:Refresh()
+  end))
+  row2(setAtt)
+  local unsetAtt = at("attunes", button(p, "Mark not attuned", function()
+    local n = p.selName
+    if not n then say("Click a player first.") return end
+    local okS, why = AT:Set(n, p.aRaid, false)
+    if not okS then say(why) end
+    p:Refresh()
+  end, true))
+  row2(unsetAtt, setAtt, 6)
+  local attHint = at("attunes", line(p, "GameFontDisableSmall", 380, 0.66, 0.66, 0.66))
+  row2(attHint, unsetAtt, 12)
+  p.profDrop, p.askCraft, p.shareMine, p.purge, p.forgetC = profDrop, askCraft, shareMine, purge, forgetC
+  p.whoDrop, p.raidDrop, p.postMissing, p.refreshAt, p.setAtt, p.unsetAtt = whoDrop, raidDrop, postMissing, refreshAt, setAtt, unsetAtt
+
   p.tabs, p.find, p.lists, p.info = tabs, find, lists, info
   p.altDrop, p.selL, p.qty, p.note, p.ask, p.isBank, p.sendNow, p.forget = altDrop, selL, qty, note, ask, isBank, sendNow, forget
   p.approve, p.deny, p.given = approve, deny, done
@@ -399,8 +493,68 @@ function UI.builders.gbank(p)
       clearSlot:SetEnabledState(p.sel ~= nil)
       tHint:SetText("Shift+click an item into the box; Slot empty = the next free one. Restock fills the ticked tabs from your bags (and your bank, when open).")
     end
+    if p.view == "crafters" then
+      local all = CR:All(q, p.prof)
+      local chars = 0
+      for _ in pairs(CR:DB().chars) do chars = chars + 1 end
+      info:SetText(table.getn(all) .. " recipes from " .. chars .. " characters. Open your profession windows to add yours. Item tooltips say who can make them; \"?prof item\" in guild chat asks.")
+      p.selCraft = nil
+      for _, e in ipairs(all) do
+        local who = e.who
+        local row = { key = e.key, id = tonumber(string.sub(e.key, 3)),
+          cells = { (CR:Link(e.key) or ("|cff71d5ff" .. e.name .. "|r")), e.prof, table.concat(who, ", ") } }
+        if string.sub(e.key, 1, 1) ~= "i" then row.id = nil end
+        if p.sel == e.key then row.bg = selBg() p.selCraft = e end
+        table.insert(rows, row)
+      end
+      profDrop:SetLabel(p.prof or "All professions")
+      craftSel:SetText(p.selCraft and ((CR:Link(p.selCraft.key) or p.selCraft.name) .. ": " .. table.concat(p.selCraft.who, ", ")) or "|cff808080Click a recipe|r")
+      askCraft:SetEnabledState(p.selCraft ~= nil)
+      if officer then purge:Show() forgetC:Show() forgetC:SetEnabledState(p.selCraft ~= nil) else purge:Hide() forgetC:Hide() end
+      craftHint:SetText(officer and "Forget a player: the first one listed for the chosen recipe." or "")
+
+    elseif p.view == "attunes" then
+      local names = {}
+      if p.who == "raid" then
+        for i = 1, GetNumRaidMembers() do local n = GetRaidRosterInfo(i) if n then table.insert(names, n) end end
+      else
+        for i = 1, GetNumGuildMembers(true) do
+          local n, _, _, _, _, _, _, _, online = GetGuildRosterInfo(i)
+          if n and (p.who == "guild" or online) then table.insert(names, n) end
+        end
+      end
+      table.sort(names)
+      p.attNames = {}
+      local have, missing = 0, 0
+      for _, n in ipairs(names) do
+        if q == "" or string.find(string.lower(n), string.lower(q), 1, true) then
+          table.insert(p.attNames, n)
+          local d, t = AT:Of(n)
+          local cells = { n }
+          for _, rd in ipairs(AT.RAIDS) do
+            if not d or d[rd.key] == nil then table.insert(cells, "|cff808080?|r")
+            elseif d[rd.key] then table.insert(cells, "|cff40ff40Yes|r")
+            else table.insert(cells, "|cffff6a6aNo|r") end
+          end
+          table.insert(cells, n == UnitName("player") and "you" or (t and K.ago(t) or "no data"))
+          if d then have = have + 1 if not d[p.aRaid] then missing = missing + 1 end end
+          local row = { key = n, cells = cells, alpha = d and 1 or 0.6 }
+          if p.sel == n then row.bg = selBg() p.selName = n end
+          table.insert(rows, row)
+        end
+      end
+      if not p.sel then p.selName = nil end
+      local rd = AT:Raid(p.aRaid)
+      info:SetText(string.format("%d of %d with BoW-EPGP (or Attunely) data. %d of them not attuned to %s.",
+        have, table.getn(p.attNames), missing, rd.label))
+      whoDrop:SetLabel(p.who == "raid" and "In the raid" or (p.who == "online" and "Online" or "Guild"))
+      raidDrop:SetLabel(rd.label)
+      if officer then setAtt:Show() unsetAtt:Show() else setAtt:Hide() unsetAtt:Hide() end
+      attHint:SetText(officer and "Click a player, then mark the raid above. Their addon checks you're an officer."
+        or "Each player's own addon finds their attunements.")
+    end
     L:SetData(rows)
   end
 end
 
--- GLOBALS: sepgp, sepgp_ui, sepgp_gbank, GuildBank, ChatFrame_OpenChat, DEFAULT_CHAT_FRAME
+-- GLOBALS: sepgp, sepgp_ui, sepgp_gbank, sepgp_crafters, sepgp_attune, GuildBank, ChatFrame_OpenChat, DEFAULT_CHAT_FRAME

@@ -1525,6 +1525,14 @@ function UI:Open(key)
   end
 end
 
+-- the Guild tab on one of its views
+function UI:OpenGuild(view)
+  self:State().gbankView = view
+  local p = self.pages and self.pages.gbank
+  if p then p.view = view p.sel = nil end
+  self:Open("gbank")
+end
+
 function UI:Toggle(key)
   if self.frame and self.frame:IsShown() and not self.frame.animClosing and (not key or key == self.current) then
     A:Close(self.frame)
@@ -4659,7 +4667,9 @@ function UI:MenuItems()
       item("Soft-res", function() UI:Open("softres") end),
       item("Wishlist", function() UI:Open("wishlist") end),
       item("Calendar", function() UI:Open("calendar") end),
-      item("Guild bank", function() UI:Open("gbank") end),
+      item("Guild bank", function() UI:OpenGuild("alts") end),
+      item("Crafters", function() UI:OpenGuild("crafters") end),
+      item("Attunements", function() UI:OpenGuild("attunes") end),
     })
     sub("Settings · Guild config", {
       item("Settings", function() UI:Open("prefs") end),
@@ -4684,7 +4694,9 @@ function UI:MenuItems()
     add("Wishlist", function() UI:Open("wishlist") end)
     add("Soft-res", function() UI:Open("softres") end)
     add("Calendar & sign-ups", function() UI:Open("calendar") end)
-    add("Guild bank", function() UI:Open("gbank") end)
+    add("Guild bank", function() UI:OpenGuild("alts") end)
+    add("Crafters", function() UI:OpenGuild("crafters") end)
+    add("Attunements", function() UI:OpenGuild("attunes") end)
     sep()
     head("RAID NIGHT")
     add("Show bid window", function() sepgp:RequestBidPopup() end)

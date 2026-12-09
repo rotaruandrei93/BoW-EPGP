@@ -402,6 +402,8 @@ function wow.roll(name, n, lo, hi)
   wow.fire("CHAT_MSG_SYSTEM", string.format("%s rolls %d (%d-%d)", name, n, lo or 1, hi or 100))
 end
 function GetContainerItemLink() end
+function GetContainerNumSlots() return 0 end
+function GetContainerItemInfo() end
 function GetLootRollItemLink() end
 function GetTradePlayerItemLink() end
 function GetTradeTargetItemLink() end

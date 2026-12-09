@@ -74,6 +74,29 @@
   open), one item at a time, and tells you what was short.
 - GuildBankViewer's and GuildBankster's saved data come over once.
 
+**Guild tab: Crafters** (instead of Profesjonell)
+- Opening a profession window reads its recipes; each character's list goes
+  round the guild and everyone keeps it, so offline crafters show too.
+- **Item tooltips** say who can make the item (*Crafted by*), and on a
+  pattern or recipe who already knows it.
+- The **Crafters** view: every recipe with who knows it, by profession and
+  Find; **Whisper a crafter** (someone online first).
+- `?prof <item>` in guild chat: one answer from someone with BoW-EPGP.
+- Officers: forget a player, purge characters who left the guild.
+- Profesjonell's saved recipes come over once.
+
+**Guild tab: Attunements** (instead of Attunely)
+- Your attunements are found by themselves: the item (bags, bank, gear),
+  the quest (turned in, or in the server's, pfQuest's or Questie's list),
+  being inside the raid or saved to it. They go to the guild.
+- The **Attunements** view: guild, online or the raid, one column per raid
+  (Onyxia, MC, BWL, ES, Naxx, the Kara key and scepter); **Post who's
+  missing** a raid in raid / party / guild chat; **Ask everyone**.
+- Officers mark a raid done or not for a player; that player's addon checks
+  it came from an officer.
+- Speaks Attunely's messages, so players with either addon see each other.
+  Attunely's saved data comes over once.
+
 ## 5.4
 
 **A loot window of its own**
