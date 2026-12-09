@@ -282,7 +282,26 @@ test("scale, and docking in a pfUI chat panel", function()
   ok(math.abs(k - 236 / 300) < 0.01, "fits the panel's width: " .. k)
   ok(math.abs(x * k - 120) < 0.01, "its middle")
   ok(math.abs(y * k - (17 + 3 + 2)) < 0.01, "above pfUI's info bar: " .. y * k)
-  this = f f.__scripts.OnDragStart()  -- can't be dragged
+  -- dragged while docked: moved from its dock spot, and kept
+  f.GetLeft, f.GetBottom = function() return 100 end, function() return 10 end
+  this = f f.__scripts.OnDragStart()
+  f.GetLeft, f.GetBottom = function() return 80 end, function() return 60 end
+  f.__scripts.OnDragStop()
+  f.GetLeft, f.GetBottom = nil, nil
+  ok(f.docked, "still docked")
+  local x2, y2
+  pt, rel, rp, x2, y2 = f:GetPoint(1)
+  ok(rel == panel and math.abs((x2 - x) * k + 20 * k) < 0.01 and math.abs((y2 - y) * k - 50 * k) < 0.01,
+    "moved with the drag: " .. (x2 - x) * k .. "," .. (y2 - y) * k)
+  -- Put back in place: in its dock again
+  sepgp:ResetBidPopupPlace()
+  pt, rel, rp, x2, y2 = f:GetPoint(1)
+  ok(math.abs(x2 - x) < 0.01 and math.abs(y2 - y) < 0.01, "back in the dock")
+  -- locked: not dragged
+  sepgp_anim:SetPref("bidLock", true)
+  this = f f.__scripts.OnDragStart()
+  ok(not f.dragging, "locked")
+  sepgp_anim:SetPref("bidLock", false)
   -- taller than the dock: as tall as the dock instead
   local realH = f.GetHeight
   f.GetHeight = function() return 400 end
@@ -317,23 +336,16 @@ test("scale, and docking in a pfUI chat panel", function()
   pfUI = { panel = { right = bar } }
   local a = sepgp:BidDockArea()
   ok(a.anchor == bar and a.y == 20 and a.h == 180, "above the bar")
-  -- your own spot, any UI: dragged and sized in a box
+  -- your own spot, any UI: the bottom right corner at first, or a spot
+  -- set in an older version
   pfUI = nil
   sepgp_anim:SetPref("bidDock", "custom")
-  local bx = sepgp:EditBidDock()
-  ok(bx:IsShown() and bx.editing, "a box to drag")
-  at(bx, 100, 300, 320, 120)
-  click(bx.done)
-  ok(not bx:IsShown(), "Done")
-  eq(table.concat(sepgp_ui:State().bidDockRect, ","), "100,300,320,120")
-  ok(f.docked, "docked in it")
+  sepgp:PlaceBidPopup()
+  ok(f.docked, "docked in the corner")
+  sepgp_ui:State().bidDockRect = { 100, 300, 320, 120 }
+  sepgp:PlaceBidPopup()
   pt, rel, rp, x, y = f:GetPoint(1)
   ok(rel == UIParent and math.abs(x * f:GetScale() - 260) < 0.01, "its middle")
-  -- show where: a box for a few seconds
-  bx = sepgp:ShowBidDock()
-  ok(bx:IsShown() and not bx.editing)
-  wow.advance(3.5)
-  ok(not bx:IsShown(), "gone")
   sepgp_anim:SetPref("bidDock", "off")
   sepgp_ui:State().bidDockRect = nil
   sepgp:PlaceBidPopup()
