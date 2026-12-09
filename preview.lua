@@ -214,6 +214,12 @@ function P:Hide()
   if UI.Widen then UI:Widen(0) end
 end
 
+-- Settings > Alerts: the celebration under the mouse in its list plays in
+-- the preview at once (nil: back to the one picked)
+function P:TryCelebration(v)
+  self.tryExtra = v
+end
+
 function P:Caption(s)
   if self.frame and self.frame.caption:GetText() ~= s then self.frame.caption:SetText(s) end
 end
@@ -802,15 +808,18 @@ function P.scenes.alerts:update(t)
   -- once when the style or confetti changes)
   local b = self.banner
   local style = A:Pref("bannerStyle") or "classic"
-  local conf = A:Pref("bannerConfetti") and ((A:Pref("bannerExtra") or "confetti") .. (A:Pref("bannerAmount") or "")
-    .. tostring(A:Pref("bannerExtraItem"))) or "none"
+  -- (P.tryExtra: the celebration under the mouse in its list, played at once)
+  local trying = P.tryExtra
+  local conf = (trying or A:Pref("bannerConfetti")) and ((trying or A:Pref("bannerExtra") or "confetti")
+    .. (A:Pref("bannerAmount") or "") .. tostring(A:Pref("bannerExtraItem"))) or "none"
   if self.lastT and t < self.lastT then self.played = nil b:Hide() end
   self.lastT = t
   if not A:Pref("banner") then
     b:Hide() self.played = nil
-  elseif t >= 3.4 and (not self.played or self.played ~= style .. conf) then
+  elseif (t >= 3.4 or trying) and (not self.played or self.played ~= style .. conf) then
     self.played = style .. conf
-    sepgp_fx:Play(b, SAMPLE, "MS  ·  50 GP", style, { silent = true, seconds = math.max(0.5, 8.6 - t) })
+    sepgp_fx:Play(b, SAMPLE, "MS  ·  50 GP", style, { silent = true, extra = trying,
+      seconds = trying and 5 or math.max(0.5, 8.6 - t) })
   end
   if A:Pref("banner") and A:Pref("sound") and t >= 3.4 and t < 3.4 + 1.2 then self.note:Show() else self.note:Hide() end
   -- minimap icon: glows while something needs you

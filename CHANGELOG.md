@@ -25,6 +25,10 @@
 - **Amount** (Light, Normal, Heavy) and **In the item's colours** (confetti,
   fireworks, stardust, balloons, petals and shooting stars take the item's
   quality colour), next to the celebration.
+- The celebration list is grouped (Party, Sky, Guild, Loot, Surprise) in two
+  columns, and the preview plays the one under the mouse straight away.
+- A banner never has more than 260 particles at once (Heavy amounts, many
+  shooting stars), so a big celebration doesn't cost frame rate.
 - New textures: restart the game (not just /reload) after updating.
 
 ## 5.2

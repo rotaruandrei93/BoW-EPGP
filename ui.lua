@@ -657,7 +657,10 @@ local function menuFrame()
   flat(m, 0.05, 0.05, 0.06, 0.98, 0.42, 0.35, 0.12)
   m:EnableMouse(true)
   m:Hide()
-  m:SetScript("OnHide", function() catcher:Hide() m.owner = nil end)
+  m:SetScript("OnHide", function()
+    catcher:Hide() m.owner = nil
+    if m.onClose then local f = m.onClose m.onClose = nil f() end
+  end)
   m.catcher, m.rows = catcher, {}
   table.insert(UISpecialFrames, "BoWEPGPMenu")
   menu = m
@@ -673,10 +676,13 @@ function UI:MenuOpen(owner)
 end
 
 -- owner: the dropdown it hangs under (nil = at the mouse); width: at least this wide
-function UI:OpenMenu(owner, items, width, atCursor)
+-- an item: { text=, checked=, func=, title= (a heading), newColumn=,
+-- hover= (called when the mouse is on it) }; onClose: called once it shuts
+function UI:OpenMenu(owner, items, width, atCursor, onClose)
   local m = menuFrame()
   if m:IsShown() and m.owner == owner then self:CloseMenu() return end
-  m.owner = owner
+  if m:IsShown() then m:Hide() end
+  m.owner, m.onClose = owner, onClose
   local widest = width or 0
   for i, it in ipairs(items) do
     local r = m.rows[i]
@@ -694,7 +700,11 @@ function UI:OpenMenu(owner, items, width, atCursor)
       r.check = check
       r.label = text(r, "GameFontHighlightSmall", 0.93, 0.93, 0.93, "LEFT")
       r.label:SetPoint("LEFT", r, "LEFT", 22, 0)
-      r:SetScript("OnEnter", function() if not this.isTitle then this.hl:SetTexture(1, 0.82, 0, 0.12) end end)
+      r:SetScript("OnEnter", function()
+        if this.isTitle then return end
+        this.hl:SetTexture(1, 0.82, 0, 0.12)
+        if this.hover then this.hover() end
+      end)
       r:SetScript("OnLeave", function() this.hl:SetTexture(1, 1, 1, 0) end)
       r:SetScript("OnClick", function()
         local fn = this.func
@@ -703,20 +713,35 @@ function UI:OpenMenu(owner, items, width, atCursor)
       end)
       m.rows[i] = r
     end
-    r.func, r.isTitle = it.func, it.title
+    r.func, r.isTitle, r.hover = it.func, it.title, it.hover
     r.label:SetText(it.text or "")
     if it.title then r.label:SetTextColor(1, 0.82, 0) else r.label:SetTextColor(0.93, 0.93, 0.93) end
     if it.checked then r.check:Show() else r.check:Hide() end
     if it.title then r:Disable() else r:Enable() end
-    r:ClearAllPoints()
-    r:SetPoint("TOPLEFT", m, "TOPLEFT", 1, -3 - (i - 1) * MENU_ROW)
-    r:SetPoint("RIGHT", m, "RIGHT", -1, 0)
     r:Show()
-    widest = math.max(widest, (r.label:GetStringWidth() or 60) + 34)
   end
   for i = table.getn(items) + 1, table.getn(m.rows) do m.rows[i]:Hide() end
-  m:SetWidth(widest)
-  m:SetHeight(table.getn(items) * MENU_ROW + 6)
+  -- columns: an item with newColumn starts one; each as wide as its widest
+  local colOf, rowOf, colW, rowsMost = {}, {}, {}, 0
+  local col, row = 1, 0
+  for i, it in ipairs(items) do
+    if it.newColumn and i > 1 then col, row = col + 1, 0 end
+    row = row + 1
+    colOf[i], rowOf[i] = col, row
+    rowsMost = math.max(rowsMost, row)
+    colW[col] = math.max(colW[col] or 0, (m.rows[i].label:GetStringWidth() or 60) + 34)
+  end
+  if col == 1 then colW[1] = math.max(colW[1] or 0, widest) end
+  local x, colX = 1, {}
+  for c = 1, col do colX[c] = x x = x + colW[c] end
+  for i = 1, table.getn(items) do
+    local r = m.rows[i]
+    r:ClearAllPoints()
+    r:SetPoint("TOPLEFT", m, "TOPLEFT", colX[colOf[i]], -3 - (rowOf[i] - 1) * MENU_ROW)
+    r:SetWidth(colW[colOf[i]] - (col == 1 and 2 or 0))
+  end
+  m:SetWidth(x + 1)
+  m:SetHeight(rowsMost * MENU_ROW + 6)
   m:ClearAllPoints()
   if owner and not atCursor then
     m:SetPoint("TOPLEFT", owner, "BOTTOMLEFT", 0, -2)
@@ -731,7 +756,7 @@ function UI:OpenMenu(owner, items, width, atCursor)
 end
 
 -- A button that opens a small menu. choices() -> { {text=, value=, checked=}, ... }
-local function dropdown(parent, width, choices, onPick)
+local function dropdown(parent, width, choices, onPick, onHover, onClose)
   local b = button(parent, "", nil)
   b:SetWidth(width)
   b.label:ClearAllPoints()
@@ -748,9 +773,11 @@ local function dropdown(parent, width, choices, onPick)
     local items = {}
     for _, ch in ipairs(choices()) do
       local value = ch.value
-      table.insert(items, { text = ch.text, checked = ch.checked, func = function() onPick(value) end })
+      table.insert(items, { text = ch.text, checked = ch.checked, title = ch.title, newColumn = ch.newColumn,
+        func = not ch.title and function() onPick(value) end or nil,
+        hover = onHover and not ch.title and function() onHover(value) end or nil })
     end
-    UI:OpenMenu(this, items, this:GetWidth())
+    UI:OpenMenu(this, items, this:GetWidth(), nil, onClose)
   end)
   return b
 end
@@ -3168,17 +3195,23 @@ function UI.builders.prefs(p)
     return c
   end
   -- a small dropdown after a checkbox's label or a text (or at x, y)
-  local function pick(parent, after, width, list, key, fmt, picked)
+  -- (an entry { title = "...", newColumn = true } is a heading; menu: a
+  -- list for the menu, with headings, instead of `list`)
+  local function pick(parent, after, width, list, key, fmt, picked, menuList, hover, closed)
     local d
     d = dropdown(parent, width, function()
       local out = {}
-      for _, v in ipairs(list) do
-        local value = type(v) == "table" and v[1] or v
-        local label = type(v) == "table" and v[2] or string.format(fmt, v)
-        table.insert(out, { text = label, value = value, checked = A:Pref(key) == value })
+      for _, v in ipairs(menuList or list) do
+        if type(v) == "table" and v.title then
+          table.insert(out, { text = v.title, title = true, newColumn = v.newColumn })
+        else
+          local value = type(v) == "table" and v[1] or v
+          local label = type(v) == "table" and v[2] or string.format(fmt, v)
+          table.insert(out, { text = label, value = value, checked = A:Pref(key) == value })
+        end
       end
       return out
-    end, function(v) A:SetPref(key, v) p:Refresh() if picked then picked(v) end end)
+    end, function(v) A:SetPref(key, v) p:Refresh() if picked then picked(v) end end, hover, closed)
     d:SetPoint("LEFT", after, "RIGHT", 8, 0)
     d.key, d.list, d.fmt = key, list, fmt
     return d
@@ -3457,7 +3490,10 @@ function UI.builders.prefs(p)
   tryBanner:SetPoint("LEFT", bannerStyle, "RIGHT", 6, 0)
   local confetti = opt(lc, "Celebration", "bannerConfetti", -122, true)
   confetti.sub = "banner"
-  local extraPick = pick(lc, confetti.labelText, 130, sepgp_fx.EXTRAS, "bannerExtra")
+  -- grouped in two columns; the preview plays the one under the mouse
+  local extraPick = pick(lc, confetti.labelText, 130, sepgp_fx.EXTRAS, "bannerExtra", nil, nil,
+    sepgp_fx:ExtrasMenu(), function(v) sepgp_preview:TryCelebration(v) end,
+    function() sepgp_preview:TryCelebration(nil) end)
   local amL = lbl(lc, "Amount", 60, -152)
   local amountPick = pick(lc, amL, 90, sepgp_fx.AMOUNTS, "bannerAmount")
   local itemCol = opt(lc, "In the item's colours", "bannerExtraItem", -146, nil, nil, 220)

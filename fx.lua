@@ -226,9 +226,13 @@ end
 -- placed from the banner's middle (sparks: from the icon's), and are gone
 -- once they leave the banner's parent (the screen, or the preview).
 ---------------------------------------------------------------------------
+-- at most this many on one banner: a texture made is kept for good, and a
+-- big celebration on Heavy stays smooth
+F.MAX_PARTICLES = 260
 local function particle(b, behind)
   behind = behind and true or false
   for _, p in ipairs(b.particles) do if not p.alive and p.behind == behind then return p end end
+  if table.getn(b.particles) >= F.MAX_PARTICLES then return nil end
   local t = (behind and b.back or b.fx):CreateTexture(nil, "OVERLAY")
   local p = { tex = t, behind = behind }
   table.insert(b.particles, p)
@@ -255,6 +259,24 @@ F.EXTRAS = {
   { "balloons", "Balloons" }, { "comets", "Shooting stars" }, { "lightning", "Lightning" },
   { "lanterns", "Lanterns" }, { "random", "Random" },
 }
+-- the list in Settings, grouped, in two columns
+local GROUPS = {
+  { "Party", { "confetti", "coins", "fireworks", "stardust", "snow", "petals", "balloons", "lanterns" } },
+  { "Sky", { "comets", "lightning" } },
+  { "Guild", { "blades", "bluefire", "roar" }, true },
+  { "Loot", { "items", "gems", "lootbag" } },
+  { "Surprise", { "random" } },
+}
+function F:ExtrasMenu()
+  local name = {}
+  for _, e in ipairs(self.EXTRAS) do name[e[1]] = e[2] end
+  local out = {}
+  for _, g in ipairs(GROUPS) do
+    table.insert(out, { title = g[1], newColumn = g[3] })
+    for _, k in ipairs(g[2]) do table.insert(out, { k, name[k] }) end
+  end
+  return out
+end
 -- how much of it (Settings > Alerts)
 F.AMOUNTS = { { "light", "Light" }, { "normal", "Normal" }, { "heavy", "Heavy" } }
 local AMOUNT = { light = 0.5, normal = 1, heavy = 1.6 }
@@ -284,6 +306,7 @@ function F:Burst(b, kind, palette, qc, mult)
   local at = b.burstAt
   for i = 1, n do
     local p = particle(b, kind == "blade")
+    if not p then break end
     local t = p.tex
     p.alive, p.kind, p.age, p.delay, p.anchor, p.bursts = true, kind, 0, 0, nil, nil
     p.hit, p.nextGlint, p.spin, p.rot = nil, nil, nil, nil
@@ -780,7 +803,7 @@ local function stepParticles(b, dt)
           p.x, p.y = p.x + p.vx * dt, p.y + p.vy * dt
           a = math.min(1, age * 5) * (1 - math.max(0, (age - (p.life - 0.4)) / 0.4))
           if age >= (p.nextGlint or 0) then
-            p.nextGlint = age + 0.04
+            p.nextGlint = age + 0.07
             local sp = math.sqrt(p.vx * p.vx + p.vy * p.vy)
             b.queue = b.queue or {}
             table.insert(b.queue, { "glint", p.x + p.vx / sp * p.size * 0.3, p.y + p.vy / sp * p.size * 0.3, { c } })
@@ -1294,7 +1317,8 @@ function F:Play(b, link, detail, style, opts)
   end
   if style == "glory" or style == "center" or style == "guild" then self:Burst(b, "spark", nil, qc) end
   b.extra = nil
-  if A:Pref("bannerConfetti") then self:Celebrate(b, A:Pref("bannerExtra") or "confetti", style, qc) end
+  if opts.extra then self:Celebrate(b, opts.extra, style, qc)
+  elseif A:Pref("bannerConfetti") then self:Celebrate(b, A:Pref("bannerExtra") or "confetti", style, qc) end
   if not opts.silent and A:Pref("sound") then self:PlayWinSound() end
   return b
 end

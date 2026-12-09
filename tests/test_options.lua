@@ -350,6 +350,13 @@ test("You won banner: each style, sparks and confetti", function()
   b = F:Won(ITEMW, "MS")
   ok(count("snow") > few * 2, few .. " < " .. count("snow"))
   wow.advance(12)
+  -- never more than MAX_PARTICLES on a banner, however much is asked for
+  A:SetPref("bannerExtra", "comets")
+  b = F:Won(ITEMW, "MS")
+  for _ = 1, 3 do F:Celebrate(b, "snow", "classic") end
+  for _ = 1, 30 do wow.advance(0.1) end
+  ok(table.getn(b.particles) <= F.MAX_PARTICLES, table.getn(b.particles) .. " textures")
+  wow.advance(14)
   A:SetPref("bannerAmount", "normal")
   -- in the item's colours: the confetti takes the item's quality colour
   A:SetPref("bannerExtra", "confetti")
@@ -537,6 +544,45 @@ test("dropdown lists open above the bid window and roll popup", function()
   eq(BoWEPGPMenu:GetFrameStrata(), "TOOLTIP")
   ok(BoWEPGPMenu:IsShown())
   UI:CloseMenu()
+end)
+
+test("Settings > Alerts: the celebrations, grouped in two columns, play in the preview under the mouse", function()
+  setup({})
+  UI:State().previewHidden = nil
+  UI:Open("prefs")
+  local p = UI.pages.prefs
+  p:ShowSection("alerts")
+  A:SetPref("bannerConfetti", true) p:Refresh()
+  click(p.extraPick)
+  local m = BoWEPGPMenu
+  ok(m:IsShown(), "open")
+  local titles, cols, picks = {}, {}, 0
+  for _, r in ipairs(m.rows) do
+    if r:IsShown() then
+      local _, _, _, x = r:GetPoint(1)
+      cols[x] = true
+      if r.isTitle then table.insert(titles, r.label:GetText()) else picks = picks + 1 end
+    end
+  end
+  eq(table.concat(titles, ","), "Party,Sky,Guild,Loot,Surprise")
+  eq(picks, table.getn(sepgp_fx.EXTRAS), "every one listed once")
+  local n = 0
+  for _ in pairs(cols) do n = n + 1 end
+  eq(n, 2, "two columns")
+  -- the mouse on "Lion's roar": the preview plays it; closing goes back
+  local roar
+  for _, r in ipairs(m.rows) do if r:IsShown() and r.label:GetText() == "Lion's roar" then roar = r end end
+  this = roar roar.__scripts.OnEnter()
+  eq(sepgp_preview.tryExtra, "roar")
+  sepgp_preview.scenes.alerts:update(1)
+  eq(sepgp_preview.scenes.alerts.banner.extra, "roar", "played at once")
+  -- picking it sets it
+  this = roar roar.__scripts.OnClick()
+  eq(A:Pref("bannerExtra"), "roar")
+  m.__scripts.OnHide()
+  eq(sepgp_preview.tryExtra, nil, "back to the one picked")
+  A:SetPref("bannerExtra", "confetti")
+  UI.frame:Hide()
 end)
 
 test("settings: a text that wraps onto more lines pushes what's under it down", function()
