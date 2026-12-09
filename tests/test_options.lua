@@ -307,13 +307,65 @@ test("You won banner: each style, sparks and confetti", function()
     return n
   end
   A:SetPref("bannerStyle", "classic")
+  local function others()
+    local n = 0
+    for _, q in ipairs(b.particles) do
+      if q.alive and q.kind ~= "spark" and q.kind ~= "star" and q.kind ~= "confetti" then n = n + 1 end
+    end
+    return n
+  end
   for _, e in ipairs(F.EXTRAS) do
     A:SetPref("bannerExtra", e[1])
     b = F:Won(ITEMW, "MS")
+    if e[1] == "random" then ok(b.extra and b.extra ~= "random", "random picks one: " .. tostring(b.extra))
+    else eq(b.extra, e[1]) end
     if e[1] == "confetti" then ok(count("confetti") > 0, "confetti")
-    else ok(count(e[1]) > 0, e[2] .. " flies") eq(count("confetti"), 0, e[2] .. ": no confetti") end
-    wow.advance(9)
+    elseif e[1] ~= "random" then ok(others() > 0, e[2] .. " flies") eq(count("confetti"), 0, e[2] .. ": no confetti") end
+    -- it runs to the end without an error
+    for _ = 1, 140 do wow.advance(0.1) end
+    eq(alive(), 0, e[2] .. " is over")
   end
+  -- the crossed blades are behind the banner
+  A:SetPref("bannerExtra", "blades")
+  b = F:Won(ITEMW, "MS")
+  local blades = 0
+  for _, q in ipairs(b.particles) do if q.alive and q.kind == "blade" then blades = blades + 1 ok(q.behind, "behind") end end
+  eq(blades, 2)
+  ok(b.back:IsShown(), "the frame behind is shown")
+  wow.advance(9)
+  -- the loot bag bursts into coins and gems
+  A:SetPref("bannerExtra", "lootbag")
+  b = F:Won(ITEMW, "MS")
+  eq(count("bag"), 1)
+  for _ = 1, 15 do wow.advance(0.1) end
+  ok(count("coins") > 0 and count("gems") > 0, "it spills out")
+  wow.advance(9)
+  -- how much: light is fewer than heavy
+  A:SetPref("bannerExtra", "snow")
+  A:SetPref("bannerAmount", "light")
+  b = F:Won(ITEMW, "MS")
+  local few = count("snow")
+  wow.advance(12)
+  A:SetPref("bannerAmount", "heavy")
+  b = F:Won(ITEMW, "MS")
+  ok(count("snow") > few * 2, few .. " < " .. count("snow"))
+  wow.advance(12)
+  A:SetPref("bannerAmount", "normal")
+  -- in the item's colours: the confetti takes the item's quality colour
+  A:SetPref("bannerExtra", "confetti")
+  A:SetPref("bannerExtraItem", true)
+  b = F:Won(ITEMW, "MS")
+  local mine, others2 = 0, 0
+  for _, q in ipairs(b.particles) do
+    if q.alive and q.kind == "confetti" then
+      local in_ = false
+      for _, c in ipairs(b.itemPal) do if q.color == c then in_ = true end end
+      if in_ then mine = mine + 1 else others2 = others2 + 1 end
+    end
+  end
+  ok(mine > 0 and others2 == 0, "the item's colours only")
+  wow.advance(9)
+  A:SetPref("bannerExtraItem", false)
   -- fireworks: the rockets burst into sparks
   A:SetPref("bannerExtra", "fireworks")
   b = F:Won(ITEMW, "MS")
@@ -354,8 +406,11 @@ test("Settings > Alerts: banner style, Try it, confetti; the preview follows", f
   eq(p.extraPick.label:GetText(), "Fireworks")
   P.scenes.alerts:update(4)
   ok(string.find(P.frame.caption:GetText(), "fireworks", 1, true), P.frame.caption:GetText())
+  eq(p.amountPick.label:GetText(), "Normal")
+  ok(p.itemCol:IsShown())
   A:SetPref("bannerConfetti", false) p:Refresh()
   eq(p.extraPick.enabledState, false)
+  eq(p.amountPick.enabledState, false)
   A:SetPref("bannerExtra", "confetti") A:SetPref("bannerConfetti", true)
   -- banner off: its style can't be picked
   A:SetPref("banner", false) p:Refresh()

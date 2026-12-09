@@ -802,7 +802,8 @@ function P.scenes.alerts:update(t)
   -- once when the style or confetti changes)
   local b = self.banner
   local style = A:Pref("bannerStyle") or "classic"
-  local conf = A:Pref("bannerConfetti") and (A:Pref("bannerExtra") or "confetti") or "none"
+  local conf = A:Pref("bannerConfetti") and ((A:Pref("bannerExtra") or "confetti") .. (A:Pref("bannerAmount") or "")
+    .. tostring(A:Pref("bannerExtraItem"))) or "none"
   if self.lastT and t < self.lastT then self.played = nil b:Hide() end
   self.lastT = t
   if not A:Pref("banner") then

@@ -226,10 +226,11 @@ end
 -- placed from the banner's middle (sparks: from the icon's), and are gone
 -- once they leave the banner's parent (the screen, or the preview).
 ---------------------------------------------------------------------------
-local function particle(b)
-  for _, p in ipairs(b.particles) do if not p.alive then return p end end
-  local t = b.fx:CreateTexture(nil, "OVERLAY")
-  local p = { tex = t }
+local function particle(b, behind)
+  behind = behind and true or false
+  for _, p in ipairs(b.particles) do if not p.alive and p.behind == behind then return p end end
+  local t = (behind and b.back or b.fx):CreateTexture(nil, "OVERLAY")
+  local p = { tex = t, behind = behind }
   table.insert(b.particles, p)
   return p
 end
@@ -248,26 +249,44 @@ end
 -- The celebration that comes with the banner (Settings > Alerts), if on
 F.EXTRAS = {
   { "confetti", "Confetti" }, { "coins", "Gold coins" }, { "fireworks", "Fireworks" },
-  { "stardust", "Stardust" }, { "snow", "Snow" },
+  { "stardust", "Stardust" }, { "snow", "Snow" }, { "blades", "Crossed blades" },
+  { "bluefire", "Blue fire burst" }, { "roar", "Lion's roar" }, { "items", "Item rain" },
+  { "gems", "Gem shower" }, { "lootbag", "Loot bag pop" }, { "petals", "Rose petals" },
+  { "balloons", "Balloons" }, { "comets", "Shooting stars" }, { "lightning", "Lightning" },
+  { "lanterns", "Lanterns" }, { "random", "Random" },
 }
+-- how much of it (Settings > Alerts)
+F.AMOUNTS = { { "light", "Light" }, { "normal", "Normal" }, { "heavy", "Heavy" } }
+local AMOUNT = { light = 0.5, normal = 1, heavy = 1.6 }
+local BALLOONS = { { 0.95, 0.2, 0.25 }, { 0.25, 0.55, 1 }, { 1, 0.85, 0.2 }, { 0.3, 0.85, 0.4 }, { 0.7, 0.35, 0.95 }, { 1, 0.5, 0.75 } }
+local PETALS = { { 0.85, 0.1, 0.15 }, { 0.95, 0.25, 0.3 }, { 0.7, 0.05, 0.12 }, { 1, 0.45, 0.5 } }
+local BLUE = { { 0.35, 0.65, 1 }, { 0.6, 0.85, 1 }, { 0.25, 0.5, 1 } }
 local FIREWORK = { { 1, 0.35, 0.3 }, { 0.35, 0.7, 1 }, { 1, 0.85, 0.3 }, { 0.5, 1, 0.5 }, { 0.85, 0.5, 1 }, { 1, 1, 1 } }
 local STARDUST = { { 1, 0.85, 0.4 }, { 1, 0.95, 0.75 }, { 1, 1, 1 }, { 0.7, 0.85, 1 } }
 
 -- kind: "confetti" (shot up from the corners), "rain" (falls from the top
 -- of the parent), "spark" (flies off the icon), "star" (twinkles in place,
 -- somewhere in b.twinkleRect); palette: { {r, g, b}, ... }
-function F:Burst(b, kind, palette, qc)
+-- (mult: more or fewer, Settings > Alerts > amount; b.burstAt: where a
+-- burst, a spill or a glint starts)
+function F:Burst(b, kind, palette, qc, mult)
   if not A:On("windows") then return end
+  local given = palette
   palette = palette or CONFETTI
   local w, h = b:GetWidth() or 300, b:GetHeight() or 60
   local top, _, left, right = edges(b)
   local n = ({ confetti = 60, rain = 90, spark = 18, star = 1, ember = 1, coins = 40, fireworks = 6,
-    stardust = 70, snow = 70, burst = 28 })[kind] or 10
+    stardust = 70, snow = 70, burst = 28, blade = 2, blueflame = 34, blueember = 50, wave = 3, mote = 40,
+    items = 24, gems = 34, bag = 1, petals = 50, balloons = 14, comet = 7, glint = 1, bolt = 14, zap = 1,
+    lanterns = 16 })[kind] or 10
+  if mult and n > 2 then n = math.max(1, math.floor(n * mult + 0.5)) end
   local np = table.getn(palette)
+  local at = b.burstAt
   for i = 1, n do
-    local p = particle(b)
+    local p = particle(b, kind == "blade")
     local t = p.tex
     p.alive, p.kind, p.age, p.delay, p.anchor, p.bursts = true, kind, 0, 0, nil, nil
+    p.hit, p.nextGlint, p.spin, p.rot = nil, nil, nil, nil
     p.color = palette[math.mod(i + math.random(np), np) + 1]
     if kind == "confetti" or kind == "rain" then
       t:SetTexture(TEX .. "confetti")
@@ -299,13 +318,18 @@ function F:Burst(b, kind, palette, qc)
       t:SetTexCoord(0, 1, 0, 1)
       t:SetBlendMode("BLEND")
       local side = (math.mod(i, 2) == 0) and -1 or 1
-      p.x, p.y = side * (w / 2 - 14) + (math.random() - 0.5) * 30, -h / 2 + 10
-      p.vx = -side * (20 + math.random() * 130)
-      p.vy = 230 + math.random() * 170
+      if at then
+        p.x, p.y = at[1], at[2]
+        p.vx, p.vy = (math.random() - 0.5) * 300, 120 + math.random() * 200
+      else
+        p.x, p.y = side * (w / 2 - 14) + (math.random() - 0.5) * 30, -h / 2 + 10
+        p.vx = -side * (20 + math.random() * 130)
+        p.vy = 230 + math.random() * 170
+      end
       p.size = 12 + math.random() * 6
       p.spin, p.phase = 5 + math.random() * 7, math.random() * 6.28
       p.life = 2.6 + math.random() * 1.2
-      p.delay = math.random() * 0.5
+      p.delay = at and math.random() * 0.15 or math.random() * 0.5
       p.color = { 1, 1, 1 }
     elseif kind == "fireworks" then
       -- rockets that go up from under the banner and burst
@@ -317,7 +341,8 @@ function F:Burst(b, kind, palette, qc)
       p.size = 7
       p.life = 0.55 + math.random() * 0.25           -- then it bursts
       p.delay = (i - 1) * 0.45 + math.random() * 0.25
-      p.color = FIREWORK[math.random(table.getn(FIREWORK))]
+      local fw = given or FIREWORK
+      p.color = fw[math.random(table.getn(fw))]
       p.bursts = true
     elseif kind == "burst" then
       -- (a rocket's sparks: F:Burst(b, "burst", { colour }) with b.burstAt)
@@ -343,7 +368,8 @@ function F:Burst(b, kind, palette, qc)
       p.size = 5 + math.random() * 7
       p.life = 3 + math.random() * 1.5
       p.delay = math.random() * 2.5
-      p.color = STARDUST[math.random(table.getn(STARDUST))]
+      local sd = given or STARDUST
+      p.color = sd[math.random(table.getn(sd))]
     elseif kind == "snow" then
       -- flakes falling from the top of the screen, swaying and turning
       t:SetTexture(TEX .. "snowflake")
@@ -370,6 +396,192 @@ function F:Burst(b, kind, palette, qc)
       p.size = 4 + math.random() * 3
       p.life = 0.9 + math.random() * 0.6
       p.color = (math.mod(i, 3) == 0) and { 0.8, 0.9, 1 } or { 0.5, 0.75, 1 }
+    elseif kind == "blade" then
+      -- two swords swing in and cross above the banner, behind it
+      t:SetTexture(TEX .. "sword")
+      t:SetTexCoord(0, 1, 0, 1)
+      t:SetBlendMode("BLEND")
+      p.side = (i == 1) and -1 or 1
+      p.size = math.max(150, h * 1.5)
+      p.cx, p.cy = 0, h / 2 + 18
+      -- the guild's banner: big, crossed behind the lion logo like a crest
+      if b.style == "guild" then p.size, p.cy = 300, h / 2 + 120 end
+      p.life = 4
+      p.color = { 1, 1, 1 }
+    elseif kind == "blueflame" then
+      -- a wall of blue fire licking up the banner
+      t:SetTexture(TEX .. "flame")
+      t:SetTexCoord(0, 1, 0, 1)
+      t:SetBlendMode("ADD")
+      p.x, p.y = (math.random() - 0.5) * w, -h / 2 + 2
+      p.size = 40 + math.random() * 50
+      p.phase = math.random() * 6.28
+      p.life = 0.7 + math.random() * 0.4
+      p.delay = (i / n) * 0.5 * math.random()
+      p.color = BLUE[math.random(3)]
+    elseif kind == "blueember" then
+      t:SetTexture(TEX .. "star")
+      t:SetTexCoord(0, 1, 0, 1)
+      t:SetBlendMode("ADD")
+      p.x, p.y = (math.random() - 0.5) * w * 1.2, h / 2 + 20 + math.random() * 70
+      p.vx, p.vy = (math.random() - 0.5) * 30, -(30 + math.random() * 50)
+      p.phase = math.random() * 6.28
+      p.size = 4 + math.random() * 5
+      p.life = 2 + math.random()
+      p.delay = 0.5 + math.random() * 1.2
+      p.color = BLUE[math.random(3)]
+    elseif kind == "wave" then
+      -- the roar: rings rushing out from the banner
+      t:SetTexture(TEX .. "ring")
+      t:SetTexCoord(0, 1, 0, 1)
+      t:SetBlendMode("ADD")
+      p.x, p.y = 0, 0
+      p.size = w * 1.7
+      p.life = 0.9
+      p.delay = 0.15 + (i - 1) * 0.18
+      p.color = (i == 2) and { 1, 0.95, 0.7 } or { 1, 0.8, 0.25 }
+    elseif kind == "mote" then
+      t:SetTexture(TEX .. "star")
+      t:SetTexCoord(0, 1, 0, 1)
+      t:SetBlendMode("ADD")
+      local ang = math.random() * 6.283
+      local sp = 160 + math.random() * 220
+      p.x, p.y = math.cos(ang) * w * 0.2, math.sin(ang) * h * 0.3
+      p.vx, p.vy = math.cos(ang) * sp * 1.6, math.sin(ang) * sp
+      p.size = 6 + math.random() * 8
+      p.life = 0.8 + math.random() * 0.5
+      p.delay = 0.15 + math.random() * 0.2
+      p.color = given and given[math.random(table.getn(given))] or GOLD[math.random(3)]
+    elseif kind == "items" then
+      -- the item's own icon, raining down and turning over
+      t:SetTexture(b.icon:GetTexture() or "Interface\\Icons\\INV_Misc_QuestionMark")
+      t:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+      t:SetBlendMode("BLEND")
+      local span = (left and right) and (right - left) or math.max(w, 600)
+      p.x = (left or -span / 2) + math.random() * span
+      p.y = (top or h) + 20
+      p.vx, p.vy = (math.random() - 0.5) * 20, -(70 + math.random() * 60)
+      p.spin, p.phase = 1.5 + math.random() * 3, math.random() * 6.28
+      p.size = 22 + math.random() * 10
+      p.life = 7
+      p.delay = math.random() * 2.5
+      p.color = { 1, 1, 1 }
+    elseif kind == "gems" then
+      -- gems in the item's colours, thrown up and tumbling
+      t:SetTexture(TEX .. "gem")
+      t:SetTexCoord(0, 1, 0, 1)
+      t:SetBlendMode("BLEND")
+      local side = (math.mod(i, 2) == 0) and -1 or 1
+      if at then
+        p.x, p.y = at[1], at[2]
+        p.vx, p.vy = (math.random() - 0.5) * 300, 120 + math.random() * 200
+        p.delay = math.random() * 0.15
+      else
+        p.x, p.y = side * (w / 2 - 14) + (math.random() - 0.5) * 30, -h / 2 + 10
+        p.vx, p.vy = -side * (20 + math.random() * 140), 220 + math.random() * 180
+        p.delay = math.random() * 0.6
+      end
+      p.spin, p.phase = (math.random() - 0.5) * 9, math.random() * 6.28
+      p.size = 12 + math.random() * 7
+      p.life = 2.8 + math.random()
+      p.color = (math.mod(i, 6) == 0) and { 1, 1, 1 } or palette[math.random(np)]
+    elseif kind == "bag" then
+      -- a loot sack pops up above the banner, shakes, and bursts open
+      t:SetTexture(TEX .. "sack")
+      t:SetTexCoord(0, 1, 0, 1)
+      t:SetBlendMode("BLEND")
+      p.x, p.y = 0, h / 2 + 34
+      p.size = 58
+      p.life = 1.1
+      p.delay = 0.2
+      p.bursts = true
+      p.color = { 1, 1, 1 }
+    elseif kind == "petals" then
+      t:SetTexture(TEX .. "petal")
+      t:SetTexCoord(0, 1, 0, 1)
+      t:SetBlendMode("BLEND")
+      local span = (left and right) and (right - left) or math.max(w, 600)
+      p.x = (left or -span / 2) + math.random() * span
+      p.y = (top or h) + 12
+      p.vx, p.vy = (math.random() - 0.5) * 30, -(35 + math.random() * 30)
+      p.phase, p.spin, p.rot = math.random() * 6.28, 2 + math.random() * 4, (math.random() - 0.5) * 2
+      p.size = 10 + math.random() * 7
+      p.life = 8 + math.random() * 2
+      p.delay = math.random() * 3
+      local pp = given or PETALS
+      p.color = pp[math.random(table.getn(pp))]
+    elseif kind == "balloons" then
+      t:SetTexture(TEX .. "balloon")
+      t:SetTexCoord(0, 1, 0, 1)
+      t:SetBlendMode("BLEND")
+      p.x, p.y = (math.random() - 0.5) * w * 1.3, -h / 2 - 30 - math.random() * 60
+      p.vx, p.vy = (math.random() - 0.5) * 10, 45 + math.random() * 30
+      p.phase = math.random() * 6.28
+      p.size = 34 + math.random() * 12
+      p.life = 9
+      p.delay = math.random() * 1.6
+      local bp = given or BALLOONS
+      p.color = bp[math.random(table.getn(bp))]
+    elseif kind == "comet" then
+      -- shooting stars across the banner, from either side, leaving glitter
+      t:SetTexture(TEX .. "comet")
+      t:SetBlendMode("ADD")
+      local side = (math.mod(i, 2) == 0) and -1 or 1
+      local ang = 0.25 + math.random() * 0.3
+      local sp = 420 + math.random() * 160
+      p.x, p.y = -side * (w / 2 + 60 + math.random() * 100), h / 2 + 10 + math.random() * 110
+      p.vx, p.vy = side * math.cos(ang) * sp, -math.sin(ang) * sp
+      rotate(t, side == 1 and -ang or (3.1416 + ang))
+      p.size = 120
+      p.life = 1.5
+      p.delay = (i - 1) * 0.45 + math.random() * 0.3
+      local cp = given or STARDUST
+      p.color = cp[math.random(table.getn(cp))]
+    elseif kind == "glint" then
+      t:SetTexture(TEX .. "star")
+      t:SetTexCoord(0, 1, 0, 1)
+      t:SetBlendMode("ADD")
+      at = at or { 0, 0 }
+      p.x, p.y = at[1] + (math.random() - 0.5) * 6, at[2] + (math.random() - 0.5) * 6
+      p.vx, p.vy = 0, -15 - math.random() * 15
+      p.size = 4 + math.random() * 4
+      p.life = 0.5 + math.random() * 0.4
+      p.color = palette[math.random(np)]
+    elseif kind == "bolt" then
+      -- lightning striking the banner from above (and a few from below)
+      t:SetTexture(TEX .. "bolt")
+      t:SetBlendMode("ADD")
+      local cell = math.random(4) - 1
+      local up = math.mod(i, 4) == 0
+      if up then t:SetTexCoord(cell * 0.25, cell * 0.25 + 0.25, 1, 0)
+      else t:SetTexCoord(cell * 0.25, cell * 0.25 + 0.25, 0, 1) end
+      p.len = 80 + math.random() * 60
+      p.x = (math.random() - 0.5) * w * 0.9
+      p.y = up and (-h / 2 - p.len / 2 + 6) or (h / 2 + p.len / 2 - 6)
+      p.hitY = up and -h / 2 or h / 2
+      p.life = 0.35
+      p.delay = math.random() * 3
+      p.color = (math.mod(i, 3) == 0) and { 0.85, 0.75, 1 } or { 0.75, 0.88, 1 }
+    elseif kind == "zap" then
+      t:SetTexture(TEX .. "glow")
+      t:SetTexCoord(0, 1, 0, 1)
+      t:SetBlendMode("ADD")
+      at = at or { 0, 0 }
+      p.x, p.y = at[1], at[2]
+      p.size = 70
+      p.life = 0.35
+      p.color = given and given[1] or { 0.7, 0.85, 1 }
+    elseif kind == "lanterns" then
+      t:SetTexture(TEX .. "lantern")
+      t:SetTexCoord(0, 1, 0, 1)
+      t:SetBlendMode("ADD")
+      p.x, p.y = (math.random() - 0.5) * w * 1.4, -h / 2 - 20 - math.random() * 60
+      p.vx, p.vy = (math.random() - 0.5) * 8, 22 + math.random() * 16
+      p.phase = math.random() * 6.28
+      p.size = 28 + math.random() * 10
+      p.life = 10
+      p.delay = math.random() * 3
+      p.color = { 1, 1, 1 }
     elseif kind == "spark" then
       t:SetTexture(TEX .. "star")
       t:SetTexCoord(0, 1, 0, 1)
@@ -396,6 +608,7 @@ function F:Burst(b, kind, palette, qc)
     t:Hide()
   end
   b.fx:Show()
+  if kind == "blade" then b.back:Show() end
 end
 
 local function stepParticles(b, dt)
@@ -409,16 +622,23 @@ local function stepParticles(b, dt)
       if age >= p.life then
         p.alive = nil
         t:Hide()
-        -- a rocket at its height bursts
+        -- a rocket at its height bursts; the loot bag spills out
         if p.bursts then
-          b.toBurst = b.toBurst or {}
-          table.insert(b.toBurst, { p.x, p.y, p.color })
+          b.queue = b.queue or {}
+          if p.kind == "bag" then
+            table.insert(b.queue, { "coins", p.x, p.y })
+            table.insert(b.queue, { "gems", p.x, p.y, b.itemPal })
+            table.insert(b.queue, { "burst", p.x, p.y, { { 1, 0.85, 0.35 } } })
+          else
+            table.insert(b.queue, { "burst", p.x, p.y, { p.color } })
+          end
         end
       elseif age < 0 then
         any = true
       else
         any = true
         local c, a, w, h = p.color, 1, p.size, p.size
+        local oy = 0
         if p.kind == "confetti" or p.kind == "rain" then
           -- up, slowed by the air, then fluttering down and turning over
           p.vy = p.vy - (p.kind == "rain" and 60 or 320) * dt
@@ -476,6 +696,118 @@ local function stepParticles(b, dt)
           p.y = p.y + p.vy * dt
           local k = 1 - age / p.life
           w, h, a = p.size * (0.5 + 0.5 * k), p.size * (0.5 + 0.5 * k), k
+        elseif p.kind == "blade" then
+          -- swings in (overshooting a little), crosses, stays, fades
+          local k = math.min(1, age / 0.5)
+          local e = back(k)
+          local s = p.side
+          local d = 0.2 * p.size * 0.7071
+          p.x = p.cx + s * d + s * (1 - e) * 220
+          p.y = p.cy - d - (1 - e) * 30
+          rotate(t, s * 0.7854 + s * (1 - e) * 1.4)
+          a = math.min(1, age / 0.15) * (1 - math.max(0, (age - (p.life - 0.6)) / 0.6))
+          if k >= 1 and not p.hit then
+            p.hit = true
+            if s == 1 then
+              b.queue = b.queue or {}
+              table.insert(b.queue, { "burst", p.cx, p.cy, { { 1, 0.92, 0.6 } } })
+              table.insert(b.queue, { "zap", p.cx, p.cy, { { 1, 0.85, 0.45 } } })
+            end
+          end
+        elseif p.kind == "blueflame" then
+          local k = age / p.life
+          local tall = p.size * math.sin(3.1416 * k) * (0.85 + 0.15 * math.sin(age * 23 + p.phase))
+          w, h = p.size * 0.42, math.max(1, tall)
+          oy = h / 2
+          p.x = p.x + math.sin(age * 9 + p.phase) * 12 * dt
+          a = 0.9 * math.min(1, (1 - k) * 3)
+        elseif p.kind == "blueember" then
+          p.vy = p.vy - 20 * dt
+          p.x = p.x + (p.vx + math.sin(age * 4 + p.phase) * 14) * dt
+          p.y = p.y + p.vy * dt
+          a = (1 - age / p.life) * (0.6 + 0.4 * math.sin(age * 20 + p.phase))
+          if bottom and p.y < bottom - 8 then p.alive = nil end
+        elseif p.kind == "wave" then
+          local k = age / p.life
+          local sz = 30 + (p.size - 30) * (1 - (1 - k) * (1 - k))
+          w, h, a = sz, sz * 0.6, 0.9 * (1 - k)
+        elseif p.kind == "mote" then
+          p.vx, p.vy = p.vx * (1 - 2.5 * dt), p.vy * (1 - 2.5 * dt)
+          p.x, p.y = p.x + p.vx * dt, p.y + p.vy * dt
+          local k = 1 - age / p.life
+          w, h, a = p.size * (0.4 + 0.6 * k), p.size * (0.4 + 0.6 * k), k
+        elseif p.kind == "items" then
+          p.x = p.x + (p.vx + math.sin(age * 1.5 + p.phase) * 15) * dt
+          p.y = p.y + p.vy * dt
+          local flip = math.abs(math.cos(age * p.spin + p.phase))
+          w = p.size * (0.15 + 0.85 * flip)
+          local sh = 0.6 + 0.4 * flip
+          c = { sh, sh, sh }
+          a = math.min(1, age * 3)
+          if bottom and p.y < bottom - 20 then p.alive = nil end
+        elseif p.kind == "gems" then
+          p.vy = p.vy - 420 * dt
+          if p.vy < -170 then p.vy = -170 end
+          p.vx = p.vx * (1 - 1.2 * dt)
+          p.x, p.y = p.x + p.vx * dt, p.y + p.vy * dt
+          rotate(t, age * p.spin + p.phase)
+          a = 1 - math.max(0, (age - (p.life - 0.5)) / 0.5)
+          if bottom and p.y < bottom - 10 then p.alive = nil end
+        elseif p.kind == "bag" then
+          -- pops up, shakes harder and harder, swells, bursts
+          local sc = back(math.min(1, age / 0.3))
+          local amp = math.max(0, (age - 0.3) / (p.life - 0.3))
+          rotate(t, math.sin(age * 32) * (0.04 + 0.28 * amp))
+          sc = sc * (1 + 0.18 * math.max(0, (age - 0.8) / (p.life - 0.8)))
+          w, h = p.size * sc, p.size * sc
+        elseif p.kind == "petals" then
+          p.x = p.x + (p.vx + math.sin(age * 1.5 + p.phase) * 28) * dt
+          p.y = p.y + p.vy * dt
+          local flip = math.abs(math.cos(age * p.spin + p.phase))
+          w = p.size * (0.3 + 0.7 * flip)
+          rotate(t, age * p.rot + p.phase)
+          local sh = 0.7 + 0.3 * flip
+          c = { c[1] * sh, c[2] * sh, c[3] * sh }
+          a = math.min(1, age * 2) * (1 - math.max(0, (age - (p.life - 1)) / 1))
+          if bottom and p.y < bottom - 8 then p.alive = nil end
+        elseif p.kind == "balloons" then
+          p.vy = p.vy + 4 * dt
+          p.x = p.x + (p.vx + math.sin(age * 1.2 + p.phase) * 12) * dt
+          p.y = p.y + p.vy * dt
+          a = math.min(1, age * 3)
+          if top and p.y > top + p.size then p.alive = nil end
+        elseif p.kind == "comet" then
+          p.x, p.y = p.x + p.vx * dt, p.y + p.vy * dt
+          a = math.min(1, age * 5) * (1 - math.max(0, (age - (p.life - 0.4)) / 0.4))
+          if age >= (p.nextGlint or 0) then
+            p.nextGlint = age + 0.04
+            local sp = math.sqrt(p.vx * p.vx + p.vy * p.vy)
+            b.queue = b.queue or {}
+            table.insert(b.queue, { "glint", p.x + p.vx / sp * p.size * 0.3, p.y + p.vy / sp * p.size * 0.3, { c } })
+          end
+        elseif p.kind == "glint" then
+          p.y = p.y + p.vy * dt
+          local k = 1 - age / p.life
+          w, h, a = p.size * k, p.size * k, k
+        elseif p.kind == "bolt" then
+          -- a flash, a flicker, gone; a glow where it strikes
+          w, h = p.len / 4, p.len
+          a = ((age < 0.06) or (age > 0.12 and age < 0.2)) and 1 or 0.35
+          a = a * (1 - age / p.life)
+          if not p.hit then
+            p.hit = true
+            b.queue = b.queue or {}
+            table.insert(b.queue, { "zap", p.x, p.hitY })
+          end
+        elseif p.kind == "zap" then
+          local k = 1 - age / p.life
+          w, h, a = p.size * (0.6 + 0.4 * k), p.size * (0.6 + 0.4 * k) * 0.6, k
+        elseif p.kind == "lanterns" then
+          p.x = p.x + (p.vx + math.sin(age * 0.8 + p.phase) * 10) * dt
+          p.y = p.y + p.vy * dt
+          a = math.min(1, age) * (0.8 + 0.2 * math.sin(age * 6 + p.phase))
+            * (1 - math.max(0, (age - (p.life - 1.5)) / 1.5))
+          if top and p.y > top + p.size then p.alive = nil end
         elseif p.kind == "spark" then
           p.vx, p.vy = p.vx * (1 - 3.2 * dt), p.vy * (1 - 3.2 * dt)
           p.x, p.y = p.x + p.vx * dt, p.y + p.vy * dt
@@ -490,7 +822,7 @@ local function stepParticles(b, dt)
           t:SetAlpha(math.max(0, a))
           t:SetWidth(math.max(1, w)) t:SetHeight(math.max(1, h))
           t:ClearAllPoints()
-          t:SetPoint("CENTER", p.anchor or b, "CENTER", p.x, p.y)
+          t:SetPoint("CENTER", p.anchor or b, "CENTER", p.x, p.y + oy)
           t:Show()
         else
           t:Hide()
@@ -498,17 +830,19 @@ local function stepParticles(b, dt)
       end
     end
   end
-  -- rockets that reached their height: their sparks
-  if b.toBurst then
-    local list = b.toBurst
-    b.toBurst = nil
-    for _, at in ipairs(list) do
-      b.burstAt = at
-      F:Burst(b, "burst", { at[3] })
+  -- what the others set off: a rocket's sparks, the loot bag's spill, a
+  -- shooting star's glitter, a strike's glow
+  if b.queue then
+    local list = b.queue
+    b.queue = nil
+    for _, q in ipairs(list) do
+      b.burstAt = { q[2], q[3] }
+      F:Burst(b, q[1], q[4], nil, (q[1] == "coins" or q[1] == "gems") and b.mult or nil)
     end
+    b.burstAt = nil
     any = true
   end
-  if not any then b.fx:Hide() end
+  if not any then b.fx:Hide() b.back:Hide() end
 end
 
 -- a light sweeping across the box: once just after it comes, then every
@@ -577,6 +911,20 @@ function F:BannerTick(b, dt)
   b.t = b.t + dt
   if b.hideAt and GetTime() >= b.hideAt then b.hideAt = nil A:Close(b) end
   local moving = A:On("windows")
+  if b.back:IsShown() then b.back:SetScale(b:GetScale() or 1) b.back:SetAlpha(b:GetAlpha() or 1) end
+  -- the lion's roar shakes the banner, once it has come in
+  if b.shake and b.at and not b.animClosing and not A:Busy(b, "slide") and not A:Busy(b, "zoom") then
+    if b.shake == true then b.shake = b.t + 0.5 end
+    local left = b.shake - b.t
+    local dx, dy = 0, 0
+    if left > 0 then
+      dx, dy = math.sin(b.t * 70) * 6 * left * 2, math.cos(b.t * 55) * 3 * left * 2
+    else
+      b.shake = nil
+    end
+    b:ClearAllPoints()
+    b:SetPoint(b.at[1], b.atPar, b.at[1], b.at[2] + dx, b.at[3] + dy)
+  end
   if b.rays:IsShown() then
     if moving then rotate(b.rays, b.t * 0.3) end
     b.rays:SetAlpha(b.raysA * (moving and (0.8 + 0.2 * math.sin(b.t * 2.2)) or 1))
@@ -607,6 +955,7 @@ function F:NewBanner(parent, name)
   b:SetWidth(380) b:SetHeight(64)
   -- above the BoW-EPGP window (HIGH), below tooltips
   if parent == UIParent then b:SetFrameStrata("FULLSCREEN_DIALOG") end
+  b:SetFrameLevel((b:GetFrameLevel() or 1) + 2)
   b:SetBackdrop(FLAT)
   local function tex(file, layer, blend)
     local t = b:CreateTexture(nil, layer)
@@ -670,7 +1019,15 @@ function F:NewBanner(parent, name)
   fx:SetFrameLevel((b:GetFrameLevel() or 1) + 5)
   fx:SetScript("OnUpdate", function() stepParticles(b, arg1 or 0.03) end)
   fx:Hide()
-  b.fx, b.particles = fx, {}
+  -- and behind it (the crossed blades): a frame under the banner, on the
+  -- same parent, kept at its scale and alpha
+  local behind = CreateFrame("Frame", nil, parent)
+  behind:SetAllPoints(b)
+  behind:SetFrameStrata(b:GetFrameStrata())
+  behind:SetFrameLevel(math.max(0, (b:GetFrameLevel() or 1) - 1))
+  behind:Hide()
+  b:SetScript("OnHide", function() this.back:Hide() end)
+  b.fx, b.back, b.particles = fx, behind, {}
   b.t, b.inset, b.raysA, b.glowA = 0, 1, 0.5, 0.7
   b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
   b:SetScript("OnClick", function() A:Close(this) end)
@@ -903,6 +1260,7 @@ function F:Play(b, link, detail, style, opts)
   local par = b:GetParent() or UIParent
   b:ClearAllPoints()
   b:SetPoint(at[1], par, at[1], at[2], at[3])
+  b.at, b.atPar, b.shake = at, par, nil
   if entry == "slide" then
     A:Open(b, -24)
   else
@@ -935,16 +1293,37 @@ function F:Play(b, link, detail, style, opts)
     end, function(t) t:Hide() end)
   end
   if style == "glory" or style == "center" or style == "guild" then self:Burst(b, "spark", nil, qc) end
-  if A:Pref("bannerConfetti") then
-    local extra = A:Pref("bannerExtra") or "confetti"
-    if extra == "confetti" then
-      self:Burst(b, style == "center" and "rain" or "confetti", style == "guild" and GOLD or nil)
-    else
-      self:Burst(b, extra)
-    end
-  end
+  b.extra = nil
+  if A:Pref("bannerConfetti") then self:Celebrate(b, A:Pref("bannerExtra") or "confetti", style, qc) end
   if not opts.silent and A:Pref("sound") then self:PlayWinSound() end
   return b
+end
+
+-- the celebration with the banner (one of F.EXTRAS; "random": any of
+-- them), as much as Settings say, in the item's colours if asked
+function F:Celebrate(b, extra, style, qc)
+  if extra == "random" then
+    local n = table.getn(self.EXTRAS) - 1
+    extra = self.EXTRAS[math.random(n)][1]
+  end
+  b.extra = extra
+  qc = qc or { r = 0.64, g = 0.21, b = 0.93 }
+  local mine = { { qc.r, qc.g, qc.b }, lighter(qc, 0.35), lighter(qc, 0.65), { 1, 1, 1 } }
+  b.itemPal = mine
+  local mult = AMOUNT[A:Pref("bannerAmount") or "normal"] or 1
+  b.mult = mult
+  local pal = A:Pref("bannerExtraItem") and mine or nil
+  local function go(kind, p) self:Burst(b, kind, p, qc, mult) end
+  if extra == "confetti" then
+    go(style == "center" and "rain" or "confetti", pal or (style == "guild" and GOLD or nil))
+  elseif extra == "blades" then go("blade")
+  elseif extra == "bluefire" then go("blueflame") go("blueember")
+  elseif extra == "roar" then go("wave") go("mote", pal) b.shake = A:On("windows") and true or nil
+  elseif extra == "gems" then go("gems", mine)
+  elseif extra == "lootbag" then go("bag")
+  elseif extra == "comets" then go("comet", pal)
+  elseif extra == "lightning" then go("bolt")
+  else go(extra, pal) end
 end
 
 -- link: the item; detail: e.g. "MS · 50 GP" (also the Settings preview);

@@ -6,9 +6,25 @@
   flicker, small tongues of fire lick upwards and blue embers rise off the
   logo.
 - **More celebrations** with the "You won" banner (Settings > Alerts >
-  Celebration): Confetti, Gold coins (thrown from the corners, spinning),
-  Fireworks (rockets that burst into sparks), Stardust and Snow. The preview
-  plays the one picked.
+  Celebration). The preview plays the one picked:
+  - Confetti, Gold coins (thrown from the corners, spinning), Fireworks
+    (rockets that burst into sparks), Stardust, Snow.
+  - **Crossed blades**: two swords swing in and cross behind the banner with
+    a clash of sparks (on the Blades of Wrynn banner, big, behind the lion
+    like a crest).
+  - **Blue fire burst**: a wall of blue flame licks up the banner, then blue
+    embers fall.
+  - **Lion's roar**: gold shockwaves rush out and the banner shakes.
+  - **Item rain**: the icon of the item you won rains down, turning over.
+  - **Gem shower**: cut gems in the item's colour (purple for epic, blue for
+    rare...), tumbling.
+  - **Loot bag pop**: a sack pops up, shakes, and bursts into coins and gems.
+  - **Rose petals**, **Balloons**, **Shooting stars** (with glittering
+    trails), **Lightning** (bolts striking the banner) and **Lanterns**.
+  - **Random**: a different one each time you win.
+- **Amount** (Light, Normal, Heavy) and **In the item's colours** (confetti,
+  fireworks, stardust, balloons, petals and shooting stars take the item's
+  quality colour), next to the celebration.
 - New textures: restart the game (not just /reload) after updating.
 
 ## 5.2

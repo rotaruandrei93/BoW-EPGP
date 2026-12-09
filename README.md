@@ -248,7 +248,11 @@ the last 5 seconds.
   the item comes in at the top of the screen, in one of six styles (Classic,
   Glory, Minimal, Center stage, Blades of Wrynn (a royal blue war banner with
   the guild's lion logo, its blue flames burning), Raid warning; and if
-  you like a celebration: confetti, gold coins, fireworks, stardust or snow), with a sound
+  you like a celebration: confetti, gold coins, fireworks, stardust, snow,
+  crossed blades, a blue fire burst, a lion's roar, item rain, a gem shower,
+  a loot bag pop, rose petals, balloons, shooting stars, lightning, lanterns
+  or a random one each time, light to heavy, in the item's colours if you
+  like), with a sound
   (Settings tab: Legendary by default, Loot drop, the game's coin sounds and
   Jackpot, or your
   own `win.wav` in the addon's `Sounds` folder; `/bowepgp winsound off` mutes
