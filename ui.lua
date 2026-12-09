@@ -1969,7 +1969,7 @@ function UI:Errors()
   if not f then
     f = CreateFrame("Frame", "BoWEPGPErrors", UIParent)
     if sepgp_scale then sepgp_scale(f, "ui") end
-    f:SetWidth(520) f:SetHeight(340)
+    f:SetWidth(520) f:SetHeight(370)
     f:SetPoint("CENTER", UIParent, "CENTER", 0, 0)
     f:SetFrameStrata("DIALOG")
     f:EnableMouse(true)
@@ -1982,11 +1982,12 @@ function UI:Errors()
     local t = text(f, "GameFontNormal")
     t:SetPoint("TOPLEFT", f, "TOPLEFT", 12, -10)
     t:SetText("Errors and self-check")
+    f.title = t
     local close = closeButton(f)
     close:SetPoint("TOPRIGHT", f, "TOPRIGHT", -8, -8)
     local bg = card(f)
     bg:SetPoint("TOPLEFT", f, "TOPLEFT", 10, -36)
-    bg:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -10, 44)
+    bg:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -10, 74)
     local sf = CreateFrame("ScrollFrame", uname("Scroll"), bg)
     sf:SetPoint("TOPLEFT", bg, "TOPLEFT", 8, -8)
     sf:SetPoint("BOTTOMRIGHT", bg, "BOTTOMRIGHT", -8, 8)
@@ -2021,8 +2022,31 @@ function UI:Errors()
       f:Refresh()
     end)
     run:SetPoint("RIGHT", clear, "LEFT", -6, 0)
-    f.box, f.copy, f.clear, f.run = box, copy, clear, run
+    -- a problem report: what happened (typed here) and everything else
+    local whatL = text(f, "GameFontHighlightSmall")
+    whatL:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 12, 50)
+    whatL:SetText("What happened?")
+    local what = editbox(f, 250)
+    what:SetPoint("LEFT", whatL, "RIGHT", 8, 0)
+    what:SetMaxLetters(200)
+    local report = button(f, "Copy report", function() D:ReportCommand(what:GetText()) end)
+    report:SetPoint("LEFT", what, "RIGHT", 6, 0)
+    f.box, f.copy, f.clear, f.run, f.what, f.report = box, copy, clear, run, what, report
+    -- the report in the box, selected, ready for Ctrl+C
+    function f:ShowReport(note)
+      if note and note ~= "" then self.what:SetText(note) end
+      self.title:SetText("Problem report")
+      self.text = D:Report(self.what:GetText())
+      self.box:SetText(self.text)
+      local lines = 1
+      for _ in string.gfind(self.text, "\n") do lines = lines + 1 end
+      self.box:SetHeight(math.max(240, lines * 14 + 20))
+      A:Open(self)
+      self.box:SetFocus()
+      self.box:HighlightText()
+    end
     function f:Refresh()
+      self.title:SetText("Errors and self-check")
       local parts = { D:Text() }
       local sc = D:SelfCheckText()
       if sc then table.insert(parts, 1, sc) table.insert(parts, 2, "") end
@@ -3442,6 +3466,7 @@ function UI:MenuItems()
       item("Rehearse a bid (no raid)", function() sepgp_rehearsal:Start() end),
       item("Self-check", function() sepgp_diag:SelfCheckCommand() end),
       item(errors > 0 and string.format("Errors (%d)", errors) or "Errors", function() UI:Errors() end),
+      item("Report a problem", function() sepgp_diag:ReportCommand() end),
     } })
   else
     add("Standings", function() UI:Open("standings") end)
@@ -3453,6 +3478,7 @@ function UI:MenuItems()
     sep()
     add("Show bid window", function() sepgp:RequestBidPopup() end)
     if errors > 0 then add(string.format("Errors (%d)", errors), function() UI:Errors() end) end
+    add("Report a problem", function() sepgp_diag:ReportCommand() end)
   end
   sep()
   add("Hide minimap icon", function()

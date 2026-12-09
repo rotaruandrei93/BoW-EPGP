@@ -14,6 +14,21 @@
 - **Sounds**: a sound when the bid window pops up (off by default; any of the
   win sounds).
 
+**New: Report a problem**
+- One text with everything needed to fix a problem:
+  - what happened (you type it);
+  - the BoW-EPGP version, game client and language;
+  - the UI scale and screen;
+  - frame rate and memory;
+  - officer or raider, raid and loot method;
+  - pfUI and its skin errors, and your other loaded addons;
+  - your settings;
+  - a fresh self-check, the errors, and the end of the debug log.
+- No names in it.
+- Open it with **Copy report** in the Errors window, **Report a problem** in
+  the minimap menu, or `/bowepgp report <what happened>`. It comes up
+  selected, ready for Ctrl+C.
+
 **More options:**
 - **Text size** (90% to 120%) for every BoW-EPGP window, separate from the
   window size.

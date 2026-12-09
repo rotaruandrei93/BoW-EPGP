@@ -70,6 +70,88 @@ function D:Text()
   return (string.gsub(table.concat(out, "\n"), "|", "||"))
 end
 
+---------------------------------------------------------------------------
+-- Problem report: everything someone fixing BoW-EPGP needs, as one text to
+-- copy (the Errors window's Copy report, /bowepgp report). No names: your
+-- role, not who you are.
+---------------------------------------------------------------------------
+local function safe(fn, default)
+  local okRun, a, b, c, d = pcall(fn)
+  if okRun then return a, b, c, d end
+  return default
+end
+
+-- the addons that are loaded, ours left out
+function D:Addons()
+  local out = {}
+  local n = safe(function() return GetNumAddOns() end, 0) or 0
+  for i = 1, n do
+    local name = safe(function() return GetAddOnInfo(i) end)
+    if name and name ~= "BoW-EPGP" and safe(function() return IsAddOnLoaded(i) end) then
+      table.insert(out, name)
+    end
+  end
+  table.sort(out)
+  return out
+end
+
+function D:Report(note)
+  local out = {}
+  local function add(s) table.insert(out, s) end
+  local function line(k, v) add(string.format("%-11s %s", k .. ":", tostring(v))) end
+  add("=== BoW-EPGP problem report, " .. date("%Y-%m-%d %H:%M") .. " ===")
+  line("What", (note and note ~= "") and note or "(not filled in)")
+  line("Version", sepgp._versionString or "?")
+  local ver, build, bdate = safe(function() return GetBuildInfo() end)
+  line("Client", string.format("%s build %s (%s), %s", tostring(ver), tostring(build), tostring(bdate),
+    tostring(safe(function() return GetLocale() end, "?"))))
+  -- the screen: scale is where most layout trouble comes from
+  local useScale = safe(function() return GetCVar("useUiScale") end, "?")
+  line("Screen", string.format("UI scale %s (%s), effective %.2f, %s", tostring(safe(function() return GetCVar("uiScale") end, "?")),
+    (useScale == "1") and "on" or "off", tonumber(safe(function() return UIParent:GetEffectiveScale() end, 0)) or 0,
+    tostring(safe(function() return GetCVar("gxResolution") end, "?"))))
+  line("Running", string.format("%.0f FPS, %d KB Lua memory", tonumber(safe(function() return GetFramerate() end, 0)) or 0,
+    tonumber(safe(function() return gcinfo() end, 0)) or 0))
+  -- the player's situation, without their name
+  local raid = safe(function() return GetNumRaidMembers() end, 0) or 0
+  local method = safe(function() return GetLootMethod() end, "?")
+  line("You", string.format("%s, %s, loot %s%s", sepgp._isAdmin and sepgp._isAdmin() and "officer" or "raider",
+    raid > 0 and (raid .. " in raid") or "not in a raid", tostring(method),
+    (sepgp.lootMaster and safe(function() return sepgp:lootMaster() end)) and ", you are master looter" or ""))
+  local pf = sepgp_pfui and sepgp_pfui.IsEnabled and sepgp_pfui.IsEnabled()
+  local pfv = pf and safe(function() return GetAddOnMetadata("pfUI", "Version") end)
+  line("pfUI", pf and ("yes" .. (pfv and (" " .. pfv) or "")) or "no")
+  if pf and sepgp_pfui.LastErrors then
+    for k, v in pairs(sepgp_pfui.LastErrors()) do add("  pfUI " .. k .. ": " .. tostring(v)) end
+  end
+  local addons = self:Addons()
+  line("Addons", table.getn(addons) .. " others loaded")
+  if table.getn(addons) > 0 then add("  " .. table.concat(addons, ", ")) end
+  line("Settings", sepgp_ui and sepgp_ui.ExportPrefs and sepgp_ui:ExportPrefs() or "?")
+  add("")
+  add(self:SelfCheckText() or "Self-check: not run.")
+  add("")
+  -- D:Text() doubles | for the text box; undo that here, once for the lot
+  add((string.gsub(self:Text(), "||", "|")))
+  local log = type(SEPGP_DEBUG_LOG) == "table" and SEPGP_DEBUG_LOG or {}
+  local n = table.getn(log)
+  if n > 0 then
+    add("")
+    add(string.format("Debug log (last %d of %d):", math.min(15, n), n))
+    for i = math.max(1, n - 14), n do add("  " .. tostring(log[i])) end
+  end
+  add("=== end ===")
+  return (string.gsub(table.concat(out, "\n"), "|", "||"))
+end
+
+-- runs the self-check, then shows the report in the Errors window
+function D:ReportCommand(note)
+  pcall(function() self:SelfCheck() end)
+  local f = sepgp_ui and sepgp_ui:Errors()
+  if f and f.ShowReport then f:ShowReport(note) end
+  say("Problem report ready: Ctrl+C, then send it to whoever maintains BoW-EPGP.")
+end
+
 -- wrap whatever error handler is in place; again if another addon replaces it
 local installed
 function D:Install()

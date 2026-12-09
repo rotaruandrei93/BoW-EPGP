@@ -396,6 +396,15 @@ local admincmd, membercmd = {type = "group", handler = sepgp, args = {
       func = function() sepgp_ui:Errors() end,
       order = 91,
     },
+    report = {
+      type = "text",
+      name = "Report a problem",
+      desc = "Everything needed to fix a problem (version, game client, UI scale, your other addons, settings, errors, a self-check) as one text to copy. Usage: /bowepgp report <what happened>",
+      get = function() return "" end,
+      set = function(v) sepgp_diag:ReportCommand(v) end,
+      usage = "<what happened>",
+      order = 92,
+    },
     rehearse = {
       type = "text",
       name = "Rehearse a bid",
@@ -567,6 +576,15 @@ local admincmd, membercmd = {type = "group", handler = sepgp, args = {
       desc = "BoW-EPGP's last errors and the last self-check, as text to copy.",
       func = function() sepgp_ui:Errors() end,
       order = 91,
+    },
+    report = {
+      type = "text",
+      name = "Report a problem",
+      desc = "Everything needed to fix a problem (version, game client, UI scale, your other addons, settings, errors, a self-check) as one text to copy. Usage: /bowepgp report <what happened>",
+      get = function() return "" end,
+      set = function(v) sepgp_diag:ReportCommand(v) end,
+      usage = "<what happened>",
+      order = 92,
     },
     want = {
       type = "text",

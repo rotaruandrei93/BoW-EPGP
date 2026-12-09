@@ -159,6 +159,12 @@ end
 function sepgp_pfui.GetLastError(name)
   return lastErrors[name]
 end
+-- every helper's last failure: { name = why } (for the problem report)
+function sepgp_pfui.LastErrors()
+  local out = {}
+  for k, v in pairs(lastErrors) do out[k] = v end
+  return out
+end
 
 -- [ Register ]
 -- Registers a window to be (re-)themed via `applyfunc` whenever pfUI's

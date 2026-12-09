@@ -260,6 +260,10 @@ the last 5 seconds.
 
 ## When something goes wrong
 
+- `/bowepgp report <what happened>` (or **Report a problem** in the minimap
+  menu, or **Copy report** in the Errors window) – one text with everything
+  needed to fix it: versions, UI scale, your other addons, your settings, a
+  fresh self-check and the errors. No names. Ctrl+C and send it.
 - `/bowepgp errors` (or **Errors** in the minimap menu) – the last 20 Lua errors
   from BoW-EPGP, with where they happened, as text you can select and copy
   (Ctrl+C). Send that text instead of a screenshot. Errors are caught as they
