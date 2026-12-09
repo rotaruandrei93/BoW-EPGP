@@ -487,4 +487,43 @@ test("where you'd stand: your place for each bid, then what would move you up", 
   sepgp_anim:SetPref("infoStand", true)
 end)
 
+test("bid window at 150%: the countdown bar stays inside, and the button labels are set again", function()
+  local f = sepgp:CreateBidPopup()
+  local bar = f.timerFill
+  -- the game gives the stretched bar's width in other units on a scaled window
+  local realW = bar.GetWidth
+  bar.GetWidth = function() return 448 end
+  local fw = f:GetWidth()
+  local fillW
+  local sw = bar.fill.SetWidth
+  bar.fill.SetWidth = function(self, v) fillW = v end
+  bar:SetProgress(1)
+  ok(fillW <= fw - 2 + 0.01, "fill " .. fillW .. " in a window of " .. fw)
+  bar:SetProgress(0.5)
+  ok(math.abs(fillW - (fw - 2) / 2) < 0.01, "half")
+  bar.GetWidth, bar.fill.SetWidth = realW, sw
+  -- a new scale: the labels are set again (else "FLE" for FLEX)
+  local lbl = f.bidButtons[2].label
+  lbl.GetParent = function() return f.bidButtons[2] end
+  f.bidButtons[2].GetParent = function() return f.buttonBar end
+  f.buttonBar.GetParent = function() return f end
+  local sets = 0
+  local st = lbl.SetText
+  lbl.SetText = function(self, t) sets = sets + 1 return st(self, t) end
+  sepgp_anim:SetPref("bidScale", 1.5)
+  sepgp_ui:ApplyScales()
+  ok(sets >= 2, "set again: " .. sets)
+  eq(lbl:GetText(), "FLEX")
+  sets = 0
+  pfUI = nil sepgp_anim:SetPref("bidDock", "off")
+  f.textScale = 1.5
+  f.SetScale(f, 1) f.GetScale = function() return 0.8 end
+  sepgp:PlaceBidPopup()
+  ok(sets >= 2, "docked or scaled by the window: set again")
+  f.GetScale = nil
+  lbl.SetText, lbl.GetParent = st, nil
+  sepgp_anim:SetPref("bidScale", 1)
+  sepgp_ui:ApplyScales()
+end)
+
 runTests()

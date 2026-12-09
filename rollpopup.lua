@@ -190,6 +190,7 @@ function P:Frame()
   local fill = glowBar(f, 8)
   fill:SetPoint("TOPLEFT", f, "TOPLEFT", 1, -30)
   fill:SetPoint("TOPRIGHT", f, "TOPRIGHT", -1, -30)
+  fill:FitTo(f, 2)
   f.timerFill = fill
 
   -- the item

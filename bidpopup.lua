@@ -237,6 +237,7 @@ function sepgp:CreateBidPopup()
   local fill = S().glowBar(f, 8)
   fill:SetPoint("TOPLEFT", f, "TOPLEFT", 1, -30)
   fill:SetPoint("TOPRIGHT", f, "TOPRIGHT", -1, -30)
+  fill:FitTo(f, 2)
   fill:Hide()
   f.timerFill = fill
 
@@ -815,6 +816,12 @@ function sepgp:PlaceBidPopup()
     else f:SetPoint("TOP", UIParent, "TOP", 0, -260) end
     f.docked = nil
   end
+  -- a new scale: its texts set again, or they'd be cut off
+  local k = f:GetScale()
+  if f.textScale and math.abs(f.textScale - k) > 0.001 and sepgp_ui and sepgp_ui.ResetTexts then
+    sepgp_ui:ResetTexts(f)
+  end
+  f.textScale = k
 end
 
 -- Rebuilds the bid list from sepgp.bids_main/flex/off/tm, plus your place in

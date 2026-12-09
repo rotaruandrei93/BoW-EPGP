@@ -161,7 +161,7 @@ function UI:ApplyLook()
     self:LookFrame(f)
   end
   for f in pairs(cards) do paintCard(f) end
-  for fs in pairs(texts) do sizeText(fs) end
+  for fs in pairs(texts) do sizeText(fs, true) end
   for b in pairs(buttons) do if not b.fixedWidth and b.SetLabel then b:SetLabel(b.label:GetText() or "") end end
   if self.frame and self.LayoutTabs then self:LayoutTabs() end
   self:ApplyAccent()
@@ -351,9 +351,19 @@ end
 
 -- a text with a font object and colour
 -- every text made here follows Settings > Windows > Text size
-sizeText = function(fs)
+-- (the game keeps a text's width from when it was set: a bigger font, or
+-- its window scaled up, would cut it off, "FLE" for FLEX, until it is set
+-- again)
+local function reset(fs)
+  local t = fs:GetText()
+  if t and t ~= "" then fs:SetText("") fs:SetText(t) end
+end
+sizeText = function(fs, rescaled)
   local k = tonumber(A:Pref("textSize")) or 1
-  if k == 1 and not fs.resized then return end
+  if k == 1 and not fs.resized then
+    if rescaled then reset(fs) end
+    return
+  end
   local obj = getglobal(fs.fontObject or "")
   if type(obj) ~= "table" or not obj.GetFont then return end
   local path, size, flags = obj:GetFont()
@@ -362,10 +372,17 @@ sizeText = function(fs)
   -- client keeps it, and SetFontObject alone would leave it as it was
   fs:SetFont(path, size * k, flags)
   fs.resized = k ~= 1 or nil
-  -- (the game keeps a text's width from when it was set: a bigger font
-  -- would cut it off, "FLE" for FLEX, until it is set again)
-  local t = fs:GetText()
-  if t and t ~= "" then fs:SetText("") fs:SetText(t) end
+  reset(fs)
+end
+-- every text in a window set again, after the window's scale changed
+function UI:ResetTexts(win)
+  for fs in pairs(texts) do
+    local p, n = fs:GetParent(), 0
+    while p and n < 8 do
+      if p == win then reset(fs) break end
+      p = p.GetParent and p:GetParent() n = n + 1
+    end
+  end
 end
 local function text(parent, font, r, g, b, justify)
   local fs = parent:CreateFontString(nil, "OVERLAY", font or "GameFontHighlightSmall")
@@ -557,6 +574,20 @@ local function glowBar(parent, height)
   bar.fill, bar.gloss, bar.pulse, bar.spark, bar.sheenL, bar.sheenR = fill, gloss, pulse, spark, sheenL, sheenR
   bar.progress, bar.t = 1, 0
 
+  -- its width: a bar stretched across its window by two anchors goes by
+  -- the window's own width (set, in the window's units). The game can give
+  -- such a bar's width in other units on a scaled window (Windows > Bid
+  -- window at 150%): the fill then ran out of the window.
+  function bar:FitTo(win, inset)
+    self.fitWin, self.fitInset = win, inset or 0
+  end
+  function bar:BarWidth()
+    local win = self.fitWin
+    local w = win and win.GetWidth and win:GetWidth()
+    if w and w > 0 then return math.max(1, w - self.fitInset) end
+    return self:GetWidth() or 1
+  end
+
   function bar:SetColor(r, g, b)
     self.color = { r, g, b }
     fill:SetGradient("HORIZONTAL", r * 0.35, g * 0.35, b * 0.35, r, g, b)
@@ -565,7 +596,7 @@ local function glowBar(parent, height)
   function bar:SetProgress(p)
     p = math.max(0, math.min(1, p or 0))
     self.progress = p
-    local w = math.max(1, (self:GetWidth() or 1) * p)
+    local w = math.max(1, self:BarWidth() * p)
     fill:SetWidth(w)
     if p <= 0 then spark:Hide() else spark:Show() end
   end
@@ -576,7 +607,7 @@ local function glowBar(parent, height)
       pulse:SetAlpha(0) spark:SetAlpha(1) sheenL:Hide() sheenR:Hide()
       return
     end
-    local w = (this:GetWidth() or 1) * this.progress
+    local w = this:BarWidth() * this.progress
     -- pulse, faster near the end, fastest and brightest in the last seconds
     local speed = this.urgent and 14 or ((this.progress < 0.25) and 9 or 4)
     local amp = this.urgent and 0.22 or 0.12

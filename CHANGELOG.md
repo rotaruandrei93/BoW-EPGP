@@ -9,6 +9,10 @@
 - *Set my spot...* and *Show where it docks* are gone. *My own spot* starts
   in the bottom right corner (or the spot you set before): drag the window
   to move it.
+- **Bid window scaled up** (Windows > Bid window and roll popup, e.g. 150%):
+  the countdown bar ran out of the window; now it stays inside (the roll
+  popup's too). The bid buttons' labels were cut off ("FLE" for FLEX, "PAS")
+  after a scale change; they're set again at the new scale.
 
 ## 5.3.1
 
