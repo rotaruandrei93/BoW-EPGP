@@ -134,7 +134,7 @@ test("when bidding closes, the buttons and Change go away", function()
   eq(f.statusText:GetText(), "Bidding closed.")
 end)
 
-test("master looter: award box with the winner, the cost and who is next", function()
+test("master looter: award box, a ranked board with the winner lit, Award to Name", function()
   local f = open()
   wow.lootMethod, wow.lootMasterPartyID = "master", 0
   sepgp.bid_item = { link = "item:19364:0:0:0", linkFull = "[Ashkandi]", name = "[Ashkandi]", price = 50, off_price = 12, copies = 1 }
@@ -142,33 +142,62 @@ test("master looter: award box with the winner, the cost and who is next", funct
   sepgp:OnBidCountdownEnd()
   local sec = f.awardSection
   ok(sec and sec:IsShown(), "award box shown")
-  ok(string.find(sec.rows[1]:GetText(), "Winner: .-Brannoc.-MS.-PR 3.15"), sec.rows[1]:GetText())
-  ok(string.find(sec.rows[2]:GetText(), "Award charges.-50 GP"), sec.rows[2]:GetText())
-  ok(string.find(sec.rows[3]:GetText(), "Next in line: Grumli %(MS, PR 2.00%)"), sec.rows[3]:GetText())
+  ok(string.find(sec.head:GetText(), "BIDDING CLOSED.-2 bids"), sec.head:GetText())
+  local b1, b2 = sec.board[1], sec.board[2]
+  ok(b1:IsShown() and b2:IsShown() and not sec.board[3]:IsShown(), "two rows on the board")
+  ok(string.find(b1.name:GetText(), "Brannoc") and string.find(b1.tag:GetText(), "MS") and string.find(b1.pr:GetText(), "3.15"), "1st: Brannoc MS 3.15")
+  ok(b1.winnerRow and b1.edge:IsShown(), "the winner is lit")
+  ok(string.find(b2.name:GetText(), "Grumli") and string.find(b2.pr:GetText(), "2.00") and not b2.winnerRow, "2nd: Grumli")
+  ok(string.find(sec.rows[1]:GetText(), "Award charges.-50 GP.-to.-Brannoc"), sec.rows[1]:GetText())
+  ok(not f.listRows[1]:IsShown(), "the bid list steps aside for the board")
   ok(not f.buttonBar:IsShown(), "no bid buttons for the master looter now")
-  eq(sec.award.label:GetText(), "Award")
+  eq(sec.award.label:GetText(), "Award to Brannoc")
   eq(sec.reopen.label:GetText(), "Reopen")
   eq(sec.cancel.label:GetText(), "Cancel")
+  ok(sec.hint:IsShown(), "the click-another-row hint")
+  -- every text on the board has a width and truncates: nothing spills
+  for _, r in ipairs({ b1, b2 }) do
+    for _, fs in ipairs({ r.num, r.name, r.tag, r.pr, r.after }) do
+      ok(fs.sepgpTruncates and fs:GetWidth() > 0, "bounded text")
+    end
+  end
+  -- a click on another bidder gives it to them instead
+  click(b2)
+  ok(wow.said("Winner changed %[Ashkandi%]: Grumli %(MS, PR 2.00%)"), "the change is announced")
+  ok(sec.board[2].winnerRow and not sec.board[1].winnerRow, "Grumli lit now")
+  eq(sec.award.label:GetText(), "Award to Grumli")
+  local plan = sepgp:analyzeLootResolution(sepgp._awardInfo.data)
+  eq(plan.winner.name, "Grumli")
+  eq(plan.winner.gpCost, 50)
+  -- and back to the top bid
+  click(sec.board[1])
+  eq(sec.award.label:GetText(), "Award to Brannoc")
+  eq(sepgp:analyzeLootResolution(sepgp._awardInfo.data).winner.name, "Brannoc")
+  click(b2)
   click(sec.cancel)
   ok(wow.said("Bid cancelled: %[Ashkandi%]"), "cancel announced")
   ok(not sec:IsShown(), "award box gone")
+  eq(sepgp._awardPick, nil, "the pick is forgotten")
   wow.lootMethod, wow.lootMasterPartyID = nil, nil
 end)
 
-test("award box: a row that wraps pushes the next one down", function()
+test("award box: a line that wraps pushes the next one down", function()
   local f = open()
   wow.lootMethod, wow.lootMasterPartyID = "master", 0
   sepgp.bid_item = { link = "item:19364:0:0:0", linkFull = "[Ashkandi]", name = "[Ashkandi]", price = 50, off_price = 12, copies = 1 }
   bids({ { "Grumli", "Warrior", 100, 50, 2 }, { "Brannoc", "Warrior", 300, 100, 3.15 } })
+  sepgp.bid_wants = { Zed = true }
   local function top(frame) local _, _, _, _, y = frame:GetPoint(1) return -y end
   sepgp:OnBidCountdownEnd()
   local sec = f.awardSection
+  ok(string.find(sec.rows[2]:GetText(), "On wishlists, no bid: Zed"), sec.rows[2]:GetText())
   local gap = top(sec.rows[2]) - top(sec.rows[1])
   eq(gap, 15, "one line apart")
-  sec.rows[1].GetHeight = function() return 24 end   -- the winner line wraps
+  sec.rows[1].GetHeight = function() return 24 end   -- the summary line wraps
   sepgp:OnBidCountdownEnd()
   ok(top(sec.rows[2]) - top(sec.rows[1]) >= 27, "two lines apart: " .. (top(sec.rows[2]) - top(sec.rows[1])))
   click(sec.cancel)
+  sepgp.bid_wants = nil
   wow.lootMethod, wow.lootMasterPartyID = nil, nil
 end)
 
@@ -223,6 +252,37 @@ test("styles: Compact drops the info lines and the list; Slim is one bar", funct
   ok(f.title:IsShown() and f.gpText:IsShown(), "header back")
   eq(f.bidButtons[5].cost:GetText(), "withdraw")
   eq(f.bidButtons[1].cost:GetText(), "50 GP")
+end)
+
+test("docked in a wide, short chat panel: the award box is made short, not tiny", function()
+  local f = open()
+  wow.lootMethod, wow.lootMasterPartyID = "master", 0
+  local panel = CreateFrame("Frame", "pfChatRight", UIParent)
+  panel.GetLeft = function() return 1400 end
+  panel.GetBottom = function() return 20 end
+  panel.GetWidth = function() return 470 end
+  panel.GetHeight = function() return 190 end
+  pfUI = { chat = { right = panel } }
+  sepgp_anim:SetPref("bidDock", "right")
+  sepgp_anim:SetPref("bidDockStyle", "same")
+  sepgp.bid_item = { link = "item:19364:0:0:0", linkFull = "[Ashkandi]", name = "[Ashkandi]", price = 50, off_price = 12, copies = 1 }
+  bids()
+  sepgp:PlaceBidPopup()
+  sepgp:OnBidCountdownEnd()
+  local sec = f.awardSection
+  ok(f.docked, "docked") ok(sec and sec:IsShown(), "award box")
+  ok(sec.w > 300, "as wide as the window: " .. sec.w)
+  ok(sec.selBank:IsShown(), "nobody bid: Bank / Disenchant")
+  local _, rel = sec.award:GetPoint(1)
+  ok(rel == sec.selDE, "Award on the same row as Bank / Disenchant")
+  ok(not f.statusText:IsShown(), "no hint line")
+  ok(f:GetHeight() * f:GetScale() <= 190, "inside the panel")
+  sepgp_anim:SetPref("bidDock", "off")
+  pfUI, pfChatRight = nil, nil
+  click(sec.cancel)
+  sepgp:PlaceBidPopup()
+  eq(sec.w, 280, "free again: its own width")
+  wow.lootMethod, wow.lootMasterPartyID = nil, nil
 end)
 
 test("Slim: the master looter's award box still gets the full window", function()

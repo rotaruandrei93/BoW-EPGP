@@ -79,35 +79,57 @@ local function buildPreview(copies)
       table.insert(rows, { winner = nil, mule = (copies == 1) and mule or nil })
     end
   end
-  return rows, list[copies + 1]
+  return rows, list[copies + 1], list
 end
 
--- Turns the preview rows into short lines for the award box (left-aligned,
--- about 50 characters wide). nextUp: who would get it if the winner can't.
-local function buildLines(copies, rows, nextUp)
+-- The winner of a single copy: the top bid, or the bidder the master looter
+-- clicked instead (sepgp._awardPick). Returns the winner and who is next.
+local function effective(info)
+  local w = info.rows[1] and info.rows[1].winner
+  local pick = (info.copies == 1) and sepgp._awardPick or nil
+  if pick and info.list then
+    for i = 1, table.getn(info.list) do
+      if info.list[i].name == pick then return info.list[i], w end
+    end
+  end
+  return w, info.nextUp
+end
+
+local function pluralItems(n) return n == 1 and "1 item" or (n .. " items") end
+
+-- The lines under the board: what Award does, and the nobody-bid choice.
+local function buildLines(info)
+  local copies, rows = info.copies, info.rows
   local lines = {}
   local grey = "|cffa8a8a8"
+  if copies == 1 then
+    local r = rows[1] or {}
+    local w = effective(info)
+    if w then
+      local txt = string.format("%sAward charges|r |cffffd100%d GP|r %sto|r %s", grey, w.gp, grey, colorName(w.name, w.class))
+      if r.mule then txt = txt .. string.format("%s, then|r |cff33dddd%s|r %strades it (transmog)|r", grey, r.mule, grey) end
+      table.insert(lines, txt)
+      local won = sepgp_insights and sepgp_insights:RecentWins(w.name) or 0
+      if won > 0 then
+        table.insert(lines, string.format("%s%s has won %s tonight|r", grey, w.name, pluralItems(won)))
+      end
+    end
+  else
+    for k = 1, table.getn(rows) do
+      local r = rows[k]
+      if r.winner then
+        local txt = string.format("%sCopy %d:|r %s %s·|r |cffffd100%d GP|r", grey, k, colorName(r.winner.name, r.winner.class), grey, r.winner.gp)
+        if r.mule then txt = txt .. string.format(" %svia TM|r |cff33dddd%s|r", grey, r.mule) end
+        table.insert(lines, txt)
+      end
+    end
+  end
   for k = 1, table.getn(rows) do
     local r = rows[k]
-    local pre = (copies > 1) and string.format("%d) ", k) or "Winner: "
-    if r.winner then
-      local w = r.winner
-      if copies > 1 then
-        table.insert(lines, string.format("%s%s  ·  %s  ·  PR %.2f  ·  |cffffd100%d GP|r", pre, colorName(w.name, w.class), w.spec, w.pr, w.gp))
-      else
-        table.insert(lines, string.format("%s%s  ·  %s  ·  PR %.2f", pre, colorName(w.name, w.class), w.spec, w.pr))
-        table.insert(lines, string.format("%sAward charges|r |cffffd100%d GP|r", grey, w.gp))
-        local won = sepgp_insights and sepgp_insights:RecentWins(w.name) or 0
-        if won > 0 then
-          table.insert(lines, string.format("%s%s has won %d item%s tonight|r", grey, w.name, won, won == 1 and "" or "s"))
-        end
-      end
-      if r.mule then table.insert(lines, string.format("|cff33ddddvia TM: %s|r", r.mule)) end
-    elseif r.mule then
-      table.insert(lines, string.format("%s|cff33dddd%s|r (TM, 0 GP)", pre, r.mule))
-      table.insert(lines, grey .. "No MS, FLEX or OS bids|r")
-    else
-      local none = (copies > 1) and string.format("%d) ", k) or ""
+    local none = (copies > 1) and string.format("Copy %d: ", k) or ""
+    if not r.winner and r.mule then
+      table.insert(lines, string.format("%s%sNo MS, FLEX or OS bids: goes to|r |cff33dddd%s|r %s(TM, 0 GP)|r", grey, none, r.mule, grey))
+    elseif not r.winner then
       local who, kind = sepgp:GetNoBidRecipient()
       if who then
         local desired = (sepgp_nobid_target == "banker") and "bank" or "DE"
@@ -119,14 +141,17 @@ local function buildLines(copies, rows, nextUp)
       end
     end
   end
+  -- wishlisted by someone who did not bid
+  local bidders = {}
+  for i = 1, table.getn(info.list or {}) do bidders[info.list[i].name] = true end
+  for i = 1, table.getn(sepgp.bids_tm or {}) do bidders[sepgp.bids_tm[i][1]] = true end
   local wants = {}
-  for name in pairs(sepgp.bid_wants or {}) do table.insert(wants, name) end
+  for name in pairs(sepgp.bid_wants or {}) do
+    if not bidders[name] then table.insert(wants, name) end
+  end
   if table.getn(wants) > 0 then
     table.sort(wants)
-    table.insert(lines, "|cff7bd88fOn wishlists: " .. table.concat(wants, ", ") .. "|r")
-  end
-  if nextUp and copies == 1 and rows[1] and rows[1].winner then
-    table.insert(lines, string.format("%sNext in line: %s (%s, PR %.2f)|r", grey, nextUp.name, nextUp.spec, nextUp.pr))
+    table.insert(lines, "|cff7bd88fOn wishlists, no bid: " .. table.concat(wants, ", ") .. "|r")
   end
   return lines
 end
@@ -208,31 +233,101 @@ function sepgp:StopBidTimer(text)
   if text then sepgp:SetBidPopupClosed(true) end
 end
 
--- The award box sits in the bid window, where the bid buttons were.
+-- The award box sits in the bid window, where the bid buttons were: a ranked
+-- board (place, name in class colour, bid, PR, PR after for the winner), what
+-- Award will do, and the buttons. Every text has a fixed width and truncates.
 local INNER_W = 280
+local ROW_W = INNER_W - 20
+local ROW_H = 16
+local MAX_BOARD = 8   -- bidders shown; more become "+N more"
+local SPEC_HEX = { MS = "ff5a5a", FLEX = "ffaa33", OS = "44cc66", TM = "33dddd" }
+
+local function fixedText(parent, x, w, justify, font)
+  local fs = sepgp_ui.text(parent, font or "GameFontHighlightSmall", 0.93, 0.93, 0.93, justify or "LEFT")
+  fs:SetPoint("LEFT", parent, "LEFT", x, 0)
+  fs:SetWidth(w)
+  fs:SetHeight(ROW_H)
+  fs.sepgpWidth = w
+  fs.sepgpTruncates = true
+  return fs
+end
+
+local function boardRow(sec, i)
+  local r = CreateFrame("Button", nil, sec)
+  r:SetWidth(ROW_W)
+  r:SetHeight(ROW_H)
+  r.bg = r:CreateTexture(nil, "BACKGROUND")
+  r.bg:SetAllPoints(r)
+  r.bg:SetTexture("Interface\\Buttons\\WHITE8X8")
+  r.bg:Hide()
+  r.edge = r:CreateTexture(nil, "ARTWORK")
+  r.edge:SetTexture("Interface\\Buttons\\WHITE8X8")
+  r.edge:SetVertexColor(1, 0.82, 0, 1)
+  r.edge:SetWidth(2)
+  r.edge:SetPoint("TOPLEFT", r, "TOPLEFT", 0, 0)
+  r.edge:SetPoint("BOTTOMLEFT", r, "BOTTOMLEFT", 0, 0)
+  r.edge:Hide()
+  r.num = fixedText(r, 4, 16, "LEFT")
+  r.name = fixedText(r, 22, 100, "LEFT")
+  r.tag = fixedText(r, 124, 34, "LEFT")
+  r.pr = fixedText(r, 160, 46, "LEFT")
+  r.after = fixedText(r, 206, ROW_W - 206 - 2, "RIGHT")
+  r:SetScript("OnEnter", function()
+    if this.pickable then this.bg:SetVertexColor(1, 1, 1, 0.08) this.bg:Show() end
+  end)
+  r:SetScript("OnLeave", function() sepgp:PaintAwardRow(this) end)
+  r:SetScript("OnClick", function() if this.pickable then sepgp:PickAwardWinner(this.entry.name) end end)
+  r:Hide()
+  sec.board[i] = r
+  return r
+end
+
+function sepgp:PaintAwardRow(r)
+  if r.winnerRow then
+    r.bg:SetVertexColor(1, 0.82, 0, 0.14) r.bg:Show() r.edge:Show()
+  else
+    r.bg:Hide() r.edge:Hide()
+  end
+end
+
 local function buildSection()
   local f = sepgp:CreateBidPopup()
   local text, flat, button = sepgp_ui.text, sepgp_ui.flat, sepgp_ui.button
   local sec = CreateFrame("Frame", nil, f)
-  sec:SetWidth(INNER_W)
+  -- as wide as the window inside its padding (docked: wider)
+  sec.w = math.max(INNER_W, (f.fw or 300) - 20)
+  sec:SetWidth(sec.w)
   sec:SetHeight(100)
   flat(sec, 0.11, 0.09, 0.04, 1, 0.42, 0.35, 0.12)
   sec:Hide()
 
   local head = text(sec, "GameFontNormalSmall", 1, 0.72, 0.3, "LEFT")
   head:SetPoint("TOPLEFT", sec, "TOPLEFT", 10, -8)
+  head:SetWidth(ROW_W)
+  head:SetHeight(12)
+  head.sepgpTruncates = true
   head:SetText("BIDDING CLOSED")
   sec.head = head
+
+  sec.board = {}
+  for i = 1, MAX_BOARD + 1 do boardRow(sec, i) end
 
   sec.rows = {}
   for i = 1, MAX_ROWS do
     local fs = text(sec, "GameFontHighlightSmall", 0.93, 0.93, 0.93, "LEFT")
-    fs:SetWidth(INNER_W - 20)
-    fs.sepgpWidth = INNER_W - 20
+    fs:SetWidth(ROW_W)
+    fs.sepgpWidth = ROW_W
     fs:SetPoint("TOPLEFT", sec, "TOPLEFT", 10, -8 - 16 - (i - 1) * 15)
     fs:Hide()
     sec.rows[i] = fs
   end
+
+  sec.hint = text(sec, "GameFontDisableSmall", 0.55, 0.55, 0.55, "LEFT")
+  sec.hint:SetWidth(ROW_W)
+  sec.hint:SetHeight(12)
+  sec.hint.sepgpTruncates = true
+  sec.hint:SetText("Click another bidder to award to them instead")
+  sec.hint:Hide()
 
   -- Bank / Disenchant choice (only when nobody bid)
   local function mkSel(label, target)
@@ -250,8 +345,9 @@ local function buildSection()
   sec.reopen = button(sec, "Reopen", function() sepgp:RebidPendingLoot() end)
   sec.cancel = button(sec, "Cancel", function() sepgp:SkipPendingLoot() end, true)
   -- Award takes the room the other two leave
-  local rest = INNER_W - 20 - sec.reopen:GetWidth() - sec.cancel:GetWidth() - 12
+  local rest = ROW_W - sec.reopen:GetWidth() - sec.cancel:GetWidth() - 12
   sec.award:SetWidth(math.max(sec.award:GetWidth(), rest))
+  sec.awardW = rest
 
   f.awardSection = sec
   return sec
@@ -259,6 +355,7 @@ end
 
 function sepgp:HideAwardWindow()
   sepgp._awardInfo = nil
+  sepgp._awardPick = nil
   local f = sepgp.CreateBidPopup and sepgp:CreateBidPopup()
   if f and f.awardSection and f.awardSection:IsShown() then
     f.awardSection:Hide()
@@ -266,15 +363,134 @@ function sepgp:HideAwardWindow()
   end
 end
 
+-- What winning costs the winner: their PR after the GP
+local function prAfter(name, cost)
+  local holder = sepgp.epgpHolder and sepgp:epgpHolder(name)
+  if not holder then return nil end
+  local ep, gp = sepgp:get_ep_v3(holder), sepgp:get_gp_v3(holder)
+  if not (ep and gp) then return nil end
+  local base = sepgp.VARS and sepgp.VARS.basegp or 1
+  return ep / math.max(gp + (cost or 0), base, 1)
+end
+
+-- The ranked board's lines: { entry, num, name, tag, pr, after, winnerRow, pickable }
+local function boardLines(info)
+  local out = {}
+  local list = info.list or {}
+  local winner = effective(info)
+  local winners = {}
+  if info.copies == 1 then
+    if winner then winners[winner.name] = true end
+  else
+    for k = 1, table.getn(info.rows) do
+      if info.rows[k].winner then winners[info.rows[k].winner.name] = true end
+    end
+  end
+  local pickable = info.copies == 1 and table.getn(list) > 1
+  local shown = math.min(table.getn(list), MAX_BOARD)
+  for i = 1, shown do
+    local e = list[i]
+    local isW = winners[e.name] and true or false
+    local name = colorName(e.name, e.class)
+    if sepgp.bid_wants and sepgp.bid_wants[e.name] then name = name .. " |cff7bd88fwishlist|r" end
+    local after = ""
+    if isW then
+      local a = prAfter(e.name, e.gp)
+      if a then after = string.format("|cffa8a8a8after|r %.2f", a) end
+    else
+      local won = sepgp_insights and sepgp_insights:RecentWins(e.name) or 0
+      if won > 0 then after = string.format("|cffa8a8a8won %d|r", won) end
+    end
+    table.insert(out, { entry = e, winnerRow = isW, pickable = pickable,
+      num = (isW and "|cffffd100" or "|cffa8a8a8") .. i .. "|r",
+      name = name,
+      tag = string.format("|cff%s%s|r", SPEC_HEX[e.spec] or "ffffff", e.spec),
+      pr = string.format(isW and "PR |cffffffff%.2f|r" or "PR %.2f", e.pr),
+      after = after })
+  end
+  if table.getn(list) > shown then
+    table.insert(out, { num = "", name = string.format("|cffa8a8a8+%d more|r", table.getn(list) - shown), tag = "", pr = "", after = "" })
+  end
+  local tm = sepgp.bids_tm or {}
+  if table.getn(tm) > 0 then
+    local names = {}
+    for i = 1, table.getn(tm) do table.insert(names, tm[i][1]) end
+    local mules = {}
+    for k = 1, table.getn(info.rows) do
+      if info.rows[k].mule then table.insert(mules, info.rows[k].mule) end
+    end
+    table.insert(out, { num = "|cffa8a8a8TM|r", name = table.concat(names, ", "),
+      tag = "|cff33ddddTM|r", pr = "|cffa8a8a8roll|r",
+      after = table.getn(mules) > 0 and ("|cff33dddd" .. table.concat(mules, ", ") .. "|r") or "" })
+  end
+  return out
+end
+
 function sepgp:ShowAwardWindow(info)
   local f = sepgp:CreateBidPopup()
   local sec = f.awardSection or buildSection()
-  local lines = buildLines(info.copies, info.rows, info.nextUp)
-  local n = math.min(table.getn(lines), MAX_ROWS)
+  local list = info.list or {}
+  local nb = table.getn(list) + table.getn(sepgp.bids_tm or {})
+  sec.head:SetText(string.format("BIDDING CLOSED  |cffa8a8a8%d bid%s|r", nb, nb == 1 and "" or "s"))
+  sec.info, sec.bl, sec.lines = info, boardLines(info), buildLines(info)
+  -- Bank / Disenchant choice when at least one copy has no bidder at all
+  sec.needSel = false
+  for k = 1, table.getn(info.rows) do
+    if (not info.rows[k].winner) and (not info.rows[k].mule) then sec.needSel = true end
+  end
+  sec.winner = (info.copies == 1) and effective(info) or nil
+  sec.many = table.getn(list) > 1
+  self:LayoutAwardSection()
+  sec:Show()
+  f.closed = true
+  sepgp:UpdateBidPopupList()
+  f:SetFrameStrata("FULLSCREEN_DIALOG")   -- always above the loot window and other frames
+  f:Show()
+  f:Raise()
+end
+
+-- Lays the award box out for its width. Docked in a chat panel (short and
+-- wide), it is made as short as it can be: the Bank / Disenchant choice and
+-- Award / Reopen / Cancel on one row, no hint under them, at most 4 bidders
+-- on the board ("+N more").
+function sepgp:LayoutAwardSection()
+  local f = sepgp:CreateBidPopup()
+  local sec = f.awardSection
+  if not (sec and sec.info) then return end
+  local docked = f.docked
+  local secW = sec.w or INNER_W
   local y = 8 + 16
+  -- the ranked board
+  local bl = sec.bl or {}
+  local maxRows = docked and 4 or table.getn(sec.board)
+  local shown = math.min(table.getn(bl), maxRows)
+  for i = 1, table.getn(sec.board) do
+    local r = sec.board[i]
+    local l = bl[i]
+    if l and i <= shown then
+      if i == maxRows and table.getn(bl) > maxRows then
+        l = { num = "", name = string.format("|cffa8a8a8+%d more|r", table.getn(bl) - maxRows + 1), tag = "", pr = "", after = "" }
+      end
+      r.entry, r.winnerRow, r.pickable = l.entry, l.winnerRow, (l.pickable and l.entry and not l.winnerRow) and true or false
+      r.num:SetText(l.num) r.name:SetText(l.name) r.tag:SetText(l.tag) r.pr:SetText(l.pr) r.after:SetText(l.after)
+      self:PaintAwardRow(r)
+      r:ClearAllPoints()
+      r:SetPoint("TOPLEFT", sec, "TOPLEFT", 10, -y)
+      r:Show()
+      y = y + ROW_H + 1
+    else
+      r:Hide()
+    end
+  end
+  if shown > 0 then y = y + 5 end
+
+  -- what Award does
+  local lines = sec.lines or {}
+  local n = math.min(table.getn(lines), MAX_ROWS)
   for i = 1, MAX_ROWS do
     local fs = sec.rows[i]
     if i <= n then
+      fs:SetWidth(secW - 20) fs.sepgpWidth = secW - 20
       fs:SetText(lines[i])
       fs:ClearAllPoints()
       fs:SetPoint("TOPLEFT", sec, "TOPLEFT", 10, -y)
@@ -285,39 +501,75 @@ function sepgp:ShowAwardWindow(info)
     end
   end
   y = y + 6
-  -- Bank / Disenchant choice when at least one copy has no bidder at all
-  local needSel = false
-  for k = 1, table.getn(info.rows) do
-    if (not info.rows[k].winner) and (not info.rows[k].mule) then needSel = true end
-  end
-  if needSel then
-    local bankSel = (sepgp_nobid_target == "banker")
+
+  -- the buttons; docked and wide enough: the choice on the same row
+  local bankSel = (sepgp_nobid_target == "banker")
+  local selW = 0
+  if sec.needSel then
     sec.selBank:SetLabel(bankSel and "|cff50cd32Bank|r" or "Bank")
     sec.selDE:SetLabel(bankSel and "Disenchant" or "|cff50cd32Disenchant|r")
+    selW = sec.selBank:GetWidth() + sec.selDE:GetWidth() + 6 + 12
+  end
+  local fixed = sec.reopen:GetWidth() + sec.cancel:GetWidth() + 12
+  local oneRow = docked and sec.needSel and (secW - 20 - selW - fixed) >= 70
+  if sec.needSel then
     sec.selBank:ClearAllPoints()
     sec.selBank:SetPoint("TOPLEFT", sec, "TOPLEFT", 10, -y)
     sec.selDE:ClearAllPoints()
     sec.selDE:SetPoint("LEFT", sec.selBank, "RIGHT", 6, 0)
     sec.selBank:Show()
     sec.selDE:Show()
-    y = y + 22 + 6
+    if not oneRow then y = y + 22 + 6 end
   else
     sec.selBank:Hide()
     sec.selDE:Hide()
   end
+  local awardW = secW - 20 - fixed - (oneRow and selW or 0)
+  awardW = math.max(awardW, 60)
+  sec.award:SetWidth(awardW)
+  sec.awardW = awardW
+  -- "Award to Name" when one copy has a winner (plain "Award" if the name
+  -- would not fit the button)
+  local label = "Award"
+  if sec.winner then
+    label = "Award to " .. sec.winner.name
+    sec.award:SetLabel(label)
+    if (sec.award.label:GetStringWidth() or 0) > awardW - 12 then label = "Award" end
+  end
+  sec.award:SetLabel(label)
   sec.award:ClearAllPoints()
-  sec.award:SetPoint("TOPLEFT", sec, "TOPLEFT", 10, -y)
+  if oneRow then sec.award:SetPoint("LEFT", sec.selDE, "RIGHT", 12, 0)
+  else sec.award:SetPoint("TOPLEFT", sec, "TOPLEFT", 10, -y) end
   sec.reopen:ClearAllPoints()
   sec.reopen:SetPoint("LEFT", sec.award, "RIGHT", 6, 0)
   sec.cancel:ClearAllPoints()
   sec.cancel:SetPoint("LEFT", sec.reopen, "RIGHT", 6, 0)
-  sec:SetHeight(y + 22 + 10)
-  sec:Show()
-  f.closed = true
-  sepgp:UpdateBidPopupList()
-  f:SetFrameStrata("FULLSCREEN_DIALOG")   -- always above the loot window and other frames
-  f:Show()
-  f:Raise()
+  y = y + 22
+  if not docked and sec.winner and sec.many then
+    sec.hint:ClearAllPoints()
+    sec.hint:SetPoint("TOPLEFT", sec, "TOPLEFT", 10, -(y + 5))
+    sec.hint:Show()
+    y = y + 5 + 12
+  else
+    sec.hint:Hide()
+  end
+  sec:SetHeight(y + 10)
+end
+
+-- The master looter clicked another bidder on the board: they get it instead
+-- (one copy only). Clicking the top bid again goes back to the normal order.
+function sepgp:PickAwardWinner(name)
+  local info = self._awardInfo
+  if not (info and info.copies == 1 and info.list) then return end
+  local top = info.rows[1] and info.rows[1].winner
+  local entry = nil
+  for i = 1, table.getn(info.list) do
+    if info.list[i].name == name then entry = info.list[i] end
+  end
+  if not entry then return end
+  if top and top.name == name then self._awardPick = nil else self._awardPick = name end
+  self:widestAudience(string.format("[EPGP] Winner changed %s: %s (%s, PR %.2f)", info.itemLink or "", entry.name, entry.spec, entry.pr))
+  self:ShowAwardWindow(info)
 end
 
 -- Called by bids.lua when the countdown ends (or /bowepgp end).
@@ -338,7 +590,8 @@ function sepgp:OnBidCountdownEnd()
 
   local item = self.bid_item
   local copies = tonumber(item.copies) or 1
-  local rows, nextUp = buildPreview(copies)
+  local rows, nextUp, list = buildPreview(copies)
+  self._awardPick = nil
 
   local data = {
     [self.loot_index.time] = date("%H:%M"),
@@ -351,7 +604,7 @@ function sepgp:OnBidCountdownEnd()
   self._popupShownLinks = self._popupShownLinks or {}
   self._popupShownLinks[item.linkFull] = GetTime()
 
-  self._awardInfo = { data = data, copies = copies, rows = rows, nextUp = nextUp, itemLink = item.linkFull, fixedOrder = (copies > 1) }
+  self._awardInfo = { data = data, copies = copies, rows = rows, nextUp = nextUp, list = list, itemLink = item.linkFull, fixedOrder = (copies > 1) }
 
   -- Chat announcement (no GP charged yet)
   local hasAny = false
@@ -400,7 +653,14 @@ function sepgp:AwardPendingLoot()
     end
     -- Something failed (message already printed). Window stays open for a retry.
     if done > 0 and sepgp._awardInfo then
-      for i = 1, done do table.remove(info.rows, 1) end
+      for i = 1, done do
+        local gone = table.remove(info.rows, 1)
+        if gone and gone.winner and info.list then
+          for j = table.getn(info.list), 1, -1 do
+            if info.list[j].name == gone.winner.name then table.remove(info.list, j) end
+          end
+        end
+      end
       info.copies = info.copies - done
       sepgp:ShowAwardWindow(info)
     end

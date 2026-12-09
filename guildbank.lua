@@ -1,0 +1,868 @@
+-- guildbank.lua
+-- The guild's stock, in one place:
+--   * Bank alts: a character marked as a bank alt sends its bags, bank and
+--     gold to the guild whenever its bank changes. Everyone keeps a copy, so
+--     the list is there while the alt is offline; when someone asks and the
+--     alt doesn't answer, a member with a copy passes it on (marked as such,
+--     with its real age). Raiders ask for items; officers approve or deny.
+--     Officers keep a "for sale" and a "wanted" board for the bank.
+--     (Ported from GuildBankViewer by rotaruandrei93, MIT.)
+--   * Turtle WoW's own guild bank (the vault): whoever opens it sends its
+--     contents, so members can look without going to a banker. Officers
+--     set templates (what each slot should hold, how many) and Restock
+--     deposits from their bags (and bank, when open) to match.
+--
+-- Messages (prefix "BoWGB", GUILD), each under 250 characters:
+--   S;<alt>;<i>;<n>;<part>      bank alt's own stock (sender must be the alt)
+--   R;<alt>;<i>;<n>;<part>      passed on for an offline alt
+--   V;<i>;<n>;<part>            the Turtle vault's contents (officers)
+--   F;<alt>                     forget a bank alt (the alt or an officer)
+--   Q                           at login: please send what you have
+--   K;<id>;<item>;<qty>;<alt>;<note>   a request (requester = sender)
+--   A;<id>;<status>             request approved / denied / done (officers)
+--   M;<kind>;<id>;<item>;<qty>;<price>  a board entry (officers)
+--   X;<id>                      a board entry taken down (its poster)
+-- Stock is "<time>~<gold>~<id>:<suffix>:<count>;..." (Turtle items carry a
+-- random-suffix id in the link's third field: kept apart).
+-- WoW 1.12 / Lua 5.0 compatible.
+
+local GB = {}
+sepgp_gbank = GB
+GB.PREFIX = "BoWGB"
+local PART = 200
+local RELAY_WAIT = 3
+local RELAY_JITTER = 4
+local COOLDOWN = 30
+local VAULT_TABS, VAULT_SLOTS = 5, 98
+
+local function me() return UnitName("player") end
+local function say(msg) if sepgp and sepgp.defaultPrint then sepgp:defaultPrint(msg) end end
+local function admin() return sepgp and sepgp._isAdmin and sepgp._isAdmin() and true or false end
+
+function GB:DB()
+  if type(sepgp_gbank_db) ~= "table" then sepgp_gbank_db = {} end
+  local d = sepgp_gbank_db
+  d.banks = d.banks or {}
+  d.requests = d.requests or {}
+  d.board = d.board or {}
+  d.templates = d.templates or {}
+  return d
+end
+
+function GB:Char()
+  if type(sepgp_gbank_char) ~= "table" then sepgp_gbank_char = {} end
+  return sepgp_gbank_char
+end
+
+-- data is kept per guild: an alt in another guild doesn't see ours
+function GB:GuildKey()
+  if not (IsInGuild and IsInGuild()) then return nil end
+  local g = GetGuildInfo("player")
+  if not g or g == "" then return nil end
+  return ((GetRealmName and GetRealmName()) or "") .. "-" .. g
+end
+
+---------------------------------------------------------------------------
+-- Items
+---------------------------------------------------------------------------
+-- id and random-suffix id of a link
+function GB.parseLink(link)
+  local _, _, id, suffix = string.find(link or "", "item:(%d+):%-?%d*:?(%-?%d*)")
+  if not id then return nil end
+  return tonumber(id), tonumber(suffix) or 0
+end
+
+function GB.key(id, suffix) return id .. ":" .. (suffix or 0) end
+
+function GB.unkey(k)
+  local _, _, id, suffix = string.find(k or "", "^(%d+):(%-?%d+)$")
+  return tonumber(id), tonumber(suffix) or 0
+end
+
+function GB.linkOf(id, suffix)
+  local s = "item:" .. id .. ":0:" .. (suffix or 0) .. ":0"
+  local name, _, q = GetItemInfo and GetItemInfo(s)
+  if not name then name = GetItemInfo and GetItemInfo(id) end
+  local _, _, _, hex = GetItemQualityColor and GetItemQualityColor(q or 1)
+  return (hex or "|cffffffff") .. "|H" .. s .. "|h[" .. (name or ("item " .. id)) .. "]|h|r", name
+end
+
+function GB.nameOf(id, suffix)
+  local _, name = GB.linkOf(id, suffix)
+  return name or ("item " .. tostring(id))
+end
+
+function GB.money(c)
+  c = tonumber(c) or 0
+  local g, s, k = math.floor(c / 10000), math.floor(math.mod(c, 10000) / 100), math.mod(c, 100)
+  if g > 0 then return string.format("%dg %ds", g, s) end
+  if s > 0 then return string.format("%ds %dc", s, k) end
+  return k .. "c"
+end
+
+function GB.pack(items, gold, t)
+  local parts = {}
+  for k, n in pairs(items or {}) do table.insert(parts, k .. ":" .. n) end
+  table.sort(parts)
+  return (t or time()) .. "~" .. (gold or 0) .. "~" .. table.concat(parts, ";")
+end
+
+function GB.unpack(s)
+  local _, _, t, gold, rest = string.find(s or "", "^(%d+)~(%d+)~(.*)$")
+  if not t then return nil end
+  local items = {}
+  for id, suffix, n in string.gfind(rest, "(%d+):(%-?%d+):(%d+)") do
+    items[id .. ":" .. suffix] = (items[id .. ":" .. suffix] or 0) + tonumber(n)
+  end
+  return tonumber(t), tonumber(gold), items
+end
+
+---------------------------------------------------------------------------
+-- Sending (throttled, in parts)
+---------------------------------------------------------------------------
+local queue = {}
+
+function GB:Send(msg)
+  if not (IsInGuild and IsInGuild()) then return end
+  -- "%" breaks other addons' chat code: never send it
+  msg = string.gsub(msg, "%%", "")
+  table.insert(queue, msg)
+  self.frame:Show()
+end
+
+function GB:SendParts(head, payload)
+  local n = math.max(1, math.ceil(string.len(payload) / PART))
+  for i = 1, n do
+    self:Send(head .. ";" .. i .. ";" .. n .. ";" .. string.sub(payload, (i - 1) * PART + 1, i * PART))
+  end
+end
+
+function GB:Flush()
+  while table.getn(queue) > 0 do SendAddonMessage(self.PREFIX, table.remove(queue, 1), "GUILD") end
+end
+
+function GB:Changed()
+  if sepgp_ui and sepgp_ui.IsShown and sepgp_ui:IsShown("gbank") then sepgp_ui:RefreshSoon() end
+end
+
+---------------------------------------------------------------------------
+-- Bank alts
+---------------------------------------------------------------------------
+function GB:IsBankAlt() return self:Char().isBank and true or false end
+
+function GB:SetBankAlt(on)
+  self:Char().isBank = on and true or nil
+  if on then
+    say("This character is a guild bank alt now: its bags and bank go to the guild when you open the bank.")
+    self:Scan(true)
+  else
+    self:Forget(me())
+  end
+  self:Changed()
+end
+
+-- the bank's contents only load once the bank has been opened this session
+function GB:BankLoaded()
+  return (GetContainerNumSlots(-1) or 0) > 0
+end
+
+function GB:ScanBags()
+  local items = {}
+  local function bag(b)
+    for s = 1, (GetContainerNumSlots(b) or 0) do
+      local link = GetContainerItemLink(b, s)
+      if link then
+        local _, n = GetContainerItemInfo(b, s)
+        local id, suffix = GB.parseLink(link)
+        if id then
+          local k = GB.key(id, suffix)
+          items[k] = (items[k] or 0) + ((n and n > 0) and n or 1)
+        end
+      end
+    end
+  end
+  for b = 0, 4 do bag(b) end
+  bag(-1)
+  for b = 5, 10 do bag(b) end
+  return items
+end
+
+-- send my stock (bank alts, once the bank has loaded)
+function GB:Scan(force)
+  if not self:IsBankAlt() then return end
+  if not self:BankLoaded() then
+    if force then say("Open your bank once, so its contents can be read.") end
+    return
+  end
+  local items, gold, now = self:ScanBags(), GetMoney(), time()
+  local sig = GB.pack(items, gold, 0)
+  if sig == self.lastSig and not force then return end
+  self.lastSig = sig
+  self:DB().banks[me()] = { items = items, gold = gold, at = now, guild = self:GuildKey() }
+  self.answered = self.answered or {}
+  self.answered[me()] = GetTime()
+  self:SendParts("S;" .. me(), GB.pack(items, gold, now))
+  self:Changed()
+end
+
+function GB:Forget(alt)
+  if alt ~= me() and not admin() then return nil, "Only officers can forget another bank alt." end
+  self:DB().banks[alt] = nil
+  self:Send("F;" .. alt)
+  self:Changed()
+  return true
+end
+
+-- bank alts of this guild: { {name, at, gold, relayedBy, count} } newest first
+function GB:Alts()
+  local out, g = {}, self:GuildKey()
+  for name, b in pairs(self:DB().banks) do
+    if not b.guild or b.guild == g then
+      local n = 0
+      for _ in pairs(b.items or {}) do n = n + 1 end
+      table.insert(out, { name = name, at = b.at, gold = b.gold, relayedBy = b.relayedBy, count = n })
+    end
+  end
+  table.sort(out, function(a, b) return a.name < b.name end)
+  return out
+end
+
+-- every item on the bank alts: { {key, id, suffix, count, alts = {name = n}} }
+function GB:Stock(filter, alt)
+  local byKey, g = {}, self:GuildKey()
+  filter = filter and string.lower(filter) or nil
+  for name, b in pairs(self:DB().banks) do
+    if (not b.guild or b.guild == g) and (not alt or alt == name) then
+      for k, n in pairs(b.items or {}) do
+        local e = byKey[k]
+        if not e then
+          local id, suffix = GB.unkey(k)
+          e = { key = k, id = id, suffix = suffix, count = 0, alts = {} }
+          byKey[k] = e
+        end
+        e.count = e.count + n
+        e.alts[name] = (e.alts[name] or 0) + n
+      end
+    end
+  end
+  local out = {}
+  for _, e in pairs(byKey) do
+    e.name = GB.nameOf(e.id, e.suffix)
+    if not filter or filter == "" or string.find(string.lower(e.name), filter, 1, true) then table.insert(out, e) end
+  end
+  table.sort(out, function(a, b)
+    if a.name ~= b.name then return a.name < b.name end
+    return a.key < b.key
+  end)
+  return out
+end
+
+---------------------------------------------------------------------------
+-- Requests
+---------------------------------------------------------------------------
+function GB:Request(id, suffix, qty, alt, note)
+  qty = math.max(1, math.floor(tonumber(qty) or 1))
+  if not (id and alt) then return nil, "Pick an item." end
+  note = string.sub(string.gsub(note or "", "[;~|%%]", ""), 1, 60)
+  local rid = me() .. "-" .. time() .. "-" .. math.random(100, 999)
+  self:DB().requests[rid] = { id = rid, item = GB.key(id, suffix), qty = qty, alt = alt, by = me(),
+    status = "pending", at = time(), note = note, guild = self:GuildKey() }
+  self:Send(string.format("K;%s;%s;%d;%s;%s", rid, GB.key(id, suffix), qty, alt, note))
+  say(string.format("Asked the guild bank for %dx %s.", qty, GB.nameOf(id, suffix)))
+  self:Changed()
+  return rid
+end
+
+function GB:Answer(rid, status)
+  if not admin() then return nil, "Only officers answer requests." end
+  local r = self:DB().requests[rid]
+  if not r then return nil, "No such request." end
+  r.status, r.by2, r.at2 = status, me(), time()
+  self:Send("A;" .. rid .. ";" .. status)
+  if r.by ~= me() and status ~= "done" then
+    local id, suffix = GB.unkey(r.item)
+    SendChatMessage(string.format("[BoW-EPGP] Your guild bank request for %dx %s was %s.", r.qty, GB.nameOf(id, suffix), status),
+      "WHISPER", nil, r.by)
+  end
+  self:Changed()
+  return true
+end
+
+-- requests of this guild, pending first, then newest; old answered ones go
+function GB:Requests()
+  local out, g, cut = {}, self:GuildKey(), time() - 30 * 86400
+  for rid, r in pairs(self:DB().requests) do
+    if r.status ~= "pending" and (r.at or 0) < cut then self:DB().requests[rid] = nil
+    elseif not r.guild or r.guild == g then table.insert(out, r) end
+  end
+  table.sort(out, function(a, b)
+    local pa, pb = a.status == "pending", b.status == "pending"
+    if pa ~= pb then return pa end
+    return (a.at or 0) > (b.at or 0)
+  end)
+  return out
+end
+
+---------------------------------------------------------------------------
+-- The bank's boards: for sale (price) and wanted (reward)
+---------------------------------------------------------------------------
+function GB:Post(kind, id, suffix, qty, price)
+  if not admin() then return nil, "Only officers post to the bank's boards." end
+  if kind ~= "sell" and kind ~= "want" then return nil, "?" end
+  if not id then return nil, "Shift+click an item into the box first." end
+  qty = math.max(1, math.floor(tonumber(qty) or 1))
+  price = math.max(0, math.floor(tonumber(price) or 0))
+  local eid = me() .. "-" .. time() .. "-" .. math.random(100, 999)
+  self:DB().board[eid] = { id = eid, kind = kind, item = GB.key(id, suffix), qty = qty, price = price, by = me(),
+    at = time(), guild = self:GuildKey() }
+  self:Send(string.format("M;%s;%s;%s;%d;%d", kind, eid, GB.key(id, suffix), qty, price))
+  self:Changed()
+  return eid
+end
+
+function GB:TakeDown(eid)
+  local e = self:DB().board[eid]
+  if not e then return end
+  if e.by ~= me() then return nil, "Only " .. e.by .. " can take that down." end
+  self:DB().board[eid] = nil
+  self:Send("X;" .. eid)
+  self:Changed()
+  return true
+end
+
+function GB:Board(kind)
+  local out, g = {}, self:GuildKey()
+  for _, e in pairs(self:DB().board) do
+    if e.kind == kind and (not e.guild or e.guild == g) then table.insert(out, e) end
+  end
+  table.sort(out, function(a, b) return (a.at or 0) > (b.at or 0) end)
+  return out
+end
+
+---------------------------------------------------------------------------
+-- Turtle WoW's guild bank (the vault)
+---------------------------------------------------------------------------
+local function turtle() return type(GuildBank) == "table" and type(GuildBank.items) == "table" end
+GB.HasVault = turtle
+
+function GB:VaultOpen()
+  return turtle() and GuildBankFrame and GuildBankFrame.IsVisible and GuildBankFrame:IsVisible() and true or false
+end
+
+function GB:VaultTabs()
+  local out = {}
+  if not turtle() then return out end
+  local n = (GuildBank.tabs and tonumber(GuildBank.tabs.numTabs)) or VAULT_TABS
+  for t = 1, math.min(n, VAULT_TABS) do
+    local info = GuildBank.tabs and GuildBank.tabs.info and GuildBank.tabs.info[t]
+    table.insert(out, { tab = t, name = (info and info.name) or ("Tab " .. t) })
+  end
+  return out
+end
+
+-- read the open vault: totals per item and tab names; officers send it on
+function GB:ReadVault()
+  if not turtle() then return end
+  local items, tabs = {}, {}
+  for _, t in ipairs(self:VaultTabs()) do
+    tabs[t.tab] = t.name
+    for _, it in pairs(GuildBank.items[t.tab] or {}) do
+      if type(it) == "table" and it.itemID then
+        local k = GB.key(tonumber(it.itemID), tonumber(it.randomProperty) or 0)
+        items[k] = (items[k] or 0) + (tonumber(it.count) or 1)
+      end
+    end
+  end
+  if next(items) == nil then return end
+  local d = self:DB()
+  local now = time()
+  local sig = GB.pack(items, 0, 0)
+  d.vault = { items = items, tabs = tabs, at = now, by = me(), guild = self:GuildKey() }
+  if admin() and sig ~= self.lastVault then
+    self.lastVault = sig
+    self:SendParts("V", GB.pack(items, 0, now))
+  end
+  self:Changed()
+end
+
+function GB:VaultStock(filter)
+  local v = self:DB().vault
+  if not v or (v.guild and v.guild ~= self:GuildKey()) then return {}, nil end
+  local out = {}
+  filter = filter and string.lower(filter) or nil
+  for k, n in pairs(v.items or {}) do
+    local id, suffix = GB.unkey(k)
+    local name = GB.nameOf(id, suffix)
+    if not filter or filter == "" or string.find(string.lower(name), filter, 1, true) then
+      table.insert(out, { key = k, id = id, suffix = suffix, count = n, name = name })
+    end
+  end
+  table.sort(out, function(a, b) return a.name < b.name end)
+  return out, v
+end
+
+-- templates: what each vault slot should hold, per guild and tab
+function GB:Template(tab)
+  local g = self:GuildKey() or "?"
+  local d = self:DB().templates
+  d[g] = d[g] or { tabs = {}, active = {} }
+  d[g].tabs[tab] = d[g].tabs[tab] or {}
+  return d[g].tabs[tab], d[g]
+end
+
+function GB:IsActive(tab)
+  local _, all = self:Template(tab)
+  return all.active[tab] and true or false
+end
+
+function GB:SetActive(tab, on)
+  local _, all = self:Template(tab)
+  all.active[tab] = on and true or nil
+  self:Changed()
+end
+
+-- the slots of a tab's template: { {slot, id, count} } by slot
+function GB:TemplateRows(tab)
+  local t = self:Template(tab)
+  local out = {}
+  for slot, w in pairs(t) do table.insert(out, { slot = slot, id = w.id, count = w.count }) end
+  table.sort(out, function(a, b) return a.slot < b.slot end)
+  return out
+end
+
+function GB:SetSlot(tab, slot, id, count)
+  slot = tonumber(slot)
+  if not (slot and slot >= 1 and slot <= VAULT_SLOTS) then return nil, "A slot is 1 to " .. VAULT_SLOTS .. "." end
+  local t = self:Template(tab)
+  if not id then t[slot] = nil
+  else t[slot] = { id = id, count = math.max(1, math.floor(tonumber(count) or 1)) } end
+  self:Changed()
+  return true
+end
+
+-- the first slot of the tab neither in the template nor holding something else
+function GB:FreeSlot(tab)
+  local t = self:Template(tab)
+  for s = 1, VAULT_SLOTS do
+    if not t[s] then
+      local have = turtle() and GuildBank.items[tab] and GuildBank.items[tab][s]
+      if not have then return s end
+    end
+  end
+end
+
+-- the open vault's tab as its template: every slot, the count in it now
+function GB:CopyLayout(tab)
+  if not self:VaultOpen() then return nil, "Open the guild bank first." end
+  local t = self:Template(tab)
+  local n = 0
+  for s = 1, VAULT_SLOTS do
+    local it = GuildBank.items[tab] and GuildBank.items[tab][s]
+    if type(it) == "table" and it.itemID then
+      t[s] = { id = tonumber(it.itemID), count = tonumber(it.count) or 1 }
+      n = n + 1
+    end
+  end
+  self:Changed()
+  return n
+end
+
+-- what's short: { {tab, slot, id, want, have, need, wrong} }
+function GB:Shortfall()
+  local out = {}
+  if not turtle() then return out end
+  for _, t in ipairs(self:VaultTabs()) do
+    if self:IsActive(t.tab) then
+      for _, r in ipairs(self:TemplateRows(t.tab)) do
+        local it = GuildBank.items[t.tab] and GuildBank.items[t.tab][r.slot]
+        local have = (type(it) == "table" and tonumber(it.itemID) == r.id) and (tonumber(it.count) or 1) or 0
+        local wrong = type(it) == "table" and it.itemID and tonumber(it.itemID) ~= r.id
+        if have < r.count then
+          table.insert(out, { tab = t.tab, slot = r.slot, id = r.id, want = r.count, have = have,
+            need = r.count - have, wrong = wrong and true or nil })
+        end
+      end
+    end
+  end
+  return out
+end
+
+---------------------------------------------------------------------------
+-- Restock: one deposit at a time, each waiting for the vault to show it
+---------------------------------------------------------------------------
+local BANK_BAGS = { -1, 5, 6, 7, 8, 9, 10 }
+
+-- my unbound stacks of an item: { {bag, slot, count} }, bags first
+local function stacks(id, bags)
+  local out = {}
+  for _, b in ipairs(bags) do
+    for s = 1, (GetContainerNumSlots(b) or 0) do
+      local link = GetContainerItemLink(b, s)
+      local lid = link and GB.parseLink(link)
+      if lid == id then
+        local _, n, locked = GetContainerItemInfo(b, s)
+        if not locked then table.insert(out, { bag = b, slot = s, count = (n and n > 0) and n or 1 }) end
+      end
+    end
+  end
+  return out
+end
+
+local function emptyBagSlot()
+  for b = 0, 4 do
+    for s = 1, (GetContainerNumSlots(b) or 0) do
+      if not GetContainerItemLink(b, s) then return b, s end
+    end
+  end
+end
+
+function GB:Restock()
+  if not self:VaultOpen() then return nil, "Open the guild bank first." end
+  if self.restock then return nil, "Already restocking." end
+  local jobs, skipped = {}, 0
+  for _, s in ipairs(self:Shortfall()) do
+    if s.wrong then skipped = skipped + 1 else table.insert(jobs, s) end
+  end
+  if table.getn(jobs) == 0 then
+    return nil, skipped > 0 and (skipped .. " template slot(s) hold another item: move it first.") or "Nothing to restock."
+  end
+  self.restock = { jobs = jobs, missing = {}, skipped = skipped, wait = nil, done = 0 }
+  self.frame:Show()
+  self:Changed()
+  return true
+end
+
+function GB:StopRestock(why)
+  local r = self.restock
+  if not r then return end
+  self.restock = nil
+  local short = {}
+  for id, n in pairs(r.missing) do table.insert(short, n .. "x " .. GB.nameOf(id)) end
+  if why then say("Restock stopped: " .. why)
+  elseif table.getn(short) > 0 then say("Restock done (" .. r.done .. " deposits). Not enough of: " .. table.concat(short, ", "))
+  else say("Restock done: " .. r.done .. " deposits.") end
+  if r.skipped > 0 then say(r.skipped .. " slot(s) hold another item and were left alone.") end
+  self:Changed()
+end
+
+local function vaultCount(tab, slot, id)
+  local it = GuildBank.items[tab] and GuildBank.items[tab][slot]
+  if type(it) == "table" and tonumber(it.itemID) == id then return tonumber(it.count) or 1 end
+  return 0
+end
+
+-- one step: called from OnUpdate
+function GB:RestockStep()
+  local r = self.restock
+  if not r then return end
+  if not self:VaultOpen() then return self:StopRestock("the guild bank was closed.") end
+  local now = GetTime()
+  if r.wait then
+    -- the last action shows (the slot grew, or the item reached the bag), or
+    -- 3 seconds passed: on with the next
+    local w = r.wait
+    local shown
+    if w.kind == "deposit" then shown = vaultCount(w.tab, w.slot, w.id) > w.before
+    else shown = GetContainerItemLink(w.bag, w.slot) ~= nil end
+    if not shown and now - w.at < 3 then return end
+    if shown and w.kind == "deposit" then r.done = r.done + 1 end
+    r.wait = nil
+  end
+  local job = r.jobs[1]
+  if not job then return self:StopRestock() end
+  local need = job.want - vaultCount(job.tab, job.slot, job.id)
+  if need <= 0 then table.remove(r.jobs, 1) return end
+  local inBags = stacks(job.id, { 0, 1, 2, 3, 4 })
+  if table.getn(inBags) > 0 then
+    local s = inBags[1]
+    local n = math.min(need, s.count)
+    if GuildBank.currentTab ~= job.tab and GuildBankFrameTab_OnClick then pcall(GuildBankFrameTab_OnClick, job.tab) end
+    r.wait = { kind = "deposit", tab = job.tab, slot = job.slot, id = job.id, before = vaultCount(job.tab, job.slot, job.id), at = now }
+    GuildBank:Send(string.format("DepositItem:%d:%d:%d:%d:%d", s.bag, s.slot, job.tab, job.slot, n))
+    return
+  end
+  -- none in the bags: from the bank, if it's open, into an empty bag slot
+  local inBank = self:BankLoaded() and BankFrame and BankFrame:IsVisible() and stacks(job.id, BANK_BAGS) or {}
+  local eb, es = emptyBagSlot()
+  if table.getn(inBank) > 0 and eb then
+    local s = inBank[1]
+    if CursorHasItem and CursorHasItem() then return self:StopRestock("something is on the cursor.") end
+    PickupContainerItem(s.bag, s.slot)
+    PickupContainerItem(eb, es)
+    r.wait = { kind = "move", bag = eb, slot = es, at = now }
+    return
+  end
+  r.missing[job.id] = (r.missing[job.id] or 0) + need
+  table.remove(r.jobs, 1)
+end
+
+---------------------------------------------------------------------------
+-- Receiving
+---------------------------------------------------------------------------
+local parts = {}
+local function gather(key, i, n, part)
+  i, n = tonumber(i), tonumber(n)
+  if not (i and n) or n < 1 or n > 400 then return end
+  if i == 1 or not parts[key] or parts[key].n ~= n then parts[key] = { n = n, got = {} } end
+  parts[key].got[i] = part
+  for j = 1, n do if not parts[key].got[j] then return end end
+  local all = table.concat(parts[key].got, "", 1, n)
+  parts[key] = nil
+  return all
+end
+
+local function officer(sender)
+  return sepgp and sepgp.isOfficerSender and sepgp:isOfficerSender(sender) and true or false
+end
+
+function GB:OnMessage(msg, sender)
+  local _, _, cmd, rest = string.find(msg, "^(%u);?(.*)$")
+  if not cmd then return end
+  local d = self:DB()
+  local g = self:GuildKey()
+  if cmd == "S" or cmd == "R" then
+    local _, _, alt, i, n, part = string.find(rest, "^([^;]+);(%d+);(%d+);(.*)$")
+    if not alt then return end
+    -- a character only sends its own stock; anyone may pass on an alt's
+    if cmd == "S" and alt ~= sender then return end
+    local all = gather(cmd .. alt .. sender, i, n, part)
+    if not all then return end
+    local t, gold, items = GB.unpack(all)
+    if not t then return end
+    self.answered = self.answered or {}
+    self.answered[alt] = GetTime()
+    local old = d.banks[alt]
+    if cmd == "S" or not old or (old.at or 0) < t then
+      d.banks[alt] = { items = items, gold = gold, at = t, guild = g, relayedBy = cmd == "R" and sender or nil }
+      self:Changed()
+    end
+  elseif cmd == "V" then
+    if not officer(sender) then return end
+    local _, _, i, n, part = string.find(rest, "^(%d+);(%d+);(.*)$")
+    local all = i and gather("V" .. sender, i, n, part)
+    if not all then return end
+    local t, _, items = GB.unpack(all)
+    if t and (not d.vault or (d.vault.at or 0) < t) then
+      d.vault = { items = items, tabs = {}, at = t, by = sender, guild = g }
+      self:Changed()
+    end
+  elseif cmd == "F" then
+    if rest == sender or officer(sender) then
+      d.banks[rest] = nil
+      self:Changed()
+    end
+  elseif cmd == "Q" then
+    local now = time()
+    if self:IsBankAlt() and now - (self.lastAnswer or 0) >= COOLDOWN then
+      self.lastAnswer = now
+      self.lastSig = nil
+      self:Scan()
+    end
+    -- other alts: pass on my copy if nobody answers for them soon
+    self.relays = self.relays or {}
+    local t0 = GetTime()
+    for alt, b in pairs(d.banks) do
+      if alt ~= me() and b.guild == g then
+        table.insert(self.relays, { alt = alt, at = t0 + RELAY_WAIT + math.random(0, RELAY_JITTER * 10) / 10, asked = t0 })
+      end
+    end
+    -- officers send the vault and the boards
+    if admin() and now - (self.lastBoards or 0) >= COOLDOWN then
+      self.lastBoards = now
+      if d.vault and d.vault.guild == g then self:SendParts("V", GB.pack(d.vault.items, 0, d.vault.at)) end
+      for _, e in pairs(d.board) do
+        if e.by == me() and e.guild == g then
+          self:Send(string.format("M;%s;%s;%s;%d;%d", e.kind, e.id, e.item, e.qty, e.price))
+        end
+      end
+    end
+    self.frame:Show()
+  elseif cmd == "K" then
+    local _, _, rid, item, qty, alt, note = string.find(rest, "^([^;]+);(%d+:%-?%d+);(%d+);([^;]+);(.*)$")
+    if not rid or d.requests[rid] then return end
+    d.requests[rid] = { id = rid, item = item, qty = tonumber(qty), alt = alt, by = sender, status = "pending",
+      at = time(), note = string.sub(note or "", 1, 60), guild = g }
+    if admin() then
+      local id, suffix = GB.unkey(item)
+      say(string.format("%s asks the guild bank for %sx %s (%s).", sender, qty, GB.nameOf(id, suffix), alt))
+    end
+    self:Changed()
+  elseif cmd == "A" then
+    if not officer(sender) then return end
+    local _, _, rid, status = string.find(rest, "^([^;]+);(%a+)$")
+    local r = rid and d.requests[rid]
+    if r and (status == "approved" or status == "denied" or status == "done") then
+      r.status, r.by2, r.at2 = status, sender, time()
+      self:Changed()
+    end
+  elseif cmd == "M" then
+    if not officer(sender) then return end
+    local _, _, kind, eid, item, qty, price = string.find(rest, "^(%a+);([^;]+);(%d+:%-?%d+);(%d+);(%d+)$")
+    if not kind or (kind ~= "sell" and kind ~= "want") then return end
+    d.board[eid] = { id = eid, kind = kind, item = item, qty = tonumber(qty), price = tonumber(price), by = sender,
+      at = d.board[eid] and d.board[eid].at or time(), guild = g }
+    self:Changed()
+  elseif cmd == "X" then
+    local e = d.board[rest]
+    if e and e.by == sender then d.board[rest] = nil self:Changed() end
+  end
+end
+
+-- relays that came due: pass on an alt's stock nobody else answered for
+function GB:Relays()
+  local now = GetTime()
+  local i = 1
+  while self.relays and i <= table.getn(self.relays) do
+    local r = self.relays[i]
+    if now >= r.at then
+      table.remove(self.relays, i)
+      local b = self:DB().banks[r.alt]
+      self.answered = self.answered or {}
+      self.relayed = self.relayed or {}
+      if b and (self.answered[r.alt] or -1) <= r.asked and now - (self.relayed[r.alt] or 0) >= COOLDOWN then
+        self.relayed[r.alt], self.answered[r.alt] = now, now
+        self:SendParts("R;" .. r.alt, GB.pack(b.items, b.gold, b.at))
+      end
+    else
+      i = i + 1
+    end
+  end
+end
+
+---------------------------------------------------------------------------
+-- Once: what GuildBankViewer and GuildBankster had saved
+---------------------------------------------------------------------------
+function GB:ImportOld()
+  local d = self:DB()
+  local n = 0
+  if not d.importedGBV and type(GuildBankViewerDB) == "table" then
+    d.importedGBV = time()
+    for alt, b in pairs(type(GuildBankViewerDB.banks) == "table" and GuildBankViewerDB.banks or {}) do
+      if type(b) == "table" and type(b.items) == "table" and not d.banks[alt] then
+        local items = {}
+        for k, c in pairs(b.items) do
+          local _, _, id, suffix = string.find(tostring(k), "^(%d+):?(%-?%d*)$")
+          if id and tonumber(c) then items[GB.key(id, tonumber(suffix) or 0)] = tonumber(c) end
+        end
+        d.banks[alt] = { items = items, gold = tonumber(b.gold) or 0, at = tonumber(b.lastUpdate) or 0,
+          guild = b.guild, relayedBy = b.relayedBy }
+        n = n + 1
+      end
+    end
+    for rid, t in pairs(type(GuildBankViewerDB.tickets) == "table" and GuildBankViewerDB.tickets or {}) do
+      if type(t) == "table" and tonumber(t.itemID) and not d.requests[rid] then
+        d.requests[rid] = { id = rid, item = GB.key(tonumber(t.itemID), 0), qty = tonumber(t.qty) or 1, alt = t.altName,
+          by = t.requester, status = t.status or "pending", at = tonumber(t.ts) or 0, guild = t.guild }
+        n = n + 1
+      end
+    end
+    local function board(src, kind, amountKey, byKey)
+      for eid, e in pairs(type(src) == "table" and src or {}) do
+        if type(e) == "table" and tonumber(e.itemID) and not d.board[eid] then
+          d.board[eid] = { id = eid, kind = kind, item = GB.key(tonumber(e.itemID), 0), qty = tonumber(e.qty) or 1,
+            price = tonumber(e[amountKey]) or 0, by = e[byKey], at = tonumber(e.ts) or 0, guild = e.guild }
+          n = n + 1
+        end
+      end
+    end
+    board(GuildBankViewerDB.listings, "sell", "price", "seller")
+    board(GuildBankViewerDB.bounties, "want", "reward", "poster")
+  end
+  if not self:Char().importedGBV and type(GuildBankViewerCharDB) == "table" then
+    self:Char().importedGBV = true
+    if GuildBankViewerCharDB.isBankAlt then self:Char().isBank = true end
+  end
+  if not d.importedGBS and type(GuildBanksterDB) == "table" then
+    d.importedGBS = time()
+    local g = self:GuildKey()
+    local guildName = GetGuildInfo and GetGuildInfo("player")
+    local src = guildName and GuildBanksterDB[guildName]
+    if g and type(src) == "table" and type(src.templates) == "table" then
+      for tab, slots in pairs(src.templates) do
+        if tonumber(tab) and type(slots) == "table" then
+          local t = self:Template(tonumber(tab))
+          for slot, w in pairs(slots) do
+            if tonumber(slot) and type(w) == "table" and tonumber(w.itemID) and not t[tonumber(slot)] then
+              t[tonumber(slot)] = { id = tonumber(w.itemID), count = tonumber(w.count) or 1 }
+              n = n + 1
+            end
+          end
+        end
+      end
+      for tab, on in pairs(type(src.templateActiveStates) == "table" and src.templateActiveStates or {}) do
+        if tonumber(tab) and on then self:SetActive(tonumber(tab), true) end
+      end
+    end
+  end
+  return n
+end
+
+---------------------------------------------------------------------------
+-- Events
+---------------------------------------------------------------------------
+local f = CreateFrame("Frame")
+f:Hide()
+f.t = 0
+GB.frame = f
+f:RegisterEvent("CHAT_MSG_ADDON")
+f:RegisterEvent("PLAYER_ENTERING_WORLD")
+f:RegisterEvent("BANKFRAME_OPENED")
+f:RegisterEvent("BANKFRAME_CLOSED")
+f:RegisterEvent("PLAYERBANKSLOTS_CHANGED")
+f:RegisterEvent("PLAYERBANKBAGSLOTS_CHANGED")
+f:RegisterEvent("BAG_UPDATE")
+f:SetScript("OnEvent", function()
+  if event == "CHAT_MSG_ADDON" then
+    if arg1 == GB.PREFIX and arg3 == "GUILD" and arg4 ~= me() then GB:OnMessage(arg2 or "", arg4) end
+  elseif event == "PLAYER_ENTERING_WORLD" then
+    if not GB.started then
+      GB.started = true
+      GB:ImportOld()
+      GB.askAt = GetTime() + 25
+      f:Show()
+    end
+  elseif GB:IsBankAlt() then
+    -- the bank changed: send it a moment later (a few changes, one message)
+    if event == "BANKFRAME_OPENED" or GB:BankLoaded() then
+      GB.scanAt = GetTime() + (event == "BANKFRAME_OPENED" and 1 or 3)
+      f:Show()
+    end
+  end
+end)
+f:SetScript("OnUpdate", function()
+  local now = GetTime()
+  if GB.askAt and now >= GB.askAt then GB.askAt = nil GB:Send("Q") end
+  if GB.scanAt and now >= GB.scanAt then GB.scanAt = nil GB:Scan() end
+  GB:Relays()
+  if GB.restock then GB:RestockStep() end
+  -- the vault: read it while it's open
+  if GB:VaultOpen() then
+    GB.vaultT = (GB.vaultT or 0) - (arg1 or 0)
+    if GB.vaultT <= 0 then GB.vaultT = 5 GB:ReadVault() end
+  end
+  f.t = f.t - (arg1 or 0)
+  if f.t <= 0 then
+    local m = table.remove(queue, 1)
+    if m then
+      SendAddonMessage(GB.PREFIX, m, "GUILD")
+      f.t = 0.25
+    end
+  end
+  if table.getn(queue) == 0 and not GB.askAt and not GB.scanAt and not GB.restock
+    and not (GB.relays and table.getn(GB.relays) > 0) and not GB:VaultOpen() then
+    f:Hide()
+  end
+end)
+-- the vault sends no event we can use: every 2 s, a look whether it's open
+local watch = CreateFrame("Frame")
+watch.t = 0
+watch:SetScript("OnUpdate", function()
+  watch.t = watch.t - (arg1 or 0)
+  if watch.t > 0 then return end
+  watch.t = 2
+  if GB:VaultOpen() and not f:IsShown() then f:Show() end
+end)
+GB.watch = watch
+
+-- GLOBALS: sepgp, sepgp_gbank, sepgp_gbank_db, sepgp_gbank_char, sepgp_ui, GuildBank, GuildBankFrame, GuildBankFrameTab_OnClick
+-- GLOBALS: GuildBankViewerDB, GuildBankViewerCharDB, GuildBanksterDB, BankFrame

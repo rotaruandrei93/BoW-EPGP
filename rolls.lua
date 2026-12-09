@@ -337,7 +337,7 @@ function R:Finish()
     if table.getn(winners) > 0 then self:Done(winners, cur.kind) return end
     self:Announce(string.format("No one rolled for %s.", cur.link))
     self:Send("N")
-    self.result = { link = cur.link, slot = cur.slot, count = cur.count, winners = {}, none = true }
+    self.result = { link = cur.link, slot = cur.slot, count = cur.count, winners = {}, none = true, kind = cur.kind }
     self.cur = nil
     self:Refresh()
     return
@@ -393,6 +393,10 @@ function R:Done(winners, how)
     table.insert(w, string.format("%s:%s:%s", x.name, x.roll or 0, x.type or "SR") .. (x.tm and (":" .. x.tm) or ""))
   end
   self:Send("W;" .. (how or "") .. ";" .. (cur.link or "") .. ";" .. table.concat(w, ","))
+  -- an in-game sheet's SR+ for the item starts again for the winner
+  if sepgp_srsheet then
+    for _, x in ipairs(winners) do if x.type == "SR" then sepgp_srsheet:Won(x.name, cur.link) end end
+  end
   self.cur = nil
   self.timer:Hide()
   self:Refresh()
@@ -553,13 +557,33 @@ function R:Window()
   local t = text(f, "GameFontNormal")
   t:SetPoint("TOPLEFT", f, "TOPLEFT", 10, -9)
   t:SetText("|cffffd100BoW-|r|cff2f8cffEPGP|r")
-  local sub = text(f, "GameFontHighlightSmall", 0.66, 0.66, 0.66)
-  sub:SetPoint("LEFT", t, "RIGHT", 6, 0)
-  sub:SetText("Soft-reserve loot")
-  local close = button(f, "Close", function() f:Hide() end)
+  -- the X, the countdown, and the item between them (cut short, never
+  -- under the X)
+  local close = U.closeButton(f, function() f:Hide() end)
   close:SetPoint("TOPRIGHT", f, "TOPRIGHT", -6, -6)
+  f.close = close
   f.timerText = text(f, "GameFontNormalSmall", 1, 0.82, 0, "RIGHT")
   f.timerText:SetPoint("RIGHT", close, "LEFT", -8, 0)
+  f.timerText:SetWidth(34)
+  local sub = text(f, "GameFontHighlightSmall", 0.8, 0.8, 0.8, "LEFT")
+  sub:SetPoint("LEFT", t, "RIGHT", 6, 0)
+  sub:SetPoint("RIGHT", f.timerText, "LEFT", -6, 0)
+  sub:SetHeight(12)
+  sub.sepgpTruncates = true
+  sub:SetText("Soft-reserve loot")
+  f.sub = sub
+  local line = f:CreateTexture(nil, "ARTWORK")
+  line:SetTexture(0.2, 0.2, 0.23, 1)
+  line:SetHeight(1)
+  line:SetPoint("TOPLEFT", f, "TOPLEFT", 1, -29)
+  line:SetPoint("TOPRIGHT", f, "TOPRIGHT", -1, -29)
+  -- the countdown bar, under the header
+  local bar = U.glowBar(f, 6)
+  bar:SetPoint("TOPLEFT", f, "TOPLEFT", 1, -30)
+  bar:SetPoint("TOPRIGHT", f, "TOPRIGHT", -1, -30)
+  bar:FitTo(f, 2)
+  bar:Hide()
+  f.bar = bar
 
   f.items = {}
   for i = 1, MAXITEMS do
@@ -607,6 +631,9 @@ function R:Window()
     if r then R:RaidRoll({ link = r.link, slot = r.slot }, r.count) end
   end)
   f.done = button(f, "Done", function() R.result = nil R.awardIndex = nil R:Refresh() end)
+  -- nobody rolled: to the banker or a disenchanter
+  f.bank = button(f, "Bank", function() R:SendTo("bank") end)
+  f.de = button(f, "D/E", function() R:SendTo("de") end)
   self.frame = f
   return f
 end
@@ -623,21 +650,66 @@ function R:RefreshTimer()
   if not f then return end
   local cur = self.cur
   if cur and cur.rolling and cur.endsAt then
-    f.timerText:SetText(math.max(0, math.ceil(cur.endsAt - GetTime())) .. " s")
+    local left = math.max(0, cur.endsAt - GetTime())
+    f.timerText:SetText(math.ceil(left) .. " s")
+    f.bar:SetProgress((cur.seconds or 8) > 0 and left / (cur.seconds or 8) or 0)
+    f.bar:SetUrgent(left <= 3)
+    f.bar:Show()
   else
     f.timerText:SetText("")
+    f.bar:Hide()
   end
+end
+
+-- the banker / first disenchanter, if set
+function R:BankName()
+  local b = sepgp_banker
+  if b == "" then b = nil end
+  return b
+end
+function R:DEName() return sepgp.GetDisenchanter and sepgp:GetDisenchanter() or nil end
+-- the result's item (nobody rolled) to the banker or a disenchanter
+function R:SendTo(kind)
+  local res = self.result
+  local who = (kind == "bank") and self:BankName() or self:DEName()
+  if not (res and who) then return end
+  if self:Award(who, res.link) then
+    self:Announce(string.format("%s goes to %s (%s).", res.link or "it", who, kind == "bank" and "bank" or "disenchant"))
+    self.result = nil self.awardIndex = nil
+    self:Refresh()
+    return true
+  end
+end
+
+local KIND_TEXT = { SR = "Soft-reserve roll", ["TIE-SR"] = "Tie roll", TIE = "Tie roll", RAID = "Raid roll", NORMAL = "Free roll" }
+local TYPE_COLOR = { SR = "7bd88f", MS = "ff5a5a", OS = "44cc66", TM = "33dddd", RAID = "ffd100" }
+local BC = AceLibrary("Babble-Class-2.2")
+local function cname(name)
+  local c = classOf(name)
+  local ok, hex = pcall(function() return c and BC:GetHexColor(c) end)
+  if ok and type(hex) == "string" and string.len(hex) == 6 then return "|cff" .. hex .. name .. "|r" end
+  return name
+end
+-- a line of the board: place, name, roll kind, roll (and the SR+ split)
+local function boardLine(i, r)
+  local place = (i == 1) and "|cffffd1001|r" or ("|cff7d7d84" .. i .. "|r")
+  local kind = TYPE_TEXT[r.type] or r.type or ""
+  local roll = r.roll and ("|cffffffff" .. r.roll .. "|r") or ""
+  local split = (r.plus and r.plus > 0) and string.format("  |cffa8a8a8%d+%d=%d|r", r.raw, r.plus, r.roll) or ""
+  return string.format("%s   %s   |cff%s%s|r   %s%s", place, cname(r.name), TYPE_COLOR[r.type] or "a8a8a8", kind, roll, split)
 end
 
 function R:Refresh()
   local f = self.frame
   if not (f and f:IsShown()) then return end
-  local y = 34
+  local y = 38
   local items = self.items or {}
   local busy = self.cur and self.cur.rolling
+  -- BoW-EPGP's loot window lists the items: here only the roll
+  local listed = not (sepgp_lootWin and sepgp_lootWin:Active())
   for i = 1, MAXITEMS do
     local row, it = f.items[i], items[i]
-    if it and lootSlotFor(it.link) then
+    if listed and it and lootSlotFor(it.link) then
       row.link, row.slot = it.link, it.slot
       row.icon:SetTexture(it.texture or "Interface\\Icons\\INV_Misc_QuestionMark")
       row.name:SetText(it.link)
@@ -659,27 +731,46 @@ function R:Refresh()
   -- the current roll, or the result
   local lines = {}
   local cur, res = self.cur, self.result
-  f.finish:Hide() f.cancel:Hide() f.award:Hide() f.raidroll:Hide() f.done:Hide()
+  for _, b in ipairs({ f.finish, f.cancel, f.award, f.raidroll, f.done, f.bank, f.de }) do b:Hide() end
+  local link = (cur and cur.link) or (res and res.link)
+  f.sub:SetText(link and ("Roll · " .. link) or "Soft-reserve loot")
   if cur then
-    local what = (cur.kind == "SR" and "Soft-reserve roll") or (cur.kind == "TIE" and "Tie roll")
-      or (cur.kind == "RAID" and "Raid roll") or "Roll"
-    f.status:SetText(what .. ": " .. cur.link)
-    for _, r in ipairs(ranked(cur.rolls)) do
-      table.insert(lines, string.format("%s  |cffffd100%s|r  |cffa8a8a8%s|r", r.name, rollText(r), TYPE_TEXT[r.type] or r.type))
+    local what = KIND_TEXT[cur.kind] or "Roll"
+    if cur.kind == "SR" then
+      local names = {}
+      for n in pairs(cur.allowed or {}) do table.insert(names, n) end
+      table.sort(names)
+      what = what .. " · " .. table.concat(names, ", ")
+    end
+    f.status:SetText(string.upper(what))
+    local rolled = {}
+    for i, r in ipairs(ranked(cur.rolls)) do
+      rolled[r.name] = true
+      table.insert(lines, boardLine(i, r))
+    end
+    -- who may still roll (not for a free roll: that's the whole raid)
+    if cur.kind ~= "NORMAL" and cur.kind ~= "RAID" then
+      local waiting = {}
+      for n in pairs(cur.allowed or {}) do if not rolled[n] then table.insert(waiting, n) end end
+      table.sort(waiting)
+      for _, n in ipairs(waiting) do table.insert(lines, "|cff7d7d84-   " .. n .. "   waiting|r") end
     end
     if table.getn(lines) == 0 then lines[1] = "|cffa8a8a8Waiting for rolls|r" end
     if cur.kind ~= "RAID" then f.finish:Show() f.cancel:Show() end
   elseif res then
-    f.status:SetText("Result: " .. (res.link or ""))
+    f.status:SetText(string.upper((KIND_TEXT[res.kind or res.how] or "Roll") .. " · finished"))
     if res.none then
-      lines[1] = "|cffa8a8a8No one rolled.|r"
+      lines[1] = "|cffa8a8a8No one rolled. Send it to:|r"
       f.raidroll:Show()
+      local bank, de = self:BankName(), self:DEName()
+      if bank then f.bank:SetLabel("Bank · " .. bank) f.bank:Show() end
+      if de then f.de:SetLabel("D/E · " .. de) f.de:Show() end
     else
       for i, w in ipairs(res.winners) do
         local how = w.roll and string.format(" |cffffd100%s|r %s", rollText(w), TYPE_TEXT[w.type] or w.type) or (w.type == "SR" and " soft-ressed" or "")
         local mark = (i < (self.awardIndex or 1)) and " |cff7bd88f(given)|r" or ""
         local tm = w.tm and string.format("  |cffa8a8a8%s TMOG first|r", w.tm) or ""
-        table.insert(lines, string.format("%d. %s%s%s%s", i, w.name, how, tm, mark))
+        table.insert(lines, string.format("%d. %s%s%s%s", i, cname(w.name), how, tm, mark))
       end
       local nextW = res.winners[self.awardIndex or 1]
       if nextW then
@@ -689,9 +780,9 @@ function R:Refresh()
     end
     f.done:Show()
   else
-    f.status:SetText(table.getn(items) > 0 and "Click Roll or Raid roll on an item." or "Open the loot window to roll for items.")
+    f.status:SetText(string.upper(table.getn(items) > 0 and "Click Roll or Raid roll on an item" or "Open the loot window to roll"))
   end
-  if table.getn(items) > 0 then y = y + 4 end
+  if listed and table.getn(items) > 0 then y = y + 4 end
   f.status:ClearAllPoints()
   f.status:SetPoint("TOPLEFT", f, "TOPLEFT", 10, -y)
   y = y + 18
@@ -708,15 +799,19 @@ function R:Refresh()
     end
   end
   y = y + 6
-  local x = 10
-  for _, b in ipairs({ f.award, f.raidroll, f.finish, f.cancel, f.done }) do
+  -- the buttons: in rows, never past the window's edge
+  local x, rowH = 10, 0
+  for _, b in ipairs({ f.award, f.raidroll, f.bank, f.de, f.finish, f.cancel, f.done }) do
     if b:IsShown() then
+      local bw = b:GetWidth() or 60
+      if x > 10 and x + bw > W - 10 then x = 10 y = y + 26 end
       b:ClearAllPoints()
       b:SetPoint("TOPLEFT", f, "TOPLEFT", x, -y)
-      x = x + b:GetWidth() + 6
+      x = x + bw + 6
+      rowH = 28
     end
   end
-  if x > 10 then y = y + 28 end
+  y = y + rowH
   f:SetHeight(y + 6)
   self:RefreshTimer()
   if sepgp_ui and sepgp_ui.RefreshSoon then sepgp_ui:RefreshSoon() end

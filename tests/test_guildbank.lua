@@ -1,0 +1,227 @@
+-- The guild bank (guildbank.lua, guildbankui.lua): bank alts' stock going
+-- round the guild, requests, the boards, Turtle's vault, templates, Restock,
+-- and what GuildBankViewer / GuildBankster had saved.
+dofile((arg[1] or ".") .. "/tests/lib.lua")
+
+local GB, UI = sepgp_gbank, sepgp_ui
+
+-- bags: bags[bag][slot] = { link, count }
+local bags = {}
+function GetContainerNumSlots(b) return bags[b] and 16 or 0 end
+function GetContainerItemLink(b, s) local x = bags[b] and bags[b][s] return x and x[1] end
+function GetContainerItemInfo(b, s) local x = bags[b] and bags[b][s] return nil, x and x[2], nil end
+function GetMoney() return 1234567 end
+local function link(id, suffix, name)
+  return "|cff1eff00|Hitem:" .. id .. ":0:" .. (suffix or 0) .. ":0|h[" .. (name or ("Item" .. id)) .. "]|h|r"
+end
+
+local function gb(msg, sender) wow.fire("CHAT_MSG_ADDON", "BoWGB", msg, "GUILD", sender) end
+local function sent(pattern)
+  for _, m in ipairs(wow.addon) do if m[1] == "BoWGB" and string.find(m[2], pattern) then return m[2] end end
+end
+local function fresh()
+  setup({ { "Alice", 3, "{100:50}" }, { "Banky", 3, "{0:0}" }, { "Gm", 0, "{0:0}" } })
+  wow.canEditOfficerNote = 1
+  sepgp_gbank_db, sepgp_gbank_char = nil, nil
+  GB.lastSig, GB.restock, GB.relays, GB.answered, GB.relayed = nil, nil, nil, nil, nil
+  bags = {}
+  wow.items[2589] = { "Linen Cloth", nil, 1 }
+end
+
+test("a bank alt sends its bags and bank; others keep a copy", function()
+  fresh()
+  bags[0] = {}
+  bags[0][1] = { link(2589, 0, "Linen Cloth"), 20 }
+  bags[0][2] = { link(10504, 1422, "Green Lens"), 1 }
+  bags[-1] = { { link(2589, 0, "Linen Cloth"), 15 }, { link(10504, 1975, "Green Lens"), 1 } }
+  GB:SetBankAlt(true)
+  GB:Flush()
+  local mine = GB:DB().banks.Officer
+  eq(mine.items["2589:0"], 35, "stacks added up")
+  ok(mine.items["10504:1422"] and mine.items["10504:1975"], "random suffixes kept apart")
+  ok(sent("^S;Officer;1;%d+;%d+~1234567~"), "sent to the guild")
+  -- what another member receives
+  local stock = "1000~500~2589:0:40;7076:0:3"
+  gb("S;Banky;1;1;" .. stock, "Banky")
+  eq(GB:DB().banks.Banky.items["7076:0"], 3, "Banky's stock")
+  gb("S;Banky;1;1;1001~0~2589:0:1", "Alice")
+  eq(GB:DB().banks.Banky.at, 1000, "only Banky sends Banky's own stock")
+  -- passed on by someone else: only when newer
+  gb("R;Banky;1;1;999~0~2589:0:1", "Alice")
+  eq(GB:DB().banks.Banky.items["2589:0"], 40, "an older copy isn't taken")
+  gb("R;Banky;1;1;2000~0~2589:0:1", "Alice")
+  eq(GB:DB().banks.Banky.relayedBy, "Alice", "a newer one is, marked as passed on")
+  local s = GB:Stock("linen")
+  eq(table.getn(s), 1, "find") eq(s[1].count, 36, "all alts together")
+  -- forget: the alt or an officer
+  gb("F;Banky", "Alice")
+  ok(GB:DB().banks.Banky, "Alice can't")
+  gb("F;Banky", "Gm")
+  ok(GB:DB().banks.Banky == nil, "an officer can")
+end)
+
+test("asked for the stock: the alt answers; a copy is passed on when it's offline", function()
+  fresh()
+  gb("S;Banky;1;1;1000~0~2589:0:40", "Banky")
+  wow.reset()
+  gb("Q", "Alice")
+  ok(GB.relays and table.getn(GB.relays) == 1, "a pass-on waits")
+  wow.advance(9)
+  ok(sent("^R;Banky;1;1;1000~"), "nobody answered: passed on")
+  -- the alt answers in time: nothing passed on
+  wow.reset()
+  GB.relayed = nil
+  gb("Q", "Alice")
+  wow.advance(1)
+  gb("S;Banky;1;1;3000~0~2589:0:41", "Banky")
+  wow.advance(9)
+  ok(not sent("^R;Banky"), "the alt answered: no pass-on")
+end)
+
+test("requests: raiders ask, officers answer, the raider is whispered", function()
+  fresh()
+  gb("S;Banky;1;1;1000~0~2589:0:40", "Banky")
+  local rid = GB:Request(2589, 0, 5, "Banky", "for; bandages %")
+  GB:Flush()
+  local m = sent("^K;")
+  ok(m and string.find(m, ";2589:0;5;Banky;for bandages $"), "sent, note cleaned")
+  gb("K;Alice-1-1;7076:0;2;Banky;please", "Alice")
+  local r = GB:DB().requests["Alice-1-1"]
+  eq(r.by, "Alice", "the requester is the sender")
+  ok(GB:Answer("Alice-1-1", "approved"), "answered")
+  ok(wow.said("was approved", "WHISPER"), "Alice whispered")
+  -- only an officer's answer counts
+  gb("A;" .. rid .. ";approved", "Alice")
+  eq(GB:DB().requests[rid].status, "pending", "Alice can't approve")
+  gb("A;" .. rid .. ";denied", "Gm")
+  eq(GB:DB().requests[rid].status, "denied", "the guild master can")
+  GB:Request(7076, 0, 1, "Banky")
+  eq(GB:Requests()[1].status, "pending", "pending first")
+end)
+
+test("boards: officers post, only the poster takes it down", function()
+  fresh()
+  ok(GB:Post("sell", 2589, 0, 20, 5000), "posted")
+  GB:Flush()
+  ok(sent("^M;sell;Officer%-%d+%-%d+;2589:0;20;5000$"), "sent")
+  gb("M;want;Gm-1-1;7076:0;3;20000", "Gm")
+  gb("M;want;Alice-1-1;7076:0;3;20000", "Alice")
+  eq(table.getn(GB:Board("want")), 1, "only an officer's post")
+  gb("X;Gm-1-1", "Alice")
+  eq(table.getn(GB:Board("want")), 1, "Alice can't take it down")
+  gb("X;Gm-1-1", "Gm")
+  eq(table.getn(GB:Board("want")), 0, "its poster can")
+  wow.canEditOfficerNote = nil
+  ok(not GB:Post("sell", 2589, 0, 1, 1), "raiders can't post")
+end)
+
+-- Turtle WoW's guild bank, as far as BoW-EPGP uses it
+local deposits
+local function vault()
+  deposits = {}
+  GuildBankFrame = CreateFrame("Frame")
+  GuildBankFrame:Show()
+  GuildBank = { items = { {}, {}, {}, {}, {} }, currentTab = 1,
+    tabs = { numTabs = 2, info = { { name = "Mats" }, { name = "Gear" } } } }
+  function GuildBank:Send(m)
+    table.insert(deposits, m)
+    local _, _, b, s, tab, slot, n = string.find(m, "^DepositItem:(%-?%d+):(%d+):(%d+):(%d+):(%d+)$")
+    b, s, tab, slot, n = tonumber(b), tonumber(s), tonumber(tab), tonumber(slot), tonumber(n)
+    local x = bags[b][s]
+    local id = GB.parseLink(x[1])
+    local it = GuildBank.items[tab][slot] or { itemID = id, count = 0 }
+    it.count = it.count + n
+    GuildBank.items[tab][slot] = it
+    x[2] = x[2] - n
+    if x[2] <= 0 then bags[b][s] = nil end
+  end
+end
+
+test("the vault: read when open, templates, Restock from the bags", function()
+  fresh()
+  vault()
+  GuildBank.items[1][1] = { itemID = 2589, count = 10 }
+  GuildBank.items[1][2] = { itemID = 4306, count = 5 }
+  GB:ReadVault()
+  GB:Flush()
+  eq(GB:DB().vault.items["2589:0"], 10, "read")
+  ok(sent("^V;1;1;"), "an officer sends it to the guild")
+  eq(GB:CopyLayout(1), 2, "layout copied")
+  GB:SetSlot(1, 1, 2589, 20)
+  GB:SetSlot(1, 3, 14047, 10)
+  GB:SetActive(1, true)
+  local short = GB:Shortfall()
+  eq(table.getn(short), 2, "two slots short")
+  bags[0] = { { link(2589), 6 }, { link(2589), 6 }, { link(14047), 4 } }
+  ok(GB:Restock(), "started")
+  wow.advance(4)
+  ok(GB.restock == nil, "finished")
+  eq(GuildBank.items[1][1].count, 20, "linen filled to 20 from two stacks")
+  eq(GuildBank.items[1][3].count, 4, "runecloth: what there was")
+  eq(deposits[1], "DepositItem:0:1:1:1:6", "a whole stack first")
+  eq(deposits[2], "DepositItem:0:2:1:1:4", "then just what's missing")
+  -- a slot holding another item is left alone
+  GuildBank.items[1][3] = { itemID = 1, count = 1 }
+  local okR, why = GB:Restock()
+  ok(not okR and string.find(why, "another item"), "nothing else to do, and why")
+  -- members get the vault from an officer only
+  sepgp_gbank_db = nil
+  gb("V;1;1;5000~0~2589:0:99", "Alice")
+  ok(GB:DB().vault == nil, "not from Alice")
+  gb("V;1;1;5000~0~2589:0:99", "Gm")
+  eq(GB:DB().vault.items["2589:0"], 99, "from the guild master")
+  GuildBank, GuildBankFrame = nil, nil
+end)
+
+test("GuildBankViewer's and GuildBankster's saved data come over once", function()
+  fresh()
+  GuildBankViewerDB = { banks = { Banky = { items = { ["2589:0"] = 7, ["7076"] = 2 }, gold = 50, lastUpdate = 100, guild = "TestRealm-Blades of Wrynn" } },
+    tickets = { t1 = { itemID = 2589, qty = 2, altName = "Banky", requester = "Alice", status = "pending", ts = 5 } },
+    listings = { l1 = { itemID = 7076, qty = 1, price = 100, seller = "Gm", ts = 6 } }, bounties = {} }
+  GuildBankViewerCharDB = { isBankAlt = true }
+  GuildBanksterDB = { ["Blades of Wrynn"] = { templates = { [2] = { [5] = { itemID = 2589, count = 20 } } },
+    templateActiveStates = { false, true } } }
+  ok(GB:ImportOld() >= 4, "imported")
+  eq(GB:DB().banks.Banky.items["7076:0"], 2, "an old-style key")
+  eq(GB:DB().requests.t1.by, "Alice", "a request")
+  eq(GB:Board("sell")[1].price, 100, "a listing")
+  ok(GB:IsBankAlt(), "this character's bank alt mark")
+  eq(GB:Template(2)[5].count, 20, "a template slot") ok(GB:IsActive(2), "active")
+  eq(GB:ImportOld(), 0, "only once")
+  GuildBankViewerDB, GuildBankViewerCharDB, GuildBanksterDB = nil, nil, nil
+end)
+
+test("the Guild tab: views, asking for an item, shift-click into a box", function()
+  fresh()
+  gb("S;Banky;1;1;" .. time() .. "~10000~2589:0:40;7076:0:3", "Banky")
+  UI:Open("gbank")
+  local p = UI.pages.gbank
+  p.view = "alts" p:Refresh()
+  eq(table.getn(p.lists.alts.data), 2, "the stock")
+  ok(string.find(p.info:GetText(), "Banky: 2 items, 1g 0s"), "the alt, its gold")
+  p.lists.alts.onClick(p.lists.alts.rows[1], p.lists.alts.data[1])
+  ok(p.ask.enabledState, "Ask enabled")
+  p.qty:SetText("3")
+  wow.reset()
+  this = p.ask p.ask.__scripts.OnClick()
+  GB:Flush()
+  ok(sent("^K;.*;3;Banky;$"), "asked Banky")
+  -- boards: shift-click an item into the box
+  p.view = "boards" p:Refresh()
+  this = p.boardItem p.boardItem.__scripts.OnEditFocusGained()
+  ok(UI:TakeLink(link(14047, 0, "Runecloth")), "taken")
+  ok(string.find(p.boardItem:GetText(), "14047"), "into the box")
+  UI:ShowTab("templates")
+  ok(UI.tabButtons.templates.__shown and p.view == "templates", "officers see Templates (Officer menu)")
+  wow.canEditOfficerNote = nil
+  UI:LayoutTabs()
+  ok(not UI.groupButtons.officer.__shown, "raiders have no Officer menu")
+  UI:ShowTab("templates")
+  ok(UI.current == "standings", "nor Templates")
+  p.view = "templates" p:Refresh()
+  ok(p.view == "alts", "the page won't show it either")
+  wow.canEditOfficerNote = 1
+  UI.frame:Hide()
+end)
+
+runTests()

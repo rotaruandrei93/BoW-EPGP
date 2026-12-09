@@ -60,8 +60,8 @@ test("officers get all six tabs and each one opens", function()
   officerRaid()
   UI:Open()
   for _, k in ipairs({ "standings", "points", "log", "loot", "settings", "backups" }) do
-    ok(shown(k), k .. " tab shown")
     UI:ShowTab(k)
+    ok(shown(k), k .. " tab shown")
     eq(UI.current, k)
     ok(UI.pages[k].__shown, k .. " page shown")
   end
@@ -89,6 +89,61 @@ test("standings list the guild by PR, with search", function()
   type_(p.find, "ali")
   eq(table.getn(p.list.data), 1, "search")
   type_(p.find, "")
+  UI.frame:Hide()
+end)
+
+test("standings: In the raid / Guild / Alts, your row pinned, PR bars, the week's change, below min EP", function()
+  setup({ { "Alice", 3, "{100:50}", { class = "Mage" } }, { "Bob", 3, "{100:20}" }, { "Carl", 3, "{5:10}" },
+    { "Altie", 3, "{Alice}", { class = "Priest" } } })
+  raid({ { "Officer", 60, 1 }, { "Alice", 60, 1 }, { "Bob", 60, 1 } })
+  sepgp_history = nil
+  sepgp_minep = 10
+  wow.player.name = "Alice"
+  local day = 86400
+  sepgp_historyMod:insert({ id = "w1", t = time() - 2 * day, kind = "EP", rows = { { "Alice", 50 } } })
+  sepgp_historyMod:insert({ id = "w2", t = time() - 3 * day, kind = "EP", rows = { { "Carl", 5 } } })
+  sepgp_historyMod:insert({ id = "w3", t = time() - 20 * day, kind = "EP", rows = { { "Bob", 40 } } })
+  sepgp_ui_state = nil
+  UI:Open("standings")
+  local p = UI.pages.standings
+  click(p.views.guild)
+  eq(p.view, "guild")
+  eq(table.getn(p.list.data), 3, "Alice, Bob, Carl")
+  local by = {}
+  for _, d in ipairs(p.list.data) do by[d.name] = d end
+  -- place, the week's change
+  eq(by.Bob.place, 1) eq(by.Alice.place, 2)
+  ok(string.find(by.Alice.cells[7], "%+1%.00"), "Alice +1.00 this week: " .. by.Alice.cells[7])
+  ok(string.find(by.Bob.cells[7], "0"), "Bob unchanged: " .. by.Bob.cells[7])
+  ok(string.find(by.Carl.cells[7], "new"), "Carl is new: " .. by.Carl.cells[7])
+  -- below min EP: greyed in place, with a note
+  ok(by.Carl.lowEP and by.Carl.alpha < 1 and string.find(by.Carl.cells[1], "below min EP"), "Carl greyed")
+  -- the PR bar: the best PR fills it
+  local r1 = p.list.rows[1]
+  eq(r1.item.name, "Bob")
+  ok(r1.prBar:IsShown(), "a PR bar")
+  eq(r1.num:GetText(), "1")
+  -- your row, pinned on top
+  ok(string.find(p.pin.cells[1]:GetText(), "You.*Alice"), p.pin.cells[1]:GetText())
+  eq(p.pin.num:GetText(), "2")
+  ok(by.Alice.bg, "your row is marked in the list too")
+  -- In the raid: Carl isn't in it
+  click(p.views.raid)
+  eq(sepgp_raidonly, true)
+  eq(table.getn(p.list.data), 2, "the raid only")
+  -- Alts: each alt with its main's points
+  click(p.views.alts)
+  eq(table.getn(p.list.data), 1)
+  eq(p.list.data[1].name, "Altie")
+  ok(string.find(p.list.data[1].cells[1], "Altie.*Alice"), p.list.data[1].cells[1])
+  eq(p.list.data[1].ep, 100)
+  eq(sepgp_ui_state.standView, "alts", "the view is remembered")
+  -- the header line: the find box and class filter on the same line as the tabs
+  local _, _, _, _, fy = p.find:GetPoint(1)
+  ok(fy > -10, "find on the top line")
+  click(p.views.guild)
+  sepgp_minep = 0
+  wow.player.name = "Officer"
   UI.frame:Hide()
 end)
 
@@ -227,7 +282,48 @@ test("Loot tab lists the loot with the GP charged", function()
   d[sepgp.loot_index.action] = sepgp.VARS.osgp
   sepgp_looted = { d }
   UI:Open("loot")
-  ok(anyRow(UI.pages.loot, "Thunderfury.*Offspec GP | 12$"), "row: " .. tostring(cellsOf(UI.pages.loot)[1]))
+  local lp = UI.pages.loot
+  ok(lp.list.data[1].header and string.find(lp.list.data[1].cells[2], "1 item · 12 GP"), "day: " .. tostring(cellsOf(lp)[1]))
+  ok(anyRow(lp, "Thunderfury.*OS|r | .*12"), "row: " .. tostring(cellsOf(lp)[2]))
+  ok(string.find(lp.sumText:GetText(), "OS|r 1"), lp.sumText:GetText())
+  -- find and the bid filter
+  lp.find:SetText("alice") lp:Refresh()
+  eq(table.getn(lp.list.data), 0, "nobody called Alice")
+  ok(lp.empty.__shown, "says nothing matches")
+  lp.find:SetText("") lp.bidFilter = "MS" lp:Refresh()
+  eq(table.getn(lp.list.data), 0, "no MS")
+  lp.bidFilter = "OS" lp:Refresh()
+  eq(table.getn(lp.list.data), 2, "the OS one")
+  lp.bidFilter = nil
+  -- two nights: the night's weekday and zone, a D/E tag, "to trade"
+  local thisYear = tonumber(date("%Y", time()))
+  local function at(m, dd, hm) return string.format("%s/%02d %s:00", m, dd, hm) end
+  local a = lootData(SWORD, 50)
+  a[sepgp.loot_index.player] = "Alice" a[sepgp.loot_index.action] = sepgp.VARS.msgp
+  a[sepgp.loot_index.time] = at("Jan", 2, "21:10")
+  sepgp:addOrUpdateLoot(a)
+  local b = lootData(SWORD, 50)
+  b[sepgp.loot_index.player] = "Bob" b[sepgp.loot_index.action] = sepgp.VARS.bankde
+  b[sepgp.loot_index.time] = at("Jan", 1, "20:00")
+  b[sepgp.loot_index.zone] = "Blackwing Lair"
+  sepgp_looted = { a, b }
+  sepgp._pendingTrades = { { to = "Alice", link = SWORD } }
+  lp:Refresh()
+  local heads = {}
+  for _, it in ipairs(lp.list.data) do if it.header then table.insert(heads, it.cells[2]) end end
+  eq(table.getn(heads), 2, "two nights")
+  local wd = date("%a", time({ year = thisYear, month = 1, day = 2, hour = 12 }))
+  if time({ year = thisYear, month = 1, day = 2, hour = 12 }) > time() + 86400 then
+    wd = date("%a", time({ year = thisYear - 1, month = 1, day = 2, hour = 12 }))
+  end
+  ok(string.find(heads[1], wd .. " Jan 02.-Molten Core · 1 item · 50 GP"), heads[1])
+  ok(string.find(heads[2], "Jan 01.-Blackwing Lair · 1 item · 0 GP"), heads[2])
+  ok(anyRow(lp, "Alice.-to trade.-MS"), "to trade: " .. tostring(cellsOf(lp)[2]))
+  ok(anyRow(lp, "Bob.-D/E"), "the D/E tag")
+  ok(string.find(lp.sumText:GetText(), "D/E|r 1"), lp.sumText:GetText())
+  sepgp._pendingTrades = nil
+  sepgp_looted = {} lp:Refresh()
+  ok(lp.empty.__shown and string.find(lp.empty:GetText(), "No loot yet"), "empty")
   UI.frame:Hide()
 end)
 
@@ -263,6 +359,28 @@ test("minimap tooltip: your points and place in the raid", function()
   eq(s.ep, 300) eq(s.gp, 100)
   eq(s.place, 2, "behind Bob (PR 5), ahead of Alice (PR 2)")
   eq(s.total, 3)
+  -- the card: place in the guild, the week's change, tonight
+  sepgp_historyMod:insert({ id = "c1", t = time() - 60, kind = "EP", rows = { { "Officer", 40 } } })
+  sepgp_historyMod:insert({ id = "c2", t = time() - 30, kind = "GP", rows = { { "Officer", 20 } }, item = "[Sword]" })
+  UI:MyCard(s)
+  eq(s.gplace, 2) eq(s.gtotal, 3)
+  eq(s.tep, 40) eq(s.tgp, 20) eq(s.titem, "[Sword]")
+  eq(string.format("%.2f", s.week), "-0.25", "3.25 a week ago (260/80), 3.00 now")
+  eq(UI.ordinal(1), "1st") eq(UI.ordinal(2), "2nd") eq(UI.ordinal(13), "13th") eq(UI.ordinal(22), "22nd")
+  -- the tooltip builds without errors
+  local lines = {}
+  local cat = { AddLine = function(_, ...) for i = 1, table.getn(arg) do table.insert(lines, tostring(arg[i])) end end }
+  local T = AceLibrary("Tablet-2.0")
+  local oldAdd, oldHint = T.AddCategory, T.SetHint
+  T.AddCategory = function() return cat end
+  T.SetHint = function(_, h) table.insert(lines, h) end
+  sepgp:OnTooltipUpdate()
+  T.AddCategory, T.SetHint = oldAdd, oldHint
+  local all = table.concat(lines, "\n")
+  ok(string.find(all, "2nd in the raid · 2nd in the guild"), all)
+  ok(string.find(all, "Tonight:.-%+40 EP.-%+20 GP.-%[Sword%]"), "tonight")
+  ok(string.find(all, "%-0%.25 PR this week"), "the week")
+  ok(string.find(all, "Click: window · Shift%+click: log · Right%-click: menu"), "hint")
 end)
 
 test("old entry points open the new window", function()

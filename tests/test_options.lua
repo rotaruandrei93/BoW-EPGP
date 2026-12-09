@@ -534,7 +534,8 @@ test("the Settings preview is inside the window: it widens, and back", function(
   local pt, rel = sepgp_preview.frame:GetPoint(1)
   ok(rel == UI.content, "right of the page")
   UI:ShowTab("standings")
-  eq(widths[table.getn(widths)], 780, "back")
+  eq(widths[table.getn(widths)], 780 + UI.navW, "back (with the side menu)")
+  ok(UI.navW > 0, "Standings has a side menu")
   f:Hide()
 end)
 

@@ -1,5 +1,152 @@
 # Changelog
 
+## 5.5
+
+**Award box** (master looter, when bidding closes)
+- The bids as a **ranked board**: place, name in class colour, bid, PR; the
+  winner lit in gold with their **PR after** the GP; items won tonight,
+  wishlist marks and the TM rollers.
+- One big **Award to Name** button, with Reopen and Cancel. **Click another
+  bidder** to award it to them instead (announced in chat). The bid list
+  below steps aside while the box is up.
+
+**Roll popup** (raiders, soft-reserve raids)
+- A badge with what the roll means for you: *You soft-reserved this · +10*,
+  free roll, or can't roll.
+- A **live leaderboard**: best roll first and lit, your row marked, the SR+
+  bonus split out, and who may roll but hasn't yet.
+
+**Soft-reserve: bank and disenchant**
+- The loot window: **Bank** on hard-reserved items, **D/E** once nobody
+  rolled, Bank / D/E in **Give**, **Roll all, one by one** and **Bank / D/E
+  the rest**.
+- A compact **roll board** next to the loot window. Nobody rolled: **Raid
+  roll**, **Bank · Name** or **D/E · Name**.
+
+**Standings**
+- **In the raid / Guild / Alts** views on one line with Group by class, the
+  class filter and Find. Alts lists each alt with its main's points.
+- **Your row pinned** above the list (click it to scroll to you).
+- Each row's place, a **PR bar**, and **Week**: the PR change over 7 days.
+- Players below minimum EP are greyed with a note, in place.
+
+**Loot tab**
+- Grouped **by night**, with the weekday, the zone, items and GP.
+- Item icons, coloured **bid tags** (MS, FLEX, OS, TM, D/E), GP in gold,
+  *to trade* on pending trades.
+- A **totals strip**, **Find** (player or item) and a bid filter.
+
+**Minimap**
+- The tooltip is a **card**: EP, GP and PR side by side, your place in the
+  raid and the guild, the week's change, a PR bar and tonight's EP / GP.
+- The menu is **grouped under headings**: Raid night, Tabs, Help.
+
+**Calendar tab** (new): raid sign-ups from Discord, soft-reserves in game
+- The guild's raids from **raid-helper** (Discord), through the same
+  RaidCalendarBot the RaidCalendar addon uses: date, leader, who signed up
+  per role. **Link your Discord** once (the bot asks you to confirm in a DM),
+  then **sign up** with your role and spec, or as Late / Maybe / Bench /
+  Absent. Your role is remembered per raid type.
+- **Soft-reserves picked in game** instead of on raidres: an officer opens a
+  sheet for a raid (items each 1-3, SR+ per week, hard-reserves with
+  Shift+click, locks when the raid starts); raiders pick from the raid's item
+  list. SR+ grows each week a raider reserves the same item without getting
+  it. **Use for this raid** puts the picks where the raidres import went, so
+  rolls work the same. The raidres import still works.
+- The RaidCalendar addon's Discord link and roles are taken over once.
+
+**Guild tab** (new): the guild bank
+- **Bank alts**: tick *This character is a bank alt* on the bank character;
+  its bags, bank and gold go to the guild whenever its bank changes.
+  Everyone keeps a copy, so the list is there while the alt is offline (a
+  member passes it on when asked, marked with its real age). Find an item,
+  see which alt holds how many, and **Ask for it** (with a note).
+- **Requests**: officers **Approve**, **Deny** or mark **Given**; the raider
+  gets a whisper.
+- **Boards**: what the bank sells and what it wants (with a reward), posted
+  by officers; **Whisper** the officer about one.
+- **Vault** (Turtle WoW's guild bank): opening it at a banker reads it, and
+  an officer's copy goes to the guild, so everyone can look without a
+  banker.
+- **Templates** (officers): what each vault slot should hold and how many;
+  **Copy the vault's layout**, set slots by Shift+clicking items, tick the
+  tabs to restock, then **Restock** deposits from your bags (and bank, when
+  open), one item at a time, and tells you what was short.
+- GuildBankViewer's and GuildBankster's saved data come over once.
+
+**Guild tab: Crafters** (instead of Profesjonell)
+- Opening a profession window reads its recipes; each character's list goes
+  round the guild and everyone keeps it, so offline crafters show too.
+- **Item tooltips** say who can make the item (*Crafted by*), and on a
+  pattern or recipe who already knows it.
+- The **Crafters** view: every recipe with who knows it, by profession and
+  Find; **Whisper a crafter** (someone online first).
+- `?prof <item>` in guild chat: one answer from someone with BoW-EPGP.
+- Officers: forget a player, purge characters who left the guild.
+- Profesjonell's saved recipes come over once.
+
+**Guild tab: Attunements** (instead of Attunely)
+- Your attunements are found by themselves: the item (bags, bank, gear),
+  the quest (turned in, or in the server's, pfQuest's or Questie's list),
+  being inside the raid or saved to it. They go to the guild.
+- The **Attunements** view: guild, online or the raid, one column per raid
+  (Onyxia, MC, BWL, ES, Naxx, the Kara key and scepter); **Post who's
+  missing** a raid in raid / party / guild chat; **Ask everyone**.
+- Officers mark a raid done or not for a player; that player's addon checks
+  it came from an officer.
+- Speaks Attunely's messages, so players with either addon see each other.
+  Attunely's saved data comes over once.
+
+**The window: five menus, each with a side menu**
+- Instead of twelve tabs, five menus at the top, each with its icon:
+  **EPGP** (Standings, EP/GP Log, Wishlist), **Raid** (Calendar, Soft-res,
+  Resets), **Guild** (Bank alts, Vault, Requests, Boards, Crafters,
+  Attunements), **Officer**, for officers only (Points, Loot, Raid night,
+  Vault templates, Guild config, Decay & Backups) and **Settings**.
+- Each menu's pages are a side menu on the left, like Settings: an icon, a
+  count where there's one (raids coming, bank alts, requests waiting, posts,
+  crafters), a stripe on the chosen one and its icon pops. Under it a few
+  figures: the next raid (Raid), the bank alts' gold and requests waiting
+  (Guild). A menu opens on the page last open in it.
+- The window widens by the side menu; the pages keep their size.
+
+**Fixes**
+- Master loot: **Take all** took nothing at or above the loot threshold
+  (greens, by default: Blood of Heroes in the open world, say). Those go to
+  you as a master-loot assignment now; a bind-on-pickup one is confirmed.
+- The master looter's award box docked in a chat panel came out unreadably
+  small (it shrank to fit the panel's short height). Docked, it is now made
+  short instead: as wide as the panel, Bank / Disenchant and Award / Reopen /
+  Cancel on one row, no hint lines, at most 4 bidders on the board (then
+  "+N more"). It still fits inside the panel, at a bigger size.
+
+**Guild pages**
+- Each view has a header (its icon, title and a line about it); item lists
+  show each item's icon, Crafters a profession icon for recipes that make no
+  item; Attunements names in class colours.
+- The bottom buttons no longer touch (Whisper on Boards sat on the row above).
+- Crafters: a recipe saved twice by Profesjonell (the item and its spell) is
+  one row; recipes it saved without a profession get one from their name
+  where it tells (Enchant ..., ... Potion, ... Scope), Other last.
+
+**Soft-res tab: Local SR**
+- **Use a local SR sheet** next to Import: pick one of the guild's SR sheets
+  (Calendar tab) and the rolls use it instead of a raidres export. It
+  follows the sheet: a pick made later is in the rolls too, and names
+  matched by hand stay matched. **New sheet** opens the Calendar tab.
+
+**Calendar tab: Resets** (TurtleCalendar's features; MIT, credited)
+- **Raids** / **Resets** at the top of the Calendar tab.
+- Raid resets for your realm (40-man raids, Onyxia, Lower Karazhan, ZG and
+  AQ20, Timbermaw Hold), when and in how long, and which of your characters
+  are saved (read from the raid info whenever you log in or it changes).
+- The battleground of the day and tomorrow's, the Darkmoon Faire (where,
+  closed on Wednesdays, when it moves), Edge of Madness's boss in ZG.
+- World buffs: a head going up in Stormwind or Orgrimmar is heard and told to
+  the guild; the list says when the next one can drop.
+- World bosses: a kill near you starts your 7-day lockout and is told to your
+  group and the guild; a kill by your raid locks you too.
+
 ## 5.4
 
 **A loot window of its own**

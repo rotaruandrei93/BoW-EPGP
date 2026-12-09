@@ -1021,6 +1021,9 @@ function sepgp:SetItemRef(link, name, button)
     end
     return
   end
+  if IsShiftKeyDown() and sepgp_ui and sepgp_ui.TakeLink and string.sub(link, 1, 5) == "item:" then
+    if sepgp_ui:TakeLink(name and string.find(name, "|H") and name or link) then return end
+  end
   self.hooks["SetItemRef"](link, name, button)
   if (link and name and ItemRefTooltip) then
     if (strsub(link, 1, 4) == "item") then
@@ -1073,6 +1076,11 @@ function sepgp:LootFrameItem_OnClick(button,data)
 end
 
 function sepgp:ContainerFrameItemButton_OnClick(button,ignoreModifiers)
+  -- a BoW-EPGP item box is focused: the item goes there
+  if IsShiftKeyDown() and button == "LeftButton" and sepgp_ui and sepgp_ui.TakeLink
+    and sepgp_ui:TakeLink(GetContainerItemLink(this:GetParent():GetID(), this:GetID())) then
+    return
+  end
   if not IsAltKeyDown() then
     return self.hooks["ContainerFrameItemButton_OnClick"](button,ignoreModifiers)
   end
@@ -2722,6 +2730,7 @@ function sepgp:clearBidsQuiet()
   sepgp.bids_flex = {}
   sepgp.bids_off = {}
   sepgp.bids_tm = {}
+  sepgp._awardPick = nil
   -- Clear TM roll state so the next bid item gets a fresh roll
   sepgp.tm_winner = nil
   sepgp.tm_winner2 = nil
@@ -3173,6 +3182,11 @@ end
 
 function sepgp:addOrUpdateLoot(data,update)
   if not (update) then
+    -- the zone, for the Loot tab's nights ("Thu Dec 05 · Molten Core")
+    if data[self.loot_index.zone] == nil and GetRealZoneText then
+      local z = GetRealZoneText()
+      if z and z ~= "" then data[self.loot_index.zone] = z end
+    end
     table.insert(sepgp_looted,data)
   end
 end

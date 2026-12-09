@@ -498,6 +498,12 @@ local function setWidth(f, fw)
   f.yourBid:SetWidth(inner)
   f.yourBid.place:SetWidth(inner - 80) f.yourBid.place.sepgpWidth = inner - 80
   f.listSep:SetWidth(fw - 2)
+  -- the award box spans the window (docked: wider, so it can be shorter)
+  if f.awardSection then
+    f.awardSection.w = inner
+    f.awardSection:SetWidth(inner)
+    if f.awardSection:IsShown() and sepgp.LayoutAwardSection then sepgp:LayoutAwardSection() end
+  end
   for _, row in ipairs(f.listRows) do row:SetWidth(inner) end
   local bw = math.max(BW, math.floor((inner - 4 * GAP) / 5))
   f.buttonBar:SetWidth(5 * bw + 4 * GAP)
@@ -672,7 +678,8 @@ function sepgp:LayoutBidPopup()
   f.listSep:ClearAllPoints()
   f.listSep:SetPoint("TOPLEFT", f, "TOPLEFT", 1, -y)
   y = y + 4
-  local n = compact and 0 or (f.listRowCount or 0)
+  -- the award box has its own ranked board, so the bid list steps aside
+  local n = (compact or award) and 0 or (f.listRowCount or 0)
   if n == 0 then f.listSep:Hide() end
   for i = 1, n do
     local row = f.listRows[i]
@@ -683,7 +690,7 @@ function sepgp:LayoutBidPopup()
   for i = n + 1, table.getn(f.listRows) do f.listRows[i]:Hide() end
 
   y = y + 4
-  if compact and not award then
+  if (compact and not award) or (award and f.docked) then
     f.statusText:Hide()
     y = y + PAD - 4
   else
@@ -769,6 +776,7 @@ function sepgp:PlaceBidPopup()
     f.placing = nil
   end
   f:ClearAllPoints()
+  f.docked = a and true or nil
   if a then
     -- its share of the dock's width, never taller than the dock: small
     -- enough for the height, then (Normal, Compact) stretched to the width

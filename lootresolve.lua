@@ -143,6 +143,17 @@ function sepgp:analyzeLootResolution(data)
   elseif table.getn(plan.bidsOs) > 0 then
     plan.winner = { name = plan.bidsOs[1][1], specType = "OS", gpCost = plan.osPrice, pr = plan.bidsOs[1][5] }
   end
+  -- the master looter clicked another bidder in the award box (one copy only)
+  local pick = self._awardPick
+  if pick then
+    local function find(list, spec, cost)
+      for i = 1, table.getn(list) do
+        if list[i][1] == pick then return { name = pick, specType = spec, gpCost = cost, pr = list[i][5] } end
+      end
+    end
+    plan.winner = find(plan.bidsMs, "MS", plan.gpCost) or find(plan.bidsFlex, "FLEX", plan.gpCost)
+      or find(plan.bidsOs, "OS", plan.osPrice) or plan.winner
+  end
 
   -- Use shared rollTmWinners() for single source of truth.
   -- Previously this had its own math.random calls separate from rollAndAnnounceTM,
@@ -582,7 +593,8 @@ sepgp.loot_index = {
   price=6,
   off_price=7,
   action=8,
-  update=9
+  update=9,
+  zone=10   -- where it dropped (new entries only)
 }
 function sepgp:captureLoot(message)
   if sepgp.IsSoftResMode and sepgp:IsSoftResMode() then return end -- loot is rolled for (rolls.lua)

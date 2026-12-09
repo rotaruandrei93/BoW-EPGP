@@ -412,6 +412,49 @@ function I:PRTrend(name, weeks)
   return out
 end
 
+-- Everyone's PR change over the last week, in one pass over the log.
+-- now: { [holder] = { ep, gp } } as they are now. Returns { [holder] = delta },
+-- "new" for a player who had no EP a week ago, nothing when it can't be known
+-- (a restore or a whole-guild edit in the week).
+function I:WeekChange(now, days)
+  local since = time() - (days or 7) * 86400
+  local base = sepgp.VARS.basegp
+  local then_ = {}
+  for name, v in pairs(now) do then_[name] = { v[1] or 0, v[2] or base } end
+  local l = log()
+  for i = table.getn(l), 1, -1 do
+    local e = l[i]
+    if (e.t or 0) <= since then break end
+    if e.kind == "EP" or e.kind == "GP" then
+      for _, r in ipairs(e.rows or {}) do
+        local t = then_[r[1]]
+        if t then
+          if e.kind == "EP" then t[1] = math.max(0, t[1] - (r[2] or 0))
+          else t[2] = math.max(base, t[2] - (r[2] or 0)) end
+        end
+      end
+    elseif e.kind == "NOTE" then
+      local _, _, pct = string.find(e.reason or "", "^Decay ([%d%.]+)%%")
+      local f = pct and (1 - tonumber(pct) / 100)
+      if f and f > 0 then
+        for _, t in pairs(then_) do t[1], t[2] = t[1] / f, math.max(base, t[2] / f) end
+      elseif sepgp_guard and sepgp_guard.everyone(e) then
+        return {}
+      end
+    end
+  end
+  local out = {}
+  for name, v in pairs(now) do
+    local t = then_[name]
+    if t[1] <= 0 then
+      if (v[1] or 0) > 0 then out[name] = "new" end
+    else
+      out[name] = (v[1] or 0) / math.max(v[2] or base, base, 1) - t[1] / math.max(t[2], base, 1)
+    end
+  end
+  return out
+end
+
 -- one line for raid chat
 function I:WrapUpLine(key)
   key = key or self:NightKey()

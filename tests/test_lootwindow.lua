@@ -46,9 +46,11 @@ test("master looter: the loot opens in BoW-EPGP's window, with GP, buttons and t
   ok(not row(3):IsShown(), "the green isn't a row")
   ok(f.smallText:IsShown() and string.find(f.smallText:GetText(), "Essence of Fire"), "below the bid line")
   ok(string.find(f.count:GetText(), "2 items · 2 left"), f.count:GetText())
-  -- Take all: the green
+  -- Take all: the green is at the loot threshold, so master loot assigns it
+  -- to me (a loot click can't take it)
   click(f.take)
-  eq(wow.looted[1], 3, "looted the green")
+  eq(wow.given[1] and wow.given[1][1], "Officer", "the green assigned to me")
+  eq(wow.looted[1], nil, "not a loot click")
   LW:Refresh()
   ok(not f.smallText:IsShown(), "gone")
   done()
@@ -93,7 +95,7 @@ test("Call bids on all: one after another, the next once the last is given", fun
   click(f.callAll)
   ok(wow.said("for .*Ashkandi"), "first called")
   ok(not wow.said("for .*Halo"), "not the second yet")
-  ok(string.find(f.callAll.label:GetText(), "Stop calling"), f.callAll.label:GetText())
+  ok(string.find(f.callAll.label:GetText(), "^Stop"), f.callAll.label:GetText())
   LW:Give(LW.items[1], "Bob")
   LW:QueueTick()
   ok(wow.said("for .*Halo"), "second called after the first was given")
@@ -155,6 +157,91 @@ test("off in Settings, or not master loot: the game's window as before", functio
   wow.lootMethod = "group"
   f = open({ HALO })
   ok(not (f and f:IsShown()), "group loot")
+end)
+
+test("soft-reserve raids: Bank on a hard-reserved item, D/E after nobody rolled, bank / D/E in Give", function()
+  masterRaid()
+  wow.zone = "Zul'Gurub"
+  sepgp_banker = "Alice"
+  sepgp_de_roster = { Bob = true }
+  local HR = "|cffa335ee|Hitem:19802:0:0:0|h[Heart of Hakkar]|h|r"
+  local FREE = "|cff0070dd|Hitem:19920:0:0:0|h[Primalist's Band]|h|r"
+  sepgp_softres = { items = {}, hard = { [19802] = true } }
+  local SR = sepgp_softresMod
+  local isHR = SR.IsHardReserved
+  SR.IsHardReserved = function(_, item) return string.find(item or "", "item:19802") and true or false end
+  local f = open({ HR, FREE })
+  eq(row(1).act.label:GetText(), "Bank", "hard-reserved: Bank")
+  eq(row(2).act.label:GetText(), "Roll")
+  -- the Give menu has the banker and the disenchanter
+  LW:GiveMenu(row(2).give, LW.items[2])
+  local m, labels = getglobal("BoWEPGPMenu"), {}
+  for _, r in ipairs(m.rows) do if r:IsShown() then table.insert(labels, r.label:GetText() or "") end end
+  local all = table.concat(labels, "|")
+  ok(string.find(all, "Raid roll") and string.find(all, "Bank / D/E") and string.find(all, "Alice.*bank")
+    and string.find(all, "Bob.*D/E"), all)
+  sepgp_ui:CloseMenu()
+  -- nobody rolls on the band: D/E
+  click(row(2).act)
+  sepgp_rollsMod:FinishNow()
+  LW:Refresh()
+  ok(string.find(row(2).state:GetText(), "no rolls"), row(2).state:GetText())
+  eq(row(2).act.label:GetText(), "D/E", "D/E after no rolls")
+  click(row(2).act)
+  eq(wow.given[1][1], "Bob", "to the disenchanter")
+  -- the roll board offers the same: raid roll, bank, D/E
+  local R = sepgp_rollsMod
+  R.result = { link = HR, none = true, winners = {}, kind = "NORMAL" }
+  R:ShowWindow({})
+  ok(R.frame.bank:IsShown() and string.find(R.frame.bank.label:GetText(), "Bank · Alice"), "bank on the board")
+  ok(R.frame.de:IsShown() and string.find(R.frame.de.label:GetText(), "D/E · Bob"), "D/E on the board")
+  ok(R.frame.raidroll:IsShown(), "raid roll")
+  click(R.frame.bank)
+  eq(wow.given[2][1], "Alice", "banked from the board")
+  ok(not R.result, "done")
+  R.frame:Hide()
+  -- Bank / D/E the rest: nothing soft-reserved is left, so both are in it
+  SR.IsHardReserved = isHR
+  sepgp_softres, sepgp_banker, sepgp_de_roster, wow.zone = nil, nil, {}, nil
+  done()
+end)
+
+test("the roll board: the item in the header never runs under the X", function()
+  masterRaid()
+  local R = sepgp_rollsMod
+  R.result = { link = "|cffa335ee|Hitem:19876:0:0:0|h[Soul Corrupter's Necklace]|h|r", none = true, winners = {} }
+  R:ShowWindow({})
+  local f = R.frame
+  local pts = {}
+  for i = 1, 2 do local p, rel, rp = f.sub:GetPoint(i) table.insert(pts, (p or "") .. ">" .. (rp or "")) end
+  -- left of the countdown, which is left of the X
+  local _, rel2 = f.sub:GetPoint(2)
+  ok(rel2 == f.timerText, "bounded by the countdown")
+  local _, rel3 = f.timerText:GetPoint(1)
+  ok(rel3 == f.close, "the countdown is left of the X")
+  ok(string.find(f.sub:GetText(), "Roll · .*Soul Corrupter"), f.sub:GetText())
+  R.result = nil
+  f:Hide()
+end)
+
+test("Take all: coins and items under the threshold are clicked; bind-on-pickup confirmed", function()
+  masterRaid()
+  wow.loot = { ASHKANDI, "|cffffffff|Hitem:2589:0:0:0|h[Linen Cloth]|h|r" }
+  wow.lootQuality = { [2] = 1 }
+  if LW.frame then LW.frame:Hide() end
+  wow.fire("LOOT_OPENED")
+  local f = LW.frame
+  local confirmed
+  ConfirmLootSlot = function(slot) confirmed = slot end
+  click(f.take)
+  eq(wow.looted[1], 2, "the white: a loot click")
+  wow.fire("LOOT_BIND_CONFIRM", 2)
+  eq(confirmed, 2, "its bind confirmed (I asked to take it)")
+  confirmed = nil
+  wow.fire("LOOT_BIND_CONFIRM", 1)
+  eq(confirmed, nil, "not an item I didn't ask for")
+  ConfirmLootSlot = nil
+  done()
 end)
 
 runTests()
