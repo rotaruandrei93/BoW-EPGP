@@ -2722,6 +2722,7 @@ function sepgp:clearBidsQuiet()
   sepgp.bids_flex = {}
   sepgp.bids_off = {}
   sepgp.bids_tm = {}
+  sepgp._awardPick = nil
   -- Clear TM roll state so the next bid item gets a fresh roll
   sepgp.tm_winner = nil
   sepgp.tm_winner2 = nil

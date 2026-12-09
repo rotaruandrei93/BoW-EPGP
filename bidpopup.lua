@@ -672,7 +672,8 @@ function sepgp:LayoutBidPopup()
   f.listSep:ClearAllPoints()
   f.listSep:SetPoint("TOPLEFT", f, "TOPLEFT", 1, -y)
   y = y + 4
-  local n = compact and 0 or (f.listRowCount or 0)
+  -- the award box has its own ranked board, so the bid list steps aside
+  local n = (compact or award) and 0 or (f.listRowCount or 0)
   if n == 0 then f.listSep:Hide() end
   for i = 1, n do
     local row = f.listRows[i]
