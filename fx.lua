@@ -122,70 +122,651 @@ end
 ---------------------------------------------------------------------------
 -- "You won" banner
 ---------------------------------------------------------------------------
-local function banner()
-  if F.banner then return F.banner end
-  local b = CreateFrame("Button", "BoWEPGPWonBanner", UIParent)
+-- Styles (Settings > Alerts > Banner style):
+--   classic  a dark box, a gold border that turns the item's colour, a
+--            light sweeping across it; slides down
+--   glory    no box: a dark band fading out at both ends, lines in the
+--            item's colour above and below, light rays turning behind the
+--            icon, a ring and sparks off it, twinkling stars; pops in
+--   minimal  one slim line, the item's colour drawn in under it; fades in
+--   center   Center stage: a band across the whole screen, a big icon in
+--            light rays, "YOU WON!" in big letters; zooms in (and with
+--            confetti, it rains from the top of the screen)
+--   guild    Blades of Wrynn: a royal blue war banner across the screen
+--            (gold trim, forked tails, tassels), the guild's logo rising out
+--            of it in turning gold light, "YOU WON!" embroidered in gold,
+--            gold dust; slides down
+--   warning  like a raid warning: big outlined text, no box; pops
+-- Confetti (any style): paper strips, discs, curls and stars, shot up from
+-- the banner's corners, turning over as they flutter down.
+-- The textures are BoW-EPGP's own (Textures\, made by
+-- tests/make_textures.py). Every banner is built by F:NewBanner, so the
+-- Settings preview plays a small real one.
+F.BANNER_STYLES = {
+  { "classic", "Classic" }, { "glory", "Glory" }, { "minimal", "Minimal" },
+  { "center", "Center stage" }, { "guild", "Blades of Wrynn" }, { "warning", "Raid warning" },
+}
+F.TEXTURES = "Interface\\AddOns\\BoW-EPGP\\Textures\\"
+local TEX = F.TEXTURES
+local WHITE = "Interface\\Buttons\\WHITE8X8"
+local CONFETTI = { { 1, 0.82, 0.1 }, { 0.25, 0.6, 1 }, { 1, 0.38, 0.42 }, { 0.4, 0.9, 0.55 },
+  { 0.78, 0.5, 1 }, { 1, 1, 1 }, { 1, 0.6, 0.2 } }
+local GOLD = { { 1, 0.82, 0.2 }, { 1, 0.93, 0.6 }, { 0.88, 0.66, 0.16 }, { 0.35, 0.55, 1 }, { 1, 1, 1 } }
+local FLAT = { bgFile = WHITE, edgeFile = WHITE, tile = false, edgeSize = 1,
+  insets = { left = 0, right = 0, top = 0, bottom = 0 } }
+
+-- a size and an outline for a text (the banner keeps its own sizes)
+local function font(fs, size, outline)
+  local path = GameFontNormal:GetFont()
+  if path then fs:SetFont(path, size, outline and "OUTLINE" or "") end
+end
+
+-- overshoots a little, then settles (a "pop")
+local function back(p)
+  local c1 = 1.70158
+  local q = p - 1
+  return 1 + (c1 + 1) * q * q * q + c1 * q * q
+end
+
+-- turns texture `t` by `a` radians about its middle (the 8-value
+-- SetTexCoord; the corners outside the picture are see-through)
+local function rotate(t, a)
+  local c, s = math.cos(a), math.sin(a)
+  local function pt(x, y) return 0.5 + x * c - y * s, 0.5 + x * s + y * c end
+  local ulx, uly = pt(-0.5, -0.5)
+  local llx, lly = pt(-0.5, 0.5)
+  local urx, ury = pt(0.5, -0.5)
+  local lrx, lry = pt(0.5, 0.5)
+  pcall(t.SetTexCoord, t, ulx, uly, llx, lly, urx, ury, lrx, lry)
+end
+
+local function lighter(qc, k)
+  k = k or 0.4
+  return { qc.r + (1 - qc.r) * k, qc.g + (1 - qc.g) * k, qc.b + (1 - qc.b) * k }
+end
+
+-- a strip that fades out at both ends: two halves meeting in the middle
+local function strip(b, layer, blend)
+  local s = {}
+  for i = 1, 2 do
+    local t = b:CreateTexture(nil, layer)
+    t:SetTexture(WHITE)
+    if blend then t:SetBlendMode(blend) end
+    t:Hide()
+    s[i] = t
+  end
+  return s
+end
+-- centred on (x, y) from b's middle, w x h, colour c at alpha a in the
+-- middle and 0 at the ends (vertical: at the top and bottom instead)
+local function layStrip(s, b, w, h, x, y, c, a, vertical)
+  local one, two = s[1], s[2]
+  one:ClearAllPoints() two:ClearAllPoints()
+  if vertical then
+    one:SetWidth(w) one:SetHeight(h / 2) two:SetWidth(w) two:SetHeight(h / 2)
+    one:SetPoint("BOTTOM", b, "CENTER", x, y)
+    two:SetPoint("TOP", b, "CENTER", x, y)
+    -- (VERTICAL: the first colour is the bottom one)
+    one:SetGradientAlpha("VERTICAL", c[1], c[2], c[3], a, c[1], c[2], c[3], 0)
+    two:SetGradientAlpha("VERTICAL", c[1], c[2], c[3], 0, c[1], c[2], c[3], a)
+  else
+    one:SetWidth(w / 2) one:SetHeight(h) two:SetWidth(w / 2) two:SetHeight(h)
+    one:SetPoint("RIGHT", b, "CENTER", x, y)
+    two:SetPoint("LEFT", b, "CENTER", x, y)
+    one:SetGradientAlpha("HORIZONTAL", c[1], c[2], c[3], 0, c[1], c[2], c[3], a)
+    two:SetGradientAlpha("HORIZONTAL", c[1], c[2], c[3], a, c[1], c[2], c[3], 0)
+  end
+  one:Show() two:Show()
+end
+
+---------------------------------------------------------------------------
+-- Particles: confetti, sparks, stars. They live on the banner's fx frame,
+-- placed from the banner's middle (sparks: from the icon's), and are gone
+-- once they leave the banner's parent (the screen, or the preview).
+---------------------------------------------------------------------------
+local function particle(b)
+  for _, p in ipairs(b.particles) do if not p.alive then return p end end
+  local t = b.fx:CreateTexture(nil, "OVERLAY")
+  local p = { tex = t }
+  table.insert(b.particles, p)
+  return p
+end
+
+-- the parent's edges, from the banner's middle, in the banner's units
+local function edges(b)
+  local par = b:GetParent()
+  if not (par and par.GetTop) then return end
+  local cx, cy = b:GetCenter()
+  local top, bottom, left, right = par:GetTop(), par:GetBottom(), par:GetLeft(), par:GetRight()
+  if not (cx and cy and top and bottom and left and right) then return end
+  local k = (par:GetEffectiveScale() or 1) / (b:GetEffectiveScale() or 1)
+  return top * k - cy, bottom * k - cy, left * k - cx, right * k - cx
+end
+
+-- kind: "confetti" (shot up from the corners), "rain" (falls from the top
+-- of the parent), "spark" (flies off the icon), "star" (twinkles in place,
+-- somewhere in b.twinkleRect); palette: { {r, g, b}, ... }
+function F:Burst(b, kind, palette, qc)
+  if not A:On("windows") then return end
+  palette = palette or CONFETTI
+  local w, h = b:GetWidth() or 300, b:GetHeight() or 60
+  local top, _, left, right = edges(b)
+  local n = ({ confetti = 60, rain = 90, spark = 18, star = 1 })[kind] or 10
+  local np = table.getn(palette)
+  for i = 1, n do
+    local p = particle(b)
+    local t = p.tex
+    p.alive, p.kind, p.age, p.delay, p.anchor = true, kind, 0, 0, nil
+    p.color = palette[math.mod(i + math.random(np), np) + 1]
+    if kind == "confetti" or kind == "rain" then
+      t:SetTexture(TEX .. "confetti")
+      t:SetBlendMode("BLEND")
+      -- mostly strips and discs, some curls, a few stars
+      local cell = math.mod(i, 9) == 0 and 3 or (math.mod(i, 4) == 0 and 2 or math.mod(i, 2))
+      t:SetTexCoord(cell * 0.25, cell * 0.25 + 0.25, 0, 1)
+      p.cell = cell
+      p.size = 8 + math.random() * 6
+      p.spin, p.phase = 3 + math.random() * 7, math.random() * 6.28
+      if kind == "confetti" then
+        local side = (math.mod(i, 2) == 0) and -1 or 1
+        p.x, p.y = side * (w / 2 - 12), -h / 2 + 8
+        p.vx = -side * (30 + math.random() * 150)
+        p.vy = 170 + math.random() * 190
+        p.life = 2.6 + math.random() * 1.4
+        p.delay = math.random() * 0.2
+      else
+        local span = (left and right) and (right - left) or math.max(w, 600)
+        p.x = (left or -span / 2) + math.random() * span
+        p.y = (top or h) + 12
+        p.vx, p.vy = (math.random() - 0.5) * 40, -(35 + math.random() * 55)
+        p.life = 4 + math.random() * 1.5
+        p.delay = math.random() * 2
+      end
+    elseif kind == "spark" then
+      t:SetTexture(TEX .. "star")
+      t:SetTexCoord(0, 1, 0, 1)
+      t:SetBlendMode("ADD")
+      local c = lighter(qc or { r = 1, g = 0.82, b = 0 }, 0.35)
+      p.color = (math.mod(i, 3) == 0) and { 1, 1, 1 } or c
+      local ang = (i / n) * 6.283 + math.random() * 0.35
+      local sp = 110 + math.random() * 120
+      p.x, p.y, p.anchor = 0, 0, b.iconFrame
+      p.vx, p.vy = math.cos(ang) * sp, math.sin(ang) * sp
+      p.size = 10 + math.random() * 10
+      p.life = 0.6 + math.random() * 0.45
+    else
+      t:SetTexture(TEX .. "star")
+      t:SetTexCoord(0, 1, 0, 1)
+      t:SetBlendMode("ADD")
+      local r = b.twinkleRect or { -w / 2, w / 2, -h / 2, h / 2 }
+      p.x = r[1] + math.random() * (r[2] - r[1])
+      p.y = r[3] + math.random() * (r[4] - r[3])
+      p.vx, p.vy = 0, 0
+      p.size = 9 + math.random() * 12
+      p.life = 0.9 + math.random() * 0.6
+    end
+    t:Hide()
+  end
+  b.fx:Show()
+end
+
+local function stepParticles(b, dt)
+  local any = false
+  local top, bottom, left, right = edges(b)
+  for _, p in ipairs(b.particles) do
+    if p.alive then
+      p.age = p.age + dt
+      local age = p.age - p.delay
+      local t = p.tex
+      if age >= p.life then
+        p.alive = nil
+        t:Hide()
+      elseif age < 0 then
+        any = true
+      else
+        any = true
+        local c, a, w, h = p.color, 1, p.size, p.size
+        if p.kind == "confetti" or p.kind == "rain" then
+          -- up, slowed by the air, then fluttering down and turning over
+          p.vy = p.vy - (p.kind == "rain" and 60 or 320) * dt
+          p.vx = p.vx * (1 - 1.5 * dt)
+          local fall = (p.kind == "rain") and -95 or -75
+          if p.vy < fall then p.vy = fall end
+          p.x = p.x + (p.vx + math.sin(age * 2.6 + p.phase) * 30) * dt
+          p.y = p.y + p.vy * dt
+          local flip = math.abs(math.cos(age * p.spin + p.phase))
+          if p.cell == 1 then h = p.size * 0.75 w = h * (0.25 + 0.75 * flip)
+          else w = p.size * (0.2 + 0.8 * flip) end
+          local sh = 0.55 + 0.45 * flip
+          c = { c[1] * sh, c[2] * sh, c[3] * sh }
+          a = 1 - math.max(0, (age - (p.life - 0.6)) / 0.6)
+          if bottom and (p.y < bottom - 8 or p.x < left - 8 or p.x > right + 8) then
+            p.alive = nil
+          end
+        elseif p.kind == "spark" then
+          p.vx, p.vy = p.vx * (1 - 3.2 * dt), p.vy * (1 - 3.2 * dt)
+          p.x, p.y = p.x + p.vx * dt, p.y + p.vy * dt
+          local k = 1 - age / p.life
+          w, h, a = p.size * (0.4 + 0.6 * k), p.size * (0.4 + 0.6 * k), k
+        else
+          local k = math.sin(3.1416 * age / p.life)
+          w, h, a = p.size * (0.5 + 0.5 * k), p.size * (0.5 + 0.5 * k), k
+        end
+        if p.alive then
+          t:SetVertexColor(c[1], c[2], c[3], 1)
+          t:SetAlpha(math.max(0, a))
+          t:SetWidth(math.max(1, w)) t:SetHeight(math.max(1, h))
+          t:ClearAllPoints()
+          t:SetPoint("CENTER", p.anchor or b, "CENTER", p.x, p.y)
+          t:Show()
+        else
+          t:Hide()
+        end
+      end
+    end
+  end
+  if not any then b.fx:Hide() end
+end
+
+-- a light sweeping across the box: once just after it comes, then every
+-- 3.5 s; cut at the box's edges
+local function sweep(b)
+  local s = b.sweep
+  local w, h, inset = (b:GetWidth() or 0) - 2 * b.inset, (b:GetHeight() or 0) - 2 * b.inset, b.inset
+  local ph = math.mod(math.max(0, b.t - 0.3), 3.5)
+  local sw = h * 1.2
+  if b.t < 0.3 or ph > 1 or w <= 0 then s:Hide() return end
+  local x = -sw + ph * (w + sw)
+  local l, r = math.max(0, x), math.min(w, x + sw)
+  if r - l < 1 then s:Hide() return end
+  s:SetTexCoord((l - x) / sw, (r - x) / sw, 0, 1)
+  s:SetWidth(r - l) s:SetHeight(h)
+  s:ClearAllPoints()
+  s:SetPoint("TOPLEFT", b, "TOPLEFT", inset + l, -inset)
+  s:Show()
+end
+
+-- Blades of Wrynn: the cloth (Textures\banner, 640x160) in strips, a wave
+-- of wind running through them, and the whole banner at GUILD_SCALE
+F.STRIPS = 40
+F.GUILD_SCALE = 0.75
+local STRIP_W = 640 / F.STRIPS
+local function wind(b, t)
+  local amp = 2.4 * (0.65 + 0.35 * math.sin(t * 0.8))   -- gusts
+  for i, s in ipairs(b.strips) do
+    local x = (i - 0.5) * STRIP_W
+    local ph = x / 260 * 6.283 - t * 3.2
+    s:ClearAllPoints()
+    s:SetPoint("TOPLEFT", b, "TOPLEFT", -20 + (i - 1) * STRIP_W, 6 + amp * math.sin(ph))
+    -- the folds catch the light as the wave passes: shaded smoothly across
+    -- each strip, so the strips don't show
+    local w = STRIP_W / 260 * 6.283
+    local k1 = 0.88 + 0.12 * math.cos(ph - w / 2 + 0.9)
+    local k2 = 0.88 + 0.12 * math.cos(ph + w / 2 + 0.9)
+    s:SetGradient("HORIZONTAL", k1, k1, k1, k2, k2, k2)
+  end
+end
+
+-- every frame while shown: closing on time, the rays turning, the glow
+-- breathing, the sweep, the stars
+function F:BannerTick(b, dt)
+  b.t = b.t + dt
+  if b.hideAt and GetTime() >= b.hideAt then b.hideAt = nil A:Close(b) end
+  local moving = A:On("windows")
+  if b.rays:IsShown() then
+    if moving then rotate(b.rays, b.t * 0.3) end
+    b.rays:SetAlpha(b.raysA * (moving and (0.8 + 0.2 * math.sin(b.t * 2.2)) or 1))
+  end
+  if b.glow:IsShown() then
+    b.glow:SetAlpha(b.glowA * (A:On("shine") and (0.75 + 0.25 * math.sin(b.t * 3)) or 1))
+  end
+  if b.sweepOn and moving then sweep(b) else b.sweep:Hide() end
+  if b.gRays:IsShown() then
+    -- Blades of Wrynn: the light turning, the cloth in the wind
+    if moving then rotate(b.gRays, b.t * 0.15) wind(b, b.t) end
+    b.gGlow:SetAlpha(0.6 * (A:On("shine") and (0.8 + 0.2 * math.sin(b.t * 2.4)) or 1))
+  end
+  if b.twinkle and moving and b.t >= (b.nextStar or 0) and not b.animClosing then
+    b.nextStar = b.t + 0.16
+    self:Burst(b, "star", b.twinkle)
+  end
+end
+
+-- a banner on `parent` (the screen; the Settings preview makes its own)
+function F:NewBanner(parent, name)
+  local b = CreateFrame("Button", name, parent)
   b:SetWidth(380) b:SetHeight(64)
-  b:SetPoint("TOP", UIParent, "TOP", 0, -120)
   -- above the BoW-EPGP window (HIGH), below tooltips
-  b:SetFrameStrata("FULLSCREEN_DIALOG")
-  UI.flat(b, 0.05, 0.05, 0.06, 0.96, 1, 0.82, 0)
+  if parent == UIParent then b:SetFrameStrata("FULLSCREEN_DIALOG") end
+  b:SetBackdrop(FLAT)
+  local function tex(file, layer, blend)
+    local t = b:CreateTexture(nil, layer)
+    t:SetTexture(file)
+    if blend then t:SetBlendMode(blend) end
+    t:Hide()
+    return t
+  end
+  b.band = strip(b, "BACKGROUND")            -- a dark band (Glory, Center stage)
+  b.wash = strip(b, "BORDER", "ADD")         -- the item's colour, softly
+  b.lineT = strip(b, "BORDER", "ADD")        -- lines above and below
+  b.lineB = strip(b, "BORDER", "ADD")
+  b.tint = tex(WHITE, "BORDER")              -- a gradient over the box
+  b.rays = tex(TEX .. "rays", "ARTWORK", "ADD")
+  b.glow = tex(TEX .. "glow", "ARTWORK", "ADD")
+  -- Blades of Wrynn: light behind the cloth, the cloth, the logo, the words
+  b.gRays = tex(TEX .. "rays", "BACKGROUND", "ADD")
+  b.gGlow = tex(TEX .. "glow", "BACKGROUND", "ADD")
+  -- the cloth in narrow strips, so the wind can ripple it
+  b.strips = {}
+  for i = 1, F.STRIPS do
+    local t = tex(TEX .. "banner", "BORDER")
+    t:SetTexCoord((i - 1) / F.STRIPS, i / F.STRIPS, 0, 1)
+    b.strips[i] = t
+  end
+  b.logo = tex(TEX .. "bowlogo", "ARTWORK")
+  b.under = tex(WHITE, "ARTWORK")            -- Minimal's line
+  b.sweep = tex(TEX .. "shine", "OVERLAY", "ADD")
+  b.ring = tex(TEX .. "ring", "OVERLAY", "ADD")
   local iconFrame = CreateFrame("Frame", nil, b)
   iconFrame:SetWidth(44) iconFrame:SetHeight(44)
-  iconFrame:SetPoint("LEFT", b, "LEFT", 10, 0)
-  UI.flat(iconFrame, 0, 0, 0, 1, 0.64, 0.21, 0.93)
+  iconFrame:SetBackdrop(FLAT)
+  iconFrame:SetBackdropColor(0, 0, 0, 1)
   local icon = iconFrame:CreateTexture(nil, "ARTWORK")
   icon:SetPoint("TOPLEFT", iconFrame, "TOPLEFT", 2, -2)
   icon:SetPoint("BOTTOMRIGHT", iconFrame, "BOTTOMRIGHT", -2, 2)
-  local shine = iconFrame:CreateTexture(nil, "OVERLAY")
-  shine:SetAllPoints(icon)
-  shine:SetTexture("Interface\\Buttons\\WHITE8X8")
-  shine:SetBlendMode("ADD")
-  shine:SetAlpha(0)
-  local title = UI.text(b, "GameFontNormalLarge", 1, 0.82, 0, "LEFT")
-  title:SetPoint("TOPLEFT", iconFrame, "TOPRIGHT", 10, -1)
-  title:SetText("You won!")
-  local item = UI.text(b, "GameFontHighlight", nil, nil, nil, "LEFT")
-  item:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -3)
-  local sub = UI.text(b, "GameFontDisableSmall", 0.66, 0.66, 0.66, "LEFT")
-  sub:SetPoint("TOPLEFT", item, "BOTTOMLEFT", 0, -2)
-  b.icon, b.iconFrame, b.shine, b.title, b.item, b.sub = icon, iconFrame, shine, title, item, sub
+  icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+  local flash = iconFrame:CreateTexture(nil, "OVERLAY")
+  flash:SetAllPoints(icon)
+  flash:SetTexture(WHITE)
+  flash:SetBlendMode("ADD")
+  flash:SetAlpha(0)
+  b.ring:SetPoint("CENTER", iconFrame, "CENTER", 0, 0)
+  b.rays:SetPoint("CENTER", iconFrame, "CENTER", 0, 0)
+  b.glow:SetPoint("CENTER", iconFrame, "CENTER", 0, 0)
+  local title = b:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+  local item = b:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+  local sub = b:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+  for _, fs in ipairs({ title, item, sub }) do
+    fs:SetShadowColor(0, 0, 0, 1)
+    fs:SetShadowOffset(1, -1)
+  end
+  b.icon, b.iconFrame, b.shine, b.title, b.item, b.sub = icon, iconFrame, flash, title, item, sub
+  -- particles on their own frame, above the banner
+  local fx = CreateFrame("Frame", nil, b)
+  fx:SetAllPoints(b)
+  fx:SetFrameLevel((b:GetFrameLevel() or 1) + 5)
+  fx:SetScript("OnUpdate", function() stepParticles(b, arg1 or 0.03) end)
+  fx:Hide()
+  b.fx, b.particles = fx, {}
+  b.t, b.inset, b.raysA, b.glowA = 0, 1, 0.5, 0.7
   b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
   b:SetScript("OnClick", function() A:Close(this) end)
-  b:SetScript("OnUpdate", function()
-    if this.hideAt and GetTime() >= this.hideAt then this.hideAt = nil A:Close(this) end
-  end)
+  b:SetScript("OnUpdate", function() F:BannerTick(this, arg1 or 0.03) end)
   b:Hide()
-  F.banner = b
   return b
 end
 
--- link: the item; detail: e.g. "MS · 50 GP" (also the Settings preview)
-function F:Won(link, detail)
-  local b = banner()
-  local _, _, ref = string.find(link or "", "(item:[%-%d:]+)")
-  local quality, tex
-  if ref then
-    local _n, _l, _m, _t, _s, _st, _e
-    _n, _l, quality, _m, _t, _s, _st, _e, tex = GetItemInfo(ref)
+-- Lays the banner out in a style. qc: the item's quality colour. Returns
+-- where it goes on its parent ({ point, x, y }) and how it comes in
+-- ("slide", "fade", "pop" or "zoom").
+function F:StyleBanner(b, style, qc, link, detail)
+  local function place(fs, ...) fs:ClearAllPoints() fs:SetPoint(unpack(arg)) end
+  -- also what a fade-in puts back at its end (anim.lua)
+  local function bg(r, g, bl, a) b:SetBackdropColor(r, g, bl, a) b.flatBg = { r, g, bl, a } end
+  local function iconAt(size, ...)
+    b.iconFrame:SetWidth(size) b.iconFrame:SetHeight(size)
+    place(b.iconFrame, unpack(arg))
   end
-  b.icon:SetTexture(tex or "Interface\\Icons\\INV_Misc_QuestionMark")
-  local qc = quality and ITEM_QUALITY_COLORS and ITEM_QUALITY_COLORS[quality] or { r = 0.64, g = 0.21, b = 0.93 }
-  b.iconFrame:SetBackdropBorderColor(qc.r, qc.g, qc.b, 1)
+  local function textW()
+    return math.max(b.title:IsShown() and b.title:GetStringWidth() or 0, b.item:GetStringWidth() or 0, b.sub:GetStringWidth() or 0)
+  end
+  for _, s in ipairs({ b.band, b.wash, b.lineT, b.lineB }) do s[1]:Hide() s[2]:Hide() end
+  for _, t in ipairs({ b.tint, b.rays, b.glow, b.under, b.sweep, b.ring, b.gRays, b.gGlow, b.logo }) do t:Hide() end
+  for _, t in ipairs(b.strips) do t:Hide() end
+  b.style, b.sweepOn, b.twinkle, b.twinkleRect, b.ringTo = style, nil, nil, nil, nil
+  b.inset = 1
+  b.title:Show() b.sub:Show() b.item:Show() b.iconFrame:Show()
   b.item:SetText(link or "?")
   b.sub:SetText(detail or "")
-  local w = math.max(b.title:GetStringWidth() or 0, b.item:GetStringWidth() or 0, b.sub:GetStringWidth() or 0)
-  b:SetWidth(math.max(260, w + 84))
-  b.hideAt = GetTime() + (A:Pref("bannerSeconds") or self.BANNER_SECONDS)
+  b.title:SetTextColor(1, 0.82, 0)
+  b.sub:SetTextColor(0.7, 0.7, 0.7)
+  for _, fs in ipairs({ b.title, b.item, b.sub }) do fs:SetJustifyH("LEFT") end
+  font(b.title, 16) font(b.item, 13) font(b.sub, 10)
+  b.title:SetShadowOffset(1, -1)
+  b.iconFrame:SetBackdropBorderColor(qc.r, qc.g, qc.b, 1)
+  b.glow:ClearAllPoints()
+  b.glow:SetPoint("CENTER", b.iconFrame, "CENTER", 0, 0)
+  local light = lighter(qc)
+  b.rays:SetVertexColor(light[1], light[2], light[3])
+  b.glow:SetVertexColor(qc.r, qc.g, qc.b)
+  b.ring:SetVertexColor(light[1], light[2], light[3])
+  b.sweep:SetVertexColor(1, 1, 1)
+  b.sweep:SetAlpha(0.3)
+  b:SetBackdrop(FLAT)
+
+  if style == "minimal" then
+    b.title:Hide() b.sub:Hide()
+    b.item:SetText("You won " .. (link or "?") .. ((detail and detail ~= "") and ("  |cffa8a8a8" .. detail .. "|r") or ""))
+    font(b.item, 12)
+    iconAt(22, "LEFT", b, "LEFT", 5, 0)
+    place(b.item, "LEFT", b.iconFrame, "RIGHT", 8, 0)
+    b:SetHeight(32)
+    b:SetWidth(math.max(200, (b.item:GetStringWidth() or 0) + 46))
+    bg(0.04, 0.04, 0.05, 0.9)
+    b:SetBackdropBorderColor(0.2, 0.2, 0.22, 1)
+    b.under:SetVertexColor(qc.r, qc.g, qc.b, 1)
+    b.under:SetHeight(2)
+    place(b.under, "BOTTOM", b, "BOTTOM", 0, 1)
+    b.underW = (b:GetWidth() or 200) - 2
+    return { "TOP", 0, -130 }, "fade"
+
+  elseif style == "warning" then
+    -- big outlined text, like a raid warning
+    b.title:Hide()
+    b.item:SetText("You won " .. (link or "?") .. "!")
+    font(b.item, 24, true) font(b.sub, 13, true)
+    b.sub:SetTextColor(0.85, 0.85, 0.85)
+    iconAt(40, "TOPLEFT", b, "TOPLEFT", 0, 0)
+    place(b.item, "LEFT", b.iconFrame, "RIGHT", 12, 0)
+    place(b.sub, "TOP", b, "TOP", 0, -46)
+    b.sub:SetJustifyH("CENTER")
+    b:SetWidth(52 + (b.item:GetStringWidth() or 200))
+    b:SetHeight(64)
+    bg(0, 0, 0, 0)
+    b:SetBackdropBorderColor(0, 0, 0, 0)
+    b.glow:SetWidth(90) b.glow:SetHeight(90) b.glowA = 0.6 b.glow:Show()
+    return { "TOP", 0, -210 }, "pop"
+
+  elseif style == "center" then
+    -- across the whole screen, in the middle
+    local pw = b:GetParent() and b:GetParent():GetWidth() or 0
+    local W = math.max(520, pw or 0)
+    b.title:SetText("YOU WON!")
+    font(b.title, 34, true) font(b.item, 18, true) font(b.sub, 12, true)
+    b.title:SetTextColor(light[1], light[2], light[3])
+    for _, fs in ipairs({ b.title, b.item, b.sub }) do fs:SetJustifyH("CENTER") end
+    b:SetWidth(W) b:SetHeight(200)
+    iconAt(60, "CENTER", b, "CENTER", 0, 46)
+    place(b.title, "TOP", b.iconFrame, "BOTTOM", 0, -12)
+    place(b.item, "TOP", b.title, "BOTTOM", 0, -6)
+    place(b.sub, "TOP", b.item, "BOTTOM", 0, -4)
+    bg(0, 0, 0, 0)
+    b:SetBackdropBorderColor(0, 0, 0, 0)
+    layStrip(b.band, b, W, 200, 0, 0, { 0, 0, 0 }, 0.8, true)
+    layStrip(b.lineT, b, W * 0.8, 2, 0, 92, light, 0.9)
+    layStrip(b.lineB, b, W * 0.8, 2, 0, -92, light, 0.9)
+    layStrip(b.wash, b, W * 0.6, 120, 0, 10, { qc.r, qc.g, qc.b }, 0.16)
+    b.rays:SetWidth(280) b.rays:SetHeight(280) b.raysA = 0.55 b.rays:Show()
+    b.glow:SetWidth(170) b.glow:SetHeight(170) b.glowA = 0.8 b.glow:Show()
+    b.ringTo = 220
+    b.twinkle = { { light[1], light[2], light[3] }, { 1, 1, 1 } }
+    b.twinkleRect = { -W * 0.3, W * 0.3, -80, 80 }
+    return { "CENTER", 0, 120 }, "zoom"
+
+  elseif style == "glory" then
+    b.title:SetText("YOU WON!")
+    font(b.title, 24, true) font(b.item, 14) font(b.sub, 11)
+    b.title:SetTextColor(light[1], light[2], light[3])
+    b.sub:SetTextColor(0.8, 0.8, 0.8)
+    local tw = textW()
+    local W, H = math.max(520, tw + 260), 92
+    b:SetWidth(W) b:SetHeight(H)
+    local x0 = -(56 + 16 + tw) / 2
+    iconAt(56, "CENTER", b, "CENTER", x0 + 28, 0)
+    place(b.title, "TOPLEFT", b.iconFrame, "TOPRIGHT", 16, 6)
+    place(b.item, "TOPLEFT", b.title, "BOTTOMLEFT", 0, -3)
+    place(b.sub, "TOPLEFT", b.item, "BOTTOMLEFT", 0, -3)
+    bg(0, 0, 0, 0)
+    b:SetBackdropBorderColor(0, 0, 0, 0)
+    layStrip(b.band, b, W, H, 0, 0, { 0.01, 0.01, 0.02 }, 0.9)
+    layStrip(b.wash, b, W * 0.75, H - 6, 0, 0, { qc.r, qc.g, qc.b }, 0.25)
+    layStrip(b.lineT, b, W, 2, 0, H / 2 - 1, light, 1)
+    layStrip(b.lineB, b, W, 2, 0, -H / 2 + 1, light, 1)
+    b.rays:SetWidth(210) b.rays:SetHeight(210) b.raysA = 0.5 b.rays:Show()
+    b.glow:SetWidth(140) b.glow:SetHeight(140) b.glowA = 0.75 b.glow:Show()
+    b.ringTo = 170
+    b.twinkle = { { light[1], light[2], light[3] }, { 1, 1, 1 }, { 1, 0.85, 0.3 } }
+    b.twinkleRect = { -W * 0.4, W * 0.4, -H / 2 + 6, H / 2 - 6 }
+    return { "TOP", 0, -100 }, "pop"
+
+  elseif style == "guild" then
+    -- a war banner (Textures\banner: 640x160 with the cloth at 20, 6) and
+    -- the logo rising out of it; the icon and the words centred below it
+    local W, H = 600, 130
+    b:SetWidth(W) b:SetHeight(H)
+    bg(0, 0, 0, 0)
+    b:SetBackdropBorderColor(0, 0, 0, 0)
+    for i, t in ipairs(b.strips) do
+      t:SetWidth(STRIP_W) t:SetHeight(160)
+      t:Show()
+    end
+    wind(b, 0)
+    b:SetScale(F.GUILD_SCALE)
+    b.logo:ClearAllPoints()
+    b.logo:SetPoint("CENTER", b, "TOP", 0, 50)
+    b.logo:SetWidth(184) b.logo:SetHeight(184)
+    b.logo:Show()
+    b.gRays:ClearAllPoints()
+    b.gRays:SetPoint("CENTER", b, "TOP", 0, 34)
+    b.gRays:SetWidth(440) b.gRays:SetHeight(440)
+    b.gRays:SetVertexColor(1, 0.85, 0.5)
+    b.gRays:SetAlpha(0.45)
+    b.gRays:Show()
+    b.gGlow:ClearAllPoints()
+    b.gGlow:SetPoint("CENTER", b, "TOP", 0, 34)
+    b.gGlow:SetWidth(320) b.gGlow:SetHeight(260)
+    b.gGlow:SetVertexColor(0.3, 0.55, 1)
+    b.gGlow:SetAlpha(0.6)
+    b.gGlow:Show()
+    -- "YOU WON!" in the game's decorative font (sharp at any size)
+    b.title:SetText("YOU WON!")
+    if not pcall(b.title.SetFont, b.title, "Fonts\\MORPHEUS.TTF", 30, "OUTLINE") then font(b.title, 26, true) end
+    b.title:SetText("YOU WON!")
+    b.title:SetTextColor(1, 0.83, 0.32)
+    b.title:SetShadowOffset(2, -2)
+    font(b.item, 14) font(b.sub, 11)
+    b.sub:SetTextColor(0.75, 0.82, 0.94)
+    local tw = textW()
+    -- between the logo's foot (34 px down) and the stitching (14 px up)
+    iconAt(50, "CENTER", b, "CENTER", -(50 + 14 + tw) / 2 + 25, -7)
+    b.iconFrame:SetBackdropBorderColor(1, 0.8, 0.35, 1)
+    place(b.title, "TOPLEFT", b.iconFrame, "TOPRIGHT", 14, 6)
+    place(b.item, "TOPLEFT", b.title, "BOTTOMLEFT", 0, -1)
+    place(b.sub, "TOPLEFT", b.item, "BOTTOMLEFT", 0, -3)
+    b.ringTo = 120
+    b.twinkle = { { 1, 0.84, 0.4 }, { 1, 0.95, 0.75 }, { 0.5, 0.75, 1 } }
+    b.twinkleRect = { -W / 2 + 20, W / 2 - 20, -H / 2 + 12, H / 2 + 70 }
+    return { "TOP", 0, -190 }, "slide"
+  end
+
+  -- classic: a dark box, three lines next to the icon
+  b.title:SetText("You won!")
+  iconAt(44, "LEFT", b, "LEFT", 10, 0)
+  place(b.title, "TOPLEFT", b.iconFrame, "TOPRIGHT", 10, -1)
+  place(b.item, "TOPLEFT", b.title, "BOTTOMLEFT", 0, -3)
+  place(b.sub, "TOPLEFT", b.item, "BOTTOMLEFT", 0, -2)
+  b:SetHeight(64)
+  b:SetWidth(math.max(300, textW() + 84))
+  bg(0.05, 0.05, 0.06, 0.96)
+  b:SetBackdropBorderColor(1, 0.82, 0, 1)
+  b.tint:ClearAllPoints()
+  b.tint:SetPoint("TOPLEFT", b, "TOPLEFT", 1, -1)
+  b.tint:SetPoint("BOTTOMLEFT", b, "BOTTOMLEFT", 1, 1)
+  b.tint:SetWidth((b:GetWidth() or 300) * 0.6)
+  b.tint:SetGradientAlpha("HORIZONTAL", qc.r, qc.g, qc.b, 0.22, qc.r, qc.g, qc.b, 0)
+  b.tint:Show()
+  b.sweepOn = true
+  b.ringTo = 100
+  return { "TOP", 0, -120 }, "slide"
+end
+
+-- Shows banner `b` for `link` (detail: e.g. "MS · 50 GP"). opts: silent
+-- (no sound), seconds (how long it stays).
+function F:Play(b, link, detail, style, opts)
+  opts = opts or {}
+  local _, _, ref = string.find(link or "", "(item:[%-%d:]+)")
+  local quality, texture
+  if ref then
+    local _n, _l, _m, _t, _s, _st, _e
+    _n, _l, quality, _m, _t, _s, _st, _e, texture = GetItemInfo(ref)
+  end
+  b.icon:SetTexture(texture or "Interface\\Icons\\INV_Misc_QuestionMark")
+  local qc = quality and ITEM_QUALITY_COLORS and ITEM_QUALITY_COLORS[quality] or { r = 0.64, g = 0.21, b = 0.93 }
+  style = style or A:Pref("bannerStyle") or "classic"
   if b:IsShown() and not b.animClosing then b:Hide() end
+  A:Stop(b, "zoom") A:Stop(b, "border") A:Stop(b.under, "grow") A:Stop(b.ring, "ring")
+  for _, p in ipairs(b.particles) do p.alive = nil p.tex:Hide() end
+  b:SetScale(1)
+  b.t, b.nextStar = 0, 0.4
+  local at, entry = self:StyleBanner(b, style, qc, link, detail)
+  b.hideAt = GetTime() + (opts.seconds or A:Pref("bannerSeconds") or self.BANNER_SECONDS)
+  local par = b:GetParent() or UIParent
   b:ClearAllPoints()
-  b:SetPoint("TOP", UIParent, "TOP", 0, -120)
-  A:Open(b, -24)
+  b:SetPoint(at[1], par, at[1], at[2], at[3])
+  if entry == "slide" then
+    A:Open(b, -24)
+  else
+    A:Open(b, entry == "fade" and -6 or 0)
+    if entry ~= "fade" then
+      -- grows from its anchor point: the offset is scaled along with it
+      local from = (entry == "zoom") and 1.6 or 0.6
+      A:Tween(b, "zoom", from, 1, A:Dur("windows", entry == "zoom" and 0.4 or 0.5), function(f, v)
+        f:SetScale(v)
+        f:ClearAllPoints()
+        f:SetPoint(at[1], par, at[1], at[2] / v, at[3] / v)
+      end, nil, entry == "pop" and back or A.ease.out)
+    end
+  end
   b.shine:SetVertexColor(qc.r, qc.g, qc.b)
   A:Tween(b.shine, "alpha", 0.9, 0, A:Dur("windows", 0.9), function(t, v) t:SetAlpha(v) end)
-  A:Tween(b, "border", { 1, 0.82, 0 }, { qc.r, qc.g, qc.b }, A:Dur("windows", 1.2), function(f, c) f:SetBackdropBorderColor(c[1], c[2], c[3], 1) end)
-  if A:Pref("sound") then self:PlayWinSound() end
+  if style == "classic" then
+    A:Tween(b, "border", { 1, 0.82, 0 }, { qc.r, qc.g, qc.b }, A:Dur("windows", 1.2), function(f, c) f:SetBackdropBorderColor(c[1], c[2], c[3], 1) end)
+  elseif style == "minimal" then
+    A:Tween(b.under, "grow", 1, b.underW or 200, A:Dur("windows", 0.7), function(t, v) t:SetWidth(v) end)
+    b.under:Show()
+  end
+  -- a ring off the icon
+  if b.ringTo and A:On("windows") then
+    local to = b.ringTo
+    b.ring:Show()
+    A:Tween(b.ring, "ring", 0, 1, 0.75, function(t, v)
+      t:SetWidth(30 + (to - 30) * v) t:SetHeight(30 + (to - 30) * v)
+      t:SetAlpha(0.9 * (1 - v))
+    end, function(t) t:Hide() end)
+  end
+  if style == "glory" or style == "center" or style == "guild" then self:Burst(b, "spark", nil, qc) end
+  if A:Pref("bannerConfetti") then
+    self:Burst(b, style == "center" and "rain" or "confetti", style == "guild" and GOLD or nil)
+  end
+  if not opts.silent and A:Pref("sound") then self:PlayWinSound() end
   return b
+end
+
+-- link: the item; detail: e.g. "MS · 50 GP" (also the Settings preview);
+-- style: one of F.BANNER_STYLES (default: the chosen one)
+function F:Won(link, detail, style)
+  if not self.banner then self.banner = self:NewBanner(UIParent, "BoWEPGPWonBanner") end
+  return self:Play(self.banner, link, detail, style)
 end
 
 -- "[EPGP] Name won [Item] (MS) - Awarded 50 GP - PR: ..." (an alt: Main(Alt))
@@ -223,6 +804,8 @@ F.SOUNDS = {
   { "purse", "Coin purse", kit = "igBackPackCoinSelect" },
   { "counted", "Coins counted", kit = "igBackPackCoinOK" },
   { "money", "Money window", kit = "MONEYFRAMEOPEN" },
+  { "raidwarning", "Raid warning", kit = "RaidWarning" },
+  { "readycheck", "Ready check", kit = "ReadyCheck" },
   { "own", "Your own file", file = F.OWN_FILE },
 }
 

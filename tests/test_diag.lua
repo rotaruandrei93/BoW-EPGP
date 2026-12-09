@@ -104,7 +104,7 @@ test("self-check opens every tab and dialog without errors and puts the window b
   UI.frame:Hide()
   local r = D:SelfCheck()
   eq(table.getn(r.errors), 0, table.concat(r.errors, "\n"))
-  ok(r.checked >= 17, "9 tabs, 8 dialogs and the bid window: " .. r.checked)
+  ok(r.checked >= 21, "9 tabs, 8 dialogs, the bid window twice, the roll popup and window: " .. r.checked)
   ok(not UI.frame:IsShown(), "closed again")
   eq(UI.current, "loot", "back on the tab you had")
   ok(not SepgpBidPopup:IsShown(), "the sample bid window is closed")
@@ -115,7 +115,7 @@ test("self-check opens every tab and dialog without errors and puts the window b
   wow.canEditOfficerNote = nil
   r = D:SelfCheck()
   eq(table.getn(r.errors), 0, table.concat(r.errors, "\n"))
-  ok(r.checked < 10, "raider tabs only: " .. r.checked)
+  ok(r.checked < 14, "raider tabs only: " .. r.checked)
   wow.canEditOfficerNote = 1
 end)
 
@@ -157,10 +157,44 @@ test("minimap menu: officers get Tabs, Raid and Tools submenus", function()
     ok(not it.sub, "no submenus for raiders")
     if it.text then table.insert(names, it.text) end
   end
-  eq(table.concat(names, ","), "Open window,Standings,My EP/GP history,My loot,Wishlist,Soft-res,Settings,Show bid window,Errors (1),Hide minimap icon")
+  eq(table.concat(names, ","), "Open window,Standings,My EP/GP history,My loot,Wishlist,Soft-res,Settings,Show bid window,Errors (1),Report a problem,Hide minimap icon")
   wow.canEditOfficerNote = 1
 end)
 
+
+test("problem report: everything to fix a problem, in one text, without names", function()
+  guild()
+  sepgp_errors = nil
+  pcall(geterrorhandler(), "Interface\\AddOns\\BoW-EPGP\\ui.lua:10: attempt to index |cffff0000nil|r")
+  sepgp_anim:SetPref("accent", "blue")
+  SEPGP_DEBUG_LOG = { "12:00 | bid opened", "12:01 | bid closed" }
+  local gna, gai, ial = GetNumAddOns, GetAddOnInfo, IsAddOnLoaded
+  GetNumAddOns = function() return 3 end
+  GetAddOnInfo = function(i) return ({ "BoW-EPGP", "pfUI", "Bagshui" })[i] end
+  IsAddOnLoaded = function() return 1 end
+  D:ReportCommand("crash on right-click")
+  local f = UI.errorsFrame
+  ok(f:IsShown(), "shown")
+  eq(f.title:GetText(), "Problem report")
+  local r = f.box:GetText()
+  for _, want in ipairs({ "What: +crash on right%-click", "Version:", "Client:", "Screen: +UI scale", "You: +officer",
+      "Addons: +2 others loaded", "Bagshui, pfUI", "Settings: +BoWEPGP%-SET1;.-accent=s:blue",
+      "Self%-check ", "attempt to index ||cffff0000nil||r", "Debug log %(last 2 of 2%)", "bid closed", "=== end ===" }) do
+    ok(string.find(r, want), "has " .. want)
+  end
+  ok(not string.find(r, "Alice") and not string.find(r, UnitName("player") or "?", 1, true), "no names")
+  ok(wow.said("Problem report ready"), "told")
+  -- the button uses what is typed
+  f.what:SetText("froze")
+  this = f.report f.report.__scripts.OnClick()
+  ok(string.find(f.box:GetText(), "What: +froze"), "typed note")
+  -- back to the errors view
+  f:Refresh()
+  eq(f.title:GetText(), "Errors and self-check")
+  GetNumAddOns, GetAddOnInfo, IsAddOnLoaded = gna, gai, ial
+  SEPGP_DEBUG_LOG = nil
+  f:Hide()
+end)
 
 test("copy / paste window: text box inside the window, Import button inside it", function()
   guild()

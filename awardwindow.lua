@@ -222,7 +222,7 @@ local function buildSection()
   for i = 1, MAX_ROWS do
     local fs = text(sec, "GameFontHighlightSmall", 0.93, 0.93, 0.93, "LEFT")
     fs:SetWidth(INNER_W - 20)
-    fs:SetHeight(14)
+    fs.sepgpWidth = INNER_W - 20
     fs:SetPoint("TOPLEFT", sec, "TOPLEFT", 10, -8 - 16 - (i - 1) * 15)
     fs:Hide()
     sec.rows[i] = fs
@@ -265,15 +265,20 @@ function sepgp:ShowAwardWindow(info)
   local sec = f.awardSection or buildSection()
   local lines = buildLines(info.copies, info.rows, info.nextUp)
   local n = math.min(table.getn(lines), MAX_ROWS)
+  local y = 8 + 16
   for i = 1, MAX_ROWS do
+    local fs = sec.rows[i]
     if i <= n then
-      sec.rows[i]:SetText(lines[i])
-      sec.rows[i]:Show()
+      fs:SetText(lines[i])
+      fs:ClearAllPoints()
+      fs:SetPoint("TOPLEFT", sec, "TOPLEFT", 10, -y)
+      fs:Show()
+      y = y + math.max(15, sepgp_textHeight(fs, 12) + 3)
     else
-      sec.rows[i]:Hide()
+      fs:Hide()
     end
   end
-  local y = 8 + 16 + n * 15 + 6
+  y = y + 6
   -- Bank / Disenchant choice when at least one copy has no bidder at all
   local needSel = false
   for k = 1, table.getn(info.rows) do

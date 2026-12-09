@@ -42,7 +42,29 @@ A.DEFAULTS = {
   urgent = true,        -- bid window pulses red in the last 5 seconds
   toasts = true, toastSeconds = 4,
   banner = true, bannerSeconds = 6, sound = true, winSound = "legendary",
+  bannerStyle = "classic", bannerConfetti = false,   -- the "You won" banner's look
   glow = true,          -- minimap icon glows when something needs you
+  -- Settings > Windows (not animations, but this character's look too)
+  uiScale = 1,          -- BoW-EPGP's own windows
+  bidScale = 1,         -- the raiders' popups: bid window and roll popup
+  bidStyle = "normal",  -- bid window: normal, compact or slim (one bar)
+  -- docked: off, pfUI's right or left chat panel, or a spot of your own;
+  -- its size there (a share of the dock's width), at the bottom or the top
+  -- and its style there: compact (default), slim, or "same" as outside
+  bidDock = "off", bidDockSize = 1, bidDockAlign = "bottom", bidDockStyle = "compact",
+  bgColor = "dark", borderColor = "grey",   -- Settings > Colours
+  winAlpha = 0.95, popAlpha = 0.95,         -- windows / bid window and roll popup
+  bidSound = "off",     -- a sound when the bid window pops up
+  urgentSound = "off",  -- a sound in the last 5 seconds, if you haven't bid
+  accent = "gold",      -- buttons, tabs and headings
+  textSize = 1,         -- the windows' text, x this
+  listRowH = 18,        -- list rows: 16 compact, 18 normal, 22 comfortable
+  listStripes = false,  -- every other list row a little lighter
+  bidLock = false,      -- the bid window and roll popup can't be dragged
+  bidMinimized = false, -- the bid window opens as the Slim bar (+ expands it)
+  bidAutoHide = "never",-- never, "bid" (after you bid), "closed" (after bidding)
+  confirmPass = false,  -- PASS asks "Sure?" first
+  infoPrio = true, infoHistory = true, infoWorn = true, infoPR = true, infoWish = true,
 }
 
 function A:Prefs()

@@ -518,6 +518,7 @@ function R:Window()
   local U = sepgp_ui
   local text, flat, button = U.text, U.flat, U.button
   local f = CreateFrame("Frame", "BoWEPGPRollFrame", UIParent)
+  if sepgp_scale then sepgp_scale(f, "ui") end
   f:SetWidth(W) f:SetHeight(200)
   f:SetPoint("TOPLEFT", UIParent, "TOPLEFT", 380, -200)
   f:SetFrameStrata("DIALOG")
@@ -573,7 +574,7 @@ function R:Window()
   f.lines = {}
   for i = 1, MAXROLLS do
     local l = text(f, "GameFontHighlightSmall", 0.93, 0.93, 0.93, "LEFT")
-    l:SetWidth(W - 20)
+    l:SetWidth(W - 20) l.sepgpWidth = W - 20
     l:Hide()
     f.lines[i] = l
   end
@@ -690,7 +691,7 @@ function R:Refresh()
       l:ClearAllPoints()
       l:SetPoint("TOPLEFT", f, "TOPLEFT", 14, -y)
       l:Show()
-      y = y + 15
+      y = y + math.max(15, sepgp_textHeight(l, 12) + 3)
     else
       l:Hide()
     end

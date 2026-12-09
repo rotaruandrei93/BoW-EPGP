@@ -70,6 +70,88 @@ function D:Text()
   return (string.gsub(table.concat(out, "\n"), "|", "||"))
 end
 
+---------------------------------------------------------------------------
+-- Problem report: everything someone fixing BoW-EPGP needs, as one text to
+-- copy (the Errors window's Copy report, /bowepgp report). No names: your
+-- role, not who you are.
+---------------------------------------------------------------------------
+local function safe(fn, default)
+  local okRun, a, b, c, d = pcall(fn)
+  if okRun then return a, b, c, d end
+  return default
+end
+
+-- the addons that are loaded, ours left out
+function D:Addons()
+  local out = {}
+  local n = safe(function() return GetNumAddOns() end, 0) or 0
+  for i = 1, n do
+    local name = safe(function() return GetAddOnInfo(i) end)
+    if name and name ~= "BoW-EPGP" and safe(function() return IsAddOnLoaded(i) end) then
+      table.insert(out, name)
+    end
+  end
+  table.sort(out)
+  return out
+end
+
+function D:Report(note)
+  local out = {}
+  local function add(s) table.insert(out, s) end
+  local function line(k, v) add(string.format("%-11s %s", k .. ":", tostring(v))) end
+  add("=== BoW-EPGP problem report, " .. date("%Y-%m-%d %H:%M") .. " ===")
+  line("What", (note and note ~= "") and note or "(not filled in)")
+  line("Version", sepgp._versionString or "?")
+  local ver, build, bdate = safe(function() return GetBuildInfo() end)
+  line("Client", string.format("%s build %s (%s), %s", tostring(ver), tostring(build), tostring(bdate),
+    tostring(safe(function() return GetLocale() end, "?"))))
+  -- the screen: scale is where most layout trouble comes from
+  local useScale = safe(function() return GetCVar("useUiScale") end, "?")
+  line("Screen", string.format("UI scale %s (%s), effective %.2f, %s", tostring(safe(function() return GetCVar("uiScale") end, "?")),
+    (useScale == "1") and "on" or "off", tonumber(safe(function() return UIParent:GetEffectiveScale() end, 0)) or 0,
+    tostring(safe(function() return GetCVar("gxResolution") end, "?"))))
+  line("Running", string.format("%.0f FPS, %d KB Lua memory", tonumber(safe(function() return GetFramerate() end, 0)) or 0,
+    tonumber(safe(function() return gcinfo() end, 0)) or 0))
+  -- the player's situation, without their name
+  local raid = safe(function() return GetNumRaidMembers() end, 0) or 0
+  local method = safe(function() return GetLootMethod() end, "?")
+  line("You", string.format("%s, %s, loot %s%s", sepgp._isAdmin and sepgp._isAdmin() and "officer" or "raider",
+    raid > 0 and (raid .. " in raid") or "not in a raid", tostring(method),
+    (sepgp.lootMaster and safe(function() return sepgp:lootMaster() end)) and ", you are master looter" or ""))
+  local pf = sepgp_pfui and sepgp_pfui.IsEnabled and sepgp_pfui.IsEnabled()
+  local pfv = pf and safe(function() return GetAddOnMetadata("pfUI", "Version") end)
+  line("pfUI", pf and ("yes" .. (pfv and (" " .. pfv) or "")) or "no")
+  if pf and sepgp_pfui.LastErrors then
+    for k, v in pairs(sepgp_pfui.LastErrors()) do add("  pfUI " .. k .. ": " .. tostring(v)) end
+  end
+  local addons = self:Addons()
+  line("Addons", table.getn(addons) .. " others loaded")
+  if table.getn(addons) > 0 then add("  " .. table.concat(addons, ", ")) end
+  line("Settings", sepgp_ui and sepgp_ui.ExportPrefs and sepgp_ui:ExportPrefs() or "?")
+  add("")
+  add(self:SelfCheckText() or "Self-check: not run.")
+  add("")
+  -- D:Text() doubles | for the text box; undo that here, once for the lot
+  add((string.gsub(self:Text(), "||", "|")))
+  local log = type(SEPGP_DEBUG_LOG) == "table" and SEPGP_DEBUG_LOG or {}
+  local n = table.getn(log)
+  if n > 0 then
+    add("")
+    add(string.format("Debug log (last %d of %d):", math.min(15, n), n))
+    for i = math.max(1, n - 14), n do add("  " .. tostring(log[i])) end
+  end
+  add("=== end ===")
+  return (string.gsub(table.concat(out, "\n"), "|", "||"))
+end
+
+-- runs the self-check, then shows the report in the Errors window
+function D:ReportCommand(note)
+  pcall(function() self:SelfCheck() end)
+  local f = sepgp_ui and sepgp_ui:Errors()
+  if f and f.ShowReport then f:ShowReport(note) end
+  say("Problem report ready: Ctrl+C, then send it to whoever maintains BoW-EPGP.")
+end
+
 -- wrap whatever error handler is in place; again if another addon replaces it
 local installed
 function D:Install()
@@ -137,7 +219,7 @@ function D:Inspect(root, what, out)
         size = size or 12
         if f:GetObjectType() == "Button" and f.label == r and sw > (f:GetWidth() or 0) - 4 then
           add(string.format('the button text "%s" is wider than its button', string.sub(r:GetText(), 1, 40)))
-        elseif w > 0 and h > 0 and h < size * 3 and sw > w + TOL and math.ceil(sw / w) > math.max(1, math.floor(h / size)) then
+        elseif w > 0 and h > 0 and h < size * 3 and not r.sepgpTruncates and sw > w + TOL and math.ceil(sw / w) > math.max(1, math.floor(h / size)) then
           add(string.format('"%s" is cut off (%d px of text in %d px)', string.sub(r:GetText(), 1, 40), sw, w))
         end
         if rl and not inScroll then
@@ -248,7 +330,64 @@ function D:SelfCheck()
       sepgp:ShowBidPopup(SAMPLE_ITEM, "[Choker of the Firelord]", 50, sepgp._playerName or UnitName("player"))
       self:Inspect(SepgpBidPopup, "Bid window", problems)
       checked = checked + 1
+      -- and once a bid is in ("Your bid" box)
+      local bf = sepgp_bid_popup
+      if bf then
+        bf.currentBid = "MS"
+        sepgp:UpdateBidPopupList()
+        self:Inspect(SepgpBidPopup, "Bid window (your bid)", problems)
+        checked = checked + 1
+        bf.currentBid = nil
+        -- the other styles too
+        local prefs = sepgp_anim and sepgp_anim:Prefs()
+        if prefs then
+          local was = prefs.bidStyle
+          for _, st in ipairs({ "compact", "slim" }) do
+            prefs.bidStyle = st
+            sepgp:UpdateBidPopupList()
+            self:Inspect(SepgpBidPopup, "Bid window (" .. st .. ")", problems)
+            checked = checked + 1
+          end
+          prefs.bidStyle = was
+          sepgp:UpdateBidPopupList()
+        end
+      end
       sepgp:HideBidPopup()
+    end)
+  end
+  -- the raiders' roll popup with a TMOG-first result, unless a roll is on
+  local P = sepgp_rollPopup
+  if P and P.Handle and not (P.cur and not P.cur.done) then
+    try("the roll popup", function()
+      local saved = { P.cur, P.result, P.hideAt }
+      P:Handle("ROLL;S;NORMAL;30;1;-;" .. SAMPLE_ITEM .. ";-", "")
+      P:Handle("ROLL;R;Alice;91;MS;91", "")
+      P:Handle("ROLL;R;Bob;98;TM;98", "")
+      P:Handle("ROLL;W;NORMAL;" .. SAMPLE_ITEM .. ";Alice:91:MS:Bob", "")
+      if P.frame and P.frame:IsShown() then
+        self:Inspect(P.frame, "Roll popup", problems)
+        checked = checked + 1
+        P.frame:Hide()
+      end
+      P.cur, P.result, P.hideAt = saved[1], saved[2], saved[3]
+    end)
+  end
+  -- the master looter's roll window with a result, unless a roll is on
+  local R = sepgp_rollsMod
+  if R and R.Window and not R.cur and not R.result then
+    try("the roll window", function()
+      local wasOpen = R.frame and R.frame:IsShown()
+      local savedItems = R.items
+      R.result = { link = SAMPLE_ITEM, winners = {
+        { name = "Alice", roll = 91, type = "MS", tm = "Bob" },
+        { name = "Carl", roll = 64, type = "OS" } } }
+      R.awardIndex = 1
+      R:ShowWindow({})
+      self:Inspect(R.frame, "Roll window", problems)
+      checked = checked + 1
+      R.result, R.awardIndex = nil, nil
+      R.items = savedItems
+      if wasOpen then R:Refresh() else R.frame:Hide() end
     end)
   end
   -- put the window back

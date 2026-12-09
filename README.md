@@ -39,7 +39,7 @@ window. Drag its title to move it; Esc closes it.
 | **Raid night** | officers | A night's summary: bosses killed (when, how many wipes), who left early, each EP award, each item and its GP, and who missed on-time EP. At the top of the night list: *Attendance report* (nights attended, who missed the last 3) and *Loot report* (4 or 8 weeks: items, GP and nights per player, and dry spells). **Select all**, Ctrl+C, paste into Discord. **Wanted tonight**: this raid's items on raiders' wishlists, and who wants each. **Raid addon check**: who in the raid has BoW-EPGP and which version. |
 | **Soft-res** | everyone | Loot mode (auto / EPGP / soft-reserve), roll time, import soft-reserves from raidres.fly.dev, who reserved what (grey = not in the raid). Warns when the import is for another raid and lists raiders who reserved nothing; **Remind** whispers them. |
 | **Wishlist** | everyone | Find items by name and keep a list of what you want. When one is up for bids, your bid window says so and the master looter's bid list marks you. Entering a raid tells you which of your items can drop there. Officers: right-click an item to set its GP price and priority note for the guild (shown in gold). |
-| **Settings** | everyone | Your own options, for this character: animations (on/off, speed, pause at low frame rate, and each kind on its own), toasts and how long they stay, the "You won" banner, its time and sound, and the minimap glow. **Preview** buttons for the bid window, the banner and a toast; **Defaults**. |
+| **Settings** | everyone | Your own options, for this character, in sections on a sidebar. **Windows**: sliders for the size of BoW-EPGP's windows and of the bid window and roll popup (50% to 150%), the text size and the list rows. **Bid window**: its style (**Normal**; **Compact**, without the info lines and bid list; **Slim bar**, one line with the item, your place, the five bid buttons and the countdown). **Docking**: the bid window pops up in pfUI's right or left chat panel (also with a meter like DPSMate there instead of a chat) or a spot of your own, at a size, side and style you pick; it fits inside the dock and stays clear of pfUI's info bar. **Colours**: a colour wheel and presets for the background, border and accent, and sliders for the opacity of the windows and of the popups. Also: list stripes, locking the popups in place, the bid window closing by itself, opening folded as the Slim bar, Ask before PASS and which info lines it shows. **Animations**, **Alerts** (toasts, the "You won" banner, the minimap glow), **Sounds** (the banner's sound, a sound when the bid window pops up and in its last 5 seconds) and **Share** (copy another character's settings, or export/import them as text). A live preview inside the window plays each section's settings. **Preview** buttons for the bid window, the banner and a toast; **Defaults**. |
 | **Guild config** | officers | Raid tier, offspec %, minimum EP, decay %, alts, alts EP %, online-only raid EP, bid timer, announce channel, boss/on-time auto. **Save and push to guild**. **Check officers**: which online officers have the same guild settings as you, and whose are newer. |
 | **Decay & Backups** | officers | Decay (shows when it last ran) and **Preview** (everyone's EP, GP and PR after it; who would fall below minimum EP), reset (Guild Master), **Inactive players** (points but no raid EP for 4/8/12 weeks: Reset or Make alt), the last 5 backups with **Restore**, **Back up now**, **Note space** (officer notes close to the 31-character limit), **As text** (copy everyone's EP/GP for Discord, or paste one back as a backup). |
 
@@ -245,7 +245,10 @@ the last 5 seconds.
 - **Toasts**: while the window is open, BoW-EPGP's messages also show for a few
   seconds in its bottom-right corner (they still go to chat).
 - **You won**: when the raid announcement says you won an item, a banner with
-  the item slides in at the top of the screen, with a sound
+  the item comes in at the top of the screen, in one of six styles (Classic,
+  Glory, Minimal, Center stage, Blades of Wrynn (a royal blue war banner with
+  the guild's lion logo), Raid warning; confetti if
+  you like), with a sound
   (Settings tab: Legendary by default, Loot drop, the game's coin sounds and
   Jackpot, or your
   own `win.wav` in the addon's `Sounds` folder; `/bowepgp winsound off` mutes
@@ -260,6 +263,10 @@ the last 5 seconds.
 
 ## When something goes wrong
 
+- `/bowepgp report <what happened>` (or **Report a problem** in the minimap
+  menu, or **Copy report** in the Errors window) – one text with everything
+  needed to fix it: versions, UI scale, your other addons, your settings, a
+  fresh self-check and the errors. No names. Ctrl+C and send it.
 - `/bowepgp errors` (or **Errors** in the minimap menu) – the last 20 Lua errors
   from BoW-EPGP, with where they happened, as text you can select and copy
   (Ctrl+C). Send that text instead of a screenshot. Errors are caught as they

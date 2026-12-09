@@ -1,0 +1,288 @@
+"""Builds the "You won" banner's textures (Textures/*.tga).
+
+Run from the repository root: python3 tests/make_textures.py
+Not part of the addon (tests/ is left out of release zips); the .tga files
+it writes are. White shapes are tinted in the game (SetVertexColor); the
+logo and the banner keep their own colours. Every size is a power of two (WoW 1.12 needs it).
+"""
+import math
+import os
+
+import numpy as np
+from PIL import Image
+
+OUT = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "Textures")
+SS = 4  # supersampling, for smooth edges
+
+
+def grid(w, h):
+    """Pixel centres in -1..1 (y up), supersampled."""
+    xs = (np.arange(w * SS) + 0.5) / (w * SS) * 2 - 1
+    ys = 1 - (np.arange(h * SS) + 0.5) / (h * SS) * 2
+    return np.meshgrid(xs, ys)
+
+
+def down(a):
+    """Average the supersampled array back to pixels."""
+    h, w = a.shape[0] // SS, a.shape[1] // SS
+    return a.reshape(h, SS, w, SS, *a.shape[2:]).mean(axis=(1, 3))
+
+
+def save_alpha(name, alpha, w, h, rgb=(1, 1, 1)):
+    a = np.clip(down(alpha), 0, 1)
+    img = np.zeros((h, w, 4), dtype=np.uint8)
+    for i in range(3):
+        img[..., i] = int(rgb[i] * 255)
+    img[..., 3] = (a * 255 + 0.5).astype(np.uint8)
+    Image.fromarray(img, "RGBA").save(os.path.join(OUT, name))
+
+
+def save_rgba(name, rgba):
+    a = np.clip(down(rgba), 0, 1)
+    Image.fromarray((a * 255 + 0.5).astype(np.uint8), "RGBA").save(os.path.join(OUT, name))
+
+
+def glow():
+    x, y = grid(64, 64)
+    r = np.sqrt(x * x + y * y)
+    a = np.clip(1 - r, 0, 1) ** 2.2
+    save_alpha("glow.tga", a, 64, 64)
+
+
+def star():
+    x, y = grid(64, 64)
+    r = np.sqrt(x * x + y * y)
+    core = np.clip(1 - r / 0.35, 0, 1) ** 2
+    def streak(u, v, length, thick):
+        return np.exp(-(v / thick) ** 2) * np.clip(1 - np.abs(u) / length, 0, 1) ** 1.5
+    long_ = np.maximum(streak(x, y, 1.0, 0.06), streak(y, x, 1.0, 0.06))
+    d1, d2 = (x + y) / math.sqrt(2), (x - y) / math.sqrt(2)
+    short = 0.55 * np.maximum(streak(d1, d2, 0.55, 0.05), streak(d2, d1, 0.55, 0.05))
+    a = np.clip(np.maximum.reduce([core, long_, short]), 0, 1)
+    save_alpha("star.tga", a, 64, 64)
+
+
+def rays():
+    x, y = grid(256, 256)
+    r = np.sqrt(x * x + y * y)
+    th = np.arctan2(y, x)
+    n = 14
+    beam = (0.5 + 0.5 * np.cos(n * th)) ** 3
+    thin = 0.45 * (0.5 + 0.5 * np.cos(n * th + math.pi)) ** 8
+    fall = np.clip(1 - r, 0, 1) ** 1.6
+    inner = np.clip(r / 0.12, 0, 1)
+    a = (beam + thin) * fall * inner
+    save_alpha("rays.tga", a / a.max(), 256, 256)
+
+
+def ring():
+    x, y = grid(128, 128)
+    r = np.sqrt(x * x + y * y)
+    a = np.exp(-((r - 0.82) / 0.07) ** 2) + 0.35 * np.exp(-((r - 0.82) / 0.2) ** 2)
+    save_alpha("ring.tga", np.clip(a, 0, 1), 128, 128)
+
+
+def shine():
+    # a soft slanted band of light, swept across a banner
+    x, y = grid(64, 64)
+    u = x - 0.35 * y
+    a = np.exp(-(u / 0.28) ** 2) * (1 - 0.3 * np.abs(y))
+    save_alpha("shine.tga", a, 64, 64)
+
+
+def confetti():
+    """64x16: four 16x16 cells: a strip, a disc, a curl, a small star."""
+    w, h = 64, 16
+    xs = (np.arange(w * SS) + 0.5) / SS
+    ys = (np.arange(h * SS) + 0.5) / SS
+    X, Y = np.meshgrid(xs, ys)
+    a = np.zeros_like(X)
+    shade = np.ones_like(X)
+    # cell 0: a paper strip, shaded across (it catches the light)
+    cx, cy = X - 8, Y - 8
+    inside = (np.abs(cx) <= 3.2) & (np.abs(cy) <= 6.8)
+    edge = np.clip(np.minimum(3.2 - np.abs(cx), 6.8 - np.abs(cy)) * 2, 0, 1)
+    m = X < 16
+    a = np.where(m & inside, edge, a)
+    shade = np.where(m, 0.75 + 0.25 * np.cos(cx / 3.2 * 1.4), shade)
+    # cell 1: a disc with a light spot
+    cx, cy = X - 24, Y - 8
+    r = np.sqrt(cx * cx + cy * cy)
+    m = (X >= 16) & (X < 32)
+    a = np.where(m, np.clip((5.2 - r) * 1.5, 0, 1), a)
+    shade = np.where(m, 0.8 + 0.2 * np.clip(1 - np.sqrt((cx + 1.5) ** 2 + (cy + 1.5) ** 2) / 4, 0, 1), shade)
+    # cell 2: a curled ribbon (a thick wave)
+    cx, cy = X - 40, Y - 8
+    wave = 3.0 * np.sin(cy / 6.5 * math.pi * 1.5)
+    d = np.abs(cx - wave)
+    m = (X >= 32) & (X < 48)
+    a = np.where(m & (np.abs(cy) <= 7), np.clip((1.9 - d) * 1.5, 0, 1), a)
+    shade = np.where(m, 0.7 + 0.3 * np.cos(cy / 6.5 * math.pi * 1.5), shade)
+    # cell 3: a five-pointed star
+    cx, cy = X - 56, -(Y - 8)
+    th = np.arctan2(cy, cx) - math.pi / 2
+    r = np.sqrt(cx * cx + cy * cy)
+    k = (th % (2 * math.pi / 5)) - math.pi / 5
+    # star outline: radius from 6.4 at the points to 2.6 between them
+    frac = np.abs(k) / (math.pi / 5)
+    rr = 6.4 * (1 - frac) + 2.6 * frac
+    m = X >= 48
+    a = np.where(m, np.clip((rr - r) * 1.5, 0, 1), a)
+    rgba = np.stack([shade, shade, shade, a], axis=-1)
+    save_rgba("confetti.tga", rgba)
+
+
+def thumb():
+    """16x32: the sliders' knob, a rounded bar (tinted in the game), with a
+    dark edge."""
+    w, h = 16, 32
+    xs = (np.arange(w * SS) + 0.5) / SS
+    ys = (np.arange(h * SS) + 0.5) / SS
+    X, Y = np.meshgrid(xs, ys)
+    # distance outside a rounded rectangle (radius 4)
+    r = 4.0
+    dx = np.maximum(np.abs(X - w / 2) - (w / 2 - r), 0)
+    dy = np.maximum(np.abs(Y - h / 2) - (h / 2 - r), 0)
+    d = np.sqrt(dx * dx + dy * dy) - r          # < 0 inside
+    a = np.clip(-d * 1.5, 0, 1)
+    edge = np.clip(1 - np.abs(d + 1.5) / 1.5, 0, 1)   # a 3 px rim inside
+    shade = 1 - 0.65 * edge
+    # a light line along the middle
+    shade = np.where(np.abs(X - w / 2) < 1, np.minimum(1, shade + 0.0), shade * 0.92)
+    rgba = np.stack([shade, shade, shade, a], axis=-1)
+    save_rgba("thumb.tga", rgba)
+
+
+def damask(w=256, h=128):
+    """A damask pattern (alpha 0..1, w x h), baked into the banner's cloth."""
+    xs = (np.arange(w * SS) + 0.5) / SS
+    ys = (np.arange(h * SS) + 0.5) / SS
+    X, Y = np.meshgrid(xs, ys)
+    a = np.zeros_like(X)
+    for cx, cy in [(32, 32), (96, 96), (160, 32), (224, 96), (-32, 96), (288, 32), (96, -32), (224, -32), (32, 160), (160, 160)]:
+        dx, dy = (X - cx) / 26, (Y - cy) / 30
+        r = np.sqrt(dx * dx + dy * dy)
+        th = np.arctan2(dy, np.abs(dx))
+        petal = 0.55 + 0.35 * np.cos(4 * th)          # a four-lobed flower
+        ring = np.exp(-((r - petal) / 0.06) ** 2)
+        stem = np.exp(-(dx / 0.05) ** 2) * (np.abs(dy) < 1.1) * 0.8
+        dot = np.exp(-(r / 0.12) ** 2)
+        a = np.maximum.reduce([a, ring, stem * (r > 0.3), dot])
+    return down(np.clip(a, 0, 1))
+
+
+ASSETS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "assets")
+FONT_DIRS = ["/usr/share/fonts/truetype/liberation/", "/usr/share/fonts/truetype/dejavu/"]
+
+
+def serif_bold(size):
+    from PIL import ImageFont
+    for path in (FONT_DIRS[0] + "LiberationSerif-Bold.ttf", FONT_DIRS[1] + "DejaVuSerif-Bold.ttf"):
+        if os.path.exists(path):
+            return ImageFont.truetype(path, size)
+    return ImageFont.load_default()
+
+
+def bevel(alpha, radius, base, k):
+    """Colour `base` lit from the top left over the soft edges of `alpha`."""
+    from PIL import ImageFilter
+    h = np.asarray(Image.fromarray((np.clip(alpha, 0, 1) * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(radius)), float) / 255
+    gy, gx = np.gradient(h)
+    light = (-gx * 0.5 - gy * 0.9) * 40 * k
+    return np.clip(np.asarray(base)[None, None, :] * (1 + light[..., None]), 0, 1)
+
+
+def logo():
+    """256x256: the guild's logo (tests/assets/bow_logo.png, cut from its
+    background), centred."""
+    src = Image.open(os.path.join(ASSETS, "bow_logo.png")).convert("RGBA")
+    src = src.crop(src.getbbox())
+    k = 252 / max(src.size)
+    src = src.resize((max(1, round(src.size[0] * k)), max(1, round(src.size[1] * k))), Image.LANCZOS)
+    out = Image.new("RGBA", (256, 256), (0, 0, 0, 0))
+    out.alpha_composite(src, ((256 - src.size[0]) // 2, (256 - src.size[1]) // 2))
+    out.save(os.path.join(OUT, "bowlogo.tga"))
+
+
+# The war banner: 1024x256, drawn for 640x160 px in the game. The cloth is
+# BANNER_W x BANNER_H at (20, 6), its edges waving; fringe below it.
+BANNER_W, BANNER_H = 600, 130
+
+
+def banner():
+    from PIL import ImageDraw, ImageFilter
+    K = 3.2                                    # drawn at twice 1024 / 640
+    CW, CH = 640, 160
+    l0, t0, W, H = 20, 6, BANNER_W, BANNER_H
+    cx = l0 + W / 2
+    def P(v): return int(round(v * K))
+    def wave(x):
+        return 3.5 * math.sin((x - l0) / W * math.pi * 3 + 0.4)
+    def shape(i=0):
+        n = 30
+        l, r = l0 + i * 1.6, l0 + W - i * 1.6
+        pts = [(x, t0 + i + wave(x)) for x in np.linspace(l, r, 41)]
+        pts.append((r - n + i * 0.4, t0 + H / 2 + wave(r)))
+        pts += [(x, t0 + H - i + wave(x)) for x in np.linspace(r, l, 41)]
+        pts.append((l + n - i * 0.4, t0 + H / 2 + wave(l)))
+        return [(P(x), P(y)) for x, y in pts]
+    size = (P(CW), P(CH))
+    outer = Image.new("L", size, 0); ImageDraw.Draw(outer).polygon(shape(), fill=255)
+    inner = Image.new("L", size, 0); ImageDraw.Draw(inner).polygon(shape(10), fill=255)
+    A = np.asarray(outer, float) / 255
+    I = np.asarray(inner, float) / 255
+    hgt, wid = A.shape
+    yy, xx = np.mgrid[0:hgt, 0:wid]
+    X = (xx / K - l0) / W
+    Y = (yy / K - t0) / H
+    rng = np.random.default_rng(4)
+    fine = np.asarray(Image.fromarray((rng.random((hgt, wid)) * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(1.2)), float) / 255
+    weave = 0.5 + 0.5 * np.sin(xx * 0.95) * np.sin(yy * 0.95)
+    folds = 0.8 + 0.2 * np.cos(X * math.pi * 6 + 0.4 + math.pi / 2) * (0.7 + 0.3 * np.sin(X * 3.1))
+    light = 0.75 + 0.35 * np.exp(-((X - 0.5) / 0.35) ** 2) * (1 - 0.4 * Y)
+    cloth = np.array([0.1, 0.24, 0.5])[None, None, :] * (folds * light * (0.88 + 0.12 * weave) * (0.9 + 0.2 * fine))[..., None]
+    # damask at both ends, faint gold
+    dm = damask(200, 100)
+    dmi = Image.fromarray((dm * 255).astype(np.uint8)).resize((P(200), P(100)), Image.LANCZOS)
+    pat = Image.new("L", size, 0)
+    for ex in (l0 + 30, l0 + W - 230):
+        pat.paste(dmi, (P(ex), P(t0 + 12)))
+    pat = np.asarray(pat, float)[..., None] / 255 * I[..., None]
+    cloth = cloth * (1 - 0.16 * pat) + np.array([0.78, 0.62, 0.3]) * 0.16 * pat
+    gold = bevel(A, 6, [0.85, 0.64, 0.25], 1.6) * bevel(I, 5, [1, 1, 1], -1.0) * (0.85 + 0.25 * fine[..., None])
+    img = np.zeros((hgt, wid, 4))
+    img[..., :3] = cloth * I[..., None] + gold * (1 - I[..., None])
+    img[..., 3] = A
+    out = Image.fromarray((np.clip(img, 0, 1) * 255).astype(np.uint8), "RGBA")
+    # a stitched gold line inside the trim
+    st = ImageDraw.Draw(out)
+    pts = shape(14) + [shape(14)[0]]
+    for (x0, y0), (x1, y1) in zip(pts[:-1], pts[1:]):
+        n = max(1, int(math.hypot(x1 - x0, y1 - y0) / P(6)))
+        for k in range(0, n, 2):
+            a0, a1 = k / n, (k + 1) / n
+            st.line([(x0 + (x1 - x0) * a0, y0 + (y1 - y0) * a0), (x0 + (x1 - x0) * a1, y0 + (y1 - y0) * a1)], fill=(215, 170, 80, 205), width=P(1))
+    # tassels along the bottom
+    fr = Image.new("RGBA", size, (0, 0, 0, 0)); fd = ImageDraw.Draw(fr)
+    for x in np.arange(l0 + 12, l0 + W - 10, 9):
+        y0 = t0 + H - 4 + wave(x)
+        ln = 15 + rng.uniform(-1.5, 1.5)
+        for k in range(5):
+            dx = (k - 2) * 0.9
+            c = (int(195 + rng.uniform(-25, 25)), int(160 + rng.uniform(-20, 20)), int(75 + rng.uniform(-15, 15)), 255)
+            fd.line([P(x + dx * 0.4), P(y0 + 4), P(x + dx + rng.uniform(-0.5, 0.5)), P(y0 + ln)], fill=c, width=P(1.2))
+        fd.ellipse([P(x - 3), P(y0), P(x + 3), P(y0 + 6)], fill=(225, 185, 90, 255), outline=(90, 60, 15, 255))
+    # soft shadows under the fringe and the cloth
+    sh = Image.new("RGBA", size, (0, 0, 0, 0))
+    m = Image.fromarray(np.maximum(np.asarray(outer), np.asarray(fr.split()[3])))
+    sm = Image.new("L", size, 0); sm.paste(m, (P(1), P(3)))
+    sh.putalpha(sm.filter(ImageFilter.GaussianBlur(P(2.5))).point(lambda v: int(v * 0.7)))
+    final = Image.new("RGBA", size, (0, 0, 0, 0))
+    final.alpha_composite(sh); final.alpha_composite(fr); final.alpha_composite(out)
+    final.resize((1024, 256), Image.LANCZOS).save(os.path.join(OUT, "banner.tga"))
+
+
+if __name__ == "__main__":
+    os.makedirs(OUT, exist_ok=True)
+    glow(); star(); rays(); ring(); shine(); confetti(); thumb(); logo(); banner()
+    print("written to", OUT)

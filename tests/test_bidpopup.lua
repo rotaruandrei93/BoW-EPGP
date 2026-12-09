@@ -69,13 +69,20 @@ test("a wrapped info line pushes the rest down instead of running into it", func
   local f = open()
   click(f.bidButtons[1])
   local function top(frame) local _, _, _, _, y = frame:GetPoint(1) return -y end
-  f.prText:SetText("PR 15.09 if you win: MS/FLEX 5.89 · OS 10.98")
+  f.prText:SetText("PR 15.09")
   f.prText.GetHeight = function() return 12 end
   sepgp:LayoutBidPopup()
   local oneLine = top(f.yourBid)
   f.prText.GetHeight = function() return 24 end   -- wraps onto a second line
   sepgp:LayoutBidPopup()
   eq(top(f.yourBid) - oneLine, 12, "Your bid box moved down by the extra line")
+  -- the client says one line (its sizes come back small at UI scale 0.64),
+  -- but the text is far too long for one: counted from its length
+  f.prText:SetText("Your PR 15.09 |cffa8a8a8if you win:|r MS / FLEX 5.89  ·  OS 10.98 and then some more words to wrap")
+  f.prText.GetHeight = function() return 12 end
+  f.prText.GetStringWidth = function() return 200 end
+  sepgp:LayoutBidPopup()
+  ok(top(f.yourBid) - oneLine >= 12, "a long line still pushes the box down (" .. (top(f.yourBid) - oneLine) .. ")")
   local boxH
   f.yourBid.SetHeight = function(_, h) boxH = h end
   f.yourBid.place.GetHeight = function() return 24 end
@@ -146,6 +153,301 @@ test("master looter: award box with the winner, the cost and who is next", funct
   ok(wow.said("Bid cancelled: %[Ashkandi%]"), "cancel announced")
   ok(not sec:IsShown(), "award box gone")
   wow.lootMethod, wow.lootMasterPartyID = nil, nil
+end)
+
+test("award box: a row that wraps pushes the next one down", function()
+  local f = open()
+  wow.lootMethod, wow.lootMasterPartyID = "master", 0
+  sepgp.bid_item = { link = "item:19364:0:0:0", linkFull = "[Ashkandi]", name = "[Ashkandi]", price = 50, off_price = 12, copies = 1 }
+  bids({ { "Grumli", "Warrior", 100, 50, 2 }, { "Brannoc", "Warrior", 300, 100, 3.15 } })
+  local function top(frame) local _, _, _, _, y = frame:GetPoint(1) return -y end
+  sepgp:OnBidCountdownEnd()
+  local sec = f.awardSection
+  local gap = top(sec.rows[2]) - top(sec.rows[1])
+  eq(gap, 15, "one line apart")
+  sec.rows[1].GetHeight = function() return 24 end   -- the winner line wraps
+  sepgp:OnBidCountdownEnd()
+  ok(top(sec.rows[2]) - top(sec.rows[1]) >= 27, "two lines apart: " .. (top(sec.rows[2]) - top(sec.rows[1])))
+  click(sec.cancel)
+  wow.lootMethod, wow.lootMasterPartyID = nil, nil
+end)
+
+-- the mock keeps no sizes: remember them on the window
+local function sized(f)
+  f.SetWidth = function(self, w) self.w = w end
+  f.GetWidth = function(self) return self.w or 300 end
+  f.SetHeight = function(self, h) self.h = h end
+  f.GetHeight = function(self) return self.h or 200 end
+  return f
+end
+
+test("styles: Compact drops the info lines and the list; Slim is one bar", function()
+  local f = sized(open())
+  sepgp.bids_main = { { "Grumli", "Warrior", 100, 50, 2 } }
+  sepgp:UpdateBidPopupList()
+  ok(f.listRows[1]:IsShown(), "Normal: the bid list")
+  ok(f.prText:IsShown(), "Normal: your PR line")
+  local normalH = f:GetHeight()
+  sepgp_anim:SetPref("bidStyle", "compact")
+  sepgp:UpdateBidPopupList()
+  ok(not f.listRows[1]:IsShown(), "Compact: no list")
+  ok(not f.prText:IsShown() and not f.historyText:IsShown(), "Compact: no info lines")
+  ok(f.buttonBar:IsShown(), "Compact: the buttons")
+  -- Slim: one bar, wide and short, the five buttons with bare costs
+  sepgp_anim:SetPref("bidStyle", "slim")
+  sepgp:UpdateBidPopupList()
+  eq(f.mode, "slim")
+  ok(f:GetWidth() > 500 and f:GetHeight() < 50, "a bar: " .. f:GetWidth() .. "x" .. f:GetHeight())
+  ok(not f.title:IsShown() and not f.gpText:IsShown(), "no header or cost line")
+  ok(f.buttonBar:IsShown(), "buttons")
+  eq(f.bidButtons[1].cost:GetText(), "50")
+  eq(f.bidButtons[5].cost:GetText(), "")
+  ok(string.find(f.slimInfo:GetText(), "MS/FLEX .-50.-OS .-12"), f.slimInfo:GetText())
+  -- bid: the button lights up and stays; another click changes it
+  click(f.bidButtons[1])
+  ok(f.buttonBar:IsShown(), "buttons stay after a bid")
+  ok(not f.yourBid:IsShown(), "no Your bid box")
+  ok(string.find(f.slimInfo:GetText(), "MS.- · "), f.slimInfo:GetText())
+  ok(f.bidButtons[1].bgc[1] > 0.2, "your bid lit")
+  click(f.bidButtons[3])
+  eq(whispers(), "MS>Lootmaster,PASS>Lootmaster,OS>Lootmaster")
+  ok(f.bidButtons[1].bgc[1] < 0.1 and f.bidButtons[3].bgc[2] > 0.2, "OS lit now")
+  sepgp:SetBidPopupClosed(true)
+  ok(string.find(f.slimInfo:GetText(), "closed"), f.slimInfo:GetText())
+  eq(f.bidButtons[1]:GetAlpha(), 0.4, "greyed out")
+  -- back to Normal: everything where it was
+  sepgp_anim:SetPref("bidStyle", "normal")
+  sepgp:SetBidPopupClosed(false)
+  eq(f.mode, "normal")
+  eq(f:GetWidth(), 300)
+  ok(f.title:IsShown() and f.gpText:IsShown(), "header back")
+  eq(f.bidButtons[5].cost:GetText(), "withdraw")
+  eq(f.bidButtons[1].cost:GetText(), "50 GP")
+end)
+
+test("Slim: the master looter's award box still gets the full window", function()
+  local f = open()
+  sepgp_anim:SetPref("bidStyle", "slim")
+  wow.lootMethod, wow.lootMasterPartyID = "master", 0
+  sepgp.bid_item = { link = "item:19364:0:0:0", linkFull = "[Ashkandi]", name = "[Ashkandi]", price = 50, off_price = 12, copies = 1 }
+  bids({ { "Grumli", "Warrior", 100, 50, 2 } })
+  sepgp:OnBidCountdownEnd()
+  ok(f.awardSection:IsShown(), "award box")
+  eq(f.mode, "normal")
+  click(f.awardSection.cancel)
+  eq(f.mode, "slim", "a bar again")
+  wow.lootMethod, wow.lootMasterPartyID = nil, nil
+  sepgp_anim:SetPref("bidStyle", "normal")
+end)
+
+test("scale, and docking in a pfUI chat panel", function()
+  local f = sized(open())
+  f:Hide()
+  sepgp_anim:SetPref("bidScale", 1.2)
+  sepgp_anim:SetPref("uiScale", 0.8)
+  sepgp_ui:ApplyScales()
+  eq(f:GetScale(), 1.2, "bid window")
+  sepgp_ui:Open("standings")
+  eq(sepgp_ui.frame:GetScale(), 0.8, "main window")
+  sepgp_ui.frame:Hide()
+  -- dragged somewhere: kept the next time
+  f:ClearAllPoints()
+  f:SetPoint("TOPLEFT", UIParent, "TOPLEFT", 50, -50)
+  this = f f.__scripts.OnDragStart()
+  f.__scripts.OnDragStop()
+  f:ClearAllPoints()
+  sepgp:PlaceBidPopup()
+  local p, _, _, x = f:GetPoint(1)
+  eq(p .. x, "TOPLEFT50")
+  -- docked: at the bottom of pfUI's right chat panel, made smaller to fit
+  local function at(fr, l, b, w, h)
+    fr.GetLeft = function() return l end
+    fr.GetBottom = function() return b end
+    fr.GetWidth = function() return w end
+    fr.GetHeight = function() return h end
+    return fr
+  end
+  local panel = at(CreateFrame("Frame", "pfChatRight", UIParent), 700, 20, 240, 160)
+  local bar = at(CreateFrame("Frame", "pfPanelRight", UIParent), 702, 22, 236, 17)
+  pfUI = { chat = { right = panel }, panel = { right = bar } }
+  sepgp_anim:SetPref("bidDock", "right")
+  sepgp_anim:SetPref("bidDockStyle", "same")
+  f.h = 100
+  sepgp:PlaceBidPopup()
+  local pt, rel, rp, x, y = f:GetPoint(1)
+  -- anchored to the panel itself: works when pfUI hides it
+  eq(pt .. rp, "BOTTOMBOTTOMLEFT") ok(rel == panel, "on the panel")
+  ok(f.docked, "docked")
+  local k = f:GetScale()
+  ok(math.abs(k - 236 / 300) < 0.01, "fits the panel's width: " .. k)
+  ok(math.abs(x * k - 120) < 0.01, "its middle")
+  ok(math.abs(y * k - (17 + 3 + 2)) < 0.01, "above pfUI's info bar: " .. y * k)
+  this = f f.__scripts.OnDragStart()  -- can't be dragged
+  -- taller than the dock: as tall as the dock instead
+  local realH = f.GetHeight
+  f.GetHeight = function() return 400 end
+  local bw
+  f.bidButtons[1].SetWidth = function(self, v) bw = v end
+  sepgp:PlaceBidPopup()
+  k = f:GetScale()
+  ok(math.abs(k - (160 - 20 - 4) / 400) < 0.01, "fits its height: " .. k)
+  -- and stretched to fill the dock's width: wider, the buttons too
+  ok(math.abs(f.fw * k - (240 - 4)) < 1, "fills the width: " .. f.fw * k)
+  ok(bw and bw > 52, "wider buttons: " .. tostring(bw))
+  f.GetHeight = realH
+  f.h = 100
+  -- hidden (no chat in it, a meter there): docks all the same
+  panel:Hide()
+  sepgp:PlaceBidPopup()
+  ok(f.docked, "hidden panel: docked all the same")
+  -- a smaller share, at the top
+  sepgp_anim:SetPref("bidDockSize", 0.5) sepgp_anim:SetPref("bidDockAlign", "top")
+  sepgp:PlaceBidPopup()
+  pt, rel, rp, x, y = f:GetPoint(1)
+  k = f:GetScale()
+  ok(math.abs(k - 116 / 300) < 0.01, "half its width: " .. k)
+  eq(pt, "TOP") ok(math.abs(y * k - 158) < 0.01, "at its top: " .. y * k)
+  sepgp_anim:SetPref("bidDockSize", 1) sepgp_anim:SetPref("bidDockAlign", "bottom")
+  -- Compact while docked (the default for a dock)
+  sepgp_anim:SetPref("bidDockStyle", "compact")
+  eq(sepgp.BidStyle(), "compact")
+  sepgp_anim:SetPref("bidDockStyle", "same")
+  -- no chat panel at all: above pfUI's info bar on that side
+  pfChatRight = nil
+  pfUI = { panel = { right = bar } }
+  local a = sepgp:BidDockArea()
+  ok(a.anchor == bar and a.y == 20 and a.h == 180, "above the bar")
+  -- your own spot, any UI: dragged and sized in a box
+  pfUI = nil
+  sepgp_anim:SetPref("bidDock", "custom")
+  local bx = sepgp:EditBidDock()
+  ok(bx:IsShown() and bx.editing, "a box to drag")
+  at(bx, 100, 300, 320, 120)
+  click(bx.done)
+  ok(not bx:IsShown(), "Done")
+  eq(table.concat(sepgp_ui:State().bidDockRect, ","), "100,300,320,120")
+  ok(f.docked, "docked in it")
+  pt, rel, rp, x, y = f:GetPoint(1)
+  ok(rel == UIParent and math.abs(x * f:GetScale() - 260) < 0.01, "its middle")
+  -- show where: a box for a few seconds
+  bx = sepgp:ShowBidDock()
+  ok(bx:IsShown() and not bx.editing)
+  wow.advance(3.5)
+  ok(not bx:IsShown(), "gone")
+  sepgp_anim:SetPref("bidDock", "off")
+  sepgp_ui:State().bidDockRect = nil
+  sepgp:PlaceBidPopup()
+  ok(not f.docked, "free")
+  eq(f:GetScale(), 1.2)
+  pfUI = nil
+  sepgp:ResetBidPopupPlace()
+  local p2, _, _, _, y2 = f:GetPoint(1)
+  eq(p2 .. y2, "TOP-260", "back at the top")
+end)
+
+test("Settings: a sidebar of sections, for raiders too", function()
+  wow.canEditOfficerNote = nil
+  open()
+  sepgp_ui:State().prefsSection = nil
+  sepgp_ui:Open("prefs")
+  local p = sepgp_ui.pages.prefs
+  for _, k in ipairs({ "windows", "bid", "colors", "anim", "alerts", "sounds" }) do
+    ok(p.sectionButtons[k] and p.sections[k], "section " .. k)
+  end
+  ok(p.sections.windows:IsShown() and not p.sections.bid:IsShown(), "Windows first")
+  this = p.sectionButtons.bid p.sectionButtons.bid.__scripts.OnClick()
+  ok(p.sections.bid:IsShown() and not p.sections.windows:IsShown(), "Bid window")
+  eq(sepgp_ui:State().prefsSection, "bid", "remembered")
+  eq(p.style.label:GetText(), "Normal")
+  eq(p.popScale.valueText:GetText(), "100%")
+  -- Docking: a pfUI panel needs pfUI; your own spot doesn't
+  sepgp_anim:SetPref("bidDock", "right") p:Refresh()
+  ok(string.find(p.dockText:GetText(), "needs pfUI"), "no pfUI: " .. p.dockText:GetText())
+  ok(string.find(p.dockState:GetText(), "No dock found"), p.dockState:GetText())
+  sepgp_anim:SetPref("bidDock", "custom") p:Refresh()
+  ok(string.find(p.dockState:GetText(), "Dock found: 400 x 200"), p.dockState:GetText())
+  eq(p.dockStyle.label:GetText(), "Compact (fits a dock)")
+  eq(p.dockSize.valueText:GetText(), "100% of its width")
+  sepgp_anim:SetPref("bidDock", "off") p:Refresh()
+  eq(p.dockSize:GetAlpha(), 0.4, "size greyed out")
+  sepgp_anim:SetPref("bidStyle", "slim") p:Refresh()
+  eq(p.style.label:GetText(), "Slim bar")
+  ok(string.find(p.styleText:GetText(), "One bar"), p.styleText:GetText())
+  -- Defaults puts them back
+  sepgp_anim:SetPref("uiScale", 1.3) sepgp_ui:ApplyLook()
+  this = p.previews.reset p.previews.reset.__scripts.OnClick()
+  eq(sepgp_anim:Pref("bidStyle"), "normal")
+  eq(sepgp_ui.frame:GetScale(), 1)
+  sepgp_ui.frame:Hide()
+  wow.canEditOfficerNote = 1
+end)
+
+-- the mock keeps no backdrop colours: remember them on the frame
+local function colours(f)
+  f.SetBackdropColor = function(self, r, g, b, a) self.bgc = { r, g, b, a } end
+  f.SetBackdropBorderColor = function(self, r, g, b, a) self.bdc = { r, g, b, a } end
+  return f
+end
+
+test("Colours: background, border and opacity on the windows", function()
+  local f = colours(open())
+  sepgp_ui:Create()
+  local m = colours(sepgp_ui.frame)
+  sepgp_anim:SetPref("bgColor", "slate")
+  sepgp_anim:SetPref("borderColor", "gold")
+  sepgp_anim:SetPref("winAlpha", 0.7)
+  sepgp_anim:SetPref("popAlpha", 0.5)
+  sepgp_ui:ApplyLook()
+  eq(table.concat(m.bgc, ","), "0.04,0.05,0.1,0.7", "main window")
+  eq(table.concat(m.bdc, ","), "0.62,0.5,0.16,1")
+  eq(m.bgc[4], m.flatBg[4], "kept for the fade-in")
+  eq(f.bgc[4], 0.5, "bid window: its own opacity")
+  -- the bid window's border settles on the chosen colour, also after the
+  -- red pulse of the last seconds
+  sepgp:SetBidPopupUrgent(false)
+  eq(table.concat(f.bdc, ","), "0.62,0.5,0.16,1")
+  -- class colour, none, custom from the colour picker
+  sepgp_anim:SetPref("borderColor", "none")
+  eq(table.concat({ sepgp_ui:ThemeColor("border") }, ","), "0.04,0.05,0.1")
+  local picked = {}
+  ColorPickerFrame = { SetColorRGB = function(_, r, g, b) picked.start = { r, g, b } end,
+    GetColorRGB = function() return 0.2, 0.3, 0.4 end, Show = function() picked.shown = true end,
+    SetFrameStrata = function() end }
+  local was = ShowUIPanel
+  ShowUIPanel = function(frame) frame:Show() end
+  sepgp_ui:PickColor("bg", "bgColor", "bgCustom", "slate")
+  ok(picked.shown, "picker opened")
+  ColorPickerFrame.func()
+  eq(sepgp_anim:Pref("bgColor"), "custom")
+  eq(m.bgc[1] .. "," .. m.bgc[2] .. "," .. m.bgc[3], "0.2,0.3,0.4", "custom colour on the window")
+  -- Cancel: the colour from before
+  sepgp_ui:PickColor("bg", "bgColor", "bgCustom", "slate")
+  ColorPickerFrame.cancelFunc()
+  eq(sepgp_anim:Pref("bgColor"), "slate")
+  ColorPickerFrame, ShowUIPanel = nil, was
+  sepgp_anim_prefs = nil
+  sepgp_ui:ApplyLook()
+  eq(m.bgc[4], 0.95, "defaults again")
+end)
+
+test("Sounds: one when the bid window pops up, if chosen", function()
+  local f = open()
+  f:Hide()
+  local played = {}
+  local psf, ps = PlaySoundFile, PlaySound
+  PlaySoundFile = function(x) table.insert(played, x) end
+  PlaySound = function(x) table.insert(played, x) end
+  sepgp:ShowBidPopup("|cffa335ee|Hitem:19364:0:0:0|h[Ashkandi]|h|r", "[Ashkandi]", "50", "Lootmaster")
+  eq(table.getn(played), 0, "off by default")
+  f:Hide()
+  sepgp_anim:SetPref("bidSound", "coins")
+  sepgp:ShowBidPopup("|cffa335ee|Hitem:19364:0:0:0|h[Ashkandi]|h|r", "[Ashkandi]", "50", "Lootmaster")
+  eq(played[1], "LOOTWINDOWCOINSOUND")
+  -- not again for an update of the open window
+  sepgp:ShowBidPopup("|cffa335ee|Hitem:19364:0:0:0|h[Ashkandi]|h|r", "[Ashkandi]", "50", "Lootmaster")
+  eq(table.getn(played), 1)
+  PlaySoundFile, PlaySound = psf, ps
+  sepgp_anim:SetPref("bidSound", "off")
 end)
 
 runTests()

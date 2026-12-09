@@ -35,6 +35,8 @@ objMeta = {
       if k == "Hide" then self.__shown = false return end
       if k == "IsShown" or k == "IsVisible" then return self.__shown end
       if k == "SetAlpha" then self.__alpha = arg[1] return end
+      if k == "SetScale" then self.__scale = arg[1] return end
+      if k == "GetScale" then return self.__scale or 1 end
       if k == "SetFrameStrata" then self.__strata = arg[1] return end
       if k == "GetFrameStrata" then return self.__strata or "MEDIUM" end
       if k == "GetAlpha" then return self.__alpha or 1 end
@@ -50,6 +52,26 @@ objMeta = {
         if pt then return pt[1], pt[2], pt[3], pt[4], pt[5] end
         return nil
       end
+      -- sliders and the colour wheel keep their value (a slider tells its
+      -- OnValueChanged, as the client does)
+      if k == "SetMinMaxValues" then self.__min, self.__max = arg[1], arg[2] return end
+      if k == "GetMinMaxValues" then return self.__min or 0, self.__max or 1 end
+      if k == "SetValue" then
+        local v = arg[1]
+        if self.__min then v = math.max(self.__min, math.min(self.__max, v)) end
+        local was = self.__value
+        self.__value = v
+        if was ~= v and self.__scripts.OnValueChanged then
+          local t0, a0 = this, arg1
+          this, arg1 = self, v
+          self.__scripts.OnValueChanged()
+          this, arg1 = t0, a0
+        end
+        return
+      end
+      if k == "GetValue" then return self.__value or 0 end
+      if k == "SetColorRGB" then self.__rgb = { arg[1], arg[2], arg[3] } return end
+      if k == "GetColorRGB" then local c = self.__rgb or { 1, 1, 1 } return c[1], c[2], c[3] end
       if k == "SetText" then self.__text = arg[1] return end
       if k == "GetText" then return self.__text end
       if k == "SetChecked" then self.__checked = arg[1] and 1 or nil return end
