@@ -29,6 +29,13 @@ local A = sepgp_anim
 -- one, the roll window, the dialogs); "popup" is the raiders' popups (the
 -- roll popup here; the bid window places itself, see sepgp:PlaceBidPopup).
 local scaled, noLook = {}, {}
+-- what Settings changes later: texts (size), buttons and headings (accent),
+-- lists (row height)
+local texts = setmetatable({}, { __mode = "k" })
+local buttons = setmetatable({}, { __mode = "k" })
+local headings = setmetatable({}, { __mode = "k" })
+UI.lists = setmetatable({}, { __mode = "k" })
+local sizeText, paintAccent   -- defined with text() and button() below
 function UI:ScaleOf(kind)
   local v = tonumber(A:Pref(kind == "popup" and "bidScale" or "uiScale")) or 1
   if v < 0.5 or v > 2 then v = 1 end
@@ -58,6 +65,30 @@ UI.BORDER_COLORS = {
   { "custom", "Custom..." },
 }
 UI.DEFAULT_BG, UI.DEFAULT_BORDER = { 0.03, 0.03, 0.04 }, { 0.29, 0.29, 0.32 }
+-- the accent: buttons, the selected tab, headings
+UI.ACCENTS = {
+  { "gold", "Gold (default)", 1, 0.82, 0 }, { "blue", "Blue", 0.35, 0.68, 1 },
+  { "green", "Green", 0.45, 0.88, 0.5 }, { "purple", "Purple", 0.78, 0.55, 1 },
+  { "red", "Red", 1, 0.42, 0.42 }, { "white", "Silver", 0.85, 0.85, 0.88 },
+  { "class", "Your class colour" },
+}
+-- text colour, button background, button border
+function UI:Accent()
+  local key = A:Pref("accent")
+  if key == "gold" or not key then
+    return { 1, 0.82, 0 }, { 0.16, 0.14, 0.06 }, { 0.42, 0.35, 0.12 }
+  end
+  local r, g, b
+  if key == "class" then
+    local _, class = UnitClass("player")
+    local c = class and RAID_CLASS_COLORS and RAID_CLASS_COLORS[class]
+    if c then r, g, b = c.r, c.g, c.b end
+  else
+    for _, c in ipairs(self.ACCENTS) do if c[1] == key then r, g, b = c[3], c[4], c[5] end end
+  end
+  if not r then return { 1, 0.82, 0 }, { 0.16, 0.14, 0.06 }, { 0.42, 0.35, 0.12 } end
+  return { r, g, b }, { 0.03 + r * 0.13, 0.03 + g * 0.13, 0.03 + b * 0.13 }, { 0.06 + r * 0.4, 0.06 + g * 0.4, 0.06 + b * 0.4 }
+end
 local function findColor(list, key)
   for _, c in ipairs(list) do if c[1] == key then return c end end
 end
@@ -108,9 +139,107 @@ function UI:ApplyLook()
     f:SetScale(self:ScaleOf(kind))
     self:LookFrame(f)
   end
+  for fs in pairs(texts) do sizeText(fs) end
+  for b in pairs(buttons) do if not b.fixedWidth and b.SetLabel then b:SetLabel(b.label:GetText() or "") end end
+  if self.frame and self.LayoutTabs then self:LayoutTabs() end
+  self:ApplyAccent()
+  for l in pairs(self.lists) do l:SetRowHeight(tonumber(A:Pref("listRowH")) or 18) end
   if sepgp.PlaceBidPopup then sepgp:PlaceBidPopup() end
 end
 UI.ApplyScales = UI.ApplyLook
+
+-- Sharing settings: every character's are kept account-wide
+-- (sepgp_prefs_chars, updated as they change and at logout) so another
+-- character can copy them; or as a text string to paste to a guildie.
+function UI:CharKey()
+  return (UnitName("player") or "?") .. " - " .. (GetRealmName and GetRealmName() or "")
+end
+local function copyPrefs(t)
+  local out = {}
+  for k, v in pairs(t or {}) do
+    if type(v) == "table" then out[k] = { v[1], v[2], v[3] } else out[k] = v end
+  end
+  return out
+end
+function UI:SnapshotPrefs()
+  if type(sepgp_prefs_chars) ~= "table" then sepgp_prefs_chars = {} end
+  sepgp_prefs_chars[self:CharKey()] = { prefs = copyPrefs(A:Prefs()), off = sepgp_anim_off and true or nil, t = time() }
+end
+function UI:OtherChars()
+  local out, me = {}, self:CharKey()
+  for k in pairs(type(sepgp_prefs_chars) == "table" and sepgp_prefs_chars or {}) do
+    if k ~= me then table.insert(out, k) end
+  end
+  table.sort(out)
+  return out
+end
+function UI:AfterPrefsChange()
+  self:ApplyLook()
+  if sepgp.UpdateBidPopupList then sepgp:UpdateBidPopupList() end
+  local p = self.pages and self.pages.prefs
+  if p and p.Refresh then p:Refresh() end
+end
+function UI:CopyPrefsFrom(key)
+  local src = type(sepgp_prefs_chars) == "table" and sepgp_prefs_chars[key]
+  if not src then return nil end
+  sepgp_anim_prefs = copyPrefs(src.prefs)
+  sepgp_anim_off = src.off
+  self:AfterPrefsChange()
+  return true
+end
+-- "BoWEPGP-SET1;key=type:value;...": only the options changed from default
+local SET_TAG = "BoWEPGP-SET1"
+function UI:ExportPrefs()
+  local keys = {}
+  for k in pairs(A:Prefs()) do table.insert(keys, k) end
+  table.sort(keys)
+  local parts = { SET_TAG }
+  if sepgp_anim_off then table.insert(parts, "_off=b:1") end
+  for _, k in ipairs(keys) do
+    local v = A:Prefs()[k]
+    if type(v) == "number" then table.insert(parts, k .. "=n:" .. v)
+    elseif type(v) == "boolean" then table.insert(parts, k .. "=b:" .. (v and "1" or "0"))
+    elseif type(v) == "string" and not string.find(v, "[;=]") then table.insert(parts, k .. "=s:" .. v)
+    elseif type(v) == "table" and tonumber(v[1]) then
+      table.insert(parts, string.format("%s=c:%.3f,%.3f,%.3f", k, v[1], v[2] or 0, v[3] or 0))
+    end
+  end
+  return table.concat(parts, ";")
+end
+-- returns how many options were set, or nil and why
+function UI:ImportPrefs(s)
+  s = s or ""
+  local start = string.find(s, SET_TAG, 1, true)
+  if not start then return nil, "That isn't a BoW-EPGP settings text (it starts with " .. SET_TAG .. ")." end
+  s = string.sub(s, start + string.len(SET_TAG))
+  local out, off, n = {}, nil, 0
+  for k, t, v in string.gfind(s, ";([%w_]+)=(%a):([^;]*)") do
+    local def = A.DEFAULTS[k]
+    local val
+    if t == "n" then val = tonumber(v)
+    elseif t == "b" then val = (v == "1")
+    elseif t == "s" then val = v
+    elseif t == "c" then
+      local _, _, r, g, b = string.find(v, "^([%d%.]+),([%d%.]+),([%d%.]+)$")
+      if r then val = { tonumber(r), tonumber(g), tonumber(b) } end
+    end
+    if k == "_off" then off = val n = n + 1
+    elseif val ~= nil and ((def ~= nil and type(def) == type(val)) or ((k == "bgCustom" or k == "borderCustom") and type(val) == "table")) then
+      out[k] = val
+      n = n + 1
+    end
+  end
+  if n == 0 then return nil, "No settings found in that text." end
+  sepgp_anim_prefs = out
+  sepgp_anim_off = off and true or nil
+  self:AfterPrefsChange()
+  return n
+end
+do
+  local saver = CreateFrame("Frame")
+  saver:RegisterEvent("PLAYER_LOGOUT")
+  saver:SetScript("OnEvent", function() UI:SnapshotPrefs() end)
+end
 
 -- "Custom...": the game's colour picker; Cancel puts back what was chosen
 -- before (prev: the colour choice before "Custom...")
@@ -199,8 +328,27 @@ local function ago(t)
 end
 
 -- a text with a font object and colour
+-- every text made here follows Settings > Windows > Text size
+sizeText = function(fs)
+  local k = tonumber(A:Pref("textSize")) or 1
+  if k == 1 and not fs.resized then return end
+  local obj = getglobal(fs.fontObject or "")
+  if type(obj) ~= "table" or not obj.GetFont then return end
+  local path, size, flags = obj:GetFont()
+  if not (path and size) then return end
+  if k == 1 then
+    fs:SetFontObject(obj)
+    fs.resized = nil
+  else
+    fs:SetFont(path, size * k, flags)
+    fs.resized = true
+  end
+end
 local function text(parent, font, r, g, b, justify)
   local fs = parent:CreateFontString(nil, "OVERLAY", font or "GameFontHighlightSmall")
+  fs.fontObject = font or "GameFontHighlightSmall"
+  texts[fs] = true
+  sizeText(fs)
   if r then fs:SetTextColor(r, g, b) end
   if justify then fs:SetJustifyH(justify) end
   return fs
@@ -254,20 +402,53 @@ function UI.Press(b, down)
 end
 
 -- A gold button that is always wide enough for its text (no "..." labels).
+-- buttons and headings in the accent colour (Settings > Colours)
+paintAccent = function(b)
+  local t, bg, bd = UI:Accent()
+  -- a button whose colour was set on purpose (a selected choice) keeps it
+  if b.bgColor == nil or b.bgColor == b.accentBg then
+    b.bgColor = { bg[1], bg[2], bg[3] }
+    b.accentBg = b.bgColor
+    b.curBg = nil
+    b:SetBackdropColor(bg[1], bg[2], bg[3], 1)
+    b:SetBackdropBorderColor(bd[1], bd[2], bd[3], 1)
+  end
+  if b.accentLabel then b.label:SetTextColor(t[1], t[2], t[3]) end
+end
+function UI:ApplyAccent()
+  local t = self:Accent()
+  for b in pairs(buttons) do paintAccent(b) end
+  for h in pairs(headings) do h:SetTextColor(t[1], t[2], t[3]) end
+  if self.underline then self.underline:SetTexture(t[1], t[2], t[3], 1) end
+  if self.frame and self.current then self:ShowTab(self.current) end
+  local prefs = self.pages and self.pages.prefs
+  if prefs and prefs.ShowSection then prefs:ShowSection(prefs.section) end
+end
+
 local function button(parent, label, onClick, danger)
   local b = CreateFrame("Button", nil, parent)
   b:SetHeight(22)
   -- the resting colour (a tab changes it when selected); hover lightens it
-  b.bgColor = danger and { 0.16, 0.07, 0.07 } or { 0.16, 0.14, 0.06 }
-  if danger then flat(b, 0.16, 0.07, 0.07, 1, 0.42, 0.16, 0.16)
-  else flat(b, 0.16, 0.14, 0.06, 1, 0.42, 0.35, 0.12) end
   local fs = text(b, "GameFontNormalSmall")
-  if danger then fs:SetTextColor(1, 0.55, 0.55) end
-  fs:SetPoint("CENTER", b, "CENTER", 0, 0)
   b.label = fs
+  if danger then
+    b.bgColor = { 0.16, 0.07, 0.07 }
+    flat(b, 0.16, 0.07, 0.07, 1, 0.42, 0.16, 0.16)
+    fs:SetTextColor(1, 0.55, 0.55)
+  else
+    flat(b, 0.16, 0.14, 0.06, 1, 0.42, 0.35, 0.12)
+    b.accentLabel = true
+    buttons[b] = true
+    paintAccent(b)
+  end
+  fs:SetPoint("CENTER", b, "CENTER", 0, 0)
+  -- as wide as its text, unless given a width (then it keeps it when the
+  -- text size changes)
+  local setWidth = b.SetWidth
+  function b:SetWidth(w) self.fixedWidth = true setWidth(self, w) end
   function b:SetLabel(t)
     fs:SetText(t)
-    self:SetWidth(math.max(40, (fs:GetStringWidth() or 60) + 20))
+    if not self.fixedWidth then setWidth(self, math.max(40, (fs:GetStringWidth() or 60) + 20)) end
   end
   function b:SetEnabledState(on)
     self.enabledState = on
@@ -525,6 +706,7 @@ local function dropdown(parent, width, choices, onPick)
   b.label:SetPoint("LEFT", b, "LEFT", 8, 0)
   b.label:SetPoint("RIGHT", b, "RIGHT", -16, 0)
   b.label:SetJustifyH("LEFT")
+  b.accentLabel = nil
   b.label:SetTextColor(0.93, 0.93, 0.93)
   local arrow = text(b, "GameFontNormalSmall")
   arrow:SetText("v")
@@ -549,6 +731,9 @@ local function card(parent, title)
     t:SetPoint("TOPLEFT", f, "TOPLEFT", 12, -10)
     t:SetText(title)
     f.title = t
+    headings[t] = true
+    local c = UI:Accent()
+    t:SetTextColor(c[1], c[2], c[3])
   end
   return f
 end
@@ -583,7 +768,12 @@ end
 local function list(parent, columns, nrows, decorate)
   local L = CreateFrame("Frame", nil, parent)
   L.rows, L.data, L.offset = {}, {}, 0
+  -- rows for the shortest row height (Settings > Windows), so a compact list
+  -- fills its space too
+  nrows = math.ceil(nrows * ROW_H / 16)
   L.nrows, L.maxRows = nrows, nrows
+  L.rowH = tonumber(A:Pref("listRowH")) or ROW_H
+  UI.lists[L] = true
   local x = 6
   L.headers = {}
   for i, col in ipairs(columns) do
@@ -615,8 +805,8 @@ local function list(parent, columns, nrows, decorate)
   line:SetPoint("TOPRIGHT", L, "TOPRIGHT", -14, -15)
   for r = 1, nrows do
     local row = CreateFrame("Button", nil, L)
-    row:SetHeight(ROW_H)
-    row:SetPoint("TOPLEFT", L, "TOPLEFT", 0, -18 - (r - 1) * ROW_H)
+    row:SetHeight(L.rowH)
+    row:SetPoint("TOPLEFT", L, "TOPLEFT", 0, -18 - (r - 1) * L.rowH)
     row:SetPoint("RIGHT", L, "RIGHT", -14, 0)
     row:RegisterForClicks("LeftButtonUp", "RightButtonUp")
     row.isListRow = true
@@ -629,7 +819,7 @@ local function list(parent, columns, nrows, decorate)
       local c = text(row, "GameFontHighlightSmall", nil, nil, nil, col.justify or "LEFT")
       c:SetPoint("LEFT", row, "LEFT", col.x, 0)
       c:SetWidth(col.width)
-      c:SetHeight(ROW_H)
+      c:SetHeight(L.rowH)
       row.cells[i] = c
     end
     row:SetScript("OnEnter", function()
@@ -688,13 +878,27 @@ local function list(parent, columns, nrows, decorate)
       return self:GetTop(), self:GetBottom(), self.rows[1] and self.rows[1]:GetTop(), self.rows[2] and self.rows[2]:GetTop()
     end)
     if okm and top and bottom and r1 and r2 and r1 > r2 and top > bottom then
-      h = (top - bottom) * ROW_H / (r1 - r2)
+      h = (top - bottom) * self.rowH / (r1 - r2)
     else
       h = self:GetHeight()
     end
     if h and h > 40 then
-      self.nrows = math.max(1, math.min(self.maxRows, math.floor((h - 18) / ROW_H + 0.01)))
+      self.nrows = math.max(1, math.min(self.maxRows, math.floor((h - 18) / self.rowH + 0.01)))
     end
+  end
+  -- Settings > Windows: compact, normal or comfortable rows
+  function L:SetRowHeight(h)
+    h = math.max(14, math.min(28, h or ROW_H))
+    if h == self.rowH then if self.data then self:Render() end return end
+    self.rowH = h
+    for r, row in ipairs(self.rows) do
+      row:SetHeight(h)
+      row:ClearAllPoints()
+      row:SetPoint("TOPLEFT", self, "TOPLEFT", 0, -18 - (r - 1) * h)
+      row:SetPoint("RIGHT", self, "RIGHT", -14, 0)
+      for _, c in ipairs(row.cells) do c:SetHeight(h) end
+    end
+    if self.data then self:SetData(self.data) end
   end
   -- anchors can settle after the list was first filled: fit again on show
   L:SetScript("OnShow", function() if this.data then this:SetData(this.data) end end)
@@ -717,7 +921,9 @@ local function list(parent, columns, nrows, decorate)
       row.item = item
       if item then
         for i = 1, table.getn(columns) do row.cells[i]:SetText(item.cells[i] or "") end
-        row.base = item.bg or { 1, 1, 1, 0 }
+        -- every other row a little lighter, if chosen
+        local stripe = A:Pref("listStripes") and math.mod(r + self.offset, 2) == 0
+        row.base = item.bg or (stripe and { 1, 1, 1, 0.035 }) or { 1, 1, 1, 0 }
         A:Stop(row, "bg")
         row.curBg = nil
         row.bg:SetTexture(unpack(row.base))
@@ -790,7 +996,7 @@ function UI:Create()
   rule:SetPoint("TOPRIGHT", f, "TOPRIGHT", -1, -66)
   -- a gold line under the selected tab; it slides to the next one
   local under = f:CreateTexture(nil, "OVERLAY")
-  under:SetTexture(1, 0.82, 0, 1)
+  under:SetTexture(UI:Accent()[1], UI:Accent()[2], UI:Accent()[3], 1)
   under:SetHeight(2)
   under:Hide()
   self.underline = under
@@ -887,9 +1093,10 @@ function UI:ShowTab(key)
   local changed = self.shownPage ~= key
   for k, b in pairs(self.tabButtons) do
     if k == key then
-      b.bgColor = { 0.16, 0.14, 0.06 }
-      UI.SetBg(b, b.bgColor) b:SetBackdropBorderColor(0.42, 0.35, 0.12, 1)
-      b.label:SetTextColor(1, 0.82, 0)
+      local t, bg, bd = UI:Accent()
+      b.bgColor = bg
+      UI.SetBg(b, b.bgColor) b:SetBackdropBorderColor(bd[1], bd[2], bd[3], 1)
+      b.label:SetTextColor(t[1], t[2], t[3])
     else
       b.bgColor = { 0.08, 0.08, 0.09 }
       UI.SetBg(b, b.bgColor) b:SetBackdropBorderColor(0.23, 0.23, 0.25, 1)
@@ -2521,7 +2728,11 @@ local ALPHAS = { { 1, "100% (solid)" }, { 0.95, "95%" }, { 0.9, "90%" }, { 0.8, 
 local SECTIONS = {
   { "windows", "Windows" }, { "bid", "Bid window" }, { "colors", "Colours" },
   { "anim", "Animations" }, { "alerts", "Alerts" }, { "sounds", "Sounds" },
+  { "share", "Share" },
 }
+local TEXT_SIZES = { { 0.9, "90%" }, { 1, "100%" }, { 1.1, "110%" }, { 1.2, "120%" } }
+local ROW_HEIGHTS = { { 16, "Compact" }, { 18, "Normal" }, { 22, "Comfortable" } }
+local AUTO_HIDE = { { "never", "Never" }, { "bid", "5 s after you bid" }, { "closed", "5 s after bidding closes" } }
 
 -- The Settings tab: a sidebar of sections on the left, one section shown
 -- on the right, the preview buttons under it.
@@ -2549,10 +2760,11 @@ function UI.builders.prefs(p)
     for k, s in pairs(p.sections) do if k == key then s:Show() else s:Hide() end end
     for k, b in pairs(p.sectionButtons) do
       local on = k == key
-      b.bgColor = on and { 0.16, 0.14, 0.06 } or { 0.08, 0.08, 0.09 }
+      local t, bg, bd = UI:Accent()
+      b.bgColor = on and bg or { 0.08, 0.08, 0.09 }
       UI.SetBg(b, b.bgColor)
-      b:SetBackdropBorderColor(on and 0.42 or 0.23, on and 0.35 or 0.23, on and 0.12 or 0.25, 1)
-      if on then b.label:SetTextColor(1, 0.82, 0) else b.label:SetTextColor(0.8, 0.8, 0.8) end
+      if on then b:SetBackdropBorderColor(bd[1], bd[2], bd[3], 1) else b:SetBackdropBorderColor(0.23, 0.23, 0.25, 1) end
+      if on then b.label:SetTextColor(t[1], t[2], t[3]) else b.label:SetTextColor(0.8, 0.8, 0.8) end
     end
   end
   p.ShowSection = function(_, key) showSection(key) end
@@ -2577,9 +2789,11 @@ function UI.builders.prefs(p)
   -- an option: a checkbox for A:Pref(key); motion = greyed out while the
   -- animations are off
   local function opt(parent, label, key, y, indent, motion, x)
-    local c = checkbox(parent, label, function(_, v)
+    local c
+    c = checkbox(parent, label, function(_, v)
       A:SetPref(key, v)
       p:Refresh()
+      if c.onChange then c.onChange(v) end
     end)
     c:SetPoint("TOPLEFT", parent, "TOPLEFT", (x or 0) + (indent and 30 or 10), y)
     c.key, c.motion = key, motion
@@ -2624,26 +2838,40 @@ function UI.builders.prefs(p)
   local look = function() UI:ApplyLook() end
 
   -- Windows: sizes
-  local wc = section("windows", "Window size", 210)
+  local wc = section("windows", "Windows and text", 340)
   local uiScale = at(pick(wc, lbl(wc, "BoW-EPGP windows", 12, -40), 90, SCALES, "uiScale", nil, look), wc, -40)
-  grey(wc, "This window, the master looter's roll window and the other BoW-EPGP windows.", 12, -60, COL2 - 24)
-  local popScale = at(pick(wc, lbl(wc, "Bid window and roll popup", 12, -96), 90, SCALES, "bidScale", nil, look), wc, -96)
-  grey(wc, "The windows every raider gets for a bid or a roll.", 12, -116, COL2 - 24)
-  local resetPos = button(wc, "Put the bid window back in place", function()
+  grey(wc, "This window, the master looter's roll window and the other BoW-EPGP windows.", 12, -58, COL2 - 24)
+  local popScale = at(pick(wc, lbl(wc, "Bid window and roll popup", 12, -92), 90, SCALES, "bidScale", nil, look), wc, -92)
+  grey(wc, "The windows every raider gets for a bid or a roll.", 12, -110, COL2 - 24)
+  local textSize = at(pick(wc, lbl(wc, "Text size", 12, -144), 90, TEXT_SIZES, "textSize", nil, look), wc, -144)
+  grey(wc, "The text in every BoW-EPGP window, on its own: keeps lists readable in a small window.", 12, -162, COL2 - 24)
+  local rowH = at(pick(wc, lbl(wc, "List rows", 12, -196), 110, ROW_HEIGHTS, "listRowH", nil, look), wc, -196)
+  opt(wc, "Every other list row a little lighter", "listStripes", -222).onChange = look
+  opt(wc, "Lock the bid window and roll popup in place", "bidLock", -248)
+  local resetPos = button(wc, "Put the bid window and roll popup back in place", function()
     if sepgp.ResetBidPopupPlace then sepgp:ResetBidPopupPlace() end
-    say("Bid window back at the top of the screen (unless it is docked).")
+    say("Bid window and roll popup back at the top of the screen (unless docked).")
   end)
-  resetPos:SetPoint("TOPLEFT", wc, "TOPLEFT", 12, -156)
+  resetPos:SetPoint("TOPLEFT", wc, "TOPLEFT", 12, -284)
 
   -- Bid window: style and dock
-  local bc = section("bid", "Bid window", 230)
-  local style = at(pick(bc, lbl(bc, "Style", 12, -40), 130, STYLES, "bidStyle", nil, bidChanged), bc, -40)
-  local styleText = grey(bc, "", 12, -64)
-  local dock = at(pick(bc, lbl(bc, "Dock in pfUI", 12, -120), 150, DOCKS, "bidDock", nil, bidChanged), bc, -120)
-  local dockText = grey(bc, "", 12, -144)
+  local bc = section("bid", "Bid window", 364)
+  local style = at(pick(bc, lbl(bc, "Style", 12, -38), 130, STYLES, "bidStyle", nil, bidChanged), bc, -38)
+  local styleText = grey(bc, "", 12, -58)
+  local minimized = opt(bc, "Open as the Slim bar (+ shows the whole window)", "bidMinimized", -92)
+  local autoHide = at(pick(bc, lbl(bc, "Close by itself", 14, -124), 170, AUTO_HIDE, "bidAutoHide", nil, nil), bc, -124)
+  opt(bc, "Ask before PASS (it closes the window)", "confirmPass", -148)
+  lbl(bc, "|cffa8a8a8Show in the bid window:|r", 14, -180)
+  opt(bc, "Item priority note", "infoPrio", -198, true).onChange = bidChanged
+  opt(bc, "Who had it before", "infoHistory", -220, true).onChange = bidChanged
+  opt(bc, "What you wear in that slot", "infoWorn", -242, true).onChange = bidChanged
+  opt(bc, "Your PR if you win", "infoPR", -198, nil, nil, COL2).onChange = bidChanged
+  opt(bc, "\"on your wishlist\"", "infoWish", -220, nil, nil, COL2).onChange = bidChanged
+  local dock = at(pick(bc, lbl(bc, "Dock in pfUI", 14, -280), 150, DOCKS, "bidDock", nil, bidChanged), bc, -280)
+  local dockText = grey(bc, "", 12, -302)
 
   -- Colours: background, border, transparency
-  local cc = section("colors", "Colours", 250)
+  local cc = section("colors", "Colours", 280)
   local function colorPick(y, label, key, customKey, list, which)
     lbl(cc, label, 12, y)
     local swatch = CreateFrame("Frame", nil, cc)
@@ -2668,9 +2896,10 @@ function UI.builders.prefs(p)
   end
   local bgPick = colorPick(-40, "Background", "bgColor", "bgCustom", UI.BG_COLORS, "bg")
   local borderPick = colorPick(-72, "Border", "borderColor", "borderCustom", UI.BORDER_COLORS, "border")
-  local winAlpha = at(pick(cc, lbl(cc, "BoW-EPGP windows: opacity", 12, -116), 110, ALPHAS, "winAlpha", nil, look), cc, -116)
-  local popAlpha = at(pick(cc, lbl(cc, "Bid window and roll popup: opacity", 12, -148), 110, ALPHAS, "popAlpha", nil, look), cc, -148)
-  local pfNote = grey(cc, "", 12, -184)
+  local accent = colorPick(-104, "Accent (buttons, tabs, headings)", "accent", nil, UI.ACCENTS, "accent")
+  local winAlpha = at(pick(cc, lbl(cc, "BoW-EPGP windows: opacity", 12, -148), 110, ALPHAS, "winAlpha", nil, look), cc, -148)
+  local popAlpha = at(pick(cc, lbl(cc, "Bid window and roll popup: opacity", 12, -180), 110, ALPHAS, "popAlpha", nil, look), cc, -180)
+  local pfNote = grey(cc, "", 12, -216)
 
   -- Animations
   local ac = section("anim", "Animations", 292)
@@ -2726,6 +2955,45 @@ function UI.builders.prefs(p)
     if v and v ~= "off" then sepgp_fx:PlayWinSound(v) end
   end)
   playBid:SetPoint("LEFT", bidSoundPick, "RIGHT", 6, 0)
+  local usL = lbl(sc, "Last 5 seconds, if you haven't bid", 14, -136)
+  local urgentPick = at(pick(sc, usL, 130, bidSoundList, "urgentSound", nil, function(v)
+    if v ~= "off" then sepgp_fx:PlayWinSound(v) end
+  end), sc, -136)
+
+  -- Share: copy another character's settings, or as text
+  local shc = section("share", "Share", 250)
+  lbl(shc, "Copy from another character", 12, -40)
+  local fromPick
+  fromPick = dropdown(shc, 200, function()
+    local out = {}
+    for _, k in ipairs(UI:OtherChars()) do table.insert(out, { text = k, value = k, checked = p.copyFrom == k }) end
+    if table.getn(out) == 0 then out[1] = { text = "No other character yet", value = nil } end
+    return out
+  end, function(v) p.copyFrom = v p:Refresh() end)
+  at(fromPick, shc, -40)
+  local copyBtn = button(shc, "Copy", function()
+    if p.copyFrom and UI:CopyPrefsFrom(p.copyFrom) then say("Settings copied from " .. p.copyFrom .. ".") end
+  end)
+  copyBtn:SetPoint("LEFT", fromPick, "RIGHT", 6, 0)
+  grey(shc, "Each character's settings are kept once you log in with it.", 12, -62)
+  lbl(shc, "As text, to share with a guildie", 12, -100)
+  local box = editbox(shc, PW - 24)
+  box:SetPoint("TOPLEFT", shc, "TOPLEFT", 12, -118)
+  box:SetMaxLetters(0)
+  local shareInfo = grey(shc, "Export puts your settings in the box: Ctrl+C. To use someone's, paste theirs and Import.", 12, -176)
+  local exportBtn = button(shc, "Export", function()
+    box:SetText(UI:ExportPrefs())
+    box:SetFocus() box:HighlightText()
+    shareInfo:SetText("Copied into the box: Ctrl+C now.")
+  end)
+  exportBtn:SetPoint("TOPLEFT", shc, "TOPLEFT", 12, -146)
+  local importBtn = button(shc, "Import", function()
+    local n, why = UI:ImportPrefs(box:GetText())
+    if n then shareInfo:SetText(string.format("|cff7bd88fImported %d settings.|r", n))
+    else shareInfo:SetText("|cffff8a6a" .. why .. "|r") end
+  end)
+  importBtn:SetPoint("LEFT", exportBtn, "RIGHT", 6, 0)
+  p.fromPick, p.copyBtn, p.shareBox, p.shareInfo, p.exportBtn, p.importBtn = fromPick, copyBtn, box, shareInfo, exportBtn, importBtn
 
   -- previews, under the section
   local pb = button(p, "Preview bid window", function()
@@ -2759,7 +3027,8 @@ function UI.builders.prefs(p)
   p.previews = { bid = pb, won = pw, toast = pt, reset = reset }
   p.uiScale, p.popScale, p.style, p.dock, p.styleText, p.dockText = uiScale, popScale, style, dock, styleText, dockText
   p.bgPick, p.borderPick, p.winAlpha, p.popAlpha, p.pfNote = bgPick, borderPick, winAlpha, popAlpha, pfNote
-  p.bidSoundPick, p.playBid = bidSoundPick, playBid
+  p.bidSoundPick, p.playBid, p.urgentPick = bidSoundPick, playBid, urgentPick
+  p.textSize, p.rowH, p.autoHide, p.accent = textSize, rowH, autoHide, accent
 
   local function label(d)
     local v = A:Pref(d.key)
@@ -2783,9 +3052,14 @@ function UI.builders.prefs(p)
       enable(c, on)
     end
     for _, d in ipairs({ speed, fps, toastS, bannerS, soundPick, uiScale, popScale, style, dock,
-        bgPick, borderPick, winAlpha, popAlpha, bidSoundPick }) do d:SetLabel(label(d)) end
-    for _, d in ipairs({ bgPick, borderPick }) do
-      local r, g, b = UI:ThemeColor(d.which)
+        bgPick, borderPick, winAlpha, popAlpha, bidSoundPick, urgentPick, textSize, rowH, autoHide, accent }) do d:SetLabel(label(d)) end
+    fromPick:SetLabel(p.copyFrom or (table.getn(UI:OtherChars()) > 0 and "Pick a character" or "No other character yet"))
+    copyBtn:SetEnabledState(p.copyFrom and true or false)
+    UI:SnapshotPrefs()
+    for _, d in ipairs({ bgPick, borderPick, accent }) do
+      local r, g, b
+      if d.which == "accent" then local t = UI:Accent() r, g, b = t[1], t[2], t[3]
+      else r, g, b = UI:ThemeColor(d.which) end
       d.swatch:SetBackdropColor(r, g, b, 1)
     end
     local withSound = A:Pref("banner") and A:Pref("sound")

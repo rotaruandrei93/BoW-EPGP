@@ -1,0 +1,211 @@
+-- Settings: text size, accent, list rows, the bid window's options
+-- (lock, kept place, auto-hide, fold, sounds, PASS, info lines) and sharing.
+dofile((arg[1] or ".") .. "/tests/lib.lua")
+
+local UI, A = sepgp_ui, sepgp_anim
+local ITEM = "|cffa335ee|Hitem:19364:0:0:0|h[Ashkandi]|h|r"
+local function click(b) this, arg1 = b, "LeftButton" b.__scripts.OnClick() end
+local function open()
+  setup({ { "Brannoc", 4, "{300:100}" }, { "Grumli", 4, "{100:50}" } })
+  raid({ { "Officer", 60, 1 }, { "Brannoc", 60, 1 }, { "Grumli", 60, 1 } })
+  bids()
+  wow.chat = {}
+  local f = sepgp:CreateBidPopup()
+  f:Hide()
+  sepgp:ShowBidPopup(ITEM, "[Ashkandi]", "50", "Lootmaster")
+  return f
+end
+local function whispered(word)
+  for _, c in ipairs(wow.chat) do if c[1] == "WHISPER" and c[2] == word then return true end end
+end
+
+test("text size: every text follows it, and back", function()
+  setup({})
+  local fs = UI.text(UIParent, "GameFontHighlightSmall")
+  local sizes = {}
+  fs.SetFont = function(_, _, size) sizes[1] = size end
+  A:SetPref("textSize", 1.2) UI:ApplyLook()
+  ok(fs.resized, "resized")
+  eq(sizes[1], 12 * 1.2)
+  A:SetPref("textSize", 1) UI:ApplyLook()
+  ok(not fs.resized, "back to the font's own size")
+end)
+
+test("accent: buttons, headings and the selected tab", function()
+  setup({})
+  UI:Open("standings")
+  local b = UI.button(UIParent, "Test")
+  local tab = UI.tabButtons.standings
+  A:SetPref("accent", "blue") UI:ApplyLook()
+  local t, bg = UI:Accent()
+  eq(t[1], 0.35)
+  eq(b.bgColor[3], bg[3], "button background")
+  eq(tab.bgColor[3], bg[3], "selected tab")
+  -- a button coloured on purpose keeps its colour
+  local chosen = UI.button(UIParent, "On")
+  chosen.bgColor = { 0.3, 0.25, 0.08 }
+  A:SetPref("accent", "green") UI:ApplyLook()
+  eq(chosen.bgColor[1], 0.3, "kept")
+  A:SetPref("accent", "gold") UI:ApplyLook()
+  eq(b.bgColor[1], 0.16, "gold again")
+  UI.frame:Hide()
+end)
+
+test("list rows: compact / comfortable, and stripes", function()
+  setup({ { "Alice", 1, "{100:50}" }, { "Bob", 3, "{100:20}" }, { "Carl", 3, "{90:20}" } })
+  UI:Open("standings")
+  local L = UI.pages.standings.list
+  A:SetPref("listRowH", 22) UI:ApplyLook()
+  eq(L.rowH, 22)
+  local _, _, _, _, y = L.rows[2]:GetPoint(1)
+  eq(y, -18 - 22, "second row one comfortable row down")
+  A:SetPref("listStripes", true) UI:ApplyLook()
+  local striped = 0
+  for i = 1, 3 do if L.rows[i].base and L.rows[i].base[4] == 0.035 then striped = striped + 1 end end
+  ok(striped >= 1, "every other row lighter")
+  A:SetPref("listStripes", false) A:SetPref("listRowH", 18) UI:ApplyLook()
+  eq(L.rowH, 18)
+  UI.frame:Hide()
+end)
+
+test("bid window: locked; its place kept between sessions", function()
+  local f = open()
+  A:SetPref("bidLock", true)
+  this = f f.__scripts.OnDragStart()
+  ok(not f.dragging, "locked")
+  A:SetPref("bidLock", false)
+  this = f f.__scripts.OnDragStart()
+  f:ClearAllPoints() f:SetPoint("TOPLEFT", UIParent, "TOPLEFT", 40, -80)
+  f.__scripts.OnDragStop()
+  eq(UI:State().bidPos[3], 40, "saved")
+  -- next session: only the saved place
+  f.freePoint = nil
+  sepgp:PlaceBidPopup()
+  local p, _, _, x = f:GetPoint(1)
+  eq(p .. x, "TOPLEFT40")
+  sepgp:ResetBidPopupPlace()
+  eq(UI:State().bidPos, nil, "forgotten")
+end)
+
+test("bid window: closes by itself after you bid, or after bidding closes", function()
+  local f = open()
+  A:SetPref("bidAutoHide", "bid")
+  click(f.bidButtons[1])
+  ok(f:IsShown(), "still there")
+  wow.advance(5.5)
+  ok(not f:IsShown(), "closed 5 s after the bid")
+  f = open()
+  A:SetPref("bidAutoHide", "closed")
+  click(f.bidButtons[1])
+  wow.advance(6)
+  ok(f:IsShown(), "stays after the bid")
+  sepgp:SetBidPopupClosed(true)
+  wow.advance(5.5)
+  ok(not f:IsShown(), "closed after bidding closed")
+  A:SetPref("bidAutoHide", "never")
+  f = open()
+  sepgp:SetBidPopupClosed(true)
+  wow.advance(6)
+  ok(f:IsShown(), "never: stays")
+end)
+
+test("bid window: opens folded; + shows it all, - folds it", function()
+  local f = open()
+  f:Hide()
+  A:SetPref("bidMinimized", true)
+  sepgp:ShowBidPopup(ITEM, "[Ashkandi]", "50", "Lootmaster")
+  eq(f.mode, "slim", "folded")
+  eq(f.minBtn.text:GetText(), "+")
+  click(f.minBtn)
+  eq(f.mode, "normal")
+  eq(f.minBtn.text:GetText(), "-")
+  click(f.minBtn)
+  eq(f.mode, "slim")
+  A:SetPref("bidMinimized", false)
+  f:Hide()
+  f = open()
+  eq(f.mode, "normal", "a new item: as set")
+end)
+
+test("bid window: a sound in the last 5 seconds if you haven't bid", function()
+  local f = open()
+  local played = {}
+  local ps = PlaySound
+  PlaySound = function(x) table.insert(played, x) end
+  A:SetPref("urgentSound", "raidwarning")
+  sepgp:SetBidPopupUrgent(true)
+  sepgp:SetBidPopupUrgent(true)
+  eq(table.getn(played), 1, "once")
+  eq(played[1], "RaidWarning")
+  sepgp:SetBidPopupUrgent(false)
+  click(f.bidButtons[1])
+  sepgp:SetBidPopupUrgent(true)
+  eq(table.getn(played), 1, "not once you bid")
+  PlaySound = ps
+  A:SetPref("urgentSound", "off")
+end)
+
+test("bid window: Ask before PASS", function()
+  local f = open()
+  A:SetPref("confirmPass", true)
+  click(f.bidButtons[5])
+  eq(f.bidButtons[5].label:GetText(), "Sure?")
+  ok(not whispered("PASS") and f:IsShown(), "not yet")
+  wow.advance(3.5)
+  eq(f.bidButtons[5].label:GetText(), "PASS", "taken back")
+  click(f.bidButtons[5])
+  click(f.bidButtons[5])
+  ok(whispered("PASS") and not f:IsShown(), "passed")
+  A:SetPref("confirmPass", false)
+end)
+
+test("bid window: info lines can be turned off", function()
+  local f = open()
+  ok(f.prText:IsShown(), "PR line")
+  A:SetPref("infoPR", false)
+  sepgp:UpdateBidPopupList()
+  ok(not f.prText:IsShown(), "off")
+  A:SetPref("infoPR", true)
+end)
+
+test("share: export / import as text, and copy from another character", function()
+  setup({})
+  A:SetPref("accent", "blue")
+  A:SetPref("textSize", 1.1)
+  A:SetPref("bidLock", true)
+  A:SetPref("bgCustom", { 0.2, 0.3, 0.4 })
+  local s = UI:ExportPrefs()
+  ok(string.find(s, "^BoWEPGP%-SET1;"), s)
+  sepgp_anim_prefs = nil
+  eq(A:Pref("accent"), "gold")
+  local n = UI:ImportPrefs("here you go: " .. s)
+  eq(n, 5, s)  -- 4 and "animations off" (the tests run without them)
+  eq(A:Pref("accent"), "blue") eq(A:Pref("textSize"), 1.1) eq(A:Pref("bidLock"), true)
+  eq(A:Pref("bgCustom")[2], 0.3)
+  local bad, why = UI:ImportPrefs("hello")
+  ok(not bad and string.find(why, "isn't"), why)
+  -- unknown keys and wrong types are left out
+  eq(UI:ImportPrefs("BoWEPGP-SET1;nope=s:x;accent=n:3"), nil)
+  -- another character's settings
+  UI:SnapshotPrefs()
+  sepgp_prefs_chars["Alt - Realm"] = { prefs = { accent = "red", listRowH = 22 } }
+  eq(table.concat(UI:OtherChars(), ","), "Alt - Realm")
+  ok(UI:CopyPrefsFrom("Alt - Realm"))
+  eq(A:Pref("accent"), "red") eq(A:Pref("listRowH"), 22)
+  eq(A:Pref("textSize"), 1, "only theirs")
+  -- in the Settings tab
+  UI:Open("prefs")
+  local p = UI.pages.prefs
+  p:ShowSection("share")
+  click(p.exportBtn)
+  ok(string.find(p.shareBox:GetText(), "accent=s:red", 1, true), p.shareBox:GetText())
+  sepgp_anim_prefs = nil
+  click(p.importBtn)
+  eq(A:Pref("accent"), "red", "imported from the box")
+  ok(string.find(p.shareInfo:GetText(), "Imported"), p.shareInfo:GetText())
+  sepgp_anim_prefs = nil sepgp_prefs_chars = nil
+  UI:ApplyLook()
+  UI.frame:Hide()
+end)
+
+runTests()

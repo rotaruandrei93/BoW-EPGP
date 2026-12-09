@@ -223,6 +223,8 @@ F.SOUNDS = {
   { "purse", "Coin purse", kit = "igBackPackCoinSelect" },
   { "counted", "Coins counted", kit = "igBackPackCoinOK" },
   { "money", "Money window", kit = "MONEYFRAMEOPEN" },
+  { "raidwarning", "Raid warning", kit = "RaidWarning" },
+  { "readycheck", "Ready check", kit = "ReadyCheck" },
   { "own", "Your own file", file = F.OWN_FILE },
 }
 

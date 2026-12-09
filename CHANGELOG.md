@@ -14,6 +14,28 @@
 - **Sounds**: a sound when the bid window pops up (off by default; any of the
   win sounds).
 
+**More options:**
+- **Text size** (90% to 120%) for every BoW-EPGP window, separate from the
+  window size.
+- **Accent colour** for buttons, tabs and headings: Gold, Blue, Green, Purple,
+  Red, Silver or your class colour.
+- **List rows**: Compact, Normal or Comfortable, and **stripes** (every other
+  row a little lighter).
+- **Lock** the bid window and roll popup in place. Both now remember where
+  you dragged them between sessions; one button puts both back.
+- **Close by itself**: the bid window can close 5 s after you bid, or 5 s
+  after bidding closes. Not for the master looter's award box.
+- **Fold / unfold**: a new **-** / **+** button folds the bid window into the
+  Slim bar and back, for that item. **Open as the Slim bar** starts every bid
+  folded.
+- **Sound in the last 5 seconds** if you haven't bid yet. Two more sounds to
+  pick from: Raid warning and Ready check.
+- **Ask before PASS**: the first click turns PASS into "Sure?" for 3 seconds.
+- **Show in the bid window**: turn off any of the priority note, who had it
+  before, what you wear, your PR if you win, and "on your wishlist".
+- **Share**: copy another of your characters' settings, or export them as
+  text and import someone else's.
+
 **Window options:**
 - Size of BoW-EPGP's windows (the main window, the roll window, the other
   windows), from 70% to 150%.

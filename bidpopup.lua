@@ -25,7 +25,7 @@ local PAD = 10         -- inner padding
 local INNER = W - 2 * PAD
 local ROW_H = 16
 local GROUP_H = 18
-local SLIM_W, SLIM_H = 600, 44   -- the Slim bar
+local SLIM_W, SLIM_H = 620, 44   -- the Slim bar
 local SLIM_NAME = 150            -- its item name / status column
 local SLIM_BW = 62               -- its bid buttons
 local BW, GAP = 52, 5            -- the bid buttons (Normal, Compact)
@@ -37,6 +37,31 @@ local function bidStyle()
   return "normal"
 end
 sepgp.BidStyle = bidStyle
+local function pref(k) return sepgp_anim and sepgp_anim:Pref(k) end
+
+-- the style shown now: the + / - button folds the window into the Slim bar
+-- or opens it up (f.override), for this item only
+local function shownStyle(f)
+  local s = bidStyle()
+  if f and f.override == "slim" then return "slim" end
+  if f and f.override == "full" then return (s == "slim") and "normal" or s end
+  return s
+end
+
+-- where it was dragged to, kept between sessions (sepgp_ui_state)
+local function savedPlace(key)
+  local st = sepgp_ui and sepgp_ui.State and sepgp_ui:State()
+  local p = st and st[key]
+  if type(p) == "table" and p[1] then return { p[1], UIParent, p[2], p[3], p[4] } end
+end
+local function savePlace(key, f)
+  local p, _, rp, x, y = f:GetPoint(1)
+  if not p then return nil end
+  local st = sepgp_ui and sepgp_ui.State and sepgp_ui:State()
+  if st then st[key] = { p, rp or p, x or 0, y or 0 } end
+  return { p, UIParent, rp or p, x or 0, y or 0 }
+end
+sepgp.SavedPopupPlace, sepgp.SavePopupPlace = savedPlace, savePlace
 
 -- colours per bid type (same as the buttons and the mockup)
 local SPEC = {
@@ -99,12 +124,15 @@ function sepgp:CreateBidPopup()
   if f.SetClampedToScreen then f:SetClampedToScreen(true) end
   f:RegisterForDrag("LeftButton")
   -- docked in a pfUI panel it stays put; else where you drag it is kept
-  f:SetScript("OnDragStart", function() if not this.docked then this:StartMoving() end end)
+  -- Settings > Windows can lock it in place too
+  f:SetScript("OnDragStart", function()
+    if not this.docked and not pref("bidLock") then this:StartMoving() this.dragging = true end
+  end)
   f:SetScript("OnDragStop", function()
     this:StopMovingOrSizing()
-    if this.docked then return end
-    local p, rel, rp, x, y = this:GetPoint(1)
-    if p then this.freePoint = { p, rel or UIParent, rp or p, x or 0, y or 0 } end
+    if this.docked or not this.dragging then return end
+    this.dragging = nil
+    this.freePoint = savePlace("bidPos", this) or this.freePoint
   end)
   f:SetFrameStrata("FULLSCREEN_DIALOG")
   f:Hide()
@@ -131,8 +159,49 @@ function sepgp:CreateBidPopup()
   close:SetScript("OnLeave", function() this:SetBackdropColor(0.16, 0.07, 0.07, 1) end)
   f.closeBtn = close
 
+  -- fold into the Slim bar / open up again
+  local minBtn = CreateFrame("Button", nil, f)
+  minBtn:SetWidth(18) minBtn:SetHeight(18)
+  minBtn:SetPoint("RIGHT", close, "LEFT", -4, 0)
+  flat(minBtn, 0.08, 0.08, 0.09, 1, 0.29, 0.29, 0.32)
+  local mx = text(minBtn, "GameFontNormalSmall", 0.85, 0.85, 0.85)
+  mx:SetPoint("CENTER", minBtn, "CENTER", 0, 0)
+  mx:SetText("-")
+  minBtn.text = mx
+  minBtn:SetScript("OnClick", function()
+    f.override = (f.mode == "slim") and "full" or "slim"
+    sepgp:LayoutBidPopup()
+  end)
+  minBtn:SetScript("OnEnter", function()
+    this:SetBackdropColor(0.16, 0.16, 0.18, 1)
+    GameTooltip:SetOwner(this, "ANCHOR_TOP")
+    GameTooltip:SetText(f.mode == "slim" and "Show the whole bid window" or "Fold into one bar")
+    GameTooltip:Show()
+  end)
+  minBtn:SetScript("OnLeave", function() this:SetBackdropColor(0.08, 0.08, 0.09, 1) GameTooltip:Hide() end)
+  f.minBtn = minBtn
+
+  -- closes the window a few seconds after you bid or bidding closes
+  -- (Settings > Bid window), and takes back an unconfirmed PASS
+  local hider = CreateFrame("Frame", nil, f)
+  hider:SetScript("OnUpdate", function()
+    local now = GetTime()
+    if f.passArmed and now >= f.passArmed then
+      f.passArmed = nil
+      f.bidButtons[5].label:SetText("PASS")
+    end
+    if f.hideAt and (f.awardSection and f.awardSection:IsShown()) then f.hideAt = nil end
+    if f.hideAt and now >= f.hideAt then
+      f.hideAt = nil
+      if sepgp_anim then sepgp_anim:Close(f) else f:Hide() end
+    end
+    if not (f.passArmed or f.hideAt) then this:Hide() end
+  end)
+  hider:Hide()
+  f.hider = hider
+
   local timerText = text(f, "GameFontNormalSmall", 1, 0.82, 0, "RIGHT")
-  timerText:SetPoint("RIGHT", close, "LEFT", -8, 0)
+  timerText:SetPoint("RIGHT", minBtn, "LEFT", -6, 0)
   timerText:SetText("")
   f.timerText = timerText
 
@@ -255,7 +324,17 @@ function sepgp:CreateBidPopup()
     b.bgc = { 0.06, 0.06, 0.07 }
     b:SetScript("OnEnter", function() this:SetBackdropColor(0.13, 0.13, 0.15, 1) end)
     b:SetScript("OnLeave", function() local c = this.bgc this:SetBackdropColor(c[1], c[2], c[3], 1) end)
-    b:SetScript("OnClick", function() sepgp:PlaceBid(this.keyword) end)
+    b:SetScript("OnClick", function()
+      -- PASS closes the window: with "Ask before PASS" the first click asks
+      if this.keyword == "PASS" and pref("confirmPass") and not f.closed and not f.passArmed then
+        f.passArmed = GetTime() + 3
+        this.label:SetText("Sure?")
+        f.hider:Show()
+        return
+      end
+      if this.keyword == "PASS" then f.passArmed = nil this.label:SetText("PASS") end
+      sepgp:PlaceBid(this.keyword)
+    end)
     f.bidButtons[i] = b
   end
 
@@ -329,6 +408,15 @@ function sepgp:PlaceBid(keyword)
   end
   f.currentBid = keyword
   self:UpdateBidPopupList()
+  if pref("bidAutoHide") == "bid" then self:HideBidPopupIn(5) end
+end
+
+-- close the bid window in `sec` seconds (auto-hide); nil cancels
+function sepgp:HideBidPopupIn(sec)
+  local f = sepgp_bid_popup
+  if not f then return end
+  f.hideAt = sec and (GetTime() + sec) or nil
+  if f.hideAt then f.hider:Show() end
 end
 
 -- one list line: a group header ("MS · 3" and a rule) or a bidder
@@ -473,12 +561,15 @@ function sepgp:LayoutBidPopup()
   local f = sepgp_bid_popup
   if not f then return end
   local award = f.awardSection and f.awardSection:IsShown()
-  local style = bidStyle()
+  local style = shownStyle(f)
   -- the master looter's award box needs the full window
   local mode = (style == "slim" and not award) and "slim" or "normal"
   local was = f.mode
   if was ~= mode then anchorMode(f, mode) end
   paintButtons(f)
+  -- + / -: only where folding makes sense (not with the award box)
+  if award then f.minBtn:Hide() else f.minBtn:Show() end
+  f.minBtn.text:SetText(mode == "slim" and "+" or "-")
   if mode == "slim" then
     layoutSlim(f)
     if was ~= mode then self:PlaceBidPopup() end
@@ -495,12 +586,14 @@ function sepgp:LayoutBidPopup()
   -- info lines under the costs; a line that wraps takes the room it needs
   local function lineH(fs) return sepgp_textHeight(fs, 12) end
   -- Compact leaves out the info lines and the bid list
-  local function info(fs, h)
-    if not compact and (fs.text or fs):GetText() and (fs.text or fs):GetText() ~= "" then place(fs, h or lineH(fs), 2)
+  -- and each line can be turned off (Settings > Bid window)
+  local function info(fs, key, h)
+    if not compact and pref(key) ~= false and (fs.text or fs):GetText() and (fs.text or fs):GetText() ~= "" then
+      place(fs, h or lineH(fs), 2)
     else fs:Hide() end
   end
   y = y - 2
-  info(f.prioText) info(f.historyText) info(f.equipped, 12) info(f.prText)
+  info(f.prioText, "infoPrio") info(f.historyText, "infoHistory") info(f.equipped, "infoWorn", 12) info(f.prText, "infoPR")
   y = y + 2
 
   local showButtons = (not award) and (not f.closed) and (f.changing or not f.currentBid)
@@ -558,6 +651,13 @@ end
 -- forget where it was dragged to
 function sepgp:ResetBidPopupPlace()
   if sepgp_bid_popup then sepgp_bid_popup.freePoint = nil end
+  local st = sepgp_ui and sepgp_ui.State and sepgp_ui:State()
+  if st then st.bidPos = nil st.rollPos = nil end
+  if sepgp_rollPopup and sepgp_rollPopup.frame then
+    local rf = sepgp_rollPopup.frame
+    rf:ClearAllPoints()
+    rf:SetPoint("TOP", UIParent, "TOP", 0, -260)
+  end
   self:PlaceBidPopup()
 end
 
@@ -579,7 +679,8 @@ function sepgp:PlaceBidPopup()
     f.docked = true
   else
     f:SetScale(scale)
-    local p = f.freePoint
+    local p = f.freePoint or savedPlace("bidPos")
+    f.freePoint = p
     if p then f:SetPoint(p[1], p[2], p[3], p[4], p[5])
     else f:SetPoint("TOP", UIParent, "TOP", 0, -260) end
     f.docked = nil
@@ -735,7 +836,7 @@ function sepgp:ShowBidPopup(itemLink, itemName, gpCost, mlName)
   local typeText = iSub or iType or "Loot"
   if f.copies > 1 then typeText = typeText .. string.format("  ·  %d copies", f.copies) end
   f.wanted = sepgp_wishMod and sepgp_wishMod:OnBidItem(itemLink) or nil
-  if f.wanted then typeText = typeText .. "  ·  |cff7bd88fon your wishlist|r" end
+  if f.wanted and pref("infoWish") ~= false then typeText = typeText .. "  ·  |cff7bd88fon your wishlist|r" end
   f.itemSub:SetText(typeText)
 
   -- the item's past, and your current item for that slot
@@ -776,6 +877,10 @@ function sepgp:ShowBidPopup(itemLink, itemName, gpCost, mlName)
 
   -- a new item: fresh state
   f.currentBid, f.changing, f.closed, f.placeText = nil, nil, nil, nil
+  f.hideAt, f.passArmed, f.urgentOn = nil, nil, nil
+  f.bidButtons[5].label:SetText("PASS")
+  -- "Open as the Slim bar": folded until + is clicked
+  f.override = (pref("bidMinimized") and bidStyle() ~= "slim") and "slim" or nil
   self:UpdateBidPopupList()
   if not f:IsShown() then
     self:PlaceBidPopup()
@@ -803,6 +908,12 @@ function sepgp:SetBidPopupUrgent(on)
   local f = sepgp_bid_popup
   local A = sepgp_anim
   if not (f and A) then return end
+  -- Settings > Sounds: once, as the last seconds start, if you haven't bid
+  if on and not f.urgentOn and f:IsShown() and not f.currentBid and not f.closed then
+    local snd = A:Pref("urgentSound")
+    if snd and snd ~= "off" and sepgp_fx then sepgp_fx:PlayWinSound(snd) end
+  end
+  f.urgentOn = on and true or nil
   if on and not A:On("urgent") then on = false end
   if f.timerFill and f.timerFill.SetUrgent then f.timerFill:SetUrgent(on) end
   if on then
@@ -827,6 +938,8 @@ function sepgp:SetBidPopupClosed(closed)
   f.closed = closed and true or nil
   if closed then f.changing = nil end
   self:UpdateBidPopupList()
+  local auto = pref("bidAutoHide")
+  if closed and (auto == "closed" or auto == "bid") then self:HideBidPopupIn(5) end
 end
 
 -- /bowepgp bid: bring the bid window back. The master looter just re-shows

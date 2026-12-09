@@ -147,13 +147,23 @@ function P:Frame()
   local f = CreateFrame("Frame", "BoWEPGPRollPopup", UIParent)
   if sepgp_scale then sepgp_scale(f, "popup") end
   f:SetWidth(W) f:SetHeight(160)
-  f:SetPoint("TOP", UIParent, "TOP", 0, -260)
+  -- where it was last dragged to, if anywhere (kept between sessions)
+  local saved = sepgp.SavedPopupPlace and sepgp.SavedPopupPlace("rollPos")
+  if saved then f:SetPoint(saved[1], saved[2], saved[3], saved[4], saved[5])
+  else f:SetPoint("TOP", UIParent, "TOP", 0, -260) end
   flat(f, 0.03, 0.03, 0.04, 0.95, 0.29, 0.29, 0.32)
   f:SetMovable(true) f:EnableMouse(true)
   if f.SetClampedToScreen then f:SetClampedToScreen(true) end
   f:RegisterForDrag("LeftButton")
-  f:SetScript("OnDragStart", function() this:StartMoving() end)
-  f:SetScript("OnDragStop", function() this:StopMovingOrSizing() end)
+  f:SetScript("OnDragStart", function()
+    if sepgp_anim and sepgp_anim:Pref("bidLock") then return end
+    this:StartMoving() this.dragging = true
+  end)
+  f:SetScript("OnDragStop", function()
+    this:StopMovingOrSizing()
+    if this.dragging and sepgp.SavePopupPlace then sepgp.SavePopupPlace("rollPos", this) end
+    this.dragging = nil
+  end)
   f:SetFrameStrata("FULLSCREEN_DIALOG")
   f:Hide()
 

@@ -51,6 +51,16 @@ A.DEFAULTS = {
   bgColor = "dark", borderColor = "grey",   -- Settings > Colours
   winAlpha = 0.95, popAlpha = 0.95,         -- windows / bid window and roll popup
   bidSound = "off",     -- a sound when the bid window pops up
+  urgentSound = "off",  -- a sound in the last 5 seconds, if you haven't bid
+  accent = "gold",      -- buttons, tabs and headings
+  textSize = 1,         -- the windows' text, x this
+  listRowH = 18,        -- list rows: 16 compact, 18 normal, 22 comfortable
+  listStripes = false,  -- every other list row a little lighter
+  bidLock = false,      -- the bid window and roll popup can't be dragged
+  bidMinimized = false, -- the bid window opens as the Slim bar (+ expands it)
+  bidAutoHide = "never",-- never, "bid" (after you bid), "closed" (after bidding)
+  confirmPass = false,  -- PASS asks "Sure?" first
+  infoPrio = true, infoHistory = true, infoWorn = true, infoPR = true, infoWish = true,
 }
 
 function A:Prefs()
