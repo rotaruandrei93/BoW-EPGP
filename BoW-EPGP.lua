@@ -1021,6 +1021,9 @@ function sepgp:SetItemRef(link, name, button)
     end
     return
   end
+  if IsShiftKeyDown() and sepgp_ui and sepgp_ui.TakeLink and string.sub(link, 1, 5) == "item:" then
+    if sepgp_ui:TakeLink(name and string.find(name, "|H") and name or link) then return end
+  end
   self.hooks["SetItemRef"](link, name, button)
   if (link and name and ItemRefTooltip) then
     if (strsub(link, 1, 4) == "item") then
@@ -1073,6 +1076,11 @@ function sepgp:LootFrameItem_OnClick(button,data)
 end
 
 function sepgp:ContainerFrameItemButton_OnClick(button,ignoreModifiers)
+  -- a BoW-EPGP item box is focused: the item goes there
+  if IsShiftKeyDown() and button == "LeftButton" and sepgp_ui and sepgp_ui.TakeLink
+    and sepgp_ui:TakeLink(GetContainerItemLink(this:GetParent():GetID(), this:GetID())) then
+    return
+  end
   if not IsAltKeyDown() then
     return self.hooks["ContainerFrameItemButton_OnClick"](button,ignoreModifiers)
   end

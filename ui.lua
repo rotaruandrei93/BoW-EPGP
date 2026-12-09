@@ -305,6 +305,7 @@ local TABS = {
   { key = "wishlist",  label = "Wishlist" },
   { key = "softres",   label = "Soft-res" },
   { key = "calendar",  label = "Calendar" },
+  { key = "gbank",     label = "Guild" },
   { key = "prefs",     label = "Settings" },
   { key = "settings",  label = "Guild config",    officer = true },
   { key = "backups",   label = "Decay & Backups", officer = true },
@@ -1605,6 +1606,23 @@ local function paintViewTab(b, on)
     UI.SetBg(b, b.bgColor) b:SetBackdropBorderColor(0.23, 0.23, 0.25, 1)
     b.label:SetTextColor(0.8, 0.8, 0.8)
   end
+end
+UI.kit.paintViewTab = paintViewTab
+
+-- an edit box that takes a shift-clicked item (bags or chat) while focused
+function UI.kit.linkBox(parent, width, onChange)
+  local e = UI.kit.editbox(parent, width, onChange)
+  e:SetScript("OnEditFocusGained", function() this.hasFocus = true UI.linkTarget = this end)
+  e:SetScript("OnEditFocusLost", function() this.hasFocus = nil end)
+  return e
+end
+function UI:TakeLink(link)
+  local e = self.linkTarget
+  if not (link and e and e.hasFocus and e:IsVisible()) then return false end
+  e:SetText(link)
+  local h = e:GetScript("OnTextChanged")
+  if h then local old = this this = e h() this = old end
+  return true
 end
 
 local function weekText(d)
@@ -4641,6 +4659,7 @@ function UI:MenuItems()
       item("Soft-res", function() UI:Open("softres") end),
       item("Wishlist", function() UI:Open("wishlist") end),
       item("Calendar", function() UI:Open("calendar") end),
+      item("Guild bank", function() UI:Open("gbank") end),
     })
     sub("Settings · Guild config", {
       item("Settings", function() UI:Open("prefs") end),
@@ -4665,6 +4684,7 @@ function UI:MenuItems()
     add("Wishlist", function() UI:Open("wishlist") end)
     add("Soft-res", function() UI:Open("softres") end)
     add("Calendar & sign-ups", function() UI:Open("calendar") end)
+    add("Guild bank", function() UI:Open("gbank") end)
     sep()
     head("RAID NIGHT")
     add("Show bid window", function() sepgp:RequestBidPopup() end)

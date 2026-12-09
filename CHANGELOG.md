@@ -55,6 +55,25 @@
   rolls work the same. The raidres import still works.
 - The RaidCalendar addon's Discord link and roles are taken over once.
 
+**Guild tab** (new): the guild bank
+- **Bank alts**: tick *This character is a bank alt* on the bank character;
+  its bags, bank and gold go to the guild whenever its bank changes.
+  Everyone keeps a copy, so the list is there while the alt is offline (a
+  member passes it on when asked, marked with its real age). Find an item,
+  see which alt holds how many, and **Ask for it** (with a note).
+- **Requests**: officers **Approve**, **Deny** or mark **Given**; the raider
+  gets a whisper.
+- **Boards**: what the bank sells and what it wants (with a reward), posted
+  by officers; **Whisper** the officer about one.
+- **Vault** (Turtle WoW's guild bank): opening it at a banker reads it, and
+  an officer's copy goes to the guild, so everyone can look without a
+  banker.
+- **Templates** (officers): what each vault slot should hold and how many;
+  **Copy the vault's layout**, set slots by Shift+clicking items, tick the
+  tabs to restock, then **Restock** deposits from your bags (and bank, when
+  open), one item at a time, and tells you what was short.
+- GuildBankViewer's and GuildBankster's saved data come over once.
+
 ## 5.4
 
 **A loot window of its own**
