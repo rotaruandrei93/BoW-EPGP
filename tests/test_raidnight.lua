@@ -75,4 +75,45 @@ test("wrap-up: the night's standings, before and after, and one line for raid ch
   ok(string.find(line, "^BoW%-EPGP tonight: "), line)
 end)
 
+test("Your night: shown once when you leave the raid, with EP, items, PR and place", function()
+  setup({ { "Alice", 3, "{100:50}" }, { "Bob", 3, "{100:40}" } })
+  sepgp_history = nil
+  wow.player.name = "Alice"
+  sepgp._playerName = "Alice"
+  raid({ { "Alice", 60, 1 }, { "Bob", 60, 1 } })
+  wow.fire("RAID_ROSTER_UPDATE")
+  -- an officer's awards reach Alice's log
+  local H = sepgp_historyMod
+  H:insert({ id = "O:1", t = time(), by = "Officer", kind = "EP", reason = "Raid EP", rows = { { "Alice", 50 }, { "Bob", 50 } } })
+  H:insert({ id = "O:2", t = time(), by = "Officer", kind = "GP", item = "[Choker]", spec = "MS", rows = { { "Alice", 20 } } })
+  wow.find("Alice").officernote = "{150:70}"
+  wow.find("Bob").officernote = "{150:40}"
+  sepgp:rosterChanged()
+  UI:State().nightShown = nil
+  raid({})
+  wow.fire("RAID_ROSTER_UPDATE")
+  local f = sepgp_mynight.frame
+  ok(f and f:IsShown(), "shown")
+  local text = {}
+  for _, fs in ipairs(f.lines) do if fs:IsShown() then table.insert(text, fs:GetText()) end end
+  text = table.concat(text, "\n")
+  ok(string.find(text, "%+50 EP"), text)
+  ok(string.find(text, "Won %[Choker%] %(MS%), 20 GP"), text)
+  ok(string.find(text, "PR 2%.14"), text)
+  ok(string.find(text, "Place 2 of 2"), text)
+  -- once a night
+  f:Hide()
+  raid({ { "Alice", 60, 1 } }) wow.fire("RAID_ROSTER_UPDATE")
+  raid({}) wow.fire("RAID_ROSTER_UPDATE")
+  ok(not f:IsShown(), "not again tonight")
+  -- off in Settings
+  UI:State().nightShown = nil
+  sepgp_anim:SetPref("nightSummary", false)
+  raid({ { "Alice", 60, 1 } }) wow.fire("RAID_ROSTER_UPDATE")
+  raid({}) wow.fire("RAID_ROSTER_UPDATE")
+  ok(not f:IsShown(), "turned off")
+  sepgp_anim:SetPref("nightSummary", true)
+  wow.player.name, sepgp._playerName = "Officer", "Officer"
+end)
+
 runTests()

@@ -75,4 +75,5 @@ anim.lua
 ui.lua
 preview.lua
 fx.lua
+mynight.lua
 diag.lua

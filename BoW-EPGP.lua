@@ -414,6 +414,13 @@ local admincmd, membercmd = {type = "group", handler = sepgp, args = {
       usage = "[item] | stop",
       order = 35,
     },
+    mynight = {
+      type = "execute",
+      name = "Your night",
+      desc = "What tonight did for you: EP, items, your PR and place among tonight's raiders.",
+      func = function() sepgp_mynight:Show() end,
+      order = 38,
+    },
     checklist = {
       type = "execute",
       name = "Start of raid checklist",

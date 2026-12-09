@@ -233,6 +233,7 @@ function GetCursorPosition() return 0, 0 end
 function EnumerateFrames() end
 function GetScreenWidth() return 1024 end
 function GetScreenHeight() return 768 end
+function StaticPopup_FindVisible() end
 function StaticPopup_Show(which) wow.lastPopup = which return newObject("Frame") end
 function StaticPopup_Hide() end
 function CloseDropDownMenus() end

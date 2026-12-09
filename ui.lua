@@ -3563,7 +3563,7 @@ function UI.builders.prefs(p)
   grey(ac, "Animations pause by themselves when the frame rate drops, if ticked.", COL2 + 10, -222, PW - COL2 - 24)
 
   -- Alerts
-  local lc = section("alerts", "Alerts", 254)
+  local lc = section("alerts", "Alerts", 278)
   local toasts = opt(lc, "Messages as toasts in this window, for", "toasts", -36)
   local toastS = pick(lc, toasts.labelText, 60, TOAST_S, "toastSeconds", "%d s")
   local banner = opt(lc, "\"You won\" banner, shown for", "banner", -68)
@@ -3584,6 +3584,7 @@ function UI.builders.prefs(p)
   local itemCol = opt(lc, "In the item's colours", "bannerExtraItem", -146, nil, nil, 220)
   itemCol.sub = "bannerConfetti"
   opt(lc, "Minimap icon glows when something needs you", "glow", -184)
+  opt(lc, "\"Your night\" when you leave the raid (EP, items, PR, place)", "nightSummary", -208)
 
   -- Sounds
   local sc = section("sounds", "Sounds", 210)
@@ -4120,6 +4121,7 @@ function UI:MenuItems()
     table.insert(items, { text = "Raid", sub = {
       item("Start of raid checklist", function() UI:Checklist() end),
       item("End of raid wrap-up", function() UI:Open("raidnight") end),
+      item("Your night", function() sepgp_mynight:Show() end),
       item("Show bid window", function() sepgp:RequestBidPopup() end),
       item(string.format("Pending trades (%d)", table.getn(sepgp._pendingTrades or {})), function() sepgp:listPendingTrades() end),
       item("Undo my last award", function() sepgp:undoLast() end),
@@ -4136,6 +4138,7 @@ function UI:MenuItems()
     add("Standings", function() UI:Open("standings") end)
     add("My EP/GP history", function() UI:OpenLog(UnitName("player")) end)
     add("My loot", function() UI:OpenLog(UnitName("player"), "LOOT") end)
+    add("My night", function() sepgp_mynight:Show() end)
     add("Wishlist", function() UI:Open("wishlist") end)
     add("Soft-res", function() UI:Open("softres") end)
     add("Settings", function() UI:Open("prefs") end)
