@@ -29,6 +29,13 @@ test("text size: every text follows it, and back", function()
   eq(sizes[1], 12 * 1.2)
   A:SetPref("textSize", 1) UI:ApplyLook()
   ok(not fs.resized, "back to the font's own size")
+  -- set again at 100% (the client keeps a text's own size: going from 140%
+  -- back to 100% left it at 140%)
+  eq(sizes[1], 12, "the size itself is set back")
+  A:SetPref("textSize", 1.4) UI:ApplyLook()
+  eq(sizes[1], 12 * 1.4)
+  A:SetPref("textSize", 1) UI:ApplyLook()
+  eq(sizes[1], 12)
 end)
 
 test("accent: buttons, headings and the selected tab", function()

@@ -358,13 +358,10 @@ sizeText = function(fs)
   if type(obj) ~= "table" or not obj.GetFont then return end
   local path, size, flags = obj:GetFont()
   if not (path and size) then return end
-  if k == 1 then
-    fs:SetFontObject(obj)
-    fs.resized = nil
-  else
-    fs:SetFont(path, size * k, flags)
-    fs.resized = true
-  end
+  -- set the size itself, at 100% too: once a text has its own size the
+  -- client keeps it, and SetFontObject alone would leave it as it was
+  fs:SetFont(path, size * k, flags)
+  fs.resized = k ~= 1 or nil
   -- (the game keeps a text's width from when it was set: a bigger font
   -- would cut it off, "FLE" for FLEX, until it is set again)
   local t = fs:GetText()
