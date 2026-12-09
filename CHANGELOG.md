@@ -2,6 +2,20 @@
 
 ## 5.5.1
 
+**Resets: a board of cards** (Raid > Resets)
+- **Raid resets**: a card per reset group with its icon, a live countdown,
+  the date, a bar of how much of the lockout is gone, and SAVED (red) or
+  FREE (green); hover for which of your characters are saved.
+- **This week**: the battleground of the day (and tomorrow's), the Darkmoon
+  Faire (OPEN / CLOSED, when it moves) and Edge of Madness, each with a bar
+  to the next change.
+- **World buffs**: your capital's Onyxia and Nefarian heads; one that can
+  drop now breathes green, one that's up counts down to the next.
+- **World bosses**: a card each with its icon; locked ones are red and greyed
+  with the time left.
+- The cards fade in one after another, the bars grow in, the countdowns tick
+  every second.
+
 **Fixes**
 - The master looter's award box docked in a chat panel was still small: its
   header took half its height. Docked, the header is now one row (a small
