@@ -2068,6 +2068,265 @@ local function start()
   end
 
 
+  ------------------------------------------------------------------------
+  -- BoW-EPGP's look on the Templates tab: each slot's border says how it
+  -- stands against the bank (green full, gold short, red another item,
+  -- grey empty), and a card beside the guild bank holds the tab's name, an
+  -- ON / OFF switch, a stock bar, the counts and the buttons.
+  ------------------------------------------------------------------------
+  local GBk = sepgp_gbank
+  local STATUS = {
+    full = { 0.25, 0.85, 0.35, "Full" },
+    short = { 1, 0.78, 0.1, "Short" },
+    wrong = { 1, 0.3, 0.3, "Another item" },
+    empty = { 0.55, 0.55, 0.58, "Empty" },
+  }
+  local ORDER = { "full", "short", "wrong", "empty" }
+  local card
+  local slotState = {}
+
+  -- (have, status) of a template slot against the open bank
+  local function standing(tab, slot, want)
+    local it = GBk:VaultItem(tab, slot)
+    if not it then return 0, "empty" end
+    if GBk.vaultId(it) ~= want.itemID then return tonumber(it.count) or 1, "wrong" end
+    local have = tonumber(it.count) or 1
+    if have >= (want.count or 1) then return have, "full" end
+    return have, "short"
+  end
+
+  local function edges(btn)
+    if btn.bowEdges then return btn.bowEdges end
+    local e = {}
+    local function edge(p1, p2, w, h)
+      local t = btn:CreateTexture(nil, "OVERLAY")
+      t:SetTexture("Interface\\Buttons\\WHITE8X8")
+      t:SetPoint(p1, btn, p1, 0, 0)
+      t:SetPoint(p2, btn, p2, 0, 0)
+      if w then t:SetWidth(w) end
+      if h then t:SetHeight(h) end
+      table.insert(e, t)
+    end
+    edge("TOPLEFT", "TOPRIGHT", nil, 2)
+    edge("BOTTOMLEFT", "BOTTOMRIGHT", nil, 2)
+    edge("TOPLEFT", "BOTTOMLEFT", 2, nil)
+    edge("TOPRIGHT", "BOTTOMRIGHT", 2, nil)
+    local have = btn:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    have:SetPoint("TOPLEFT", btn, "TOPLEFT", 3, -3)
+    e.have = have
+    btn.bowEdges = e
+    return e
+  end
+
+  local function setActive(tab, on)
+    CurrentGuildSettings.templateActiveStates[tab] = on and true or nil
+    if UpdateTemplateTitle then UpdateTemplateTitle(tab) end
+    if BoWGBS_UpdateTabsForTemplateMode then BoWGBS_UpdateTabsForTemplateMode() end
+    BoWGBS_UpdateTemplateDisplay()
+  end
+
+  local function tabName(tab)
+    local info = GuildBank and GuildBank.tabs and GuildBank.tabs.info and GuildBank.tabs.info[tab]
+    return (info and info.name) or ("Tab " .. tab)
+  end
+
+  local function buildCard()
+    local UI = sepgp_ui
+    local K = UI and UI.kit
+    if not (K and GuildBankFrameTemplateSlots and GuildBankFrame) then return end
+    local A = sepgp_anim
+    local c = CreateFrame("Frame", "BoWEPGPGuildTemplateCard", GuildBankFrameTemplateSlots)
+    c:SetWidth(212) c:SetHeight(300)
+    c:SetPoint("TOPLEFT", GuildBankFrame, "TOPRIGHT", 46, -14)
+    c:SetFrameStrata("HIGH")
+    K.flat(c, 0.05, 0.05, 0.06, 0.96, 0.42, 0.35, 0.12)
+    c:EnableMouse(true)
+    -- header: an icon, the title, the tab's name
+    local wash = c:CreateTexture(nil, "BACKGROUND")
+    wash:SetTexture(1, 0.82, 0, 0.07)
+    wash:SetPoint("TOPLEFT", c, "TOPLEFT", 1, -1)
+    wash:SetPoint("TOPRIGHT", c, "TOPRIGHT", -1, -1)
+    wash:SetHeight(42)
+    local ic = c:CreateTexture(nil, "ARTWORK")
+    ic:SetWidth(28) ic:SetHeight(28)
+    ic:SetPoint("TOPLEFT", c, "TOPLEFT", 8, -7)
+    ic:SetTexture("Interface\\Icons\\INV_Misc_Gear_01")
+    ic:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+    c.icon = ic
+    local title = K.text(c, "GameFontNormal", 1, 0.82, 0, "LEFT")
+    title:SetPoint("TOPLEFT", ic, "TOPRIGHT", 8, -1)
+    title:SetText("Vault template")
+    c.tab = K.text(c, "GameFontHighlightSmall", 0.85, 0.85, 0.85, "LEFT")
+    c.tab:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -3)
+    c.tab:SetWidth(120)
+    -- ON / OFF
+    c.switch = K.button(c, "OFF", function()
+      local tab = CurrentTemplateTab or 1
+      setActive(tab, not CurrentGuildSettings.templateActiveStates[tab])
+    end)
+    c.switch:SetWidth(46)
+    c.switch:SetPoint("TOPRIGHT", c, "TOPRIGHT", -8, -10)
+    -- the stock bar
+    c.pct = K.text(c, "GameFontNormalLarge", 1, 0.82, 0, "LEFT")
+    c.pct:SetPoint("TOPLEFT", c, "TOPLEFT", 10, -54)
+    c.pctSub = K.text(c, "GameFontDisableSmall", 0.66, 0.66, 0.66, "LEFT")
+    c.pctSub:SetPoint("LEFT", c.pct, "RIGHT", 6, -1)
+    local track = c:CreateTexture(nil, "ARTWORK")
+    track:SetTexture(1, 1, 1, 0.08)
+    track:SetHeight(6)
+    track:SetPoint("TOPLEFT", c, "TOPLEFT", 10, -78)
+    track:SetPoint("TOPRIGHT", c, "TOPRIGHT", -10, -78)
+    c.fill = c:CreateTexture(nil, "OVERLAY")
+    c.fill:SetTexture("Interface\\Buttons\\WHITE8X8")
+    c.fill:SetHeight(6)
+    c.fill:SetPoint("TOPLEFT", track, "TOPLEFT", 0, 0)
+    c.fill:SetWidth(1)
+    c.barW = 192
+    -- the counts, each with its colour
+    c.rows = {}
+    for i, key in ipairs(ORDER) do
+      local col = STATUS[key]
+      local sw = c:CreateTexture(nil, "ARTWORK")
+      sw:SetTexture("Interface\\Buttons\\WHITE8X8")
+      sw:SetVertexColor(col[1], col[2], col[3], 1)
+      sw:SetWidth(10) sw:SetHeight(10)
+      sw:SetPoint("TOPLEFT", c, "TOPLEFT", 12, -96 - (i - 1) * 18)
+      local l = K.text(c, "GameFontHighlightSmall", 0.85, 0.85, 0.85, "LEFT")
+      l:SetPoint("LEFT", sw, "RIGHT", 8, 0)
+      l:SetText(col[4])
+      local n = K.text(c, "GameFontNormalSmall", col[1], col[2], col[3], "RIGHT")
+      n:SetPoint("RIGHT", c, "RIGHT", -12, 0)
+      n:SetPoint("TOP", sw, "TOP", 0, 1)
+      c.rows[key] = n
+    end
+    -- the buttons
+    c.restock = K.button(c, "Restock", function()
+      if sepgp_gbankster then sepgp_gbankster.Restock() end
+    end)
+    c.restock:SetPoint("TOPLEFT", c, "TOPLEFT", 10, -176)
+    c.restock:SetPoint("TOPRIGHT", c, "TOPRIGHT", -10, -176)
+    c.copy = K.button(c, "Copy this tab", function()
+      local n, why = GBk:CopyLayout(CurrentTemplateTab or 1)
+      gb_print(n and (n .. " slots copied from " .. tabName(CurrentTemplateTab or 1) .. ".") or why)
+      BoWGBS_UpdateTemplateDisplay()
+    end)
+    c.copy:SetPoint("TOPLEFT", c.restock, "BOTTOMLEFT", 0, -6)
+    c.copy:SetWidth(94)
+    c.clear = K.button(c, "Clear", function()
+      if not (IsShiftKeyDown and IsShiftKeyDown()) then
+        gb_print("Shift+click Clear to empty this tab's template.")
+        return
+      end
+      local t = CurrentGuildSettings.templates[CurrentTemplateTab or 1]
+      if t then for k in pairs(t) do t[k] = nil end end
+      BoWGBS_UpdateTemplateDisplay()
+    end, true)
+    c.clear:SetPoint("TOPRIGHT", c.restock, "BOTTOMRIGHT", 0, -6)
+    c.clear:SetWidth(92)
+    c.hint = K.text(c, "GameFontDisableSmall", 0.6, 0.6, 0.6, "LEFT")
+    c.hint:SetPoint("TOPLEFT", c, "TOPLEFT", 10, -236)
+    c.hint:SetWidth(192)
+    c.hint:SetText("Drag items from your bags onto a slot. Click a slot to pick it up, right-click to clear it. Right-click a bank tab to turn its template on or off.")
+    -- fade and slide in when the Templates tab opens
+    c:SetScript("OnShow", function()
+      if not (A and A.Tween) then return end
+      this:SetAlpha(0)
+      A:Tween(this, "bowIn", 0, 1, A:Dur("windows", 0.18), function(f, v)
+        f:SetAlpha(v)
+        f:ClearAllPoints()
+        f:SetPoint("TOPLEFT", GuildBankFrame, "TOPRIGHT", 46 - 10 * (1 - v), -14)
+      end)
+      this.grow = true
+    end)
+    card = c
+    return c
+  end
+
+  local function style()
+    if not (TemplateMode and CurrentGuildSettings) then return end
+    local tab = CurrentTemplateTab or 1
+    local template = CurrentGuildSettings.templates[tab] or {}
+    local on = CurrentGuildSettings.templateActiveStates[tab] and true or false
+    local open = GBk:VaultOpen()
+    local counts = { full = 0, short = 0, wrong = 0, empty = 0 }
+    local haveU, wantU = 0, 0
+    for slot = 1, MAX_SLOTS do
+      local btn = TemplateFrames[slot]
+      if btn then
+        local e = edges(btn)
+        local want = template[slot]
+        local st, have
+        if want and want.itemID then
+          have, st = standing(tab, slot, want)
+          counts[st] = counts[st] + 1
+          wantU = wantU + (want.count or 1)
+          haveU = haveU + (st == "wrong" and 0 or math.min(have, want.count or 1))
+        end
+        slotState[slot] = st and { status = st, have = have, want = want and want.count } or nil
+        local col = st and STATUS[st]
+        for i = 1, 4 do
+          if col and open then
+            e[i]:SetVertexColor(col[1], col[2], col[3], on and 0.95 or 0.45)
+            e[i]:Show()
+          else
+            e[i]:Hide()
+          end
+        end
+        if st == "short" and open then
+          e.have:SetText("|cffffd100" .. have .. "|r")
+          e.have:Show()
+        else
+          e.have:SetText("")
+          e.have:Hide()
+        end
+      end
+    end
+    local c = card or buildCard()
+    if not c then return end
+    c.tab:SetText(tab .. ". " .. tabName(tab))
+    c.switch:SetLabel(on and "|cff40ff40ON|r" or "|cffff6a6aOFF|r")
+    local share = wantU > 0 and haveU / wantU or 0
+    c.pct:SetText(open and (math.floor(share * 100 + 0.5) .. "%") or "-")
+    c.pctSub:SetText(open and (haveU .. " / " .. wantU .. " stocked") or "open the bank to compare")
+    local col = share >= 1 and STATUS.full or (share >= 0.5 and STATUS.short or STATUS.wrong)
+    c.fill:SetVertexColor(col[1], col[2], col[3], 0.95)
+    local to = math.max(1, c.barW * share)
+    local A = sepgp_anim
+    if c.grow and A and A.Tween then
+      c.grow = nil
+      A:Tween(c.fill, "grow", 1, to, A:Dur("windows", 0.5), function(o, v) o:SetWidth(v) end)
+    elseif not (A and A.Busy and A:Busy(c.fill, "grow")) then
+      c.fill:SetWidth(to)
+    end
+    for _, key in ipairs(ORDER) do c.rows[key]:SetText(open and tostring(counts[key]) or "-") end
+    if c.restock.SetEnabledState then c.restock:SetEnabledState(on and open) end
+    if c.copy.SetEnabledState then c.copy:SetEnabledState(open) end
+  end
+  BoWGBS_StyleTemplates = style
+
+  -- after GuildBankster draws the grid, ours goes on top
+  local drawGrid = BoWGBS_UpdateTemplateDisplay
+  BoWGBS_UpdateTemplateDisplay = function()
+    drawGrid()
+    local ok, err = pcall(style)
+    if not ok and sepgp_diag and sepgp_diag.Record then sepgp_diag:Record("gbankster style: " .. tostring(err)) end
+  end
+
+  -- the slot tooltip: what the bank holds there against the template
+  local slotTip = BoWGBS_TemplateSlot_OnEnter
+  BoWGBS_TemplateSlot_OnEnter = function(btn)
+    slotTip(btn)
+    local s = btn and slotState[btn.slotID]
+    if s and GBk:VaultOpen() then
+      local col = STATUS[s.status]
+      local line = s.status == "wrong" and ("Holds another item (" .. (s.have or 0) .. ")")
+        or s.status == "empty" and ("Empty in the bank (template: " .. (s.want or 1) .. ")")
+        or ("In the bank: " .. (s.have or 0) .. " / " .. (s.want or 1))
+      GameTooltip:AddLine(line, col[1], col[2], col[3])
+      GameTooltip:Show()
+    end
+  end
+
   -- for BoW-EPGP's Templates page
   sepgp_gbankster = {
     Restock = function()

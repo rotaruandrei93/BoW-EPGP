@@ -1,5 +1,19 @@
 # Changelog
 
+## 5.5.4
+
+**The guild bank's Templates tab, in BoW-EPGP's style**
+- Each template slot has a coloured border for how it stands in the bank:
+  **green** full, **gold** short (with how many are there in the corner),
+  **red** holds another item, **grey** empty. Dimmer while the tab's
+  template is off.
+- A card beside the guild bank: the tab's name, an **ON / OFF** switch for
+  its template, a stock bar (how much of the template is in the bank, and
+  it grows in), the number of full / short / other-item / empty slots, and
+  **Restock**, **Copy this tab** and **Clear** (Shift+click) buttons. It
+  fades and slides in with the Templates tab.
+- A slot's tooltip adds what the bank holds there against the template.
+
 ## 5.5.3
 
 **Vault templates**
