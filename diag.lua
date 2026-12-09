@@ -248,7 +248,51 @@ function D:SelfCheck()
       sepgp:ShowBidPopup(SAMPLE_ITEM, "[Choker of the Firelord]", 50, sepgp._playerName or UnitName("player"))
       self:Inspect(SepgpBidPopup, "Bid window", problems)
       checked = checked + 1
+      -- and once a bid is in ("Your bid" box)
+      local bf = sepgp_bid_popup
+      if bf then
+        bf.currentBid = "MS"
+        sepgp:UpdateBidPopupList()
+        self:Inspect(SepgpBidPopup, "Bid window (your bid)", problems)
+        checked = checked + 1
+        bf.currentBid = nil
+      end
       sepgp:HideBidPopup()
+    end)
+  end
+  -- the raiders' roll popup with a TMOG-first result, unless a roll is on
+  local P = sepgp_rollPopup
+  if P and P.Handle and not (P.cur and not P.cur.done) then
+    try("the roll popup", function()
+      local saved = { P.cur, P.result, P.hideAt }
+      P:Handle("ROLL;S;NORMAL;30;1;-;" .. SAMPLE_ITEM .. ";-", "")
+      P:Handle("ROLL;R;Alice;91;MS;91", "")
+      P:Handle("ROLL;R;Bob;98;TM;98", "")
+      P:Handle("ROLL;W;NORMAL;" .. SAMPLE_ITEM .. ";Alice:91:MS:Bob", "")
+      if P.frame and P.frame:IsShown() then
+        self:Inspect(P.frame, "Roll popup", problems)
+        checked = checked + 1
+        P.frame:Hide()
+      end
+      P.cur, P.result, P.hideAt = saved[1], saved[2], saved[3]
+    end)
+  end
+  -- the master looter's roll window with a result, unless a roll is on
+  local R = sepgp_rollsMod
+  if R and R.Window and not R.cur and not R.result then
+    try("the roll window", function()
+      local wasOpen = R.frame and R.frame:IsShown()
+      local savedItems = R.items
+      R.result = { link = SAMPLE_ITEM, winners = {
+        { name = "Alice", roll = 91, type = "MS", tm = "Bob" },
+        { name = "Carl", roll = 64, type = "OS" } } }
+      R.awardIndex = 1
+      R:ShowWindow({})
+      self:Inspect(R.frame, "Roll window", problems)
+      checked = checked + 1
+      R.result, R.awardIndex = nil, nil
+      R.items = savedItems
+      if wasOpen then R:Refresh() else R.frame:Hide() end
     end)
   end
   -- put the window back

@@ -179,10 +179,10 @@ function sepgp:CreateBidPopup()
 
   -- who got this item before (EP/GP log), and what you wear in its slot
   local history = text(f, "GameFontHighlightSmall", 0.66, 0.66, 0.66, "LEFT")
-  history:SetWidth(INNER)
+  history:SetWidth(INNER) history.sepgpWidth = INNER
   f.historyText = history
   local prio = text(f, "GameFontHighlightSmall", 1, 0.82, 0, "LEFT")
-  prio:SetWidth(INNER)
+  prio:SetWidth(INNER) prio.sepgpWidth = INNER
   f.prioText = prio
   local equipped = CreateFrame("Button", nil, f)
   equipped:SetWidth(INNER) equipped:SetHeight(14)
@@ -201,7 +201,7 @@ function sepgp:CreateBidPopup()
   equipped:SetScript("OnLeave", function() GameTooltip:Hide() end)
   f.equipped = equipped
   local prText = text(f, "GameFontHighlightSmall", 0.66, 0.66, 0.66, "LEFT")
-  prText:SetWidth(INNER)
+  prText:SetWidth(INNER) prText.sepgpWidth = INNER
   f.prText = prText
 
   -- Bid buttons, each with its cost under the keyword
@@ -238,7 +238,7 @@ function sepgp:CreateBidPopup()
   yb:SetPoint("TOPLEFT", yours, "TOPLEFT", 10, -7)
   local yp = text(yours, "GameFontHighlightSmall", 0.66, 0.66, 0.66, "LEFT")
   yp:SetPoint("TOPLEFT", yours, "TOPLEFT", 10, -22)
-  yp:SetWidth(INNER - 80)
+  yp:SetWidth(INNER - 80) yp.sepgpWidth = INNER - 80
   local change = button(yours, "Change", function()
     if f.closed then return end
     f.changing = true
@@ -344,11 +344,7 @@ function sepgp:LayoutBidPopup()
     y = y + h + (gap or 8)
   end
   -- info lines under the costs; a line that wraps takes the room it needs
-  local function lineH(fs)
-    local h = fs.GetHeight and fs:GetHeight() or 0
-    if not h or h < 12 then h = 12 end
-    return h
-  end
+  local function lineH(fs) return sepgp_textHeight(fs, 12) end
   y = y - 2
   if (f.prioText:GetText() or "") ~= "" then place(f.prioText, lineH(f.prioText), 2) else f.prioText:Hide() end
   if (f.historyText:GetText() or "") ~= "" then place(f.historyText, lineH(f.historyText), 2) else f.historyText:Hide() end

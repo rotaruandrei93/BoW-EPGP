@@ -573,7 +573,7 @@ function R:Window()
   f.lines = {}
   for i = 1, MAXROLLS do
     local l = text(f, "GameFontHighlightSmall", 0.93, 0.93, 0.93, "LEFT")
-    l:SetWidth(W - 20)
+    l:SetWidth(W - 20) l.sepgpWidth = W - 20
     l:Hide()
     f.lines[i] = l
   end
@@ -690,7 +690,7 @@ function R:Refresh()
       l:ClearAllPoints()
       l:SetPoint("TOPLEFT", f, "TOPLEFT", 14, -y)
       l:Show()
-      y = y + 15
+      y = y + math.max(15, sepgp_textHeight(l, 12) + 3)
     else
       l:Hide()
     end

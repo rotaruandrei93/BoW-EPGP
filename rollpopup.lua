@@ -198,10 +198,10 @@ function P:Frame()
   iconFrame:SetScript("OnLeave", function() GameTooltip:Hide() end)
   f.itemName = text(f, "GameFontNormal", 1, 1, 1, "LEFT")
   f.itemName:SetPoint("TOPLEFT", iconFrame, "TOPRIGHT", 8, -3)
-  f.itemName:SetWidth(INNER - 46)
+  f.itemName:SetWidth(INNER - 46) f.itemName.sepgpWidth = INNER - 46
   f.itemSub = text(f, "GameFontHighlightSmall", 0.66, 0.66, 0.66, "LEFT")
   f.itemSub:SetPoint("TOPLEFT", f.itemName, "BOTTOMLEFT", 0, -4)
-  f.itemSub:SetWidth(INNER - 46)
+  f.itemSub:SetWidth(INNER - 46) f.itemSub.sepgpWidth = INNER - 46
 
   -- roll buttons (the most a raider gets is three)
   f.buttons = {}
@@ -212,17 +212,17 @@ function P:Frame()
     f.buttons[i] = b
   end
   f.note = text(f, "GameFontHighlightSmall", 0.66, 0.66, 0.66, "LEFT")
-  f.note:SetWidth(INNER)
+  f.note:SetWidth(INNER) f.note.sepgpWidth = INNER
 
   f.lines = {}
   for i = 1, MAXLINES do
     local l = text(f, "GameFontHighlightSmall", 0.93, 0.93, 0.93, "LEFT")
-    l:SetWidth(INNER - 8)
+    l:SetWidth(INNER - 8) l.sepgpWidth = INNER - 8
     l:Hide()
     f.lines[i] = l
   end
   f.result = text(f, "GameFontNormal", 0.48, 0.85, 0.56, "LEFT")
-  f.result:SetWidth(INNER)
+  f.result:SetWidth(INNER) f.result.sepgpWidth = INNER
 
   f:SetScript("OnUpdate", function()
     local cur = P.cur
@@ -322,7 +322,8 @@ function P:Refresh()
     kind = "Soft-reserve roll" .. (cur.allowed and (": " .. names(cur.allowed)) or "")
   end
   f.itemSub:SetText(kind)
-  local y = 42 + 38 + 10
+  -- below the icon, or below the name and subtitle when they wrap
+  local y = math.max(42 + 38 + 10, 42 + 3 + sepgp_textHeight(f.itemName) + 4 + sepgp_textHeight(f.itemSub, 12) + 8)
 
   -- buttons
   local btns = self:Buttons()
@@ -357,7 +358,7 @@ function P:Refresh()
     f.note:ClearAllPoints()
     f.note:SetPoint("TOPLEFT", f, "TOPLEFT", PAD, -y)
     f.note:Show()
-    y = y + 16
+    y = y + sepgp_textHeight(f.note, 12) + 4
   else
     f.note:Hide()
   end
@@ -372,7 +373,7 @@ function P:Refresh()
       l:ClearAllPoints()
       l:SetPoint("TOPLEFT", f, "TOPLEFT", PAD + 4, -y)
       l:Show()
-      y = y + 15
+      y = y + math.max(15, sepgp_textHeight(l, 12) + 3)
     else
       l:Hide()
     end
@@ -409,9 +410,7 @@ function P:Refresh()
     f.result:ClearAllPoints()
     f.result:SetPoint("TOPLEFT", f, "TOPLEFT", PAD, -(y + 4))
     f.result:Show()
-    local nLines = 0
-    for _, wnr in ipairs(res.winners or {}) do nLines = nLines + (wnr.tm and 2 or 1) end
-    y = y + 4 + 16 * math.max(1, nLines)
+    y = y + 4 + sepgp_textHeight(f.result, 16)
   else
     f.result:Hide()
   end

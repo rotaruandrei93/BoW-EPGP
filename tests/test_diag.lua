@@ -104,7 +104,7 @@ test("self-check opens every tab and dialog without errors and puts the window b
   UI.frame:Hide()
   local r = D:SelfCheck()
   eq(table.getn(r.errors), 0, table.concat(r.errors, "\n"))
-  ok(r.checked >= 17, "9 tabs, 8 dialogs and the bid window: " .. r.checked)
+  ok(r.checked >= 21, "9 tabs, 8 dialogs, the bid window twice, the roll popup and window: " .. r.checked)
   ok(not UI.frame:IsShown(), "closed again")
   eq(UI.current, "loot", "back on the tab you had")
   ok(not SepgpBidPopup:IsShown(), "the sample bid window is closed")
@@ -115,7 +115,7 @@ test("self-check opens every tab and dialog without errors and puts the window b
   wow.canEditOfficerNote = nil
   r = D:SelfCheck()
   eq(table.getn(r.errors), 0, table.concat(r.errors, "\n"))
-  ok(r.checked < 10, "raider tabs only: " .. r.checked)
+  ok(r.checked < 14, "raider tabs only: " .. r.checked)
   wow.canEditOfficerNote = 1
 end)
 

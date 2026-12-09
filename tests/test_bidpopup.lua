@@ -69,13 +69,20 @@ test("a wrapped info line pushes the rest down instead of running into it", func
   local f = open()
   click(f.bidButtons[1])
   local function top(frame) local _, _, _, _, y = frame:GetPoint(1) return -y end
-  f.prText:SetText("PR 15.09 if you win: MS/FLEX 5.89 · OS 10.98")
+  f.prText:SetText("PR 15.09")
   f.prText.GetHeight = function() return 12 end
   sepgp:LayoutBidPopup()
   local oneLine = top(f.yourBid)
   f.prText.GetHeight = function() return 24 end   -- wraps onto a second line
   sepgp:LayoutBidPopup()
   eq(top(f.yourBid) - oneLine, 12, "Your bid box moved down by the extra line")
+  -- the client says one line (its sizes come back small at UI scale 0.64),
+  -- but the text is far too long for one: counted from its length
+  f.prText:SetText("Your PR 15.09 |cffa8a8a8if you win:|r MS / FLEX 5.89  ·  OS 10.98 and then some more words to wrap")
+  f.prText.GetHeight = function() return 12 end
+  f.prText.GetStringWidth = function() return 200 end
+  sepgp:LayoutBidPopup()
+  ok(top(f.yourBid) - oneLine >= 12, "a long line still pushes the box down (" .. (top(f.yourBid) - oneLine) .. ")")
   local boxH
   f.yourBid.SetHeight = function(_, h) boxH = h end
   f.yourBid.place.GetHeight = function() return 24 end
@@ -145,6 +152,23 @@ test("master looter: award box with the winner, the cost and who is next", funct
   click(sec.cancel)
   ok(wow.said("Bid cancelled: %[Ashkandi%]"), "cancel announced")
   ok(not sec:IsShown(), "award box gone")
+  wow.lootMethod, wow.lootMasterPartyID = nil, nil
+end)
+
+test("award box: a row that wraps pushes the next one down", function()
+  local f = open()
+  wow.lootMethod, wow.lootMasterPartyID = "master", 0
+  sepgp.bid_item = { link = "item:19364:0:0:0", linkFull = "[Ashkandi]", name = "[Ashkandi]", price = 50, off_price = 12, copies = 1 }
+  bids({ { "Grumli", "Warrior", 100, 50, 2 }, { "Brannoc", "Warrior", 300, 100, 3.15 } })
+  local function top(frame) local _, _, _, _, y = frame:GetPoint(1) return -y end
+  sepgp:OnBidCountdownEnd()
+  local sec = f.awardSection
+  local gap = top(sec.rows[2]) - top(sec.rows[1])
+  eq(gap, 15, "one line apart")
+  sec.rows[1].GetHeight = function() return 24 end   -- the winner line wraps
+  sepgp:OnBidCountdownEnd()
+  ok(top(sec.rows[2]) - top(sec.rows[1]) >= 27, "two lines apart: " .. (top(sec.rows[2]) - top(sec.rows[1])))
+  click(sec.cancel)
   wow.lootMethod, wow.lootMasterPartyID = nil, nil
 end)
 

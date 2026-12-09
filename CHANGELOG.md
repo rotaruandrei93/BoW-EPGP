@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased
+
+**Fixes**
+- Text that wraps no longer overlaps the line below it at small UI scales
+  (e.g. 0.64), where the game reports text heights too small. The height is now
+  worked out from the text's length and the window's width as well. This covers
+  the bid window, the raiders' roll popup, the master looter's roll window and
+  the award box.
+- `/bowepgp selfcheck` now also checks the bid window after a bid, the roll
+  popup and the roll window.
+
 ## 5.1.2
 
 **Fixes**
