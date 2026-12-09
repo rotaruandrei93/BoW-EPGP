@@ -7,8 +7,33 @@
   red "?" (the Vault, Bank alts and Crafters lists): BoW-EPGP asks the
   server for them in the background, a few a second, and the list fills in
   their names and icons as they arrive.
+- **Ask for items from the Vault**, as on Bank alts: click an item, a
+  quantity and a note, **Ask for it**. The request goes to the officers
+  (Requests, "from Guild vault").
+- On the Vault, the side card shows the **guild vault's gold** (read when
+  someone opens the guild bank) instead of the bank alts'.
 - "This is a bank alt" is only offered to officers. (A character already
   ticked still sees it, to untick it.)
+- Attunements: the filters, Post who's missing, Ask everyone and the
+  marking buttons are for officers only.
+
+**Look**
+- The colour wheel in Settings is drawn smooth: the game's own wheel (low
+  resolution, jagged and banded) stays underneath for the clicks, unseen.
+  (A new picture file: restart the game, not just /reload, after updating.)
+- The bid window docked in a chat panel fills the whole panel, not only
+  its width.
+- Capital letters: "Officer" / "Raider" at the top, "Everyone" in the log,
+  "You" / "No data" / "10 days ago" on Attunements.
+- Lists: the last column uses the rest of the row, and a text cut off with
+  "..." (smaller screens) shows in full when you hover its row. The hints at
+  the bottom of the Guild pages use the full width.
+
+**Fixes**
+- "Preview bid window" said "A bid is open" with no bid open (a looted
+  item's price was taken for a bid).
+- The Calendar kept showing a raid that was over when it was the one
+  picked; it moves on to the next one.
 
 ## 5.5.5
 

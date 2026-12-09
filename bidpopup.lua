@@ -638,6 +638,7 @@ local function layoutSlim(f)
   f.slimInfo:Show()
   f.buttonBar:Show()
   f:SetHeight(SLIM_H)
+  f.contentH, f.dockFilled = SLIM_H, nil
 end
 
 -- Puts every part in place from the top down and sizes the window.
@@ -723,6 +724,7 @@ function sepgp:LayoutBidPopup()
     y = y + 12 + PAD
   end
   f:SetHeight(y)
+  f.contentH, f.dockFilled = y, nil
   -- docked: fits the dock again when it grows or shrinks (bids coming in)
   if was ~= mode or (f.docked and math.abs((f.dockFitH or 0) - y) > 1) then self:PlaceBidPopup() end
 end
@@ -808,7 +810,7 @@ function sepgp:PlaceBidPopup()
     local want = a.w * share - 4
     for _ = 1, 3 do
       local fw = normal and W or (f:GetWidth() or W)
-      local fh = f:GetHeight() or 200
+      local fh = (f.dockFilled and f.contentH) or f:GetHeight() or 200
       scale = 1
       if fw > 0 and a.w > 8 then scale = want / fw end
       if fh > 0 and a.h > 8 then scale = math.min(scale, (a.h - 4) / fh) end
@@ -819,7 +821,13 @@ function sepgp:PlaceBidPopup()
       widen(target)
     end
     f:SetScale(scale)
-    f.dockFitH = f:GetHeight() or 200
+    f.dockFitH = (f.dockFilled and f.contentH) or f:GetHeight() or 200
+    f.contentH = f.dockFitH
+    -- the whole dock: as tall as it is (what's inside stays at the top)
+    if normal and a.h > 8 then
+      f:SetHeight(math.max(f.dockFitH, (a.h - 4) / scale))
+      f.dockFilled = true
+    end
     -- (moved by dragging: kept per dock)
     local st = sepgp_ui and sepgp_ui.State and sepgp_ui:State()
     local sh = pref("bidDockLock") == false and st and type(st.bidDockShift) == "table" and st.bidDockShift[pref("bidDock")]
@@ -835,6 +843,8 @@ function sepgp:PlaceBidPopup()
   else
     widen(W)
     f:SetScale(scale)
+    if f.dockFilled and f.contentH then f:SetHeight(f.contentH) end
+    f.dockFilled = nil
     local p = f.freePoint or savedPlace("bidPos")
     f.freePoint = p
     if p then f:SetPoint(p[1], p[2], p[3], p[4], p[5])

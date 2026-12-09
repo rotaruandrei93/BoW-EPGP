@@ -725,10 +725,13 @@ function UI.builders.calendar(p)
       end
     end
     table.sort(rows, function(a, b) if a.t ~= b.t then return a.t < b.t end return a.key < b.key end)
+    -- the one chosen isn't listed any more (the raid is over): the next one
+    local listed = p.sel == "new"
+    for _, r in ipairs(rows) do if r.key == p.sel then listed = true end end
+    if not listed then p.sel = rows[1] and rows[1].key or nil end
     for _, r in ipairs(rows) do
       if r.key == p.sel then r.bg = { UI:Accent()[1], UI:Accent()[2], UI:Accent()[3], 0.16 } end
     end
-    if not p.sel and rows[1] then p.sel = rows[1].key end
     L:SetData(rows)
 
     -- what's chosen

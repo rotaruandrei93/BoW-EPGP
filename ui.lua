@@ -161,7 +161,6 @@ function UI:ApplyLook()
     self:LookFrame(f)
   end
   for f in pairs(cards) do paintCard(f) end
-  for w in pairs(self.wheels or {}) do w:PaintMask() end
   for fs in pairs(texts) do sizeText(fs, true) end
   for b in pairs(buttons) do if not b.fixedWidth and b.SetLabel then b:SetLabel(b.label:GetText() or "") end end
   if self.frame and self.LayoutTabs then self:LayoutTabs() end
@@ -525,7 +524,6 @@ end
 function UI:ApplyColors()
   for f in pairs(scaled) do self:LookFrame(f) end
   for f in pairs(cards) do paintCard(f) end
-  for w in pairs(self.wheels or {}) do w:PaintMask() end
   self:ApplyAccent()
 end
 
@@ -977,24 +975,17 @@ colorWheel = function(parent, onPick)
   local wheel = cs:CreateTexture(nil, "BORDER")
   wheel:SetWidth(128) wheel:SetHeight(128)
   wheel:SetPoint("TOPLEFT", cs, "TOPLEFT", 0, 0)
-  -- the game draws the wheel at a low resolution, with a jagged rim: a
-  -- smooth mask in the card's colour covers the rim, and a thin ring edges it
-  local mask = cs:CreateTexture(nil, "ARTWORK")
-  mask:SetTexture("Interface\\AddOns\\BoW-EPGP\\Textures\\wheelmask")
-  mask:SetAllPoints(wheel)
+  -- the game draws its wheel at a low resolution (jagged rim, banded
+  -- colours): it stays there for the clicks, unseen, and a smooth picture of
+  -- the same wheel (the same colour at each point) is shown over it
+  local smooth = cs:CreateTexture(nil, "ARTWORK")
+  smooth:SetTexture("Interface\\AddOns\\BoW-EPGP\\Textures\\wheel")
+  smooth:SetAllPoints(wheel)
   local rim = cs:CreateTexture(nil, "ARTWORK")
   rim:SetTexture("Interface\\AddOns\\BoW-EPGP\\Textures\\wheelrim")
   rim:SetAllPoints(wheel)
-  rim:SetVertexColor(0, 0, 0, 0.55)
-  cs.mask, cs.rim = mask, rim
-  function cs:PaintMask()
-    local c = parent.flatBg or { 0.05, 0.05, 0.06 }
-    mask:SetVertexColor(c[1], c[2], c[3], 1)
-  end
-  cs:PaintMask()
-  UI.wheels = UI.wheels or setmetatable({}, { __mode = "k" })
-  UI.wheels[cs] = true
-  cs:SetScript("OnShow", function() this:PaintMask() end)
+  rim:SetVertexColor(0, 0, 0, 0.45)
+  cs.smooth, cs.rim = smooth, rim
   local wthumb = cs:CreateTexture(nil, "OVERLAY")
   wthumb:SetTexture("Interface\\Buttons\\UI-ColorPicker-Buttons")
   wthumb:SetWidth(10) wthumb:SetHeight(10)
@@ -1012,6 +1003,9 @@ colorWheel = function(parent, onPick)
     cs:SetColorValueTexture(bar)
     cs:SetColorValueThumbTexture(bthumb)
   end) and true or false
+  -- the game's picture: kept for the clicks, not seen
+  wheel:SetAlpha(0)
+  wheel:SetVertexColor(1, 1, 1, 0)
   cs:EnableMouse(true)
   cs:SetScript("OnColorSelect", function()
     if this.setting or not onPick then return end
@@ -1136,6 +1130,11 @@ local function list(parent, columns, nrows, decorate)
       local c = text(row, "GameFontHighlightSmall", nil, nil, nil, col.justify or "LEFT")
       c:SetPoint("LEFT", row, "LEFT", col.x, 0)
       c:SetWidth(col.width)
+      -- the last column, left-aligned: to the row's end (more room for it on
+      -- a wider window, and less cutting off on small screens)
+      if i == table.getn(columns) and (col.justify or "LEFT") == "LEFT" then
+        c:SetPoint("RIGHT", row, "RIGHT", -4, 0)
+      end
       c:SetHeight(L.rowH)
       row.cells[i] = c
     end
@@ -1143,6 +1142,25 @@ local function list(parent, columns, nrows, decorate)
       local b = this.base or { 1, 1, 1, 0 }
       UI.FadeRow(this, { b[1], b[2], b[3], math.max(b[4] or 0, 0) + 0.07 }, 0.1)
       if this.item and L.onEnter then L.onEnter(this, this.item) end
+      -- a text cut off ("...", on a small screen): the whole of it on hover
+      local cut = {}
+      for ci, c in ipairs(this.cells) do
+        local t = c:IsShown() and c:GetText()
+        if t and t ~= "" and (c:GetStringWidth() or 0) > (c:GetWidth() or 0) + 1 then
+          table.insert(cut, { columns[ci] and columns[ci].title or "", t })
+        end
+      end
+      if table.getn(cut) > 0 then
+        if not (GameTooltip:IsShown() and GameTooltip:GetOwner() == this) then
+          GameTooltip:SetOwner(this, "ANCHOR_CURSOR")
+          GameTooltip:ClearLines()
+        end
+        for _, l in ipairs(cut) do
+          if l[1] ~= "" then GameTooltip:AddDoubleLine(l[1], l[2], 1, 0.72, 0.3, 1, 1, 1)
+          else GameTooltip:AddLine(l[2], 1, 1, 1, 1) end
+        end
+        GameTooltip:Show()
+      end
     end)
     row:SetScript("OnLeave", function()
       UI.FadeRow(this, this.base or { 1, 1, 1, 0 }, 0.2)
@@ -1655,6 +1673,12 @@ UI.summaries.guild = function()
   local alts, total, pending = GB:Alts(), 0, 0
   for _, a in ipairs(alts) do total = total + (a.gold or 0) end
   for _, rq in ipairs(GB:Requests()) do if rq.status == "pending" then pending = pending + 1 end end
+  local waiting = pending > 0 and ("|cffffd100" .. pending .. "|r request(s) waiting") or "No requests waiting"
+  -- on the Vault: the guild bank's own gold
+  if UI.currentEntry == "vault" then
+    local v = GB:DB().vault
+    return "INV_Misc_Coin_02", "Guild vault gold", (v and v.gold) and GB.money(v.gold) or "|cff808080not read yet|r", waiting
+  end
   return "INV_Misc_Coin_01", "Bank alts' gold", table.getn(alts) > 0 and GB.money(total) or "|cff808080none yet|r",
     pending > 0 and ("|cffffd100" .. pending .. "|r request(s) waiting") or "No requests waiting"
 end
@@ -1703,7 +1727,7 @@ function UI:Footer()
   self.foot:SetText(table.concat(parts, "     "))
   local me = UnitName("player") or "?"
   local _, class = UnitClass("player")
-  self.who:SetText("You: " .. classText(me, UnitClass("player")) .. " · " .. (admin() and "officer" or "raider"))
+  self.who:SetText("You: " .. classText(me, UnitClass("player")) .. " · " .. (admin() and "Officer" or "Raider"))
 end
 
 -- remembered between sessions: last tab, Standings class filter and sort
@@ -4461,7 +4485,11 @@ function UI.builders.prefs(p)
 
   -- previews, under the section
   local pb = button(p, "Preview bid window", function()
-    if sepgp._runningBid or (sepgp.bid_item and sepgp.bid_item.linkFull) then
+    -- (bid_item alone isn't a bid: a looted item's price is kept there too)
+    local pop = sepgp_bid_popup
+    local live = sepgp._runningBid or sepgp._awaitingAward
+      or (pop and pop:IsShown() and not pop.closed and not (UI.previewEnds and GetTime() < UI.previewEnds + 5))
+    if live then
       say("A bid is open: no preview now.")
       return
     end

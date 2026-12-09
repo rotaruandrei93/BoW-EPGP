@@ -153,7 +153,7 @@ end
 
 function H:whoText(e, rows)
   rows = rows or e.rows
-  if e.kind == "NOTE" then return "everyone" end
+  if e.kind == "NOTE" then return "Everyone" end
   if table.getn(rows) == 1 then
     local r = rows[1]
     if r[3] and r[3] ~= r[1] then return string.format("%s (%s)", r[1], r[3]) end

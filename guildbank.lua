@@ -320,6 +320,7 @@ end
 ---------------------------------------------------------------------------
 -- Requests
 ---------------------------------------------------------------------------
+GB.VAULT = "Guild vault" -- a request's "from" when it is for the guild bank itself
 function GB:Request(id, suffix, qty, alt, note)
   qty = math.max(1, math.floor(tonumber(qty) or 1))
   if not (id and alt) then return nil, "Pick an item." end
@@ -489,11 +490,14 @@ function GB:ReadVault()
   if next(items) == nil then return end
   local d = self:DB()
   local now = time()
-  local sig = GB.pack(items, 0, 0)
-  d.vault = { items = items, tabs = tabs, at = now, by = me(), guild = self:GuildKey() }
+  -- its gold, as Turtle's guild bank window has it (once the server said)
+  local gold = tonumber(GuildBank.money)
+  if gold and gold <= 0 then gold = d.vault and d.vault.gold or nil end
+  local sig = GB.pack(items, gold or 0, 0)
+  d.vault = { items = items, tabs = tabs, at = now, by = me(), guild = self:GuildKey(), gold = gold }
   if admin() and sig ~= self.lastVault then
     self.lastVault = sig
-    self:SendParts("V", GB.pack(items, 0, now))
+    self:SendParts("V", GB.pack(items, gold or 0, now))
   end
   self:Changed()
 end
@@ -774,9 +778,9 @@ function GB:OnMessage(msg, sender)
     local _, _, i, n, part = string.find(rest, "^(%d+);(%d+);(.*)$")
     local all = i and gather("V" .. sender, i, n, part)
     if not all then return end
-    local t, _, items = GB.unpack(all)
+    local t, gold, items = GB.unpack(all)
     if t and (not d.vault or (d.vault.at or 0) < t) then
-      d.vault = { items = items, tabs = {}, at = t, by = sender, guild = g }
+      d.vault = { items = items, tabs = {}, at = t, by = sender, guild = g, gold = (gold and gold > 0) and gold or nil }
       self:Changed()
     end
   elseif cmd == "F" then
