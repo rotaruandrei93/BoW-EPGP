@@ -492,13 +492,13 @@ function UI.builders.calendar(p)
   -- this week: three cards
   heading("This week", -110)
   local ww = math.floor((PW - 2 * GAP) / 3)
-  RS.bg = tile(0, -126, ww, 56, 34)
+  RS.bg = tile(0, -126, ww, 62, 34)
   setIcon(RS.bg.icon, { "INV_BannerPVP_01", "INV_BannerPVP_02" })
   RS.bg.title:SetText("Battleground of the day")
-  RS.faire = tile(ww + GAP, -126, ww, 56, 34)
+  RS.faire = tile(ww + GAP, -126, ww, 62, 34)
   setIcon(RS.faire.icon, { "INV_Misc_Ticket_Darkmoon_01", "INV_Misc_Ticket_Tarot_Madness", "INV_Misc_Bag_10" })
   RS.faire.title:SetText("Darkmoon Faire")
-  RS.eom = tile(2 * (ww + GAP), -126, ww, 56, 34)
+  RS.eom = tile(2 * (ww + GAP), -126, ww, 62, 34)
   setIcon(RS.eom.icon, { "Spell_Shadow_ShadowWordDominate", "Spell_Shadow_Charm" })
   RS.eom.title:SetText("Edge of Madness (Zul'Gurub)")
   for _, t in ipairs({ RS.bg, RS.faire, RS.eom }) do
@@ -508,10 +508,10 @@ function UI.builders.calendar(p)
 
   -- world buffs: the two heads of your side
   local BW = 236
-  heading("World buffs", -190)
+  heading("World buffs", -196)
   RS.heads = {}
   for i, boss in ipairs({ "O", "N" }) do
-    local t = tile(0, -206 - (i - 1) * 64, BW, 58, 34)
+    local t = tile(0, -212 - (i - 1) * 64, BW, 58, 34)
     setIcon(t.icon, boss == "O" and { "INV_Misc_Head_Dragon_01" } or { "INV_Misc_Head_Dragon_Black", "INV_Misc_Head_Dragon_01" })
     t.title:SetText(WC.HEAD[boss])
     t.sub:SetPoint("TOPLEFT", t, "TOPLEFT", 7 + 34 + 8, -38)
@@ -520,13 +520,13 @@ function UI.builders.calendar(p)
     RS.heads[boss] = t
   end
   RS.headsNote = text(RS, "GameFontDisableSmall", 0.55, 0.55, 0.55, "LEFT")
-  RS.headsNote:SetPoint("TOPLEFT", RS, "TOPLEFT", 0, -338)
+  RS.headsNote:SetPoint("TOPLEFT", RS, "TOPLEFT", 0, -342)
   RS.headsNote:SetWidth(BW) RS.headsNote:SetHeight(24)
   RS.headsNote:SetText("Heard when a head goes up in your capital; shared with the guild.")
 
   -- world bosses: a grid of small cards
   local BX = BW + 12
-  heading("World bosses  |cff8a8a8a(a 7-day lockout each)|r", -190, BX)
+  heading("World bosses  |cff8a8a8a(a 7-day lockout each)|r", -196, BX)
   local cols = 3
   local bwid = math.floor((PW - BX - (cols - 1) * 6) / cols)
   local BOSS_ICON = {
@@ -543,7 +543,7 @@ function UI.builders.calendar(p)
   RS.bosses = {}
   for i, b in ipairs(WC.BOSSES) do
     local c, r = math.mod(i - 1, cols), math.floor((i - 1) / cols)
-    local t = tile(BX + c * (bwid + 6), -206 - r * 40, bwid, 36, 22)
+    local t = tile(BX + c * (bwid + 6), -212 - r * 40, bwid, 36, 22)
     setIcon(t.icon, BOSS_ICON[b.key] or { "INV_Misc_QuestionMark" })
     t.title:SetText(b.name)
     t.title:SetFontObject("GameFontHighlightSmall") t.title.fontObject = "GameFontHighlightSmall"

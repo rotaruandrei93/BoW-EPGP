@@ -1,5 +1,12 @@
 # Changelog
 
+## 5.5.2
+
+**Fixes**
+- Resets: on the This week cards (battleground, Darkmoon Faire, Edge of
+  Madness) the bar ran through the bottom line of text. The cards are a
+  little taller and the bar sits under the text.
+
 ## 5.5.1
 
 **Menus**
