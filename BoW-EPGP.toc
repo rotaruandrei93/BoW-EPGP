@@ -46,6 +46,7 @@ lootresolve.lua
 trade.lua
 backup.lua
 history.lua
+guard.lua
 insights.lua
 standby.lua
 tools.lua

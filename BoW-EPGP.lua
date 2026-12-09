@@ -1515,6 +1515,7 @@ local PENDING_NOTE_TTL = 30
 
 function sepgp:clearPendingNotes()
   pendingNotes = {}
+  if sepgp_guard then sepgp_guard:Reset() end
 end
 
 -- Officer note of roster index idx as it stands after our own recent writes.
@@ -1543,6 +1544,8 @@ function sepgp:writeOfficerNote(idx, note)
     -- keep the original "before" while an earlier write is still pending
     local before = (p and self:currentOfficerNote(idx) == p.note) and p.before or (rosterNote or "")
     pendingNotes[key] = { note = note, before = before, t = GetTime() }
+    -- looked at again once the roster catches up (guard.lua)
+    if sepgp_guard then sepgp_guard:Wrote(name, before, note) end
   end
   GuildRosterSetOfficerNote(idx, note, true)
 end
