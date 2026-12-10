@@ -20,7 +20,11 @@ end
 -- a profession window, as the client shows it
 local skills
 function GetNumTradeSkills() return table.getn(skills) end
-function GetTradeSkillInfo(i) return skills[i][1], skills[i][2] end
+function GetTradeSkillInfo(i)
+  local e = skills[i][4]
+  if e == nil then e = 1 end
+  return skills[i][1], skills[i][2], nil, e or nil
+end
 function GetTradeSkillItemLink(i) return skills[i][3] end
 function GetTradeSkillLine() return "Tailoring" end
 
@@ -84,6 +88,43 @@ test("my professions are read at login without opening their windows", function(
   wow.advance(20)
   eq(table.getn(cast), 3, "after the fight")
   UnitAffectingCombat, TradeSkillFrame, CastSpell, GetNumSkillLines, GetSkillLineInfo, GetSpellName = nil, nil, nil, nil, nil, nil
+end)
+
+test("Turtle WoW's own: a recipe without a link, a profession by its section", function()
+  fresh()
+  skills = { { "Gemmed Ring", "optimal", nil } }
+  local lines = { { "Professions", 1 }, { "Gemcutting", nil, nil, 80 }, { "Herbalism", nil, nil, 120 } }
+  GetNumSkillLines = function() return table.getn(lines) end
+  GetSkillLineInfo = function(i) return lines[i][1], lines[i][2], lines[i][3], lines[i][4] end
+  local mine = CR:MySkills()
+  eq(table.getn(mine), 1, "gathering left out") eq(mine[1].spell, "Gemcutting")
+  local line = GetTradeSkillLine
+  GetTradeSkillLine = function() return "Gemcutting" end
+  ok(CR:Scan(false), "read")
+  local key = CR.nameKey("Gemmed Ring")
+  eq(CR:DB().chars.Officer.recipes[key], "Gemcutting", "kept by its name")
+  eq(CR:Name(key), "Gemmed Ring")
+  local r, n = CR.unpack(CR.pack(CR:DB().chars.Officer, CR:DB().names))
+  eq(r[key], "Gemcutting") eq(n[key], "Gemmed Ring")
+  local all = table.concat(CR:Professions(), ",")
+  ok(string.find(all, "Jewelcrafting") and string.find(all, "Survival") and string.find(all, "Gemcutting"), all)
+  GetTradeSkillLine, GetNumSkillLines, GetSkillLineInfo = line, nil, nil
+end)
+
+test("a folded category or a filter doesn't take recipes away", function()
+  fresh()
+  skills = { { "Robes", "header" }, { "Robe of the Archmage", "optimal", "|Hitem:14152:0:0:0|h" },
+    { "Cloth", "header" }, { "Bolt of Linen Cloth", "trivial", "|Hitem:2996:0:0:0|h" } }
+  CR:Scan(false)
+  -- "Cloth" folded: its recipes aren't listed
+  skills = { { "Robes", "header" }, { "Robe of the Archmage", "optimal", "|Hitem:14152:0:0:0|h" },
+    { "Cloth", "header", nil, false } }
+  CR:Scan(false)
+  ok(CR:DB().chars.Officer.recipes["i:2996"], "still known")
+  -- all open, and one really gone
+  skills = { { "Robes", "header" }, { "Robe of the Archmage", "optimal", "|Hitem:14152:0:0:0|h" } }
+  CR:Scan(false)
+  ok(not CR:DB().chars.Officer.recipes["i:2996"], "unlearned")
 end)
 
 test("others' lists: kept, newer wins, and the tooltip says who", function()

@@ -1,5 +1,42 @@
 # Changelog
 
+## 5.5.7
+
+**Calendar**
+- **The sign-ups look like raid-helper's post on Discord**: a block per
+  class or role with its icon and count ("Druid (2)"), its players under
+  it with their sign-up number, spec icon and class colour (you
+  highlighted), and Late / Maybe / Bench / Absent underneath. Above them:
+  "10/40 signed · Tanks 1 · Healers 3 · Ranged 1 · Melee 5". The players
+  fade in one after another when you pick a raid or someone signs up. A
+  big raid scrolls with the mouse wheel (an arrow shows there's more).
+- The role picker fits the screen: a long list is laid out in columns,
+  each class heading in its class colour ("Protection" rather than
+  "Protection1"). Any long menu in BoW-EPGP does the same.
+- **Your sign-up is remembered**: the picker starts on what you signed up
+  as, else what you used for that kind of raid, else your last choice.
+- The raid list's date column is wide enough for its dates.
+
+**Guild pages**
+- **Item names and icons arrive much faster** (about 40 a second instead
+  of 4) **and are kept between sessions**, so they show at once next time
+  you log in.
+- Crafters: **Jewelcrafting, Survival** and any other Turtle WoW
+  profession are listed (also before anyone has sent theirs) and read by
+  themselves; **Turtle's own recipes** that come without a link are kept
+  by their name.
+- Crafters: the number of recipes no longer drops while you browse a
+  profession window with a category folded or a filter on (only a full
+  list can take recipes away).
+
+**Look**
+- Resets: the tooltips show at the mouse (another addon could move them
+  to the screen's corner).
+- Settings > Alerts: the drop-downs line up in one column with room
+  between the rows.
+- "You: name · Officer" at the top uses the room there is and gets
+  smaller instead of running past the window's edge.
+
 ## 5.5.6
 
 **Guild pages**

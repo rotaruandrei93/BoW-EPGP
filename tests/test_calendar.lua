@@ -188,7 +188,14 @@ test("the Calendar tab: raids, your sign-up and the item picker", function()
   eq(table.getn(p.list.data), 1, "one raid")
   ok(string.find(p.list.data[1].cells[2], "Molten Core"), "its title")
   ok(string.find(p.title:GetText(), "Molten Core"), "chosen")
-  ok(string.find(p.roles:GetText(), "Healer 1"), "role counts")
+  ok(string.find(p.roles:GetText(), "Healers |cffffffff1|r", 1, true), p.roles:GetText())
+  -- the sign-ups as on Discord: a block per class / role, its players in it
+  local names = {}
+  for _, r in ipairs(p.roster.rows) do if r.__shown then table.insert(names, r.name:GetText()) end end
+  ok(string.find(table.concat(names, ","), "Alice"), "Alice listed: " .. table.concat(names, ","))
+  local heads = {}
+  for _, h in ipairs(p.roster.heads) do if h.__shown then table.insert(heads, h.label:GetText()) end end
+  ok(table.getn(heads) >= 1 and string.find(heads[1], "%(1%)"), table.concat(heads, ","))
   ok(string.find(p.mine:GetText(), "haven't signed up"), "not signed up")
   ok(p.raidDrop.__shown and string.find(p.raidDrop.label:GetText(), "Molten Core"), "officer: open a sheet, raid guessed")
   click(p.open)
