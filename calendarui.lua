@@ -311,11 +311,11 @@ local function makeRoster(parent, width)
         nn = nn + 1
         local n = note(nn)
         n:ClearAllPoints()
-        n:SetPoint("TOPLEFT", R, "TOPLEFT", 0, -(y + (nn == 1 and 10 or 4)))
+        n:SetPoint("TOPLEFT", R, "TOPLEFT", 0, -(y + (nn == 1 and 8 or 4)))
         n:SetText("|cff" .. statusColor[st] .. statusText[st] .. " (" .. table.getn(list) .. ")|r:  " .. table.concat(names, ", "))
         n:Show()
         table.insert(shown, n)
-        local top = y + (nn == 1 and 10 or 4)
+        local top = y + (nn == 1 and 8 or 4)
         y = top + ((n:GetHeight() or 12) > 4 and n:GetHeight() or 12)
         table.insert(spans, { top, y, table.getn(list) })
       end
@@ -425,7 +425,7 @@ function UI.builders.calendar(p)
 
   -- your sign-up
   local signHead = line(R, "GameFontNormalSmall", IN, 1, 0.72, 0.3)
-  signHead:SetPoint("TOPLEFT", roster, "BOTTOMLEFT", 0, -14)
+  signHead:SetPoint("TOPLEFT", roster, "BOTTOMLEFT", 0, -12)
   signHead:SetText("YOUR SIGN-UP")
   local mine = line(R, "GameFontHighlightSmall", IN)
   mine:SetPoint("TOPLEFT", signHead, "BOTTOMLEFT", 0, -4)
@@ -598,6 +598,10 @@ function UI.builders.calendar(p)
   local srParts = { srHead, rules, choose, apply, lock, del, raidDrop, perDrop, plusDrop, open }
   for _, fs in ipairs(picks) do table.insert(srParts, fs) end
   local headParts = { title, sub, roles, roster }
+  -- what sits under the sign-up list (FitRoster measures and covers these)
+  p.belowParts = {}
+  for _, o in ipairs(signParts) do table.insert(p.belowParts, o) end
+  for _, o in ipairs(srParts) do table.insert(p.belowParts, o) end
   local function show(t, on) for _, x in ipairs(t) do if on then x:Show() else x:Hide() end end end
 
   -- the soft-reserve block, under `anchor`
@@ -1158,33 +1162,25 @@ function UI.builders.calendar(p)
     local ok, top, bottom, under = pcall(function()
       local vTop, vBottom = V:GetTop(), V:GetBottom()
       local low = vBottom
-      local function look(o)
-        if o ~= V and o ~= self.rosterAll and o:IsShown() and o:GetTop() and o:GetTop() <= vBottom + 1 then
-          low = math.min(low, o:GetBottom() or low)
-        end
+      -- your sign-up and the soft-reserves: what shows, an empty line aside
+      for _, o in ipairs(self.belowParts) do
+        local blank = o:GetObjectType() == "FontString" and (o:GetText() or "") == ""
+        if o:IsShown() and not blank and o:GetBottom() then low = math.min(low, o:GetBottom()) end
       end
-      for _, o in ipairs({ C:GetChildren() }) do look(o) end
-      for _, o in ipairs({ C:GetRegions() }) do if o:GetObjectType() == "FontString" then look(o) end end
       return C:GetTop() - vTop, C:GetBottom(), vBottom - low
     end)
     if not ok or not top or not bottom then V:Fit(nil) self.rosterAll:Hide() return end
     local cardH = C:GetHeight()
     local open = self.rosterOpen
     V.open = open
-    local hidden = V:Fit(open and (cardH - top - 10) or math.max(40, cardH - top - under - 12))
+    local hidden = V:Fit(open and (cardH - top - 10) or math.max(40, cardH - top - under - 4))
     if open then
       -- the rest of the card waits under the list (shown again on "Show less")
       local hid = self.rosterHid or {}
       self.rosterHid = hid
-      local vTop = V:GetTop()
-      local function tuck(o)
-        if o ~= V and o ~= self.rosterAll and o:IsShown() and o:GetTop() and o:GetTop() < vTop - 2 then
-          hid[o] = true
-          o:Hide()
-        end
+      for _, o in ipairs(self.belowParts) do
+        if o:IsShown() then hid[o] = true o:Hide() end
       end
-      for _, o in ipairs({ C:GetChildren() }) do tuck(o) end
-      for _, o in ipairs({ C:GetRegions() }) do if o:GetObjectType() == "FontString" then tuck(o) end end
       self.rosterAll.text:SetText("Show less")
       self.rosterAll:Show()
     elseif hidden > 0 then
