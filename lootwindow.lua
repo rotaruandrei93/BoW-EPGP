@@ -829,6 +829,9 @@ end
 
 function LW:OnOpened()
   if not self:Wanted() then return end
+  -- the game's window may still be shown later (Take all, or by hand): its
+  -- page must be set, or its buttons and tooltips throw (LootFrame.lua:166, :210)
+  if LootFrame and not LootFrame.page then LootFrame.page = 1 end
   local f = self:Frame()
   self.items, self.small = self:Read()
   if table.getn(self.items) == 0 and table.getn(self.small) == 0 then return end
