@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.2
+
+**Loot roll window**
+- Texts are no longer cut off when the roll window takes the docked bid window's size: the title read "BoW-", the buttons "O" and "TMO", and the close button showed no X. The window now sets its texts again once it's drawn at its new size, and the title and X have room to spare.
+
 ## 5.6.1
 
 **Calendar**

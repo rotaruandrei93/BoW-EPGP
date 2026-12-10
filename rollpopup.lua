@@ -170,6 +170,7 @@ function P:Frame()
 
   local title = text(f, "GameFontNormal")
   title:SetPoint("TOPLEFT", f, "TOPLEFT", PAD, -9)
+  title:SetWidth(72) title:SetJustifyH("LEFT")    -- room to spare: never "BoW-"
   title:SetText("|cffffd100BoW-|r|cff2f8cffEPGP|r")
   local sub = text(f, "GameFontHighlightSmall", 0.66, 0.66, 0.66, "LEFT")
   sub:SetPoint("LEFT", title, "RIGHT", 6, 0)
@@ -183,7 +184,7 @@ function P:Frame()
   close:SetPoint("TOPRIGHT", f, "TOPRIGHT", -6, -6)
   flat(close, 0.16, 0.07, 0.07, 1, 0.35, 0.16, 0.16)
   local cx = text(close, "GameFontNormalSmall", 1, 0.44, 0.44)
-  cx:SetPoint("CENTER", close, "CENTER", 0, 0)
+  cx:SetAllPoints(close) cx:SetJustifyH("CENTER")
   cx:SetText("X")
   close:SetScript("OnClick", function() f:Hide() end)
   f.closeBtn = close
@@ -278,6 +279,15 @@ function P:Frame()
   f.result:SetWidth(INNER) f.result.sepgpWidth = INNER
 
   f:SetScript("OnUpdate", function()
+    -- the texts again once the new size is drawn: set in the same frame as
+    -- the scale, the game can measure them at the old size ("TMO", "BoW-")
+    if this.resetIn then
+      this.resetIn = this.resetIn - 1
+      if this.resetIn <= 0 then
+        this.resetIn = nil
+        if sepgp_ui and sepgp_ui.ResetTexts then sepgp_ui:ResetTexts(this) end
+      end
+    end
     local cur = P.cur
     if P.hideAt and GetTime() >= P.hideAt then P.hideAt = nil this:Hide() return end
     if not cur or cur.done or not cur.endsAt or cur.seconds <= 0 then
@@ -334,6 +344,7 @@ function P:Place()
     if sepgp_ui and sepgp_ui.ResetTexts then sepgp_ui:ResetTexts(f) end
   end
   f.textScale = k
+  f.resetIn = 2
 end
 
 function P:Show()
