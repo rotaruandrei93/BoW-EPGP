@@ -1235,7 +1235,12 @@ function UI.builders.calendar(p)
 
     show(headParts, false) show(signParts, false) show(srParts, false)
     p.rosterAll:Hide()
-    pickHead:Hide() done:Hide() P:Hide() empty:Hide() p.find:Hide() p.findL:Hide()
+    pickHead:Hide() done:Hide() P:Hide() empty:Hide()
+    -- (hidden only when leaving the picker: hiding an edit box takes its
+    -- focus, and the keys typed after the first letter went to the game)
+    local picking = p.picking and sh and true or false
+    sepgp_ui.ShowIf(p.find, picking) sepgp_ui.ShowIf(p.findL, picking)
+    if not picking and p.find.ClearFocus then p.find:ClearFocus() end
     p.resList:Hide() p.resHead:Hide() p.resBtn:Hide()
     if not sh then p.viewing = false end
     if p.viewing and sh then
@@ -1271,7 +1276,7 @@ function UI.builders.calendar(p)
       local n = table.getn(SS:PicksOf(sh, UnitName("player")))
       pickHead:SetText(string.format("PICK %d OF %d · %s%s", n, sh.per or 1, string.upper(sh.zone or "?"),
         SS:IsLocked(sh) and " · LOCKED" or ""))
-      pickHead:Show() done:Show() P:Show() p.find:Show() p.findL:Show()
+      pickHead:Show() done:Show() P:Show()
       P:SetData(data)
       if table.getn(unknown) > 0 and not P.waiting then P:Ask(unknown) end
       return

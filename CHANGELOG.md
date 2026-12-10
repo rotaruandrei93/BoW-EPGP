@@ -1,5 +1,9 @@
 # Changelog
 
+## 5.6.4
+
+- Calendar > Choose items: typing in the Find box no longer moves your character or opens the spellbook (W, A, S, D, P...). The list redrew on each letter and the box lost its focus, so the keys after the first went to the game.
+
 ## 5.6.3
 
 **Give to, in place of Award**

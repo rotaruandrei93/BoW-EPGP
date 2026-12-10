@@ -216,6 +216,13 @@ test("the Calendar tab: raids, your sign-up and the item picker", function()
   eq(first.icon, "Interface\\Icons\\INV_Helmet_01", "its icon")
   -- find an item: by name, or its boss
   local all = table.getn(p.picker.data)
+  -- typing doesn't hide the box (that takes its focus: the next keys went to the game)
+  local hides, hide = 0, p.find.Hide
+  p.find.Hide = function(self) hides = hides + 1 return hide(self) end
+  p.find:SetText("b")
+  p.find.__scripts.OnTextChanged()
+  eq(hides, 0, "the box stays while typing")
+  p.find.Hide = nil
   p.find:SetText("blue th")
   p:Refresh()
   eq(table.getn(p.picker.data), 1, "found by name")
