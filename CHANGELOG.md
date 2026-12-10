@@ -1,5 +1,26 @@
 # Changelog
 
+## 5.6.0
+
+**Officers: invite from sign-ups**
+- The Calendar has **Invite sign-ups** on each raid (officers only). Everyone signed up In who is online gets an invite. The group turns into a raid by itself once the first person joins.
+- Anyone signed up but offline gets an invite when they log in. The game can't deliver whispers to offline players, so the addon waits for them instead.
+- If the raid has room, online Late and Maybe sign-ups get a whisper: "There's room in Molten Core tonight. Whisper me inv to join." Anyone on the list who whispers inv is invited. Bench and Absent are skipped.
+- Sign-up names like "Bob / Ironshield" or "Ironshield (prot)" are matched to the guild member. Names that match no one are listed in chat.
+- **Sort groups** puts tanks in group 1 and spreads the healers over the groups, then fills in melee and ranged. Roles come from the sign-ups, or from the class.
+
+**Officers: consumables check**
+- A new **Raid prep** page (Officer menu, and "Consumables check" in the minimap menu). Click **Check raid** before a pull to see each raider's flask, elixirs, food, and Fire, Nature, Frost and Shadow resistance.
+- Raiders with BoW-EPGP send their own buffs and resistances. For anyone without it, buffs are read from your side and resistances show "?".
+- Type what the boss needs (such as Fire 150 in Molten Core) and anyone below it shows orange.
+- **Tell the raid** lists who has no flask or elixir, and who has no food buff, in raid chat.
+- **EP for coming prepared**: type an amount and click Give to reward everyone with a flask or elixir and food. It's off until you type a number. World buffs aren't counted, since they don't work in raids on Turtle WoW.
+
+**A tour for everyone**
+- The tour now shows new members around, not just officers. It has 8 short steps: your place in Standings, the loot bid window (a sample pops up so you can see it), raid sign-ups in the Calendar, your wishlist, the guild pages, settings and the minimap icon. Officers get one extra step for their tools.
+- Each step points at the right spot with an arrow and a gold glow, and has a progress bar, Back, Next and Skip tour.
+- New characters get the tour the first time they open the window. Everyone else sees a one-time note saying where to find it (right-click the minimap icon, then Tour).
+
 ## 5.5.9
 
 **Calendar**

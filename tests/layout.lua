@@ -100,7 +100,8 @@ end
 local function esc(v) return (string.gsub(string.gsub(tostring(v or ""), "\t", " "), "\n", "\\n")) end
 local function col(c) if not c then return "" end return string.format("%.2f,%.2f,%.2f,%.2f", c[1] or 0, c[2] or 0, c[3] or 0, c[4] or 1) end
 
-local function dump(root, name)
+-- (extra: more frames drawn over it, such as the tour's box)
+local function dump(root, name, extra)
   rects = {}
   local f = assert(io.open(OUT .. "/" .. name .. ".txt", "w"))
   local rl, rb, rr, rt = rect(root)
@@ -131,7 +132,9 @@ local function dump(root, name)
         local v = o.__vcolor or { 1, 1, 1, 1 }
         local m = (o.__color or o.__vcolor) and { (c[1] or 1) * (v[1] or 1), (c[2] or 1) * (v[2] or 1),
           (c[3] or 1) * (v[3] or 1), (c[4] or 1) * (v[4] or 1) } or nil
-        f:write(string.format("TEX\t%d\t%.1f\t%.1f\t%.1f\t%.1f\t%s\t%s\n", depth, l, b, r, t, col(m), esc(o.__tex)))
+        -- (then its texture coordinates, which turn or flip an image)
+        f:write(string.format("TEX\t%d\t%.1f\t%.1f\t%.1f\t%.1f\t%s\t%s\t%s\n", depth, l, b, r, t, col(m), esc(o.__tex),
+          o.__tc and table.concat(o.__tc, ",") or ""))
       else
         -- (then whether a check button is ticked)
         f:write(string.format("FRAME\t%d\t%.1f\t%.1f\t%.1f\t%.1f\t%s\t%s\t%s\t%s\n", depth, l, b, r, t, kind, col(o.__bg),
@@ -142,6 +145,7 @@ local function dump(root, name)
     for _, x in ipairs(o.__kids or {}) do walk(x, depth + 1) end
   end
   walk(root, 0)
+  for _, x in ipairs(extra or {}) do walk(x, 0) end
   f:close()
 end
 
@@ -284,6 +288,25 @@ pcall(function()
   for i = 1, n do fromBot("C" .. i .. "::" .. string.sub(msg, (i - 1) * 240 + 1, i * 240)) end
 end)
 
+-- a consumables check (Officer > Raid prep)
+do
+  local P = sepgp_prep
+  local function row(name, class, flask, elixirs, food, res, src)
+    P.rows[name] = { class = class, online = 1, flask = flask, elixirs = elixirs or {}, food = food,
+      res = res or {}, src = src or "addon" }
+    table.insert(P.order, name)
+  end
+  P.rows, P.order, P.at = {}, {}, time() - 60
+  row("Ironshield", "Warrior", "Flask of the Titans", { "Elixir of the Mongoose", "Juju Power" }, "Well Fed",
+    { fire = 212, nature = 30, frost = 15, shadow = 40 })
+  row("Hulkie", "Warrior", nil, { "Elixir of the Giants" }, "Well Fed", { fire = 180, nature = 10, frost = 10, shadow = 10 })
+  row("Morywa", "Druid", nil, { "Elixir of the Mongoose" }, nil, { fire = 95, nature = 40, frost = 25, shadow = 25 })
+  row("Zeno", "Paladin", "Distilled Wisdom", {}, "Well Fed", { fire = 160, nature = 5, frost = 5, shadow = 70 })
+  row("Knewal", "Rogue", nil, {}, nil, nil, "scan")
+  row("Solon", "Mage", "Supreme Power", { "Greater Arcane Elixir" }, "Well Fed", { fire = 140, nature = 0, frost = 30, shadow = 10 })
+  row("Alphaq", "Shaman", nil, { "Mana Regeneration" }, "Well Fed", { fire = 120, nature = 15, frost = 15, shadow = 15 })
+end
+
 local screens = {}
 local function shot(name) table.insert(screens, name) dump(UI.frame, name) end
 
@@ -338,4 +361,24 @@ local okR, errR = pcall(function()
 end)
 if not okR then print("roll popup: " .. tostring(errR)) end
 popShot("popup-roll", sepgp_rollPopup.frame or BoWEPGPRollPopup)
+-- the tour, a few of its steps
+pcall(function()
+  wow.canEditOfficerNote = nil
+  UI:Open("standings")
+  sepgp_tour:Start()
+  local TF = sepgp_tour.frame
+  -- the whole screen, with nothing else on it
+  local screen = CreateFrame("Frame")
+  screen:SetAllPoints(UIParent)
+  local function tourShot(name)
+    local okD, errD = pcall(dump, screen, name, { UI.frame, TF.mark, TF, sepgp:CreateBidPopup() })
+    if okD then table.insert(screens, name) else print("dump " .. name .. ": " .. tostring(errD)) end
+  end
+  for i = 1, 6 do
+    sepgp_tour:Go(i)
+    tourShot("tour-" .. i)
+  end
+  sepgp_tour:Stop()
+  wow.canEditOfficerNote = 1
+end)
 print(table.getn(screens) .. " screens")

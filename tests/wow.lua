@@ -55,6 +55,7 @@ objMeta = {
       if k == "SetBackdropColor" then self.__bg = { arg[1], arg[2], arg[3], arg[4] } return end
       if k == "SetBackdropBorderColor" then self.__border = { arg[1], arg[2], arg[3], arg[4] } return end
       if k == "SetVertexColor" then self.__vcolor = { arg[1], arg[2], arg[3], arg[4] } return end
+      if k == "SetTexCoord" then self.__tc = { unpack(arg) } return end
       if k == "SetPoint" then
         self.__points = self.__points or {}
         table.insert(self.__points, { arg[1], arg[2], arg[3], arg[4], arg[5] })
@@ -322,7 +323,7 @@ function UnitCanCooperate() return 1 end
 function UnitFactionGroup() return "Alliance", "Alliance" end
 function UnitInParty() end
 function UnitIsConnected() return 1 end
-function GetNumPartyMembers() return 0 end
+function GetNumPartyMembers() return wow.party or 0 end
 function IsPartyLeader() end
 
 ------------------------------------------------------------------- guild
@@ -383,9 +384,25 @@ function GetNumRaidMembers() return table.getn(wow.raid) end
 function GetRaidRosterInfo(i)
   local m = wow.raid[i]
   if not m then return end
-  return m.name, m.rank or 0, 1, m.level, m.class or "Warrior", string.upper(m.class or "WARRIOR"), m.zone or "Molten Core", m.online, nil
+  return m.name, m.rank or 0, m.group or 1, m.level, m.class or "Warrior", string.upper(m.class or "WARRIOR"), m.zone or "Molten Core", m.online, nil
 end
 function UnitInRaid(u) return table.getn(wow.raid) > 0 and 1 or nil end
+-- invites and groups: wow.invited = {names}; wow.groupCalls = {{"set", i, g} / {"swap", i, j}}
+wow.invited, wow.groupCalls, wow.party = {}, {}, 0
+function InviteByName(n) table.insert(wow.invited, n) end
+function ConvertToRaid() wow.converted = true end
+function SetRaidSubgroup(i, g) table.insert(wow.groupCalls, { "set", i, g }) wow.raid[i].group = g end
+function SwapRaidSubgroup(i, j)
+  table.insert(wow.groupCalls, { "swap", i, j })
+  wow.raid[i].group, wow.raid[j].group = wow.raid[j].group or 1, wow.raid[i].group or 1
+end
+-- buffs: wow.buffs[name] = { "Well Fed", ... }; resistances: wow.res[school]
+wow.buffs, wow.res = {}, {}
+function UnitBuff(unit, i)
+  local list = wow.buffs[UnitName(unit) or ""] or {}
+  return list[i] and "Interface\\Icons\\Buff" or nil
+end
+function UnitResistance(unit, school) local v = wow.res[school] or 0 return v, v, 0, 0 end
 function IsRaidLeader() return wow.raidLeader end
 function IsRaidOfficer() return wow.raidLeader end
 function GetLootMethod() return wow.lootMethod or "group", wow.lootMasterPartyID, wow.lootMasterRaidID end

@@ -187,6 +187,16 @@ def draw(path, out):
             iw, ih = int(round(x1 - x0)), int(round(y1 - y0))
             if tex.startswith("Interface\\AddOns\\BoW-EPGP\\Textures"):
                 im = own_texture(tex, iw, ih, c)
+                tc = row[8] if len(row) > 8 else ""
+                if im and tc:
+                    # the coordinates the addon uses to turn or flip its arrow
+                    tcs = [round(float(v), 2) for v in tc.split(",")]
+                    if tcs == [0, 1, 1, 1, 0, 0, 1, 0]:
+                        im = im.rotate(-90)
+                    elif tcs == [1, 0, 0, 0, 1, 1, 0, 1]:
+                        im = im.rotate(90)
+                    elif tcs == [0, 1, 1, 0]:
+                        im = im.transpose(Image.FLIP_TOP_BOTTOM)
                 if im:
                     img.paste(im, (int(x0), int(y0)), im)
             elif tex.startswith("Interface\\Icons"):

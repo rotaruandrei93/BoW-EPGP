@@ -303,6 +303,7 @@ local TABS = {
   { key = "log",       label = "EP/GP Log" },
   { key = "loot",      label = "Loot",            officer = true },
   { key = "raidnight", label = "Raid night",      officer = true },
+  { key = "raidprep",  label = "Raid prep",       officer = true },
   { key = "wishlist",  label = "Wishlist" },
   { key = "softres",   label = "Soft-res" },
   { key = "calendar",  label = "Calendar" },
@@ -339,6 +340,7 @@ local GROUPS = {
     { key = "points", label = "Points", icon = "INV_Misc_Coin_01", officer = true },
     { key = "loot", label = "Loot", icon = "INV_Misc_Bag_10", officer = true },
     { key = "raidnight", label = "Raid night", icon = "Spell_Nature_TimeStop", officer = true },
+    { key = "raidprep", label = "Raid prep", icon = "INV_Potion_41", officer = true },
     { key = "templates", tab = "gbank", label = "Vault templates", icon = "INV_Misc_Gear_01", view = "templates", officer = true },
     { key = "settings", label = "Guild config", icon = "INV_Misc_Book_11", officer = true },
     { key = "backups", label = "Decay & Backups", icon = "INV_Misc_Book_07", officer = true },
@@ -5111,6 +5113,7 @@ function UI:MenuItems()
       func = function() sepgp:listPendingTrades() end, icon = I .. "INV_Misc_Bag_10" })
     add("Undo my last award", function() sepgp:undoLast() end, "Spell_Holy_BorrowedTime")
     add("Raid addon check", function() UI:RaidCheck() end, "INV_Misc_Spyglass_02")
+    add("Consumables check", function() UI:Open("raidprep") end, "INV_Potion_41")
     add("Your night", function() sepgp_mynight:Show() end, "Spell_Nature_TimeStop")
     add("End of raid wrap-up", function() UI:Open("raidnight") end, "INV_Misc_PocketWatch_01")
     sep()
