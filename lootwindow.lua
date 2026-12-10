@@ -417,6 +417,9 @@ function LW:Frame()
     sepgp_ui:CloseMenu()
     LW.queue, LW.queueOn = nil, nil
     if not LW.closing then CloseLoot() end
+    -- a roll still running: its window stands on its own again
+    local R = sepgp_rollsMod
+    if R and R.frame and R.frame:IsShown() then R:Refresh() end
   end)
   table.insert(UISpecialFrames, "BoWEPGPLootWindow")
   f:Hide()

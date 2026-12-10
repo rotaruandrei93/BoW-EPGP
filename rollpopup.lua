@@ -62,6 +62,14 @@ function P:Handle(msg, sender)
     self.cur = cur
     self.result = nil
     self.hideAt = nil
+    -- the master looter's own roll: its buttons are in the roll window
+    -- (rolls.lua), under the loot window; no popup of its own
+    local R = sepgp_rollsMod
+    if sender == me() and R and R.cur and R.cur.link == link then
+      if self.frame then self.frame:Hide() end
+      if R.frame and R.frame:IsShown() then R:Refresh() else R:ShowWindow() end
+      return
+    end
     if self:Enabled() then self:Show() end
     return
   end
@@ -323,7 +331,9 @@ function P:Place()
   if point and rel then
     local bs = bp:GetScale() or 1
     local room = (bp:GetWidth() or W) * bs
-    scale = math.max(0.3, math.min(bs, room / W))
+    -- no bigger than the popup size (Settings > Windows): the bid window
+    -- docked large would make this one large too
+    scale = math.max(0.3, math.min(bs, room / W, scale))
     f:SetScale(scale)
     f:ClearAllPoints()
     -- the same spot on screen at this frame's own scale

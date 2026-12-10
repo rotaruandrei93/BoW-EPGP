@@ -361,6 +361,23 @@ local okR, errR = pcall(function()
 end)
 if not okR then print("roll popup: " .. tostring(errR)) end
 popShot("popup-roll", sepgp_rollPopup.frame or BoWEPGPRollPopup)
+-- the master looter's one window: the loot, and the roll under it
+pcall(function()
+  if sepgp_rollPopup.frame then sepgp_rollPopup.frame:Hide() end
+  local LW, R = sepgp_lootWin, sepgp_rollsMod
+  raid({ { "Ironshield", 60, 1 }, { "Rimorol", 60, 1 }, { "Tururururu", 60, 1 }, { "Zeno", 60, 1 } })
+  wow.lootMethod, wow.lootMasterPartyID, wow.lootMasterRaidID, wow.raidLeader = "master", 0, 1, 1
+  sepgp_anim:SetPref("lootWindow", true)
+  wow.loot = { wow.items[18562][2], wow.items[16901][2], wow.items[14152][2] }
+  wow.fire("LOOT_OPENED")
+  LW:Roll({ link = wow.loot[3], slot = 3 })
+  wow.roll("Rimorol", 21)
+  wow.roll("Tururururu", 1)
+  local screen = CreateFrame("Frame")
+  screen:SetAllPoints(UIParent)
+  local okD, errD = pcall(dump, screen, "ml-loot-roll", { LW.frame, R.frame })
+  if okD then table.insert(screens, "ml-loot-roll") else print("dump ml: " .. tostring(errD)) end
+end)
 -- the tour, a few of its steps
 pcall(function()
   wow.canEditOfficerNote = nil

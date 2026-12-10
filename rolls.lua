@@ -550,11 +550,27 @@ function R:Window()
   flat(f, 0.03, 0.03, 0.04, 0.95, 0.29, 0.29, 0.32)
   f:EnableMouse(true) f:SetMovable(true)
   f:RegisterForDrag("LeftButton")
-  f:SetScript("OnDragStart", function() this:StartMoving() end)
-  f:SetScript("OnDragStop", function() this:StopMovingOrSizing() end)
+  -- under the loot window it is part of it: dragging moves the loot window
+  f:SetScript("OnDragStart", function()
+    local lw = this.attached
+    if lw then lw:StartMoving() this.movingLW = lw else this:StartMoving() end
+  end)
+  f:SetScript("OnDragStop", function()
+    local lw = this.movingLW
+    this.movingLW = nil
+    if lw then
+      local stop, me = lw:GetScript("OnDragStop"), this
+      this = lw
+      if stop then stop() else lw:StopMovingOrSizing() end
+      this = me
+    else
+      this:StopMovingOrSizing()
+    end
+  end)
   if f.SetClampedToScreen then f:SetClampedToScreen(true) end
   f:Hide()
   local t = text(f, "GameFontNormal")
+  f.title = t
   t:SetPoint("TOPLEFT", f, "TOPLEFT", 10, -9)
   t:SetText("|cffffd100BoW-|r|cff2f8cffEPGP|r")
   -- the X, the countdown, and the item between them (cut short, never
@@ -634,6 +650,19 @@ function R:Window()
   -- nobody rolled: to the banker or a disenchanter
   f.bank = button(f, "Bank", function() R:SendTo("bank") end)
   f.de = button(f, "D/E", function() R:SendTo("de") end)
+  -- the master looter's own roll: here, not in a popup of its own
+  f.mineHead = text(f, "GameFontNormalSmall", 1, 0.82, 0, "LEFT")
+  f.mineHead:SetText("YOUR ROLL")
+  f.mine = {}
+  for i = 1, 3 do
+    local b = button(f, "MS", function()
+      local P = sepgp_rollPopup
+      if P and this.key then P:Roll(this.key) end
+      R:Refresh()
+    end)
+    b:SetWidth(70)
+    f.mine[i] = b
+  end
   self.frame = f
   return f
 end
@@ -699,9 +728,49 @@ local function boardLine(i, r)
   return string.format("%s   %s   |cff%s%s|r   %s%s", place, cname(r.name), TYPE_COLOR[r.type] or "a8a8a8", kind, roll, split)
 end
 
+-- With BoW-EPGP's loot window open, the roll window sits under it, as wide,
+-- with no title or X of its own: one window. Otherwise where it was.
+function R:Attach()
+  local f = self.frame
+  local lw = sepgp_lootWin and sepgp_lootWin:Active() and sepgp_lootWin.frame
+  if lw then
+    if f.attached ~= lw then
+      f:ClearAllPoints()
+      f:SetPoint("TOPLEFT", lw, "BOTTOMLEFT", 0, 1)
+      f.attached = lw
+    end
+    f.title:Hide() f.close:Hide()
+    f.sub:ClearAllPoints()
+    f.sub:SetPoint("TOPLEFT", f, "TOPLEFT", 10, -9)
+    f.sub:SetPoint("RIGHT", f.timerText, "LEFT", -6, 0)
+    f:SetWidth(lw:GetWidth() or W)
+  else
+    if f.attached then
+      f:ClearAllPoints()
+      f:SetPoint("TOPLEFT", UIParent, "TOPLEFT", 380, -200)
+      f.attached = nil
+    end
+    f.title:Show() f.close:Show()
+    f.sub:ClearAllPoints()
+    f.sub:SetPoint("LEFT", f.title, "RIGHT", 6, 0)
+    f.sub:SetPoint("RIGHT", f.timerText, "LEFT", -6, 0)
+    f:SetWidth(W)
+  end
+  return f:GetWidth() or W
+end
+
+-- the roll buttons the master looter gets for this roll (the raiders'
+-- popup's own): { {key, label}, ... }
+function R:MyButtons()
+  local P, cur = sepgp_rollPopup, self.cur
+  if not (P and cur and cur.rolling and P.cur and P.cur.link == cur.link and not P.cur.done) then return {} end
+  return P:Buttons(), P.cur.clicked or {}
+end
+
 function R:Refresh()
   local f = self.frame
   if not (f and f:IsShown()) then return end
+  local FW = self:Attach()
   local y = 38
   local items = self.items or {}
   local busy = self.cur and self.cur.rolling
@@ -785,9 +854,11 @@ function R:Refresh()
   if listed and table.getn(items) > 0 then y = y + 4 end
   f.status:ClearAllPoints()
   f.status:SetPoint("TOPLEFT", f, "TOPLEFT", 10, -y)
+  f.status:SetWidth(FW - 20)
   y = y + 18
   for i = 1, MAXROLLS do
     local l = f.lines[i]
+    l:SetWidth(FW - 20) l.sepgpWidth = FW - 20
     if lines[i] then
       l:SetText(lines[i])
       l:ClearAllPoints()
@@ -799,7 +870,37 @@ function R:Refresh()
     end
   end
   y = y + 6
+  -- your own roll, while it runs
+  local mine, clicked = self:MyButtons()
+  if table.getn(mine) > 0 then
+    f.mineHead:ClearAllPoints()
+    f.mineHead:SetPoint("TOPLEFT", f, "TOPLEFT", 10, -(y + 6))
+    f.mineHead:Show()
+    local bx = 10 + (f.mineHead:GetStringWidth() or 60) + 10
+    local bw = math.floor((FW - bx - 10 - 6 * (table.getn(mine) - 1)) / table.getn(mine))
+    for i = 1, 3 do
+      local b, def = f.mine[i], mine[i]
+      if def then
+        b.key = def.key
+        b:SetWidth(bw)
+        b.label:SetWidth(bw - 8)
+        b:SetLabel(def.label)
+        b:SetEnabledState(not clicked[def.key])
+        b:ClearAllPoints()
+        b:SetPoint("TOPLEFT", f, "TOPLEFT", bx, -y)
+        b:Show()
+        bx = bx + bw + 6
+      else
+        b:Hide()
+      end
+    end
+    y = y + 30
+  else
+    f.mineHead:Hide()
+    for i = 1, 3 do f.mine[i]:Hide() end
+  end
   -- the buttons: in rows, never past the window's edge
+  local W = FW
   local x, rowH = 10, 0
   for _, b in ipairs({ f.award, f.raidroll, f.bank, f.de, f.finish, f.cancel, f.done }) do
     if b:IsShown() then

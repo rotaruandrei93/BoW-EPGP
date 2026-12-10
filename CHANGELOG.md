@@ -2,6 +2,11 @@
 
 ## 5.6.2
 
+**One window for the master looter**
+- The roll window now sits under the loot window, just as wide, as one window: the running roll, the rolls coming in, Finish now / Cancel, then Award. Dragging it moves the loot window.
+- Your own MS / OS / TMOG buttons are in it ("Your roll"), so the big Loot roll popup no longer opens for you. Close the loot mid-roll and the roll stands on its own again.
+- Raiders' Loot roll popup is no bigger than the popup size (Settings > Windows), even when the bid window is docked large.
+
 **Loot roll window**
 - Texts are no longer cut off when the roll window takes the docked bid window's size: the title read "BoW-", the buttons "O" and "TMO", and the close button showed no X. The window now sets its texts again once it's drawn at its new size, and the title, the X and the buttons have room to spare.
 

@@ -490,14 +490,18 @@ test("the master looter tells the raid's addons about the roll", function()
     for _, m in ipairs(wow.addon) do if m[3] == "RAID" and string.find(m[2], pat) then return m[2] end end
   end
   ok(sent("^ROLL;S;NORMAL;8;1;%-;.*Soul Corrupter.*;%-$"), "start")
+  ok(R.frame:IsShown() and R.frame.mine[1]:IsShown(), "your roll buttons in the roll window")
+  eq(R.frame.mine[3].label:GetText(), "TMOG")
+  this = R.frame.mine[1] R.frame.mine[1].__scripts.OnClick()
+  ok(not R.frame.mine[1].enabledState, "MS rolled once")
   wow.roll("Bob", 40)
   ok(sent("^ROLL;R;Bob;40;MS;40$"), "a roll that counts")
   wow.roll("Stranger", 99)
   R:FinishNow()
   ok(sent("^ROLL;W;NORMAL;.*Soul Corrupter.*;Bob:40:MS$"), "the winner")
-  -- the master looter's own popup followed along
-  ok(P.frame and P.frame:IsShown(), "popup shown")
-  ok(string.find(P.frame.result:GetText(), "Bob wins with 40"), P.frame.result:GetText())
+  -- the master looter gets no popup: his roll buttons are in the roll window
+  ok(not (P.frame and P.frame:IsShown()), "no popup for the master looter")
+  ok(P.result and P.result.winners, "the popup's state followed along")
   -- SR roll: who may roll, with SR+ and rolls
   SR:Import(EXPORT)
   R:Start(ITEM)
