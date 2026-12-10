@@ -7,6 +7,9 @@
 - Your own MS / OS / TMOG buttons are in it ("Your roll"), so the big Loot roll popup no longer opens for you. Close the loot mid-roll and the roll stands on its own again.
 - Raiders' Loot roll popup is no bigger than the popup size (Settings > Windows), even when the bid window is docked large.
 
+**Loot window**
+- Take all no longer throws an error (LootFrame.lua:166) when the game's own loot window opens for what it kept on the corpse.
+
 **Loot roll window**
 - Texts are no longer cut off when the roll window takes the docked bid window's size: the title read "BoW-", the buttons "O" and "TMO", and the close button showed no X. The window now sets its texts again once it's drawn at its new size, and the title, the X and the buttons have room to spare.
 

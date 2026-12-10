@@ -326,6 +326,9 @@ function LW:CheckTaken()
   self.gameWindow = true
   self.hideAgain = nil
   if LootFrame then
+    -- the game sets its page when it opens the loot itself; with ours open
+    -- it never did, and its window breaks on it (LootFrame.lua:166)
+    if not LootFrame.page then LootFrame.page = 1 end
     if ShowUIPanel then pcall(ShowUIPanel, LootFrame) end
     if not LootFrame:IsShown() then LootFrame:Show() end
   end

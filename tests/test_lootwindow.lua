@@ -249,6 +249,7 @@ test("Take all: what the game won't hand over opens its own loot window", functi
   wow.loot = { ASHKANDI, "|cffffffff|Hitem:14047:0:0:0|h[Runecloth]|h|r" }
   wow.lootQuality = { [2] = 1 }
   LootFrame = CreateFrame("Frame", "LootFrame")
+  LootFrame.page = nil
   LootFrame:Hide()
   if LW.frame then LW.frame:Hide() end
   wow.fire("LOOT_OPENED")
@@ -258,6 +259,7 @@ test("Take all: what the game won't hand over opens its own loot window", functi
   eq(LootFrame:IsShown() and true or false, false, "not yet")
   wow.advance(1.5)
   eq(LootFrame:IsShown() and true or false, true, "the game's window comes up")
+  eq(LootFrame.page, 1, "with its page set (the game's own code adds to it)")
   eq(LW.frame:IsShown() and true or false, true, "ours stays for the big items")
   LootSlot = real
   LootFrame = nil
