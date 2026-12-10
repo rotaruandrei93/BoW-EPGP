@@ -300,4 +300,33 @@ test("the roll sits under the loot window as one window; it goes when there's no
   rf:Hide()
 end)
 
+test("refreshes don't hide the buttons mid-click; the countdown bar moves every frame", function()
+  masterRaid()
+  local R = sepgp_rollsMod
+  R.cur, R.result = nil, nil
+  local f = open({ ASHKANDI, HALO })
+  local act = row(2).act
+  ok(act:IsShown(), "a button")
+  local hides = 0
+  local hide = act.Hide
+  act.Hide = function(self) hides = hides + 1 return hide(self) end
+  for _ = 1, 5 do LW:Refresh() end
+  eq(hides, 0, "never hidden and shown again while it stays")
+  act.Hide = nil
+  -- a roll (soft-res): the row's bar goes down between the window's refreshes
+  sepgp_lootmode = "sr"
+  LW:Refresh()
+  LW:Roll({ link = ASHKANDI, slot = 1 })
+  local bar = row(1).bar
+  ok(bar:IsShown(), "the countdown bar")
+  -- (the mock's GetWidth is always 1: read what was set)
+  local w1 = bar.__w
+  wow.advance(0.1)
+  local w2 = bar.__w
+  ok(w2 < w1, string.format("smaller a frame later: %s -> %s", tostring(w1), tostring(w2)))
+  R:Cancel()
+  sepgp_lootmode = nil
+  done()
+end)
+
 runTests()

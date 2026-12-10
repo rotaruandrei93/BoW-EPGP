@@ -537,6 +537,15 @@ function LW:Frame()
   -- live: the countdowns, and calling the next item
   local tick = 0
   f:SetScript("OnUpdate", function()
+    -- the countdown bars move every frame (the rest 5 times a second: a bar
+    -- moved only then jumped along in steps)
+    for i = 1, MAXROWS do
+      local r = f.rows[i]
+      if r:IsShown() and r.bar:IsShown() and r.e then
+        local p = LW:Progress(r.e)
+        if p and p > 0 then r.bar:SetWidth(math.max(1, (W - 2) * math.min(1, p))) end
+      end
+    end
     tick = tick + (arg1 or 0.1)
     if tick < 0.2 then return end
     tick = 0
@@ -574,6 +583,25 @@ local function bidCount()
   local n = 0
   for _, k in ipairs({ "bids_main", "bids_flex", "bids_off", "bids_tm" }) do n = n + table.getn(sepgp[k] or {}) end
   return n
+end
+
+-- how much of the item's countdown is left (0 to 1), or nil: a roll
+-- (soft-res) or the bidding on it
+function LW:Progress(e)
+  if softRes() then
+    local R = sepgp_rollsMod
+    local cur = R and R.cur
+    if cur and cur.rolling and cur.endsAt and sameItem(cur.link, e.link) then
+      local secs = cur.seconds or 8
+      return secs > 0 and math.max(0, cur.endsAt - GetTime()) / secs or 0
+    end
+    return nil
+  end
+  local bi = sepgp.bid_item
+  if bi and bi.linkFull and sameItem(bi.linkFull, e.link) and sepgp.BidTimerLeft then
+    local left, total = sepgp:BidTimerLeft()
+    if left then return (total or 1) > 0 and left / total or 0 end
+  end
 end
 
 -- { text, r, g, b, progress } for the item now
@@ -675,7 +703,9 @@ function LW:Refresh()
       r.tags:SetText(table.concat(tags, " · "))
       -- the state, the countdown bar, the buttons
       local st, prog, won, none = self:State(e, r)
-      r.act:Hide() r.give:Hide() r.award:Hide()
+      -- shown or hidden only when that changes: hiding a button mid-click
+      -- (this runs 5 times a second) loses the click
+      local showAct, showGive, showAward = false, false, false
       r.actKind = nil
       local rightW = 0
       local hr = sr and sepgp_softresMod:IsHardReserved(e.link)
@@ -694,22 +724,23 @@ function LW:Refresh()
       if kind then
         r.actKind = kind
         r.act:SetLabel((kind == "bank" and "Bank") or (kind == "de" and "D/E") or (kind == "roll" and "Roll") or "Call bids")
-        r.give:Show() r.act:Show()
+        showGive, showAct = true, true
         rightW = r.give:GetWidth() + r.act:GetWidth() + 4
         r.state:SetPoint("RIGHT", r.act, "LEFT", -6, 0)
       elseif here and ml and not st then
         -- (hard-reserved, nobody to bank it: Give only)
-        r.give:Show()
+        showGive = true
         rightW = r.give:GetWidth()
         r.state:SetPoint("RIGHT", r.give, "LEFT", -6, 0)
       elseif here and ml and won and sr then
         r.award:SetLabel("Award")
-        r.award:Show()
+        showAward = true
         rightW = r.award:GetWidth()
         r.state:SetPoint("RIGHT", r.award, "LEFT", -6, 0)
       else
         r.state:SetPoint("RIGHT", r, "RIGHT", -PAD, 0)
       end
+      sepgp_ui.ShowIf(r.act, showAct) sepgp_ui.ShowIf(r.give, showGive) sepgp_ui.ShowIf(r.award, showAward)
       r.state:SetText(st or "")
       local sw = (st and (r.state:GetStringWidth() or 0) + 6 or 0) + rightW
       local textW = W - (PAD + 42) - PAD - sw - 4
@@ -762,21 +793,24 @@ function LW:Refresh()
     f.smallHead:Hide() f.take:Hide() f.smallText:Hide()
   end
   -- the footer
-  f.callAll:Hide() f.bankRest:Hide()
+  -- (shown or hidden only on a change: hiding mid-click loses the click)
+  local showAll, showRest = false, false
   if ml and left > 0 then
     y = y + 6
     local all = sr and "Roll all, one by one" or "Call bids on all, one by one"
     f.callAll:SetLabel(self.queue and string.format("Stop (%d left)", table.getn(self.queue)) or all)
     f.callAll:ClearAllPoints()
     f.callAll:SetPoint("TOPLEFT", f, "TOPLEFT", PAD, -y)
-    f.callAll:Show()
+    showAll = true
     if sepgp.GetNoBidRecipient and sepgp:GetNoBidRecipient() and table.getn(self:Rest()) > 0 then
       f.bankRest:ClearAllPoints()
       f.bankRest:SetPoint("TOPRIGHT", f, "TOPRIGHT", -PAD, -y)
-      f.bankRest:Show()
+      showRest = true
     end
     y = y + 26
   end
+  sepgp_ui.ShowIf(f.callAll, showAll)
+  sepgp_ui.ShowIf(f.bankRest, showRest)
   if ml then
     f.hint:SetText(sr and "Click an item: who to give it to · Shift+click: link it"
       or "Alt+click: call for bids · click: who to give it to · Shift+click: link it")

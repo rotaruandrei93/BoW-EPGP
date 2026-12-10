@@ -10,6 +10,8 @@
 
 **Loot window**
 - The game's own loot window no longer throws errors (LootFrame.lua:166 and :210) when it opens for what Take all left on the corpse.
+- The countdown bar under an item being rolled on moves smoothly: it moved only 5 times a second, in jumps.
+- Roll, Give, Award and the buttons at the bottom work on the first click. The window, redrawn 5 times a second, hid and showed them again each time, and a click caught in between was lost.
 
 **Loot roll window**
 - Texts are no longer cut off when the roll window takes the docked bid window's size: the title read "BoW-", the buttons "O" and "TMO", and the close button showed no X. The window now sets its texts again once it's drawn at its new size, and the title, the X and the buttons have room to spare.

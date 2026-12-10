@@ -809,7 +809,11 @@ function R:Refresh()
   -- the current roll, or the result
   local lines = {}
   local cur, res = self.cur, self.result
-  for _, b in ipairs({ f.finish, f.cancel, f.award, f.raidroll, f.done, f.bank, f.de }) do b:Hide() end
+  -- which buttons: shown or hidden at the end, only on a change (this runs
+  -- several times a second under the loot window: hiding a button mid-click
+  -- loses the click)
+  local want = {}
+  local function show(b) want[b] = true end
   local link = (cur and cur.link) or (res and res.link)
   f.sub:SetText(link and ("Roll · " .. link) or "Soft-reserve loot")
   if cur then
@@ -834,15 +838,15 @@ function R:Refresh()
       for _, n in ipairs(waiting) do table.insert(lines, "|cff7d7d84-   " .. n .. "   waiting|r") end
     end
     if table.getn(lines) == 0 then lines[1] = "|cffa8a8a8Waiting for rolls|r" end
-    if cur.kind ~= "RAID" then f.finish:Show() f.cancel:Show() end
+    if cur.kind ~= "RAID" then show(f.finish) show(f.cancel) end
   elseif res then
     f.status:SetText(string.upper((KIND_TEXT[res.kind or res.how] or "Roll") .. " · finished"))
     if res.none then
       lines[1] = "|cffa8a8a8No one rolled. Send it to:|r"
-      f.raidroll:Show()
+      show(f.raidroll)
       local bank, de = self:BankName(), self:DEName()
-      if bank then f.bank:SetLabel("Bank · " .. bank) f.bank:Show() end
-      if de then f.de:SetLabel("D/E · " .. de) f.de:Show() end
+      if bank then f.bank:SetLabel("Bank · " .. bank) show(f.bank) end
+      if de then f.de:SetLabel("D/E · " .. de) show(f.de) end
     else
       for i, w in ipairs(res.winners) do
         local how = w.roll and string.format(" |cffffd100%s|r %s", rollText(w), TYPE_TEXT[w.type] or w.type) or (w.type == "SR" and " soft-ressed" or "")
@@ -853,10 +857,10 @@ function R:Refresh()
       local nextW = res.winners[self.awardIndex or 1]
       if nextW then
         f.award:SetLabel(nextW.tm and ("Award to " .. nextW.tm .. " (TMOG)") or ("Award to " .. nextW.name))
-        f.award:Show()
+        show(f.award)
       end
     end
-    f.done:Show()
+    show(f.done)
   else
     f.status:SetText(string.upper(table.getn(items) > 0 and "Click Roll or Raid roll on an item" or "Open the loot window to roll"))
   end
@@ -912,7 +916,8 @@ function R:Refresh()
   local W = FW
   local x, rowH = 10, 0
   for _, b in ipairs({ f.award, f.raidroll, f.bank, f.de, f.finish, f.cancel, f.done }) do
-    if b:IsShown() then
+    sepgp_ui.ShowIf(b, want[b])
+    if want[b] then
       local bw = b:GetWidth() or 60
       if x > 10 and x + bw > W - 10 then x = 10 y = y + 26 end
       b:ClearAllPoints()

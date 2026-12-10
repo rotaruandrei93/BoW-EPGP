@@ -728,6 +728,17 @@ end
 
 -- shared with the bid window (bidpopup.lua, awardwindow.lua)
 UI.text, UI.flat, UI.button, UI.closeButton, UI.glowBar = text, flat, button, closeButton, glowBar
+-- show or hide f only when that changes: a window that refreshes while you
+-- click (a loot or roll window, several times a second) loses the click if
+-- the button is hidden and shown again between mouse down and up
+function UI.ShowIf(f, on)
+  if not f then return end
+  if on then
+    if not f:IsShown() then f:Show() end
+  elseif f:IsShown() then
+    f:Hide()
+  end
+end
 local slider, colorWheel   -- after dropdown() below
 
 local function editbox(parent, width, onChange, onEnter)
