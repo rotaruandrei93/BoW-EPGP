@@ -205,6 +205,27 @@ test("the Calendar tab: raids, your sign-up and the item picker", function()
   click(p.choose)
   ok(p.picker.__shown, "the picker")
   local first = p.picker.data[1]
+  -- each item: its icon, its name in its rarity's colour (epic until known)
+  ok(string.find(first.cells[2], "^|cffa335ee"), "epic until the game knows it: " .. first.cells[2])
+  eq(first.icon, "Interface\\Icons\\INV_Misc_QuestionMark", "a ? icon until known")
+  wow.items[first.id] = { "Blue Thing", "|cff0070dd|Hitem:" .. first.id .. ":0:0:0|h[Blue Thing]|h|r", 3,
+    60, "Armor", "Cloth", 1, "INVTYPE_HEAD", "Interface\\Icons\\INV_Helmet_01" }
+  wow.advance(1.2)
+  first = p.picker.data[1]
+  ok(string.find(first.cells[2], "^|cff0070ddBlue Thing"), "rare, once known: " .. first.cells[2])
+  eq(first.icon, "Interface\\Icons\\INV_Helmet_01", "its icon")
+  -- find an item: by name, or its boss
+  local all = table.getn(p.picker.data)
+  p.find:SetText("blue th")
+  p:Refresh()
+  eq(table.getn(p.picker.data), 1, "found by name")
+  eq(p.picker.data[1].id, first.id, "that item")
+  p.find:SetText(string.lower(first.cells[3]))
+  p:Refresh()
+  ok(table.getn(p.picker.data) >= 1 and table.getn(p.picker.data) < all, "found by boss")
+  p.find:SetText("")
+  p:Refresh()
+  eq(table.getn(p.picker.data), all, "all again")
   p.picker.onClick(p.picker.rows[1], first)
   eq(SS:PicksOf(s, "Officer")[1], first.id, "picked")
   ok(string.find(p.pickHead:GetText(), "PICK 1 OF 1"), "count")
@@ -284,6 +305,52 @@ test("the parser still refuses bad data when another addon makes error() do noth
   local ok1, v = pcall(RC.parse, "{ title = \"x\", ")
   error = real
   ok(not ok1 or v == nil, "refused, not half-read")
+end)
+
+test("the sheet card lists what is reserved, by whom: icons, rarity, class colour and spec", function()
+  fresh()
+  botKnown()
+  fromBot('DAUTH::{["success"]=true,["player"]="Officer",["userId"]="777"}')
+  -- a sheet with no Discord raid: the list under it
+  local s = SS:New("MC", { per = 2, plus = 10, raidAt = time() + 3600 })
+  local items = SS:Items("MC")
+  local a, b = items[1].id, items[2].id
+  sr("K;" .. s.id .. ";" .. time() .. ";" .. a .. "," .. b, "Alice")
+  sr("K;" .. s.id .. ";" .. time() .. ";" .. a, "Bob")
+  wow.items[a] = { "Epic Thing", "item:" .. a, 4, 60, "Armor", "Plate", 1, "INVTYPE_HEAD", "Interface\\Icons\\INV_Helmet_01" }
+  UI:Open("calendar")
+  local p = UI.pages.calendar
+  p.sel = "s:" .. s.id
+  p:Refresh()
+  ok(p.resList.__shown, "the list under the sheet")
+  ok(string.find(p.resHead:GetText(), "2 items · 2 raiders"), p.resHead:GetText())
+  local d = p.resList.data
+  eq(table.getn(d), 3, "a line per player and item")
+  ok(string.find(d[1].cells[2], "^|cffa335eeEpic Thing"), "the item in its rarity colour: " .. d[1].cells[2])
+  eq(d[1].icon, "Interface\\Icons\\INV_Helmet_01", "its icon")
+  eq(d[2].cells[2], "", "named once")
+  ok(string.find(d[1].cells[4], "Alice") and string.find(d[2].cells[4], "Bob"), "who")
+  ok(string.find(d[1].cells[4], "^|cff"), "class colour")
+  ok(d[1].whoIcon, "a class / spec icon")
+  ok(not p.resBtn.__shown, "no button: it's on the card")
+  -- a Discord raid's sheet: the sign-ups have the card; a button opens the list
+  local start = time() + 86400
+  fromBot("EVENT::" .. string.format(EVENT, start, start + 3600))
+  local s2 = SS:New("MC", { per = 1, raidAt = start, eventId = "111" })
+  sr("K;" .. s2.id .. ";" .. time() .. ";" .. a, "Alice")
+  p.sel = "e:111"
+  p:Refresh()
+  ok(not p.resList.__shown, "not under the sign-ups")
+  ok(p.resBtn.__shown and string.find(p.resBtn.label:GetText(), "Reservations %(1%)"), "the button")
+  click(p.resBtn)
+  ok(p.resList.__shown and p.done.__shown, "the list over the card")
+  ok(string.find(p.pickHead:GetText(), "RESERVATIONS"), p.pickHead:GetText())
+  local row = p.resList.data[1]
+  local spec = RC:DB().events["111"].signUps[1].specName
+  ok(spec and string.find(row.cells[5], spec, 1, true), "the spec from the sign-up: " .. row.cells[5] .. " / " .. tostring(spec))
+  click(p.done)
+  ok(not p.resList.__shown and p.resBtn.__shown, "back to the card")
+  UI.frame:Hide()
 end)
 
 runTests()

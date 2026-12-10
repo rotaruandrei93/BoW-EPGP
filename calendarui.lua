@@ -536,10 +536,22 @@ function UI.builders.calendar(p)
   srHead:SetText("SOFT-RESERVES")
   local rules = line(R, "GameFontHighlightSmall", IN, 0.75, 0.75, 0.75)
   rules:SetPoint("TOPLEFT", srHead, "BOTTOMLEFT", 0, -4)
+  -- your picks: the item's icon (in a frame of its rarity colour), its link
   local picks = {}
   for i = 1, 3 do
-    local fs = line(R, "GameFontHighlightSmall", IN)
-    fs:SetPoint("TOPLEFT", rules, "BOTTOMLEFT", 0, -4 - (i - 1) * 16)
+    local fs = line(R, "GameFontHighlightSmall", IN - 24)
+    fs:SetPoint("TOPLEFT", rules, "BOTTOMLEFT", 24, -6 - (i - 1) * 22)
+    local ib = R:CreateTexture(nil, "ARTWORK")
+    ib:SetWidth(18) ib:SetHeight(18)
+    ib:SetPoint("RIGHT", fs, "LEFT", -6, 0)
+    ib:SetTexture(1, 1, 1, 1)
+    ib:Hide()
+    local ic = R:CreateTexture(nil, "OVERLAY")
+    ic:SetWidth(16) ic:SetHeight(16)
+    ic:SetPoint("CENTER", ib, "CENTER", 0, 0)
+    if ic.SetTexCoord then ic:SetTexCoord(0.08, 0.92, 0.08, 0.92) end
+    ic:Hide()
+    fs.iconBorder, fs.icon = ib, ic
     picks[i] = fs
   end
   local choose = button(R, "Choose items", function() p.picking = true p:Refresh() end)
@@ -592,14 +604,74 @@ function UI.builders.calendar(p)
   open:SetPoint("LEFT", plusDrop, "RIGHT", 6, 0)
 
   -- the picker: the raid's items, click to reserve
-  local pickHead = line(R, "GameFontNormalSmall", IN - 80, 1, 0.72, 0.3)
+  local pickHead = line(R, "GameFontNormalSmall", IN - 280, 1, 0.72, 0.3)
   pickHead:SetPoint("TOPLEFT", R, "TOPLEFT", 12, -12)
-  local done = button(R, "Done", function() p.picking = false p:Refresh() end)
+  local done = button(R, "Done", function() p.picking = false p.viewing = false p:Refresh() end)
   done:SetPoint("TOPRIGHT", R, "TOPRIGHT", -10, -8)
-  local P = list(R, { { title = "Item", width = 190 }, { title = "Boss", width = 110 }, { title = "Reserved by", width = 136 } }, 16)
+  -- find an item (by its name, or its boss's)
+  local find = editbox(R, 150, function() if p.picking then p:Refresh() end end)
+  find:SetPoint("RIGHT", done, "LEFT", -8, 0)
+  local findL = text(R, "GameFontDisableSmall", 0.66, 0.66, 0.66, "RIGHT")
+  findL:SetText("Find")
+  findL:SetPoint("RIGHT", find, "LEFT", -6, 0)
+  local P = list(R, { { title = "", width = 16 }, { title = "Item", width = 182 }, { title = "Boss", width = 110 },
+    { title = "Reserved by", width = 128 } }, 16, function(row)
+    -- the item's icon, in a thin frame of its rarity colour
+    local ib = row:CreateTexture(nil, "ARTWORK")
+    ib:SetPoint("LEFT", row, "LEFT", 5, 0)
+    ib:SetTexture(1, 1, 1, 1)
+    row.iconBorder = ib
+    local ic = row:CreateTexture(nil, "OVERLAY")
+    ic:SetPoint("CENTER", ib, "CENTER", 0, 0)
+    if ic.SetTexCoord then ic:SetTexCoord(0.08, 0.92, 0.08, 0.92) end
+    row.icon = ic
+  end)
   P:SetPoint("TOPLEFT", R, "TOPLEFT", 8, -36)
   P:SetPoint("BOTTOMRIGHT", R, "BOTTOMRIGHT", -8, 8)
   for _, row in ipairs(P.rows) do for _, c in ipairs(row.cells) do c.sepgpTruncates = true end end
+  P.renderRow = function(row, item)
+    local k = math.max(12, math.min(20, ((row.GetHeight and row:GetHeight()) or 18) - 3))
+    row.iconBorder:SetWidth(k) row.iconBorder:SetHeight(k)
+    row.icon:SetWidth(k - 2) row.icon:SetHeight(k - 2)
+    row.icon:SetTexture(item.icon)
+    local q = item.qc
+    row.iconBorder:SetVertexColor(q[1], q[2], q[3], 0.9)
+    row.icon:SetVertexColor(item.hr and 0.5 or 1, item.hr and 0.5 or 1, item.hr and 0.5 or 1)
+  end
+  -- items the game hasn't seen yet: asked for (a hidden tooltip), then the
+  -- list is drawn again once they're known (their icon and colour)
+  local asked = {}
+  function P:Ask(ids)
+    if not P.tip then
+      P.tip = CreateFrame("GameTooltip", "BoWEPGPSRScanTip", nil, "GameTooltipTemplate")
+      if P.tip.SetOwner then P.tip:SetOwner(UIParent, "ANCHOR_NONE") end
+    end
+    local n = 0
+    for _, id in ipairs(ids) do
+      if not asked[id] and n < 20 then
+        asked[id] = true
+        n = n + 1
+        pcall(function() P.tip:SetHyperlink("item:" .. id .. ":0:0:0") end)
+      end
+    end
+    self.waiting = ids
+    self.wait = 0
+  end
+  P.waitTick = function()
+    if not this.waiting then return end
+    this.wait = (this.wait or 0) + (arg1 or 0.1)
+    if this.wait < 1 then return end
+    local ids = this.waiting
+    this.waiting = nil
+    for _, id in ipairs(ids) do
+      if GetItemInfo(id) then p:Refresh() return end
+    end
+    -- nothing came yet: the next ones
+    local left = {}
+    for _, id in ipairs(ids) do if not asked[id] then table.insert(left, id) end end
+    if table.getn(left) > 0 then this:Ask(left) end
+  end
+  P:SetScript("OnUpdate", P.waitTick)
   P.onEnter = function(row, item)
     GameTooltip:SetOwner(row, "ANCHOR_CURSOR")
     GameTooltip:SetHyperlink("item:" .. item.id .. ":0:0:0")
@@ -620,6 +692,57 @@ function UI.builders.calendar(p)
     p:Refresh()
   end
 
+  -- What is reserved, and by whom: a line per player and item. The item's
+  -- icon and name (in its rarity colour) on its first line; the player's
+  -- spec icon (class icon if the spec isn't known), name in class colour,
+  -- spec and SR+. Under the sheet when there's room (no Discord raid), else
+  -- over the whole card from the Reservations button.
+  local RCOLS = { { title = "", width = 16 }, { title = "Item", width = 172 }, { title = "", width = 16 },
+    { title = "Reserved by", width = 104 }, { title = "Spec", width = 92 }, { title = "SR+", width = 30, justify = "RIGHT" } }
+  local SL = list(R, RCOLS, 12, function(row)
+    local function icon(x)
+      local b = row:CreateTexture(nil, "ARTWORK")
+      b:SetPoint("LEFT", row, "LEFT", x, 0)
+      b:SetTexture(1, 1, 1, 1)
+      local ic = row:CreateTexture(nil, "OVERLAY")
+      ic:SetPoint("CENTER", b, "CENTER", 0, 0)
+      if ic.SetTexCoord then ic:SetTexCoord(0.08, 0.92, 0.08, 0.92) end
+      return b, ic
+    end
+    row.iconBorder, row.icon = icon(5)
+    row.whoBorder, row.who = icon(RCOLS[3].x - 1)
+  end)
+  for _, row in ipairs(SL.rows) do for _, c in ipairs(row.cells) do c.sepgpTruncates = true end end
+  SL.renderRow = function(row, item)
+    local k = math.max(12, math.min(18, ((row.GetHeight and row:GetHeight()) or 18) - 3))
+    for _, pair in ipairs({ { row.iconBorder, row.icon, item.icon, item.qc }, { row.whoBorder, row.who, item.whoIcon, item.cc } }) do
+      local b, ic, tex, c = pair[1], pair[2], pair[3], pair[4]
+      if tex then
+        b:SetWidth(k) b:SetHeight(k) ic:SetWidth(k - 2) ic:SetHeight(k - 2)
+        ic:SetTexture(tex)
+        b:SetVertexColor(c[1], c[2], c[3], 0.9)
+        b:Show() ic:Show()
+      else
+        b:Hide() ic:Hide()
+      end
+    end
+  end
+  SL.onEnter = function(row, item)
+    if not item.id then return end
+    GameTooltip:SetOwner(row, "ANCHOR_CURSOR")
+    GameTooltip:SetHyperlink("item:" .. item.id .. ":0:0:0")
+    GameTooltip:Show()
+  end
+  SL.Ask = P.Ask
+  SL:SetScript("OnUpdate", P.waitTick)
+  SL:Hide()
+  local resvHead = text(R, "GameFontNormalSmall", 1, 0.72, 0.3, "LEFT")
+  resvHead:SetWidth(IN)
+  resvHead:Hide()
+  local resv = button(R, "Reservations", function() p.viewing = true p:Refresh() end)
+  resv:Hide()
+  p.resList, p.resHead, p.resBtn = SL, resvHead, resv
+
   local empty = text(R, "GameFontHighlightSmall", 0.66, 0.66, 0.66, "LEFT")
   empty:SetPoint("TOPLEFT", R, "TOPLEFT", 12, -12)
   empty:SetWidth(IN)
@@ -629,12 +752,14 @@ function UI.builders.calendar(p)
   p.linkL, p.linkName, p.link = linkL, linkName, link
   p.srHead, p.rules, p.picks, p.choose, p.apply, p.lock, p.del = srHead, rules, picks, choose, apply, lock, del
   p.raidDrop, p.perDrop, p.plusDrop, p.open = raidDrop, perDrop, plusDrop, open
-  p.pickHead, p.done, p.picker, p.empty = pickHead, done, P, empty
+  p.pickHead, p.done, p.picker, p.empty, p.find, p.findL = pickHead, done, P, empty, find, findL
 
   local signParts = { mine, role, sign, linkL, linkName, link, signHead }
   for _, b in pairs(statusBtns) do table.insert(signParts, b) end
   local srParts = { srHead, rules, choose, apply, lock, del, raidDrop, perDrop, plusDrop, open }
-  for _, fs in ipairs(picks) do table.insert(srParts, fs) end
+  for _, fs in ipairs(picks) do
+    table.insert(srParts, fs) table.insert(srParts, fs.iconBorder) table.insert(srParts, fs.icon)
+  end
   local headParts = { title, sub, roles, roster }
   -- what sits under the sign-up list (FitRoster measures and covers these)
   p.belowParts = {}
@@ -648,7 +773,7 @@ function UI.builders.calendar(p)
     srHead:SetPoint("TOPLEFT", anchor, "BOTTOMLEFT", 0, -14)
     srHead:Show()
     rules:Show()
-    for _, fs in ipairs(picks) do fs:SetText("") fs:Show() end
+    for _, fs in ipairs(picks) do fs:SetText("") fs:Show() fs.icon:Hide() fs.iconBorder:Hide() end
     choose:Hide() apply:Hide() lock:Hide() del:Hide()
     raidDrop:Hide() perDrop:Hide() plusDrop:Hide() open:Hide()
     if not s then
@@ -684,13 +809,22 @@ function UI.builders.calendar(p)
       if id then
         local plus = SS:Plus(s, UnitName("player"), id)
         picks[i]:SetText(SS:ItemLink(id) .. (plus > 0 and ("  |cff40ff40+" .. plus .. "|r") or ""))
+        local _, _, _, _, _, _, _, _, tex = GetItemInfo(id)
+        local q = SS:QualityColor(id)
+        picks[i].icon:SetTexture(tex or QUESTION)
+        picks[i].iconBorder:SetVertexColor(q[1], q[2], q[3], 0.9)
+        picks[i].icon:Show() picks[i].iconBorder:Show()
       elseif i <= (s.per or 1) then
         picks[i]:SetText("|cff808080(nothing reserved)|r")
+        -- an empty slot
+        picks[i].icon:SetTexture(0.05, 0.05, 0.06, 1)
+        picks[i].iconBorder:SetVertexColor(0.3, 0.3, 0.32, 0.8)
+        picks[i].icon:Show() picks[i].iconBorder:Show()
       end
     end
     local below = picks[math.max(1, math.min(3, s.per or 1))]
     choose:ClearAllPoints()
-    choose:SetPoint("TOPLEFT", below, "BOTTOMLEFT", 0, -8)
+    choose:SetPoint("TOPLEFT", below, "BOTTOMLEFT", -24, -10)
     choose:Show()
     choose:SetEnabledState(not locked)
     if admin() then
@@ -699,6 +833,7 @@ function UI.builders.calendar(p)
       local applied = SS:Applied()
       apply:SetLabel(applied and applied.id == s.id and "In use (update)" or "Use for this raid")
     end
+    p:PaintReserved(s, e, false, admin() and del or choose)
   end
 
   -- The resets, as a board of cards: the raid resets (a countdown, the
@@ -1096,11 +1231,19 @@ function UI.builders.calendar(p)
       return self:Refresh()
     end
     p.event, p.sheet = e, sh
-    p:OfficerButtons(e and not p.picking and e or nil)
+    p:OfficerButtons(e and not p.picking and not p.viewing and e or nil)
 
     show(headParts, false) show(signParts, false) show(srParts, false)
     p.rosterAll:Hide()
-    pickHead:Hide() done:Hide() P:Hide() empty:Hide()
+    pickHead:Hide() done:Hide() P:Hide() empty:Hide() p.find:Hide() p.findL:Hide()
+    p.resList:Hide() p.resHead:Hide() p.resBtn:Hide()
+    if not sh then p.viewing = false end
+    if p.viewing and sh then
+      pickHead:SetText(string.format("RESERVATIONS · %s", string.upper(sh.zone or "?")))
+      pickHead:Show() done:Show()
+      p:PaintReserved(sh, e, true)
+      return
+    end
 
     if p.picking and sh then
       local items = SS:Items(sh.raid)
@@ -1108,21 +1251,29 @@ function UI.builders.calendar(p)
       local myIds = {}
       for _, x in ipairs(SS:PicksOf(sh, UnitName("player"))) do myIds[x] = true end
       local data = {}
+      local q = string.lower(p.find:GetText() or "")
+      local unknown = {}
       for _, it in ipairs(items) do
-        local who = {}
-        for _, r in ipairs(tbl[it.id] or {}) do table.insert(who, r.name .. (r.plus and ("+" .. r.plus) or "")) end
         local name = SS:ItemName(it.id)
-        local row = { id = it.id, hr = sh.hr and sh.hr[it.id],
-          cells = { (myIds[it.id] and "|cffffd100" or "|cffc08cff") .. name .. "|r", it.boss, table.concat(who, ", ") } }
-        if row.hr then row.cells[1] = "|cff808080" .. name .. "|r" row.cells[3] = "|cffff6a6aHard-reserved|r" end
-        if myIds[it.id] then row.bg = { UI:Accent()[1], UI:Accent()[2], UI:Accent()[3], 0.18 } end
-        table.insert(data, row)
+        if q == "" or string.find(string.lower(name), q, 1, true) or string.find(string.lower(it.boss or ""), q, 1, true) then
+          local who = {}
+          for _, r in ipairs(tbl[it.id] or {}) do table.insert(who, r.name .. (r.plus and ("+" .. r.plus) or "")) end
+          local _, _, iq, _, _, _, _, _, tex = GetItemInfo(it.id)
+          if not tex then table.insert(unknown, it.id) end
+          local row = { id = it.id, hr = sh.hr and sh.hr[it.id], icon = tex or "Interface\\Icons\\INV_Misc_QuestionMark",
+            qc = SS:QualityColor(it.id),
+            cells = { "", SS:QualityHex(it.id) .. name .. "|r", it.boss, table.concat(who, ", ") } }
+          if row.hr then row.cells[2] = "|cff808080" .. name .. "|r" row.cells[4] = "|cffff6a6aHard-reserved|r" end
+          if myIds[it.id] then row.bg = { UI:Accent()[1], UI:Accent()[2], UI:Accent()[3], 0.18 } end
+          table.insert(data, row)
+        end
       end
       local n = table.getn(SS:PicksOf(sh, UnitName("player")))
       pickHead:SetText(string.format("PICK %d OF %d · %s%s", n, sh.per or 1, string.upper(sh.zone or "?"),
         SS:IsLocked(sh) and " · LOCKED" or ""))
-      pickHead:Show() done:Show() P:Show()
+      pickHead:Show() done:Show() P:Show() p.find:Show() p.findL:Show()
       P:SetData(data)
+      if table.getn(unknown) > 0 and not P.waiting then P:Ask(unknown) end
       return
     end
 
@@ -1196,6 +1347,111 @@ function UI.builders.calendar(p)
   -- once everything under the list is drawn: the list gets the card's room
   -- left over; what doesn't fit is behind "Show all", which opens the whole
   -- list over your sign-up and the soft-reserves
+  -- a reserver's class (guild roster, else the raid) and spec (their Discord
+  -- sign-up: this raid's first, else any other raid's)
+  function p:WhoIs(name, e, classOf)
+    local ln = string.lower(name)
+    local function matches(su)
+      local n = string.lower(su.name or "")
+      if n == ln then return true end
+      for w in string.gfind(n, "%a+") do if w == ln then return true end end
+    end
+    local found
+    local function look(ev)
+      for _, su in ipairs((ev and ev.signUps) or {}) do
+        if not found and matches(su) and not STATUS[su.className or ""] then found = su end
+      end
+    end
+    look(e)
+    if not found then for _, ev in pairs(RC:DB().events or {}) do if not found then look(ev) end end end
+    local class = classOf[name]
+    if not class and UnitClass then
+      for i = 1, (GetNumRaidMembers and GetNumRaidMembers()) or 0 do
+        local n, _, _, _, c = GetRaidRosterInfo(i)
+        if n == name then class = c end
+      end
+    end
+    -- raid-helper's class can be a role (Tank, Healer): the spec says which
+    local spec = found and found.specName and specName(found.specName)
+    if not class and found and CLASS_ICON[found.className or ""] and not ROLE_OF_CLASS[found.className] then class = found.className end
+    if not class and found and RAID_CLASS_COLORS and RAID_CLASS_COLORS[string.upper(found.className or "")] then class = found.className end
+    return class, (spec ~= "" and spec or nil), found and found.className
+  end
+
+  -- the reservations list (see SL): under the sheet (full = false: only if
+  -- the card has room, i.e. no Discord raid; else the Reservations button,
+  -- after the button `after`), or over the card (full = true)
+  function p:PaintReserved(s, e, full, after)
+    local SL, head, btn = self.resList, self.resHead, self.resBtn
+    local tbl = SS:Table(s)
+    local classOf = {}
+    for i = 1, (GetNumGuildMembers and GetNumGuildMembers(true)) or 0 do
+      local n, _, _, _, class = GetGuildRosterInfo(i)
+      if n and class then classOf[n] = class end
+    end
+    local data, unknown, people, nItems, n = {}, {}, {}, 0, 0
+    for _, it in ipairs((SS:Items(s.raid))) do
+      local rs = tbl[it.id]
+      if rs and table.getn(rs) > 0 then
+        nItems = nItems + 1
+        local list = {}
+        for _, r in ipairs(rs) do table.insert(list, r) end
+        table.sort(list, function(a, b)
+          if (a.plus or 0) ~= (b.plus or 0) then return (a.plus or 0) > (b.plus or 0) end
+          return a.name < b.name
+        end)
+        local _, _, _, _, _, _, _, _, tex = GetItemInfo(it.id)
+        if not tex then table.insert(unknown, it.id) end
+        local band = math.mod(nItems, 2) == 0 and { 1, 1, 1, 0.035 } or nil
+        for i, r in ipairs(list) do
+          if not people[r.name] then people[r.name] = true n = n + 1 end
+          local class, spec, role = self:WhoIs(r.name, e, classOf)
+          local cr, cg, cb = classColor(class)
+          local hex = cr and string.format("|cff%02x%02x%02x", cr * 255, cg * 255, cb * 255) or "|cffffffff"
+          local row = { id = it.id, bg = band,
+            whoIcon = spec and specIcon(class or role, spec) or (class and CLASS_ICON[class] and (ICONS .. CLASS_ICON[class])) or QUESTION,
+            cc = { cr or 0.5, cg or 0.5, cb or 0.5 },
+            cells = { "", i == 1 and (SS:QualityHex(it.id) .. SS:ItemName(it.id) .. "|r") or "", "", hex .. r.name .. "|r",
+              "|cffa8a8a8" .. (spec or class or "") .. "|r",
+              (r.plus and ("|cff40ff40+" .. r.plus .. "|r") or "") .. ((r.rolls or 1) > 1 and (" |cffffd100x" .. r.rolls .. "|r") or "") } }
+          if i == 1 then row.icon = tex or QUESTION row.qc = SS:QualityColor(it.id) end
+          table.insert(data, row)
+        end
+      end
+    end
+    if not full and e then
+      -- the card is the sign-ups': a button opens the list over it
+      btn:ClearAllPoints()
+      btn:SetPoint("LEFT", after, "RIGHT", 6, 0)
+      btn:SetLabel(n > 0 and string.format("Reservations (%d)", n) or "Reservations")
+      btn:Show()
+      return
+    end
+    head:ClearAllPoints()
+    if full then
+      head:SetPoint("TOPLEFT", self.card, "TOPLEFT", 12, -40)
+    else
+      head:SetPoint("TOPLEFT", self.choose, "BOTTOMLEFT", 0, -16)
+    end
+    if n == 0 then
+      head:SetText(full and "|cffa8a8a8Nobody has reserved anything yet.|r" or "RESERVED  |cffa8a8a8· nobody yet|r")
+      head:Show()
+      return
+    end
+    SL:ClearAllPoints()
+    if full then
+      SL:SetPoint("TOPLEFT", self.card, "TOPLEFT", 8, -36)
+    else
+      head:SetText(string.format("RESERVED  |cffa8a8a8· %d item%s · %d raider%s|r", nItems, nItems == 1 and "" or "s", n, n == 1 and "" or "s"))
+      head:Show()
+      SL:SetPoint("TOPLEFT", head, "BOTTOMLEFT", -4, -6)
+    end
+    SL:SetPoint("BOTTOMRIGHT", self.card, "BOTTOMRIGHT", -8, 8)
+    SL:Show()
+    SL:SetData(data)
+    if table.getn(unknown) > 0 and not SL.waiting then SL:Ask(unknown) end
+  end
+
   function p:FitRoster()
     local V, C = self.roster, self.card
     local ok, top, bottom, under = pcall(function()

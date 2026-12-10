@@ -166,8 +166,12 @@ function LW:Give(e, name)
   if not (e and present(e)) then return end
   local i = candidates()[name]
   if not i then say(name .. " can't receive loot (not in range, or not eligible). Trade it after.") return end
+  self.givenTo = self.givenTo or {}
   self.givenTo[e.slot] = name
   GiveMasterLoot(e.slot, i)
+  -- a roll's result: that copy is given (soft-reserve)
+  local R = sepgp_rollsMod
+  if R and R.Given then R:Given(name, e.link) end
   self:Refresh()
 end
 
@@ -192,6 +196,17 @@ function LW:GiveMenu(owner, e)
   end
   if softRes() then
     local R = sepgp_rollsMod
+    -- a finished roll on it: its winners, then the others who rolled
+    local winners, rolled
+    if R and R.GiveChoices then winners, rolled = R:GiveChoices(e.link) end
+    if winners and table.getn(winners) > 0 then
+      table.insert(items, { text = "Won the roll", title = true })
+      for _, x in ipairs(winners) do add(x[1], x[2]) end
+    end
+    if rolled and table.getn(rolled) > 0 then
+      table.insert(items, { text = "Rolled", title = true })
+      for _, x in ipairs(rolled) do add(x[1], x[2]) end
+    end
     if R then table.insert(items, { text = "Raid roll", func = function() R:RaidRoll({ link = e.link, slot = e.slot }) end }) end
     local sr = sepgp_softresMod:For(e.link)
     if table.getn(sr) > 0 then
@@ -501,9 +516,6 @@ function LW:Frame()
     r.act:SetHeight(20)
     r.act:SetPoint("RIGHT", r.give, "LEFT", -4, 0)
     -- the result of a roll: give it to the winner
-    r.award = button(r, "Award", function() if sepgp_rollsMod then sepgp_rollsMod:AwardNext() end LW:Refresh() end)
-    r.award:SetHeight(20)
-    r.award:SetPoint("RIGHT", r, "RIGHT", -PAD, 0)
     -- the countdown, along the bottom of the row
     local bar = r:CreateTexture(nil, "OVERLAY")
     bar:SetTexture(1, 0.82, 0, 0.85)
@@ -705,7 +717,7 @@ function LW:Refresh()
       local st, prog, won, none = self:State(e, r)
       -- shown or hidden only when that changes: hiding a button mid-click
       -- (this runs 5 times a second) loses the click
-      local showAct, showGive, showAward = false, false, false
+      local showAct, showGive = false, false
       r.actKind = nil
       local rightW = 0
       local hr = sr and sepgp_softresMod:IsHardReserved(e.link)
@@ -727,20 +739,15 @@ function LW:Refresh()
         showGive, showAct = true, true
         rightW = r.give:GetWidth() + r.act:GetWidth() + 4
         r.state:SetPoint("RIGHT", r.act, "LEFT", -6, 0)
-      elseif here and ml and not st then
-        -- (hard-reserved, nobody to bank it: Give only)
+      elseif here and ml and (not st or (won and sr)) then
+        -- (hard-reserved, nobody to bank it; or a roll's result: Give only)
         showGive = true
         rightW = r.give:GetWidth()
         r.state:SetPoint("RIGHT", r.give, "LEFT", -6, 0)
-      elseif here and ml and won and sr then
-        r.award:SetLabel("Award")
-        showAward = true
-        rightW = r.award:GetWidth()
-        r.state:SetPoint("RIGHT", r.award, "LEFT", -6, 0)
       else
         r.state:SetPoint("RIGHT", r, "RIGHT", -PAD, 0)
       end
-      sepgp_ui.ShowIf(r.act, showAct) sepgp_ui.ShowIf(r.give, showGive) sepgp_ui.ShowIf(r.award, showAward)
+      sepgp_ui.ShowIf(r.act, showAct) sepgp_ui.ShowIf(r.give, showGive)
       r.state:SetText(st or "")
       local sw = (st and (r.state:GetStringWidth() or 0) + 6 or 0) + rightW
       local textW = W - (PAD + 42) - PAD - sw - 4

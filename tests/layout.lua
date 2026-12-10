@@ -329,6 +329,54 @@ if p and p.sectionButtons then
     pcall(shot, "settings-" .. k)
   end
 end
+-- the soft-reserve picker (Calendar: Choose items)
+pcall(function()
+  local SS = sepgp_srsheet
+  UI:ShowTab("calendar")
+  local cp = UI.pages.calendar
+  local sh = SS:ForEvent("111") or SS:New("ZG", { per = 1, plus = 10, raidAt = time() + 86400, eventId = "111" })
+  local items = SS:Items(sh.raid)
+  local icons = { "INV_Helmet_01", "INV_Chest_Plate16", "INV_Weapon_ShortBlade_04", "INV_Misc_Bag_09", "INV_Boots_05" }
+  for i, it in ipairs(items) do
+    if i <= 12 then
+      local q = (i == 3 or i == 8) and 3 or (i == 6) and 5 or 4
+      wow.items[it.id] = { SS:ItemName(it.id), "item:" .. it.id, q, 60, "Armor", "Plate", 1, "INVTYPE_HEAD",
+        "Interface\\Icons\\" .. icons[math.mod(i, 5) + 1] }
+    end
+  end
+  cp.sel = "e:111"
+  cp.picking = true
+  cp:Refresh()
+  pcall(shot, "calendar-picker")
+  cp.find:SetText("hexxer")
+  cp:Refresh()
+  pcall(shot, "calendar-picker-find")
+  cp.find:SetText("")
+  cp.picking = false
+  -- what is reserved: on the event's card (the button, then over the card),
+  -- and under a sheet with no Discord raid
+  local function fill(sheet)
+    local picks = { Ironshield = { 1, 4 }, Hulkie = { 1 }, Zeno = { 3 }, Solon = { 2, 6 }, Knewal = { 1 }, Arameoss = { 8 }, KatyBree = { 6 } }
+    sheet.picks = sheet.picks or {}
+    for who, idx in pairs(picks) do
+      local ids = {}
+      for _, i in ipairs(idx) do table.insert(ids, items[i].id) end
+      sheet.picks[who] = { ids = ids, t = time() }
+    end
+  end
+  fill(sh)
+  cp:Refresh()
+  this = cp.resBtn
+  cp.resBtn.__scripts.OnClick()
+  pcall(shot, "calendar-reservations")
+  cp.viewing = false
+  local s2 = SS:New("ZG", { per = 2, plus = 10, raidAt = time() + 2 * 86400 })
+  fill(s2)
+  cp.sel = "s:" .. s2.id
+  cp:Refresh()
+  pcall(shot, "calendar-sheet")
+  cp.sel = "e:111"
+end)
 -- the popups raiders see
 local function popShot(name, frame)
   if not frame then print("no frame for " .. name) return end

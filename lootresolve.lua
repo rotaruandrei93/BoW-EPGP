@@ -273,7 +273,7 @@ function sepgp:GiveLootTo(itemLink, playerName)
   if not wantId then return false end
   local nSlots = GetNumLootItems and GetNumLootItems() or 0
   if nSlots == 0 then
-    self:defaultPrint(string.format("NOT AWARDED (%s): loot window is closed. Open the corpse loot and click Award again.", itemLink))
+    self:defaultPrint(string.format("NOT AWARDED (%s): loot window is closed. Open the corpse loot and use Give to again.", itemLink))
     return false
   end
   self._usedSlots = self._usedSlots or {}
@@ -288,7 +288,7 @@ function sepgp:GiveLootTo(itemLink, playerName)
     end
   end
   if not slot then
-    self:defaultPrint(string.format("NOT AWARDED (%s): item is not in the open loot window. Open the right corpse and click Award again.", itemLink))
+    self:defaultPrint(string.format("NOT AWARDED (%s): item is not in the open loot window. Open the right corpse and use Give to again.", itemLink))
     return false
   end
   local cand = nil
@@ -297,7 +297,7 @@ function sepgp:GiveLootTo(itemLink, playerName)
     if n and string.lower(n) == string.lower(playerName) then cand = i; break end
   end
   if not cand then
-    self:defaultPrint(string.format("NOT AWARDED (%s): %s is out of range / not eligible for this loot. Get them closer and click Award again.", itemLink, playerName))
+    self:defaultPrint(string.format("NOT AWARDED (%s): %s is out of range / not eligible for this loot. Get them closer and use Give to again.", itemLink, playerName))
     return false
   end
   self._usedSlots[slot] = true
@@ -335,11 +335,11 @@ giveWatch:SetScript("OnUpdate", function()
     this.active = false
     local err = this.lastErr
     if err and string.find(string.lower(err), "full") then
-      sepgp:defaultPrint(string.format("NOT AWARDED (%s): %s's bags are full. Ask them to free a slot, then click Award again.", this.link or "item", this.player))
+      sepgp:defaultPrint(string.format("NOT AWARDED (%s): %s's bags are full. Ask them to free a slot, then use Give to again.", this.link or "item", this.player))
     elseif err then
-      sepgp:defaultPrint(string.format("NOT AWARDED (%s): the game refused the give (%s). Fix it and click Award again.", this.link or "item", err))
+      sepgp:defaultPrint(string.format("NOT AWARDED (%s): the game refused the give (%s). Fix it and use Give to again.", this.link or "item", err))
     else
-      sepgp:defaultPrint(string.format("NOT AWARDED (%s): the item stayed in the loot window (%s may be out of range or have full bags). Fix it and click Award again.", this.link or "item", this.player))
+      sepgp:defaultPrint(string.format("NOT AWARDED (%s): the item stayed in the loot window (%s may be out of range or have full bags). Fix it and use Give to again.", this.link or "item", this.player))
     end
     this.cb(false)
   end
@@ -522,7 +522,9 @@ end
 -- fails nothing is charged for that copy and onDone(copiesDone) is called so
 -- the ML can fix the problem and retry.
 -- fixedOrder = true for multi-copy drops (TM order was shuffled once).
-function sepgp:ResolveMultiLoot(baseData, copies, fixedOrder, onDone)
+-- keepBids = true: the bids stay after the last copy too (Give to: one copy
+-- of several, the rest still to give)
+function sepgp:ResolveMultiLoot(baseData, copies, fixedOrder, onDone, keepBids)
   copies = tonumber(copies) or 1
   local k = 0
   local step
@@ -535,7 +537,7 @@ function sepgp:ResolveMultiLoot(baseData, copies, fixedOrder, onDone)
     local d = {}
     for i, v in pairs(baseData) do d[i] = v end
     d._gp_charged = nil
-    local isLast = (k == copies)
+    local isLast = (k == copies) and not keepBids
     if fixedOrder then
       local tmN = table.getn(sepgp.bids_tm)
       if tmN > 0 then

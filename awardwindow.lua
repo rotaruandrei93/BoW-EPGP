@@ -1,8 +1,9 @@
 -- awardwindow.lua
 -- Shown on the master looter's screen when a bid countdown ends. It lives INSIDE
 -- the bid popup (no second window) and follows the pfUI / default theme.
--- Chat gets the winner announcement; GP is charged ONLY when you click Award.
---   Award  = charge GP + normal announcements/trade tracking (same as before)
+-- Chat gets the winner announcement; GP is charged ONLY when you give it.
+--   Give to = a menu of who gets it (the bidders first): a bidder pays their
+--             own bid, anyone else 0 GP. Nothing is given on its own.
 --   Reopen = reopen bidding for the same item (no points touched)
 --   Cancel = close without awarding anything
 -- Multi-copy drops ("x2" in the loot call) show one row per copy.
@@ -97,7 +98,7 @@ end
 
 local function pluralItems(n) return n == 1 and "1 item" or (n .. " items") end
 
--- The lines under the board: what Award does, and the nobody-bid choice.
+-- The lines under the board: who would pay what, and the nobody-bid choice.
 local function buildLines(info)
   local copies, rows = info.copies, info.rows
   local lines = {}
@@ -106,7 +107,7 @@ local function buildLines(info)
     local r = rows[1] or {}
     local w = effective(info)
     if w then
-      local txt = string.format("%sAward charges|r |cffffd100%d GP|r %sto|r %s", grey, w.gp, grey, colorName(w.name, w.class))
+      local txt = string.format("%sTop bid:|r %s %spays|r |cffffd100%d GP|r", grey, colorName(w.name, w.class), grey, w.gp)
       if r.mule then txt = txt .. string.format("%s, then|r |cff33dddd%s|r %strades it (transmog)|r", grey, r.mule, grey) end
       table.insert(lines, txt)
       local won = sepgp_insights and sepgp_insights:RecentWins(w.name) or 0
@@ -128,14 +129,14 @@ local function buildLines(info)
     local r = rows[k]
     local none = (copies > 1) and string.format("Copy %d: ", k) or ""
     if not r.winner and r.mule then
-      table.insert(lines, string.format("%s%sNo MS, FLEX or OS bids: goes to|r |cff33dddd%s|r %s(TM, 0 GP)|r", grey, none, r.mule, grey))
+      table.insert(lines, string.format("%s%sNo MS, FLEX or OS bids: transmog to|r |cff33dddd%s|r %s(TM, 0 GP)|r", grey, none, r.mule, grey))
     elseif not r.winner then
       local who, kind = sepgp:GetNoBidRecipient()
       if who then
         local desired = (sepgp_nobid_target == "banker") and "bank" or "DE"
         local warn = ""
         if kind ~= desired then warn = string.format(" |cffff9900[no %s set]|r", desired) end
-        table.insert(lines, string.format("%s%sNobody bid: goes to|r %s %s(%s)|r%s", grey, none, who, grey, kind, warn))
+        table.insert(lines, string.format("%s%sNobody bid: give it to|r %s %s(%s)|r%s", grey, none, who, grey, kind, warn))
       else
         table.insert(lines, grey .. none .. "Nobody bid: set /banker or /deadd|r")
       end
@@ -341,7 +342,8 @@ local function buildSection()
   sec.selBank = mkSel("Bank", "banker")
   sec.selDE = mkSel("Disenchant", "de")
 
-  sec.award = button(sec, "Award", function() sepgp:AwardPendingLoot() end)
+  -- who gets it: picked from a menu (nothing is given on its own)
+  sec.award = button(sec, "Give to...", function() sepgp:GiveToMenu(this) end)
   sec.reopen = button(sec, "Reopen", function() sepgp:RebidPendingLoot() end)
   sec.cancel = button(sec, "Cancel", function() sepgp:SkipPendingLoot() end, true)
   -- Award takes the room the other two leave
@@ -528,15 +530,7 @@ function sepgp:LayoutAwardSection()
   awardW = math.max(awardW, 60)
   sec.award:SetWidth(awardW)
   sec.awardW = awardW
-  -- "Award to Name" when one copy has a winner (plain "Award" if the name
-  -- would not fit the button)
-  local label = "Award"
-  if sec.winner then
-    label = "Award to " .. sec.winner.name
-    sec.award:SetLabel(label)
-    if (sec.award.label:GetStringWidth() or 0) > awardW - 12 then label = "Award" end
-  end
-  sec.award:SetLabel(label)
+  sec.award:SetLabel("Give to...")
   sec.award:ClearAllPoints()
   if oneRow then sec.award:SetPoint("LEFT", sec.selDE, "RIGHT", 12, 0)
   else sec.award:SetPoint("TOPLEFT", sec, "TOPLEFT", 10, -y) end
@@ -664,7 +658,141 @@ function sepgp:AwardPendingLoot()
       info.copies = info.copies - done
       sepgp:ShowAwardWindow(info)
     end
-    sepgp:defaultPrint("GP was NOT charged for the undelivered item(s). Fix the problem, then click Award again (or Reopen / Cancel).")
+    sepgp:defaultPrint("GP was NOT charged for the undelivered item(s). Fix the problem, then use Give to again (or Reopen / Cancel).")
+  end)
+end
+
+-- Give to: the menu of who gets the item. The bidders first (the top bid
+-- first), each with what they'd be charged; then the bank / disenchanter,
+-- then the rest of the raid.
+local function lootCandidates()
+  local out = {}
+  for i = 1, 40 do
+    local n = GetMasterLootCandidate and GetMasterLootCandidate(i)
+    if n then out[n] = i end
+  end
+  return out
+end
+
+function sepgp:GiveToMenu(owner)
+  local info = stillPending()
+  if not info then return end
+  local cand, seen, items = lootCandidates(), {}, {}
+  local grey = "  |cffa8a8a8"
+  local top = effective(info)
+  local function add(name, right, color)
+    if not name or seen[name] then return end
+    seen[name] = true
+    local label = (color and colorName(name, color) or name) .. (right and (grey .. right .. "|r") or "")
+    if not cand[name] then label = "|cff808080" .. name .. "|r" .. grey .. "(out of range)|r" end
+    table.insert(items, { text = label, func = function() sepgp:GivePendingTo(name) end })
+  end
+  if info.list and table.getn(info.list) > 0 then
+    table.insert(items, { text = "Bids", title = true })
+    for _, b in ipairs(info.list) do
+      local right = string.format("%s · %d GP", b.spec, b.gp or 0)
+      if top and top.name == b.name and info.copies == 1 then
+        right = right .. " · top bid"
+        local mule = info.rows[1] and info.rows[1].mule
+        if mule then right = right .. " · via " .. mule .. " (TMOG)" end
+      end
+      add(b.name, right, b.class)
+    end
+  end
+  if sepgp.bids_tm and table.getn(sepgp.bids_tm) > 0 then
+    table.insert(items, { text = "Transmog", title = true })
+    for _, t in ipairs(sepgp.bids_tm) do add(t[1], "TMOG · 0 GP", t[2]) end
+  end
+  local LW = sepgp_lootWin
+  local bank = LW and LW.SendTarget and LW.SendTarget("bank")
+  local de = LW and LW.SendTarget and LW.SendTarget("de")
+  if (bank and not seen[bank]) or (de and not seen[de]) then
+    table.insert(items, { text = "Bank / D/E", title = true })
+    if bank then add(bank, "0 GP") end
+    if de and de ~= bank then add(de, "0 GP") end
+  end
+  local names = {}
+  for n in pairs(cand) do if not seen[n] then table.insert(names, n) end end
+  table.sort(names)
+  local per = 12
+  for i, n in ipairs(names) do
+    if math.mod(i - 1, per) == 0 then
+      table.insert(items, { text = i == 1 and "Raid (0 GP)" or " ", title = true, newColumn = (i > 1) or (table.getn(items) >= per) })
+    end
+    add(n)
+  end
+  if table.getn(items) == 0 then table.insert(items, { text = "Nobody can receive it", title = true }) end
+  sepgp_ui:OpenMenu(owner, items, 200)
+end
+
+-- gives the item (one copy) to name: a bidder pays their own bid (MS / FLEX
+-- price, or the OS price); anyone else gets it for 0 GP
+function sepgp:GivePendingTo(name)
+  if self._awardBusy then return end
+  local info = stillPending()
+  if not (info and name) then return end
+  local bid
+  for _, b in ipairs(info.list or {}) do if b.name == name then bid = b end end
+  if bid then
+    if info.copies == 1 then
+      local top = info.rows[1] and info.rows[1].winner
+      if top and top.name ~= name then
+        self:widestAudience(string.format("[EPGP] Winner changed %s: %s (%s, PR %.2f)", info.itemLink or "", bid.name, bid.spec, bid.pr or 0))
+      end
+      self._awardPick = (top and top.name == name) and nil or name
+      return self:AwardPendingLoot()
+    end
+    -- one copy of several: this bidder's, the others stay to give
+    self._awardPick = name
+    self._usedSlots = {}
+    self._awardBusy = true
+    self:ResolveMultiLoot(info.data, 1, info.fixedOrder, function(done)
+      sepgp._awardBusy = nil
+      sepgp._awardPick = nil
+      if done < 1 then
+        sepgp:defaultPrint("GP was NOT charged: the item wasn't given. Fix the problem, then pick them again.")
+        return
+      end
+      info.copies = info.copies - 1
+      info.rows, info.nextUp, info.list = buildPreview(info.copies)
+      info.fixedOrder = info.copies > 1
+      sepgp:ShowAwardWindow(info)
+    end, true)
+    return
+  end
+  -- not a bidder (the bank, a disenchanter, a transmog roller, anyone): 0 GP
+  self._usedSlots = {}
+  self._awardBusy = true
+  local link = info.itemLink
+  self:GiveLootToAsync(link, name, function(okGive)
+    sepgp._awardBusy = nil
+    if not okGive then return end
+    local LW = sepgp_lootWin
+    local bank, de = LW and LW.SendTarget and LW.SendTarget("bank"), LW and LW.SendTarget and LW.SendTarget("de")
+    local kind = (name == bank and "bank") or (name == de and "D/E") or nil
+    sepgp:widestAudience(string.format("[EPGP] %s given to %s%s (0 GP)", link or "item", name, kind and (" (" .. kind .. ")") or ""))
+    sepgp:adminSay(string.format("[EPGP-AUDIT] %s: %s -> %s (0 GP, given by hand)", UnitName("player") or "?", link or "?", name))
+    if kind then
+      local d = {}
+      for k, v in pairs(info.data) do d[k] = v end
+      d[sepgp.loot_index.player] = name
+      d[sepgp.loot_index.player_c] = "|cffFFFFFF" .. name .. "|r"
+      d[sepgp.loot_index.action] = sepgp.VARS.bankde
+      sepgp:addOrUpdateLoot(d, false)
+    end
+    -- a transmog roller who was given it isn't in the transmog line any more
+    for i = table.getn(sepgp.bids_tm or {}), 1, -1 do
+      if sepgp.bids_tm[i][1] == name then table.remove(sepgp.bids_tm, i) end
+    end
+    if info.copies > 1 then
+      info.copies = info.copies - 1
+      info.rows, info.nextUp, info.list = buildPreview(info.copies)
+      info.fixedOrder = info.copies > 1
+      sepgp:ShowAwardWindow(info)
+    else
+      sepgp:clearBidsQuiet()
+      if sepgp.advanceLootQueue then sepgp:advanceLootQueue() end
+    end
   end)
 end
 
