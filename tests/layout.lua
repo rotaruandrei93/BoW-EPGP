@@ -288,6 +288,25 @@ pcall(function()
   for i = 1, n do fromBot("C" .. i .. "::" .. string.sub(msg, (i - 1) * 240 + 1, i * 240)) end
 end)
 
+-- a consumables check (Officer > Raid prep)
+do
+  local P = sepgp_prep
+  local function row(name, class, flask, elixirs, food, res, src)
+    P.rows[name] = { class = class, online = 1, flask = flask, elixirs = elixirs or {}, food = food,
+      res = res or {}, src = src or "addon" }
+    table.insert(P.order, name)
+  end
+  P.rows, P.order, P.at = {}, {}, time() - 60
+  row("Ironshield", "Warrior", "Flask of the Titans", { "Elixir of the Mongoose", "Juju Power" }, "Well Fed",
+    { fire = 212, nature = 30, frost = 15, shadow = 40 })
+  row("Hulkie", "Warrior", nil, { "Elixir of the Giants" }, "Well Fed", { fire = 180, nature = 10, frost = 10, shadow = 10 })
+  row("Morywa", "Druid", nil, { "Elixir of the Mongoose" }, nil, { fire = 95, nature = 40, frost = 25, shadow = 25 })
+  row("Zeno", "Paladin", "Distilled Wisdom", {}, "Well Fed", { fire = 160, nature = 5, frost = 5, shadow = 70 })
+  row("Knewal", "Rogue", nil, {}, nil, nil, "scan")
+  row("Solon", "Mage", "Supreme Power", { "Greater Arcane Elixir" }, "Well Fed", { fire = 140, nature = 0, frost = 30, shadow = 10 })
+  row("Alphaq", "Shaman", nil, { "Mana Regeneration" }, "Well Fed", { fire = 120, nature = 15, frost = 15, shadow = 15 })
+end
+
 local screens = {}
 local function shot(name) table.insert(screens, name) dump(UI.frame, name) end
 

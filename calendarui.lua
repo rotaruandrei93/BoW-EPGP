@@ -399,6 +399,30 @@ function UI.builders.calendar(p)
   local roles = line(R, "GameFontDisableSmall", IN, 0.66, 0.66, 0.66)
   roles:SetPoint("TOPLEFT", sub, "BOTTOMLEFT", 0, -4)
 
+  -- officers: invite the sign-ups, and sort the raid into groups (raidinvite.lua)
+  local sortB = button(R, "Sort groups", function()
+    local okS, err = sepgp_invite:SortGroups()
+    if not okS and err then say(err) end
+  end)
+  sortB:SetPoint("TOPRIGHT", R, "TOPRIGHT", -10, -8)
+  local inviteB = button(R, "Invite sign-ups", function()
+    local okI, err = sepgp_invite:Start(p.event)
+    if not okI and err then say(err) end
+  end)
+  inviteB:SetPoint("RIGHT", sortB, "LEFT", -6, 0)
+  p.inviteB, p.sortB = inviteB, sortB
+  function p:OfficerButtons(e)
+    local on = e and admin() and sepgp_invite
+    local w = IN
+    if on then
+      inviteB:Show() sortB:Show()
+      w = IN - (inviteB:GetWidth() or 100) - (sortB:GetWidth() or 90) - 16
+    else
+      inviteB:Hide() sortB:Hide()
+    end
+    title:SetWidth(w) sub:SetWidth(w)
+  end
+
   -- who signed up, as on Discord
   p.card = R
   local roster = makeRoster(R, IN)
@@ -1058,6 +1082,7 @@ function UI.builders.calendar(p)
       return self:Refresh()
     end
     p.event, p.sheet = e, sh
+    p:OfficerButtons(e and not p.picking and e or nil)
 
     show(headParts, false) show(signParts, false) show(srParts, false)
     p.rosterAll:Hide()
