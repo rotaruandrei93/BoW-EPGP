@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.6.1
+
+**Calendar**
+- The lines under the class names no longer shake while the sign-up list opens or closes with Show all.
+
 ## 5.6.0
 
 **Officers: invite from sign-ups**

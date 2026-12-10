@@ -114,6 +114,17 @@ UI.rosterRole = function(class, sp)
   return SPEC_ROLE[specName(sp)] or ROLE_OF_CLASS[class or ""]
 end
 
+-- v rounded to a whole screen pixel of frame f (UI units are not pixels
+-- once the UI is scaled): from the game's resolution, "1920x1080"
+function UI.SnapPixel(f, v)
+  local _, _, ph = string.find(tostring(GetCVar and GetCVar("gxResolution") or ""), "%d+x(%d+)")
+  ph = tonumber(ph)
+  local sc = (f and f.GetEffectiveScale and f:GetEffectiveScale()) or 1
+  if not ph or ph <= 0 or sc <= 0 then return math.floor(v + 0.5) end
+  local px = 768 / (ph * sc)
+  return math.floor(v / px + 0.5) * px
+end
+
 local function makeRoster(parent, width)
   local A = sepgp_anim
   -- a window onto the list (V), cut at a whole line when there are more
@@ -160,8 +171,9 @@ local function makeRoster(parent, width)
     h.label:SetPoint("LEFT", h.icon, "RIGHT", 5, 0)
     h.label:SetWidth(colW - 22)
     h.line = h:CreateTexture(nil, "ARTWORK")
+    -- on the head's own edge (whole units), not under the text's middle
     h.line:SetHeight(1)
-    h.line:SetPoint("BOTTOMLEFT", h.label, "BOTTOMLEFT", 0, -2)
+    h.line:SetPoint("BOTTOMLEFT", h, "BOTTOMLEFT", 21, 1)
     h.line:SetWidth(40)
     R.heads[i] = h
     return h
@@ -218,7 +230,9 @@ local function makeRoster(parent, width)
       local from = self:GetHeight() or h
       self.target = h
       if self.painted and math.abs(from - h) > 1 then
-        A:Tween(self, "h", from, h, A:Dur("tabs", 0.2), function(ob, v) ob:SetHeight(v) end)
+        -- each step on a whole screen pixel: a clip edge between pixels
+        -- makes the 1 px lines under the class names flicker as it moves
+        A:Tween(self, "h", from, h, A:Dur("tabs", 0.2), function(ob, v) ob:SetHeight(UI.SnapPixel(ob, v)) end)
       else
         A:Stop(self, "h")
         self:SetHeight(h)
