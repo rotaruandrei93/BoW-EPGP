@@ -536,10 +536,22 @@ function UI.builders.calendar(p)
   srHead:SetText("SOFT-RESERVES")
   local rules = line(R, "GameFontHighlightSmall", IN, 0.75, 0.75, 0.75)
   rules:SetPoint("TOPLEFT", srHead, "BOTTOMLEFT", 0, -4)
+  -- your picks: the item's icon (in a frame of its rarity colour), its link
   local picks = {}
   for i = 1, 3 do
-    local fs = line(R, "GameFontHighlightSmall", IN)
-    fs:SetPoint("TOPLEFT", rules, "BOTTOMLEFT", 0, -4 - (i - 1) * 16)
+    local fs = line(R, "GameFontHighlightSmall", IN - 24)
+    fs:SetPoint("TOPLEFT", rules, "BOTTOMLEFT", 24, -6 - (i - 1) * 22)
+    local ib = R:CreateTexture(nil, "ARTWORK")
+    ib:SetWidth(18) ib:SetHeight(18)
+    ib:SetPoint("RIGHT", fs, "LEFT", -6, 0)
+    ib:SetTexture(1, 1, 1, 1)
+    ib:Hide()
+    local ic = R:CreateTexture(nil, "OVERLAY")
+    ic:SetWidth(16) ic:SetHeight(16)
+    ic:SetPoint("CENTER", ib, "CENTER", 0, 0)
+    if ic.SetTexCoord then ic:SetTexCoord(0.08, 0.92, 0.08, 0.92) end
+    ic:Hide()
+    fs.iconBorder, fs.icon = ib, ic
     picks[i] = fs
   end
   local choose = button(R, "Choose items", function() p.picking = true p:Refresh() end)
@@ -745,7 +757,9 @@ function UI.builders.calendar(p)
   local signParts = { mine, role, sign, linkL, linkName, link, signHead }
   for _, b in pairs(statusBtns) do table.insert(signParts, b) end
   local srParts = { srHead, rules, choose, apply, lock, del, raidDrop, perDrop, plusDrop, open }
-  for _, fs in ipairs(picks) do table.insert(srParts, fs) end
+  for _, fs in ipairs(picks) do
+    table.insert(srParts, fs) table.insert(srParts, fs.iconBorder) table.insert(srParts, fs.icon)
+  end
   local headParts = { title, sub, roles, roster }
   -- what sits under the sign-up list (FitRoster measures and covers these)
   p.belowParts = {}
@@ -759,7 +773,7 @@ function UI.builders.calendar(p)
     srHead:SetPoint("TOPLEFT", anchor, "BOTTOMLEFT", 0, -14)
     srHead:Show()
     rules:Show()
-    for _, fs in ipairs(picks) do fs:SetText("") fs:Show() end
+    for _, fs in ipairs(picks) do fs:SetText("") fs:Show() fs.icon:Hide() fs.iconBorder:Hide() end
     choose:Hide() apply:Hide() lock:Hide() del:Hide()
     raidDrop:Hide() perDrop:Hide() plusDrop:Hide() open:Hide()
     if not s then
@@ -795,13 +809,22 @@ function UI.builders.calendar(p)
       if id then
         local plus = SS:Plus(s, UnitName("player"), id)
         picks[i]:SetText(SS:ItemLink(id) .. (plus > 0 and ("  |cff40ff40+" .. plus .. "|r") or ""))
+        local _, _, _, _, _, _, _, _, tex = GetItemInfo(id)
+        local q = SS:QualityColor(id)
+        picks[i].icon:SetTexture(tex or QUESTION)
+        picks[i].iconBorder:SetVertexColor(q[1], q[2], q[3], 0.9)
+        picks[i].icon:Show() picks[i].iconBorder:Show()
       elseif i <= (s.per or 1) then
         picks[i]:SetText("|cff808080(nothing reserved)|r")
+        -- an empty slot
+        picks[i].icon:SetTexture(0.05, 0.05, 0.06, 1)
+        picks[i].iconBorder:SetVertexColor(0.3, 0.3, 0.32, 0.8)
+        picks[i].icon:Show() picks[i].iconBorder:Show()
       end
     end
     local below = picks[math.max(1, math.min(3, s.per or 1))]
     choose:ClearAllPoints()
-    choose:SetPoint("TOPLEFT", below, "BOTTOMLEFT", 0, -8)
+    choose:SetPoint("TOPLEFT", below, "BOTTOMLEFT", -24, -10)
     choose:Show()
     choose:SetEnabledState(not locked)
     if admin() then

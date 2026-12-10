@@ -11,6 +11,7 @@
 - A soft-reserve sheet's card lists every reservation: the item's icon and name in its rarity colour, then each raider who reserved it, with their spec icon (or class icon), their name in their class colour, their spec and their SR+.
 - On a sheet with no Discord raid it fills the card under the sheet. On a Discord raid's card the sign-ups take the room, so a **Reservations (N)** button opens it over the card (Done goes back).
 - The class comes from the guild roster; the spec from the raider's Discord sign-up (this raid's, else another raid's).
+- Your own picks on the card show their icons too, in a frame of their rarity colour (an empty frame for a pick still to make).
 
 **Soft-reserve picker (Calendar > Choose items)**
 - A **Find** box: type part of an item's name, or its boss's.
