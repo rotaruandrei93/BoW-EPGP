@@ -429,4 +429,18 @@ test("a long menu is laid out in columns, broken at its headings", function()
   UI:CloseMenu()
 end)
 
+test("the raid list's dates are in three parts that line up", function()
+  local row = CreateFrame("Button", nil, UIParent)
+  row.cells = { row:CreateFontString(nil, "OVERLAY") }
+  local t = time({ year = 2026, month = 12, day = 5, hour = 21, min = 0 })
+  UI.WhenParts(row, { when = t, cells = { "" } })
+  ok(row.when[1]:GetText() == date("%a", t), "the day name alone: " .. tostring(row.when[1]:GetText()))
+  ok(row.when[2]:GetText() == "5", "the day without a leading 0: " .. tostring(row.when[2]:GetText()))
+  ok(row.when[3]:GetText() == "21:00", "the time alone")
+  ok(row.when[1].__justify == "LEFT" and row.when[2].__justify == "RIGHT" and row.when[3].__justify == "RIGHT",
+    "names start together, numbers and times end together")
+  UI.WhenParts(row, { cells = { "" } })
+  ok(row.when[1]:GetText() == "" and row.when[3]:GetText() == "", "no date: empty")
+end)
+
 runTests()

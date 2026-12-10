@@ -118,7 +118,11 @@ objMeta = {
       if k == "GetParent" then return UIParent end
       if k == "GetFont" then return "Fonts\\FRIZQT__.TTF", 12, "" end
       if k == "GetTextColor" then return 1, 1, 1, 1 end
-      if k == "GetRegions" or k == "GetChildren" then return end
+      if k == "GetRegions" then return unpack(self.__regions or {}) end
+      if k == "GetChildren" then return unpack(self.__kids or {}) end
+      if k == "GetObjectType" then
+        return self.__kind == "CreateFontString" and "FontString" or self.__kind == "CreateTexture" and "Texture" or "Frame"
+      end
       return nil
     end
   end,

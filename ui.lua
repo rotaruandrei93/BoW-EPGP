@@ -1135,6 +1135,29 @@ function UI.ScrollTo(sf, to)
   A:Tween(sf, "scroll", sf:GetVerticalScroll() or 0, to, A:Dur("scroll", 0.14), function(f, v) f:SetVerticalScroll(v) end)
 end
 
+-- a list's date cell drawn as "Sat", "12", "21:00" in their own places: the
+-- day names start together, the numbers and times end together
+function UI.WhenParts(row, item)
+  local c = row.cells[1]
+  if not row.when then
+    local w = c:GetWidth()
+    row.when = {}
+    local spots = { { "LEFT", 0, 26 }, { "RIGHT", 24, 16 }, { "RIGHT", 40, w - 40 } }
+    for i = 1, 3 do
+      local fs = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+      fs:SetJustifyH(spots[i][1])
+      fs:SetPoint("LEFT", c, "LEFT", spots[i][2], 0)
+      fs:SetWidth(spots[i][3])
+      fs:SetHeight(c:GetHeight())
+      row.when[i] = fs
+    end
+  end
+  local t = item.when
+  local parts = { "", "", "" }
+  if t then parts = { date("%a", t), tostring(tonumber(date("%d", t))), date("%H:%M", t) } end
+  for i = 1, 3 do row.when[i]:SetText(parts[i]) end
+end
+
 local function list(parent, columns, nrows, decorate)
   local L = CreateFrame("Frame", nil, parent)
   L.rows, L.data, L.offset = {}, {}, 0
