@@ -55,6 +55,7 @@ objMeta = {
       if k == "SetBackdropColor" then self.__bg = { arg[1], arg[2], arg[3], arg[4] } return end
       if k == "SetBackdropBorderColor" then self.__border = { arg[1], arg[2], arg[3], arg[4] } return end
       if k == "SetVertexColor" then self.__vcolor = { arg[1], arg[2], arg[3], arg[4] } return end
+      if k == "SetTexCoord" then self.__tc = { unpack(arg) } return end
       if k == "SetPoint" then
         self.__points = self.__points or {}
         table.insert(self.__points, { arg[1], arg[2], arg[3], arg[4], arg[5] })

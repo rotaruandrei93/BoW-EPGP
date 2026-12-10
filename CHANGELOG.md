@@ -1,5 +1,12 @@
 # Changelog
 
+## 5.6.0
+
+**A tour for everyone**
+- The tour now shows new members around, not just officers. It has 8 short steps: your place in Standings, the loot bid window (a sample pops up so you can see it), raid sign-ups in the Calendar, your wishlist, the guild pages, settings and the minimap icon. Officers get one extra step for their tools.
+- Each step points at the right spot with an arrow and a gold glow, and has a progress bar, Back, Next and Skip tour.
+- New characters get the tour the first time they open the window. Everyone else sees a one-time note saying where to find it (right-click the minimap icon, then Tour).
+
 ## 5.5.9
 
 **Calendar**
