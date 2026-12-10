@@ -459,8 +459,13 @@ function P:Refresh()
     local b, def = f.buttons[i], btns[i]
     if def then
       b.key = def.key
-      b:SetLabel(def.label)
       b:SetWidth(w)
+      b.fixedWidth = true
+      -- a label of its own width: an auto-sized one can keep a width from
+      -- a smaller scale and cut the word ("O" for OS, "TMO" for TMOG)
+      b.label:SetWidth(w - 8)
+      b.label:SetJustifyH("CENTER")
+      b:SetLabel(def.label)
       b:SetEnabledState(not cur.clicked[def.key])
       b:ClearAllPoints()
       b:SetPoint("TOPLEFT", f, "TOPLEFT", x, -y)
