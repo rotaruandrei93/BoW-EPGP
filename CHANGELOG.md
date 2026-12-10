@@ -7,6 +7,11 @@
 - EPGP: the bidders come first, top bid first, each with their spec and what they'd pay. A bidder you pick pays their own bid (the MS / FLEX price, or the OS price). Anyone else (a transmog roller, the bank, a disenchanter, anyone in the raid) gets it for 0 GP. With several copies you give them one at a time; the box stays until the last.
 - Soft-reserve: the winners come first (the TMOG roller before the winner they trade it to), then everyone who rolled with their roll, then the soft-reservers, the bank / D/E and the raid. The loot window's row shows Give after a roll, and the roll part has Give to.
 
+**What is reserved, by whom (Calendar)**
+- A soft-reserve sheet's card lists every reservation: the item's icon and name in its rarity colour, then each raider who reserved it, with their spec icon (or class icon), their name in their class colour, their spec and their SR+.
+- On a sheet with no Discord raid it fills the card under the sheet. On a Discord raid's card the sign-ups take the room, so a **Reservations (N)** button opens it over the card (Done goes back).
+- The class comes from the guild roster; the spec from the raider's Discord sign-up (this raid's, else another raid's).
+
 **Soft-reserve picker (Calendar > Choose items)**
 - A **Find** box: type part of an item's name, or its boss's.
 - Each item shows its icon, and its name in its rarity colour (blue, purple, orange). Items the game hasn't seen yet are looked up and fill in a moment later.

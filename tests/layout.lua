@@ -353,6 +353,29 @@ pcall(function()
   pcall(shot, "calendar-picker-find")
   cp.find:SetText("")
   cp.picking = false
+  -- what is reserved: on the event's card (the button, then over the card),
+  -- and under a sheet with no Discord raid
+  local function fill(sheet)
+    local picks = { Ironshield = { 1, 4 }, Hulkie = { 1 }, Zeno = { 3 }, Solon = { 2, 6 }, Knewal = { 1 }, Arameoss = { 8 }, KatyBree = { 6 } }
+    sheet.picks = sheet.picks or {}
+    for who, idx in pairs(picks) do
+      local ids = {}
+      for _, i in ipairs(idx) do table.insert(ids, items[i].id) end
+      sheet.picks[who] = { ids = ids, t = time() }
+    end
+  end
+  fill(sh)
+  cp:Refresh()
+  this = cp.resBtn
+  cp.resBtn.__scripts.OnClick()
+  pcall(shot, "calendar-reservations")
+  cp.viewing = false
+  local s2 = SS:New("ZG", { per = 2, plus = 10, raidAt = time() + 2 * 86400 })
+  fill(s2)
+  cp.sel = "s:" .. s2.id
+  cp:Refresh()
+  pcall(shot, "calendar-sheet")
+  cp.sel = "e:111"
 end)
 -- the popups raiders see
 local function popShot(name, frame)
