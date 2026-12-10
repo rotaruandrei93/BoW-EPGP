@@ -116,8 +116,9 @@ end
 
 local function makeRoster(parent, width)
   local A = sepgp_anim
-  -- a window onto the list (V), scrolled with the mouse wheel when there
-  -- are more sign-ups than room (V.maxH); the list itself is R
+  -- a window onto the list (V), cut at a whole line when there are more
+  -- sign-ups than room (V:Fit); the list itself is R. Only the full list,
+  -- opened over the rest, scrolls if even it is too tall
   local V = CreateFrame("Frame", nil, parent)
   V:SetWidth(width) V:SetHeight(20)
   local sf = CreateFrame("ScrollFrame", nil, V)
@@ -127,6 +128,7 @@ local function makeRoster(parent, width)
   sf:SetScrollChild(R)
   sf:EnableMouseWheel(true)
   sf:SetScript("OnMouseWheel", function()
+    if not V.open then return end
     local max = math.max(0, (R:GetHeight() or 0) - (V:GetHeight() or 0))
     local v = math.max(0, math.min(max, (this:GetVerticalScroll() or 0) - (arg1 or 0) * 28))
     this:SetVerticalScroll(v)
@@ -193,6 +195,42 @@ local function makeRoster(parent, width)
     return n
   end
 
+  -- as tall as maxH at most, cut between lines (never through one); the
+  -- number of sign-ups that don't show
+  function V:Fit(maxH)
+    local full = self.full or 14
+    local h, hidden = full, 0
+    if maxH and full > maxH + 1 then
+      h = 0
+      for _, a in ipairs(self.spans or {}) do
+        local c = a[2]
+        -- (not just under a class name: it would stand alone)
+        if c <= maxH and c > h and a[3] > 0 then
+          local cuts = false
+          for _, b in ipairs(self.spans) do if b[1] < c - 0.5 and b[2] > c + 0.5 then cuts = true end end
+          if not cuts then h = c end
+        end
+      end
+      h = math.max(h, 14)
+      for _, a in ipairs(self.spans or {}) do if a[2] > h + 0.5 then hidden = hidden + a[3] end end
+    end
+    if self.target ~= h then
+      local from = self:GetHeight() or h
+      self.target = h
+      if self.painted and math.abs(from - h) > 1 then
+        A:Tween(self, "h", from, h, A:Dur("tabs", 0.2), function(ob, v) ob:SetHeight(v) end)
+      else
+        A:Stop(self, "h")
+        self:SetHeight(h)
+      end
+    end
+    self.painted = true
+    local scrollMax = math.max(0, full - h)
+    if (sf:GetVerticalScroll() or 0) > scrollMax then sf:SetVerticalScroll(scrollMax) end
+    if self.open and full > h + 1 and (sf:GetVerticalScroll() or 0) < scrollMax - 1 then self.more:Show() else self.more:Hide() end
+    return hidden
+  end
+
   -- e: the raid; myId: my Discord id; classOf: [player name] = class
   function V:Paint(e, myId, classOf, statusText, statusColor)
     local main = sepgp_raidcal:Choices(e)
@@ -210,6 +248,9 @@ local function makeRoster(parent, width)
     end
     local byPos = function(a, b) return (tonumber(a.position) or 999) < (tonumber(b.position) or 999) end
     local nh, nr, nn, shown = 0, 0, 0, {}
+    -- where each thing sits, top and bottom, and how many sign-ups it shows
+    local spans = {}
+    self.spans = spans
     local col, rowTop, rowH, y = 0, 0, 0, 0
     for _, cname in ipairs(order) do
       local list = by[cname]
@@ -229,6 +270,7 @@ local function makeRoster(parent, width)
         h.line:SetWidth(math.min(colW - 22, (h.label:GetStringWidth() or 40)))
         h:Show()
         table.insert(shown, h)
+        table.insert(spans, { rowTop, rowTop + HEAD_H, 0 })
         local yy = HEAD_H + 2
         for _, s in ipairs(list) do
           nr = nr + 1
@@ -247,6 +289,7 @@ local function makeRoster(parent, width)
           if mine then rw.bg:SetTexture(1, 0.82, 0, 0.12) else rw.bg:SetTexture(0, 0, 0, 0) end
           rw:Show()
           table.insert(shown, rw)
+          table.insert(spans, { rowTop + yy, rowTop + yy + ROW_H, 1 })
           yy = yy + ROW_H
         end
         rowH = math.max(rowH, yy)
@@ -272,7 +315,9 @@ local function makeRoster(parent, width)
         n:SetText("|cff" .. statusColor[st] .. statusText[st] .. " (" .. table.getn(list) .. ")|r:  " .. table.concat(names, ", "))
         n:Show()
         table.insert(shown, n)
-        y = y + (nn == 1 and 10 or 4) + ((n:GetHeight() or 12) > 4 and n:GetHeight() or 12)
+        local top = y + (nn == 1 and 10 or 4)
+        y = top + ((n:GetHeight() or 12) > 4 and n:GetHeight() or 12)
+        table.insert(spans, { top, y, table.getn(list) })
       end
     end
     for i = nn + 1, table.getn(R.notes) do R.notes[i]:Hide() end
@@ -286,10 +331,9 @@ local function makeRoster(parent, width)
       y = 14
     end
     R:SetHeight(math.max(14, y))
-    V:SetHeight(math.min(math.max(14, y), self.maxH or y))
+    self.full = math.max(14, y)
     local key0 = tostring(e.id)
     if key0 ~= R.lastRaid then R.lastRaid = key0 sf:SetVerticalScroll(0) end
-    if y > (self.maxH or y) + 1 and (sf:GetVerticalScroll() or 0) < y - self.maxH - 1 then V.more:Show() else V.more:Hide() end
     -- fade in, one after another, when the raid or its sign-ups changed
     local key = tostring(e.id) .. ":" .. table.getn(e.signUps or {})
     if key ~= R.lastKey then
@@ -340,6 +384,8 @@ function UI.builders.calendar(p)
     p:Refresh()
   end
   for _, row in ipairs(L.rows) do for _, c in ipairs(row.cells) do c.sepgpTruncates = true end end
+  -- the date in three parts, so day names, day numbers and times each line up
+  L.renderRow = sepgp_ui.WhenParts
 
   -- right: the chosen raid
   local R = card(p)
@@ -358,6 +404,24 @@ function UI.builders.calendar(p)
   local roster = makeRoster(R, IN)
   roster:SetPoint("TOPLEFT", roles, "BOTTOMLEFT", 0, -10)
   p.roster = roster
+  -- "+7 more · Show all", by the summary when the list doesn't fit
+  local allB = CreateFrame("Button", nil, R)
+  allB:SetHeight(14)
+  allB.text = line(allB, "GameFontNormalSmall", 160, 1, 0.82, 0.3)
+  allB.text:SetJustifyH("RIGHT")
+  allB.text:SetPoint("RIGHT", allB, "RIGHT", 0, 0)
+  allB:SetWidth(160)
+  allB:SetPoint("RIGHT", roles, "RIGHT", 0, 0)
+  allB:SetScript("OnClick", function()
+    p.rosterOpen = not p.rosterOpen
+    -- back what the full list covered; Refresh hides what it should
+    if not p.rosterOpen then for o in pairs(p.rosterHid or {}) do o:Show() end p.rosterHid = nil end
+    p:Refresh()
+  end)
+  allB:SetScript("OnEnter", function() this.text:SetTextColor(1, 0.95, 0.7) end)
+  allB:SetScript("OnLeave", function() this.text:SetTextColor(1, 0.82, 0.3) end)
+  allB:Hide()
+  p.rosterAll = allB
 
   -- your sign-up
   local signHead = line(R, "GameFontNormalSmall", IN, 1, 0.72, 0.3)
@@ -957,15 +1021,15 @@ function UI.builders.calendar(p)
     -- the list: Discord raids, then sheets of no raid
     local rows = {}
     for _, e in ipairs(RC:Upcoming()) do
-      table.insert(rows, { key = "e:" .. e.id, eventId = e.id, t = tonumber(e.startTime) or 0,
-        cells = { whenText(e.startTime), e.title or "?", youText(RC:MySignup(e)) } })
+      table.insert(rows, { key = "e:" .. e.id, eventId = e.id, t = tonumber(e.startTime) or 0, when = tonumber(e.startTime),
+        cells = { "", e.title or "?", youText(RC:MySignup(e)) } })
     end
     local now = time()
     for _, sh in ipairs(SS:List()) do
       local linked = sh.eventId and d.events[tostring(sh.eventId)]
       if not linked and (sh.raidAt or 0) > now - 2 * 86400 then
-        table.insert(rows, { key = "s:" .. sh.id, sheetId = sh.id, t = sh.raidAt or 0,
-          cells = { whenText(sh.raidAt), "|cffc08cffSR|r " .. (sh.title or sh.zone or "?"), "" } })
+        table.insert(rows, { key = "s:" .. sh.id, sheetId = sh.id, t = sh.raidAt or 0, when = sh.raidAt,
+          cells = { "", "|cffc08cffSR|r " .. (sh.title or sh.zone or "?"), "" } })
       end
     end
     table.sort(rows, function(a, b) if a.t ~= b.t then return a.t < b.t end return a.key < b.key end)
@@ -992,6 +1056,7 @@ function UI.builders.calendar(p)
     p.event, p.sheet = e, sh
 
     show(headParts, false) show(signParts, false) show(srParts, false)
+    p.rosterAll:Hide()
     pickHead:Hide() done:Hide() P:Hide() empty:Hide()
 
     if p.picking and sh then
@@ -1045,6 +1110,7 @@ function UI.builders.calendar(p)
       self:PaintRoster(e, d)
       self:ShowSignup(e, d, bot)
       paintSheet((d.discordId and role) or p.linkName, sh, e)
+      self:FitRoster()
     else
       title:SetText((sh.title or sh.zone or "?"))
       sub:SetText(string.format("%s · opened by %s", date("%A %b %d %H:%M", sh.raidAt or 0), sh.by or "?"))
@@ -1076,12 +1142,57 @@ function UI.builders.calendar(p)
       local n, _, _, _, class = GetGuildRosterInfo(i)
       if n and class then classOf[n] = class end
     end
-    -- as much room as the card has, less what your sign-up and the
-    -- soft-reserves under it need
-    local okH, cardH = pcall(function() return self.card:GetHeight() end)
-    local below = (SS:ForEvent(e.id) and 205 or 150)
-    self.roster.maxH = (okH and cardH and cardH > 200) and math.max(80, cardH - 80 - below) or nil
+    if self.rosterFor ~= e.id then
+      self.rosterFor = e.id
+      self.rosterOpen = nil
+      for o in pairs(self.rosterHid or {}) do o:Show() end
+      self.rosterHid = nil
+    end
     self.roster:Paint(e, d.discordId, classOf, STATUS, STATUS_COLOR)
+  end
+  -- once everything under the list is drawn: the list gets the card's room
+  -- left over; what doesn't fit is behind "Show all", which opens the whole
+  -- list over your sign-up and the soft-reserves
+  function p:FitRoster()
+    local V, C = self.roster, self.card
+    local ok, top, bottom, under = pcall(function()
+      local vTop, vBottom = V:GetTop(), V:GetBottom()
+      local low = vBottom
+      local function look(o)
+        if o ~= V and o ~= self.rosterAll and o:IsShown() and o:GetTop() and o:GetTop() <= vBottom + 1 then
+          low = math.min(low, o:GetBottom() or low)
+        end
+      end
+      for _, o in ipairs({ C:GetChildren() }) do look(o) end
+      for _, o in ipairs({ C:GetRegions() }) do if o:GetObjectType() == "FontString" then look(o) end end
+      return C:GetTop() - vTop, C:GetBottom(), vBottom - low
+    end)
+    if not ok or not top or not bottom then V:Fit(nil) self.rosterAll:Hide() return end
+    local cardH = C:GetHeight()
+    local open = self.rosterOpen
+    V.open = open
+    local hidden = V:Fit(open and (cardH - top - 10) or math.max(40, cardH - top - under - 12))
+    if open then
+      -- the rest of the card waits under the list (shown again on "Show less")
+      local hid = self.rosterHid or {}
+      self.rosterHid = hid
+      local vTop = V:GetTop()
+      local function tuck(o)
+        if o ~= V and o ~= self.rosterAll and o:IsShown() and o:GetTop() and o:GetTop() < vTop - 2 then
+          hid[o] = true
+          o:Hide()
+        end
+      end
+      for _, o in ipairs({ C:GetChildren() }) do tuck(o) end
+      for _, o in ipairs({ C:GetRegions() }) do if o:GetObjectType() == "FontString" then tuck(o) end end
+      self.rosterAll.text:SetText("Show less")
+      self.rosterAll:Show()
+    elseif hidden > 0 then
+      self.rosterAll.text:SetText("|cffa8a8a8+" .. hidden .. " more ·|r Show all")
+      self.rosterAll:Show()
+    else
+      self.rosterAll:Hide()
+    end
   end
   -- your sign-up to raid e (its own function: the client's Lua allows a
   -- function 32 upvalues)

@@ -1,5 +1,17 @@
 # Changelog
 
+## 5.5.8
+
+**Calendar**
+- **No more scrolling the sign-ups**: the list takes all the room the card
+  has left, so a normal raid shows everyone at once. When a big raid
+  doesn't fit, it stops at a whole line (never half a name) and
+  "+7 more · Show all" appears next to the summary; that opens the whole
+  list over your sign-up and the soft-reserves, and "Show less" brings
+  them back.
+- The raid list's dates line up: day names start in the same place, and
+  the day numbers and times end in the same place.
+
 ## 5.5.7
 
 **Calendar**
