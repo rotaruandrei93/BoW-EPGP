@@ -62,6 +62,14 @@ function P:Handle(msg, sender)
     self.cur = cur
     self.result = nil
     self.hideAt = nil
+    -- the master looter's own roll: its buttons are in the roll window
+    -- (rolls.lua), under the loot window; no popup of its own
+    local R = sepgp_rollsMod
+    if sender == me() and R and R.cur and R.cur.link == link then
+      if self.frame then self.frame:Hide() end
+      if R.frame and R.frame:IsShown() then R:Refresh() else R:ShowWindow() end
+      return
+    end
     if self:Enabled() then self:Show() end
     return
   end
@@ -170,6 +178,7 @@ function P:Frame()
 
   local title = text(f, "GameFontNormal")
   title:SetPoint("TOPLEFT", f, "TOPLEFT", PAD, -9)
+  title:SetWidth(72) title:SetJustifyH("LEFT")    -- room to spare: never "BoW-"
   title:SetText("|cffffd100BoW-|r|cff2f8cffEPGP|r")
   local sub = text(f, "GameFontHighlightSmall", 0.66, 0.66, 0.66, "LEFT")
   sub:SetPoint("LEFT", title, "RIGHT", 6, 0)
@@ -183,7 +192,7 @@ function P:Frame()
   close:SetPoint("TOPRIGHT", f, "TOPRIGHT", -6, -6)
   flat(close, 0.16, 0.07, 0.07, 1, 0.35, 0.16, 0.16)
   local cx = text(close, "GameFontNormalSmall", 1, 0.44, 0.44)
-  cx:SetPoint("CENTER", close, "CENTER", 0, 0)
+  cx:SetAllPoints(close) cx:SetJustifyH("CENTER")
   cx:SetText("X")
   close:SetScript("OnClick", function() f:Hide() end)
   f.closeBtn = close
@@ -278,6 +287,15 @@ function P:Frame()
   f.result:SetWidth(INNER) f.result.sepgpWidth = INNER
 
   f:SetScript("OnUpdate", function()
+    -- the texts again once the new size is drawn: set in the same frame as
+    -- the scale, the game can measure them at the old size ("TMO", "BoW-")
+    if this.resetIn then
+      this.resetIn = this.resetIn - 1
+      if this.resetIn <= 0 then
+        this.resetIn = nil
+        if sepgp_ui and sepgp_ui.ResetTexts then sepgp_ui:ResetTexts(this) end
+      end
+    end
     local cur = P.cur
     if P.hideAt and GetTime() >= P.hideAt then P.hideAt = nil this:Hide() return end
     if not cur or cur.done or not cur.endsAt or cur.seconds <= 0 then
@@ -313,7 +331,9 @@ function P:Place()
   if point and rel then
     local bs = bp:GetScale() or 1
     local room = (bp:GetWidth() or W) * bs
-    scale = math.max(0.3, math.min(bs, room / W))
+    -- no bigger than the popup size (Settings > Windows): the bid window
+    -- docked large would make this one large too
+    scale = math.max(0.3, math.min(bs, room / W, scale))
     f:SetScale(scale)
     f:ClearAllPoints()
     -- the same spot on screen at this frame's own scale
@@ -334,6 +354,7 @@ function P:Place()
     if sepgp_ui and sepgp_ui.ResetTexts then sepgp_ui:ResetTexts(f) end
   end
   f.textScale = k
+  f.resetIn = 2
 end
 
 function P:Show()
@@ -448,8 +469,13 @@ function P:Refresh()
     local b, def = f.buttons[i], btns[i]
     if def then
       b.key = def.key
-      b:SetLabel(def.label)
       b:SetWidth(w)
+      b.fixedWidth = true
+      -- a label of its own width: an auto-sized one can keep a width from
+      -- a smaller scale and cut the word ("O" for OS, "TMO" for TMOG)
+      b.label:SetWidth(w - 8)
+      b.label:SetJustifyH("CENTER")
+      b:SetLabel(def.label)
       b:SetEnabledState(not cur.clicked[def.key])
       b:ClearAllPoints()
       b:SetPoint("TOPLEFT", f, "TOPLEFT", x, -y)

@@ -249,6 +249,7 @@ test("Take all: what the game won't hand over opens its own loot window", functi
   wow.loot = { ASHKANDI, "|cffffffff|Hitem:14047:0:0:0|h[Runecloth]|h|r" }
   wow.lootQuality = { [2] = 1 }
   LootFrame = CreateFrame("Frame", "LootFrame")
+  LootFrame.page = nil
   LootFrame:Hide()
   if LW.frame then LW.frame:Hide() end
   wow.fire("LOOT_OPENED")
@@ -258,9 +259,73 @@ test("Take all: what the game won't hand over opens its own loot window", functi
   eq(LootFrame:IsShown() and true or false, false, "not yet")
   wow.advance(1.5)
   eq(LootFrame:IsShown() and true or false, true, "the game's window comes up")
+  eq(LootFrame.page, 1, "with its page set (the game's own code adds to it)")
   eq(LW.frame:IsShown() and true or false, true, "ours stays for the big items")
   LootSlot = real
   LootFrame = nil
+  done()
+end)
+
+test("the roll sits under the loot window as one window; it goes when there's nothing to show", function()
+  masterRaid()
+  local R = sepgp_rollsMod
+  R.cur, R.result = nil, nil
+  local f = open({ ASHKANDI, HALO })
+  LW:Roll({ link = ASHKANDI, slot = 1 })
+  local rf = R.frame
+  ok(rf:IsShown(), "the roll shows")
+  eq(rf.attached, f, "under the loot window")
+  ok(not rf.title:IsShown() and not rf.close:IsShown(), "no title or X of its own")
+  eq(rf:GetWidth(), f:GetWidth(), "as wide")
+  ok(rf.mine[1]:IsShown(), "your roll buttons")
+  ok(not (sepgp_rollPopup.frame and sepgp_rollPopup.frame:IsShown()), "no popup for you")
+  -- nobody rolls; the item is given from its row: the result goes
+  R:FinishNow()
+  ok(R.result and R.result.none, "no one rolled")
+  ok(rf:IsShown(), "the result shows")
+  wow.loot[1] = nil
+  LW:Refresh()
+  ok(R.result == nil and not rf:IsShown(), "item gone: the roll part goes")
+  -- the loot closes mid-roll: the roll stands alone again
+  wow.loot[1] = ASHKANDI
+  LW:Refresh()
+  LW:Roll({ link = ASHKANDI, slot = 1 })
+  LW.closing = true
+  f:Hide()
+  this = f f.__scripts.OnHide()                       -- (the mock's Hide doesn't run it)
+  LW.closing = nil
+  ok(rf:IsShown() and not rf.attached, "on its own")
+  ok(rf.title:IsShown() and rf.close:IsShown(), "with its title and X")
+  R:Cancel()
+  rf:Hide()
+end)
+
+test("refreshes don't hide the buttons mid-click; the countdown bar moves every frame", function()
+  masterRaid()
+  local R = sepgp_rollsMod
+  R.cur, R.result = nil, nil
+  local f = open({ ASHKANDI, HALO })
+  local act = row(2).act
+  ok(act:IsShown(), "a button")
+  local hides = 0
+  local hide = act.Hide
+  act.Hide = function(self) hides = hides + 1 return hide(self) end
+  for _ = 1, 5 do LW:Refresh() end
+  eq(hides, 0, "never hidden and shown again while it stays")
+  act.Hide = nil
+  -- a roll (soft-res): the row's bar goes down between the window's refreshes
+  sepgp_lootmode = "sr"
+  LW:Refresh()
+  LW:Roll({ link = ASHKANDI, slot = 1 })
+  local bar = row(1).bar
+  ok(bar:IsShown(), "the countdown bar")
+  -- (the mock's GetWidth is always 1: read what was set)
+  local w1 = bar.__w
+  wow.advance(0.1)
+  local w2 = bar.__w
+  ok(w2 < w1, string.format("smaller a frame later: %s -> %s", tostring(w1), tostring(w2)))
+  R:Cancel()
+  sepgp_lootmode = nil
   done()
 end)
 
