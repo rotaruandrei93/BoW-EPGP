@@ -1,5 +1,9 @@
 # Changelog
 
+## 5.6.5
+
+- Bid window: texts are no longer cut off when it takes the docked size (the title read "BoW-", the buttons "FLE", "O", "G", "withdra", names "Sejeun", and the close button showed no X). As the Loot roll window got in 5.6.2: its texts are set again once it's drawn at its new size, and the title, the X and the buttons have fixed widths.
+
 ## 5.6.4
 
 - Calendar > Choose items: typing in the Find box no longer moves your character or opens the spellbook (W, A, S, D, P...). The list redrew on each letter and the box lost its focus, so the keys after the first went to the game.

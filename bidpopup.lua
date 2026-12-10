@@ -165,8 +165,12 @@ function sepgp:CreateBidPopup()
   local title = text(f, "GameFontNormal")
   title:SetPoint("TOPLEFT", f, "TOPLEFT", PAD, -9)
   title:SetText("|cffffd100BoW-|r|cff2f8cffEPGP|r")
+  -- (fixed widths, with room to spare: a text measured at another scale
+  -- was cut off, "BoW-", "FLE", "O")
+  title:SetWidth(72) title:SetJustifyH("LEFT")
   f.title = title
   local sub = text(f, "GameFontHighlightSmall", 0.66, 0.66, 0.66)
+  sub:SetWidth(70) sub:SetJustifyH("LEFT")
   sub:SetPoint("LEFT", title, "RIGHT", 6, 0)
   sub:SetText("Loot bid")
   f.subTitle = sub
@@ -176,7 +180,8 @@ function sepgp:CreateBidPopup()
   close:SetPoint("TOPRIGHT", f, "TOPRIGHT", -6, -6)
   flat(close, 0.16, 0.07, 0.07, 1, 0.35, 0.16, 0.16)
   local cx = text(close, "GameFontNormalSmall", 1, 0.44, 0.44)
-  cx:SetPoint("CENTER", close, "CENTER", 0, 0)
+  cx:SetAllPoints(close)
+  cx:SetJustifyH("CENTER")
   cx:SetText("X")
   close:SetScript("OnClick", function() f:Hide() end)
   close:SetScript("OnEnter", function() this:SetBackdropColor(0.3, 0.1, 0.1, 1) end)
@@ -189,7 +194,8 @@ function sepgp:CreateBidPopup()
   minBtn:SetPoint("RIGHT", close, "LEFT", -4, 0)
   flat(minBtn, 0.08, 0.08, 0.09, 1, 0.29, 0.29, 0.32)
   local mx = text(minBtn, "GameFontNormalSmall", 0.85, 0.85, 0.85)
-  mx:SetPoint("CENTER", minBtn, "CENTER", 0, 0)
+  mx:SetAllPoints(minBtn)
+  mx:SetJustifyH("CENTER")
   mx:SetText("-")
   minBtn.text = mx
   minBtn:SetScript("OnClick", function()
@@ -223,6 +229,19 @@ function sepgp:CreateBidPopup()
   end)
   hider:Hide()
   f.hider = hider
+  -- the texts set again once the new scale is drawn: set in the same frame
+  -- as the scale, the game measures them at the old size and cuts them off
+  local resetter = CreateFrame("Frame", nil, f)
+  resetter:SetScript("OnUpdate", function()
+    this.left = (this.left or 2) - 1
+    if this.left <= 0 then
+      this.left = nil
+      this:Hide()
+      if sepgp_ui and sepgp_ui.ResetTexts then sepgp_ui:ResetTexts(f) end
+    end
+  end)
+  resetter:Hide()
+  f.resetter = resetter
 
   local timerText = text(f, "GameFontNormalSmall", 1, 0.82, 0, "RIGHT")
   timerText:SetPoint("RIGHT", minBtn, "LEFT", -6, 0)
@@ -563,6 +582,13 @@ local function anchorMode(f, mode)
   f.buttonBar:SetWidth(5 * bw + 4 * (slim and 4 or GAP)) f.buttonBar:SetHeight(bh)
   for i, b in ipairs(f.bidButtons) do
     b:SetWidth(bw) b:SetHeight(bh)
+    if slim then
+      b.label:SetWidth(bw * 0.6) b.cost:SetWidth(bw * 0.4 - 6)
+      b.label:SetJustifyH("LEFT") b.cost:SetJustifyH("RIGHT")
+    else
+      b.label:SetWidth(bw - 6) b.cost:SetWidth(bw - 6)
+      b.label:SetJustifyH("CENTER") b.cost:SetJustifyH("CENTER")
+    end
     b:ClearAllPoints()
     b:SetPoint("TOPLEFT", f.buttonBar, "TOPLEFT", (i - 1) * (bw + (slim and 4 or GAP)), 0)
     b.label:ClearAllPoints() b.cost:ClearAllPoints()
@@ -852,11 +878,13 @@ function sepgp:PlaceBidPopup()
     f.docked = nil
   end
   -- a new scale: its texts set again, or they'd be cut off
-  local k = f:GetScale()
-  if f.textScale and math.abs(f.textScale - k) > 0.001 and sepgp_ui and sepgp_ui.ResetTexts then
+  local k = f:GetEffectiveScale()
+  if (not f.textScale or math.abs(f.textScale - k) > 0.001) and sepgp_ui and sepgp_ui.ResetTexts then
     sepgp_ui:ResetTexts(f)
   end
   f.textScale = k
+  -- and again a couple of frames later, at the size drawn
+  if f.resetter then f.resetter.left = 2 f.resetter:Show() end
 end
 
 -- Rebuilds the bid list from sepgp.bids_main/flex/off/tm, plus your place in
