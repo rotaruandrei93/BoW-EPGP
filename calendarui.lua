@@ -592,14 +592,73 @@ function UI.builders.calendar(p)
   open:SetPoint("LEFT", plusDrop, "RIGHT", 6, 0)
 
   -- the picker: the raid's items, click to reserve
-  local pickHead = line(R, "GameFontNormalSmall", IN - 80, 1, 0.72, 0.3)
+  local pickHead = line(R, "GameFontNormalSmall", IN - 280, 1, 0.72, 0.3)
   pickHead:SetPoint("TOPLEFT", R, "TOPLEFT", 12, -12)
   local done = button(R, "Done", function() p.picking = false p:Refresh() end)
   done:SetPoint("TOPRIGHT", R, "TOPRIGHT", -10, -8)
-  local P = list(R, { { title = "Item", width = 190 }, { title = "Boss", width = 110 }, { title = "Reserved by", width = 136 } }, 16)
+  -- find an item (by its name, or its boss's)
+  local find = editbox(R, 150, function() if p.picking then p:Refresh() end end)
+  find:SetPoint("RIGHT", done, "LEFT", -8, 0)
+  local findL = text(R, "GameFontDisableSmall", 0.66, 0.66, 0.66, "RIGHT")
+  findL:SetText("Find")
+  findL:SetPoint("RIGHT", find, "LEFT", -6, 0)
+  local P = list(R, { { title = "", width = 16 }, { title = "Item", width = 182 }, { title = "Boss", width = 110 },
+    { title = "Reserved by", width = 128 } }, 16, function(row)
+    -- the item's icon, in a thin frame of its rarity colour
+    local ib = row:CreateTexture(nil, "ARTWORK")
+    ib:SetPoint("LEFT", row, "LEFT", 5, 0)
+    ib:SetTexture(1, 1, 1, 1)
+    row.iconBorder = ib
+    local ic = row:CreateTexture(nil, "OVERLAY")
+    ic:SetPoint("CENTER", ib, "CENTER", 0, 0)
+    if ic.SetTexCoord then ic:SetTexCoord(0.08, 0.92, 0.08, 0.92) end
+    row.icon = ic
+  end)
   P:SetPoint("TOPLEFT", R, "TOPLEFT", 8, -36)
   P:SetPoint("BOTTOMRIGHT", R, "BOTTOMRIGHT", -8, 8)
   for _, row in ipairs(P.rows) do for _, c in ipairs(row.cells) do c.sepgpTruncates = true end end
+  P.renderRow = function(row, item)
+    local k = math.max(12, math.min(20, ((row.GetHeight and row:GetHeight()) or 18) - 3))
+    row.iconBorder:SetWidth(k) row.iconBorder:SetHeight(k)
+    row.icon:SetWidth(k - 2) row.icon:SetHeight(k - 2)
+    row.icon:SetTexture(item.icon)
+    local q = item.qc
+    row.iconBorder:SetVertexColor(q[1], q[2], q[3], 0.9)
+    row.icon:SetVertexColor(item.hr and 0.5 or 1, item.hr and 0.5 or 1, item.hr and 0.5 or 1)
+  end
+  -- items the game hasn't seen yet: asked for (a hidden tooltip), then the
+  -- list is drawn again once they're known (their icon and colour)
+  local asked = {}
+  function P:Ask(ids)
+    if not self.tip then
+      self.tip = CreateFrame("GameTooltip", "BoWEPGPSRScanTip", nil, "GameTooltipTemplate")
+      if self.tip.SetOwner then self.tip:SetOwner(UIParent, "ANCHOR_NONE") end
+    end
+    local n = 0
+    for _, id in ipairs(ids) do
+      if not asked[id] and n < 20 then
+        asked[id] = true
+        n = n + 1
+        pcall(function() self.tip:SetHyperlink("item:" .. id .. ":0:0:0") end)
+      end
+    end
+    self.waiting = ids
+    self.wait = 0
+  end
+  P:SetScript("OnUpdate", function()
+    if not this.waiting then return end
+    this.wait = (this.wait or 0) + (arg1 or 0.1)
+    if this.wait < 1 then return end
+    local ids = this.waiting
+    this.waiting = nil
+    for _, id in ipairs(ids) do
+      if GetItemInfo(id) then if p.picking then p:Refresh() end return end
+    end
+    -- nothing came yet: the next ones
+    local left = {}
+    for _, id in ipairs(ids) do if not asked[id] then table.insert(left, id) end end
+    if table.getn(left) > 0 then this:Ask(left) end
+  end)
   P.onEnter = function(row, item)
     GameTooltip:SetOwner(row, "ANCHOR_CURSOR")
     GameTooltip:SetHyperlink("item:" .. item.id .. ":0:0:0")
@@ -629,7 +688,7 @@ function UI.builders.calendar(p)
   p.linkL, p.linkName, p.link = linkL, linkName, link
   p.srHead, p.rules, p.picks, p.choose, p.apply, p.lock, p.del = srHead, rules, picks, choose, apply, lock, del
   p.raidDrop, p.perDrop, p.plusDrop, p.open = raidDrop, perDrop, plusDrop, open
-  p.pickHead, p.done, p.picker, p.empty = pickHead, done, P, empty
+  p.pickHead, p.done, p.picker, p.empty, p.find, p.findL = pickHead, done, P, empty, find, findL
 
   local signParts = { mine, role, sign, linkL, linkName, link, signHead }
   for _, b in pairs(statusBtns) do table.insert(signParts, b) end
@@ -1100,7 +1159,7 @@ function UI.builders.calendar(p)
 
     show(headParts, false) show(signParts, false) show(srParts, false)
     p.rosterAll:Hide()
-    pickHead:Hide() done:Hide() P:Hide() empty:Hide()
+    pickHead:Hide() done:Hide() P:Hide() empty:Hide() p.find:Hide() p.findL:Hide()
 
     if p.picking and sh then
       local items = SS:Items(sh.raid)
@@ -1108,21 +1167,29 @@ function UI.builders.calendar(p)
       local myIds = {}
       for _, x in ipairs(SS:PicksOf(sh, UnitName("player"))) do myIds[x] = true end
       local data = {}
+      local q = string.lower(p.find:GetText() or "")
+      local unknown = {}
       for _, it in ipairs(items) do
-        local who = {}
-        for _, r in ipairs(tbl[it.id] or {}) do table.insert(who, r.name .. (r.plus and ("+" .. r.plus) or "")) end
         local name = SS:ItemName(it.id)
-        local row = { id = it.id, hr = sh.hr and sh.hr[it.id],
-          cells = { (myIds[it.id] and "|cffffd100" or "|cffc08cff") .. name .. "|r", it.boss, table.concat(who, ", ") } }
-        if row.hr then row.cells[1] = "|cff808080" .. name .. "|r" row.cells[3] = "|cffff6a6aHard-reserved|r" end
-        if myIds[it.id] then row.bg = { UI:Accent()[1], UI:Accent()[2], UI:Accent()[3], 0.18 } end
-        table.insert(data, row)
+        if q == "" or string.find(string.lower(name), q, 1, true) or string.find(string.lower(it.boss or ""), q, 1, true) then
+          local who = {}
+          for _, r in ipairs(tbl[it.id] or {}) do table.insert(who, r.name .. (r.plus and ("+" .. r.plus) or "")) end
+          local _, _, iq, _, _, _, _, _, tex = GetItemInfo(it.id)
+          if not tex then table.insert(unknown, it.id) end
+          local row = { id = it.id, hr = sh.hr and sh.hr[it.id], icon = tex or "Interface\\Icons\\INV_Misc_QuestionMark",
+            qc = SS:QualityColor(it.id),
+            cells = { "", SS:QualityHex(it.id) .. name .. "|r", it.boss, table.concat(who, ", ") } }
+          if row.hr then row.cells[2] = "|cff808080" .. name .. "|r" row.cells[4] = "|cffff6a6aHard-reserved|r" end
+          if myIds[it.id] then row.bg = { UI:Accent()[1], UI:Accent()[2], UI:Accent()[3], 0.18 } end
+          table.insert(data, row)
+        end
       end
       local n = table.getn(SS:PicksOf(sh, UnitName("player")))
       pickHead:SetText(string.format("PICK %d OF %d · %s%s", n, sh.per or 1, string.upper(sh.zone or "?"),
         SS:IsLocked(sh) and " · LOCKED" or ""))
-      pickHead:Show() done:Show() P:Show()
+      pickHead:Show() done:Show() P:Show() p.find:Show() p.findL:Show()
       P:SetData(data)
+      if table.getn(unknown) > 0 and not P.waiting then P:Ask(unknown) end
       return
     end
 

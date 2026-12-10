@@ -165,6 +165,27 @@ test("free roll: MS beats OS beats TMOG; rolls from outside the raid don't count
   done()
 end)
 
+-- the Give to menu a button opens: its entries
+function giveMenu(b)
+  local items
+  local was = sepgp_ui.OpenMenu
+  sepgp_ui.OpenMenu = function(_, _, list) items = list end
+  b.__scripts.OnClick()
+  sepgp_ui.OpenMenu = was
+  return items or {}
+end
+function menuText(items)
+  local t = {}
+  for _, it in ipairs(items) do table.insert(t, it.text) end
+  return table.concat(t, "\n")
+end
+function pickIn(items, name)
+  for _, it in ipairs(items) do
+    if it.func and string.find(it.text, name, 1, true) == 1 then this = nil it.func() return end
+  end
+  error("no " .. name .. " in:\n" .. menuText(items))
+end
+
 test("transmog first: the best TMOG roller gets the item, then trades it to the winner", function()
   zg()
   wow.loot = { ITEM }
@@ -177,12 +198,17 @@ test("transmog first: the best TMOG roller gets the item, then trades it to the 
   local w = R.result.winners[1]
   eq(w.name, "Bob") eq(w.tm, "Alice", "TMOG first") eq(w.tmRoll, 79)
   ok(wow.said("^Alice %(TMOG 79%) gets it first for the appearance, then trades it to Bob%.$"), "announced")
-  -- master looter's window: Award goes to the TMOG roller
+  -- master looter's window: Give to, the TMOG roller first, then the winner
   R:Refresh()
   local f = R.frame
-  ok(string.find(f.award.label:GetText(), "Award to Alice %(TMOG%)"), f.award.label:GetText())
-  click(f.award)
+  eq(f.award.label:GetText(), "Give to...")
+  eq(table.getn(wow.given), 0, "nothing given on its own")
+  local items = giveMenu(f.award)
+  local t = menuText(items)
+  ok(string.find(t, "^Won the roll\nAlice.-TMOG first, trades to Bob.-\nBob.-MS 91 · won.-\nRolled\nCarl.-TMOG 75"), t)
+  pickIn(items, "Alice")
   eq(wow.given[1][1], "Alice", "given to the TMOG roller")
+  ok(not R.result, "its only copy given: done")
   ok(wow.said("^Alice: transmog .*Soul Corrupter.*, then trade it to Bob%.$"), "trade reminder")
   -- raiders' popup: winner and who gets it first
   local sent
@@ -298,8 +324,8 @@ test("master looter: opening the loot lists it with soft-reserves; Award gives i
   click = function(b) this = b b.__scripts.OnClick() end
   click(f.items[2].roll)                    -- Primalist's Band: Bob only
   eq(R.result.winners[1].name, "Bob")
-  ok(string.find(f.award.label:GetText(), "Award to Bob"), f.award.label:GetText())
-  click(f.award)
+  eq(f.award.label:GetText(), "Give to...")
+  pickIn(giveMenu(f.award), "Bob")
   eq(wow.given[1][1], "Bob", "given by master loot")
   ok(string.find(wow.given[1][2], "Primalist"), "the right item")
   -- and the Raid night summary lists it

@@ -70,8 +70,23 @@ function SS:ItemName(id)
   return name or (SEPGP_SRDB_NAMES and SEPGP_SRDB_NAMES[id]) or ("item " .. tostring(id))
 end
 
+-- the item's colour code by its rarity (epic until the game knows the item)
+local QUALITY_HEX = { [0] = "|cff9d9d9d", [1] = "|cffffffff", [2] = "|cff1eff00", [3] = "|cff0070dd",
+  [4] = "|cffa335ee", [5] = "|cffff8000", [6] = "|cffe6cc80" }
+function SS:QualityHex(id)
+  local _, _, q = GetItemInfo(id)
+  return QUALITY_HEX[tonumber(q) or 4] or QUALITY_HEX[4]
+end
+
+local QUALITY_RGB = { [0] = { 0.62, 0.62, 0.62 }, [1] = { 1, 1, 1 }, [2] = { 0.12, 1, 0 }, [3] = { 0, 0.44, 0.87 },
+  [4] = { 0.64, 0.21, 0.93 }, [5] = { 1, 0.5, 0 }, [6] = { 0.9, 0.8, 0.5 } }
+function SS:QualityColor(id)
+  local _, _, q = GetItemInfo(id)
+  return QUALITY_RGB[tonumber(q) or 4] or QUALITY_RGB[4]
+end
+
 function SS:ItemLink(id)
-  local name, link, q = GetItemInfo and GetItemInfo(id)
+  local name, link, q = GetItemInfo(id)
   if name and link and string.find(link, "|H") then return link end
   local _, _, _, hex = GetItemQualityColor and GetItemQualityColor(q or 4)
   return (hex or "|cffa335ee") .. "|Hitem:" .. id .. ":0:0:0|h[" .. self:ItemName(id) .. "]|h|r"

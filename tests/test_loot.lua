@@ -158,4 +158,85 @@ test("the bag tooltip lets a bag addon's item button (pfUI bags) take the middle
   GameTooltip.NumLines = nl
 end)
 
+
+test("Give to: the master looter picks who gets it; a bidder pays their own bid, anyone else 0 GP", function()
+  local function round(copies, ms, os)
+    bids(ms, {}, os)
+    sepgp.bid_item = { link = "item:19019:0:0:0", linkFull = SWORD, name = "Thunderfury", price = 50, off_price = 12, copies = copies }
+    sepgp:OnBidCountdownEnd()
+    return sepgp._awardInfo
+  end
+  local menu
+  local was = sepgp_ui.OpenMenu
+  sepgp_ui.OpenMenu = function(_, _, items) menu = items end
+  local function texts()
+    local t = {}
+    for _, it in ipairs(menu) do table.insert(t, it.text) end
+    return table.concat(t, "\n")
+  end
+  local function pick(name)
+    for _, it in ipairs(menu) do
+      if it.func and string.find(it.text, name, 1, true) then it.func() return end
+    end
+    error("no " .. name .. " in the menu:\n" .. texts())
+  end
+  -- a bidder other than the top bid: charged their own (OS) price
+  setup({ { "Alice", 3, "{100:50}" }, { "Bob", 3, "{100:20}" } })
+  raiders()
+  wow.lootMethod, wow.lootMasterPartyID = "master", 0
+  wow.loot = { SWORD }
+  sepgp._usedSlots = {}
+  round(1, { { "Bob", "Warrior", 100, 20, 5 } }, { { "Alice", "Warrior", 100, 50, 2 } })
+  eq(table.getn(wow.given), 0, "nothing given on its own")
+  sepgp:GiveToMenu(nil)
+  local t = texts()
+  ok(string.find(t, "^Bids\n.-Bob.-MS · 50 GP · top bid.-\n.-Alice.-OS · 12 GP"), t)
+  ok(string.find(t, "Raid %(0 GP%)\nDee") and string.find(t, "Tess"), "then the raid")
+  pick("Alice")
+  wow.advance(5)
+  eq(wow.given[1][1], "Alice", "given to the one picked")
+  eq(note("Alice"), "{100:62}", "Alice pays the OS price")
+  eq(note("Bob"), "{100:20}", "Bob nothing")
+  ok(wow.said("Winner changed .*Alice"), "the change announced")
+  ok(not sepgp._awardInfo or not sepgp._bidsLocked, "done")
+  -- someone who didn't bid: 0 GP
+  setup({ { "Bob", 3, "{100:20}" }, { "Dee", 3, "{0:10}" } })
+  raiders()
+  wow.lootMethod, wow.lootMasterPartyID = "master", 0
+  wow.loot = { SWORD }
+  wow.given = {}
+  round(1, { { "Bob", "Warrior", 100, 20, 5 } })
+  sepgp:GiveToMenu(nil)
+  pick("Dee")
+  wow.advance(5)
+  eq(wow.given[1][1], "Dee", "given to Dee")
+  eq(note("Dee"), "{0:10}", "no GP")
+  eq(note("Bob"), "{100:20}", "Bob nothing")
+  ok(wow.said("given to Dee %(0 GP%)"), "announced")
+  ok(not sepgp._bidsLocked, "the round is over")
+  -- two copies: one at a time, the box stays for the second
+  setup({ { "Alice", 3, "{100:50}" }, { "Bob", 3, "{100:20}" } })
+  raiders()
+  wow.lootMethod, wow.lootMasterPartyID = "master", 0
+  wow.loot = { SWORD, SWORD }
+  wow.given = {}
+  round(2, { { "Alice", "Warrior", 100, 50, 2 }, { "Bob", "Warrior", 100, 20, 5 } })
+  sepgp:GiveToMenu(nil)
+  pick("Alice")
+  wow.advance(5)
+  eq(note("Alice"), "{100:100}", "Alice charged")
+  eq(sepgp._awardInfo.copies, 1, "one copy left")
+  ok(sepgp._bidsLocked, "still open")
+  sepgp:GiveToMenu(nil)
+  local bidsPart = string.gsub(texts(), "\nRaid.*", "")
+  ok(not string.find(bidsPart, "Alice") and string.find(bidsPart, "Bob"), "Alice isn't a bidder any more: " .. bidsPart)
+  pick("Bob")
+  wow.advance(5)
+  eq(note("Bob"), "{100:70}", "Bob charged")
+  eq(wow.given[2][1], "Bob", "second copy to Bob")
+  ok(not sepgp._bidsLocked, "both given")
+  sepgp_ui.OpenMenu = was
+  wow.lootMethod, wow.lootMasterPartyID = nil, nil
+end)
+
 runTests()

@@ -329,6 +329,31 @@ if p and p.sectionButtons then
     pcall(shot, "settings-" .. k)
   end
 end
+-- the soft-reserve picker (Calendar: Choose items)
+pcall(function()
+  local SS = sepgp_srsheet
+  UI:ShowTab("calendar")
+  local cp = UI.pages.calendar
+  local sh = SS:ForEvent("111") or SS:New("ZG", { per = 1, plus = 10, raidAt = time() + 86400, eventId = "111" })
+  local items = SS:Items(sh.raid)
+  local icons = { "INV_Helmet_01", "INV_Chest_Plate16", "INV_Weapon_ShortBlade_04", "INV_Misc_Bag_09", "INV_Boots_05" }
+  for i, it in ipairs(items) do
+    if i <= 12 then
+      local q = (i == 3 or i == 8) and 3 or (i == 6) and 5 or 4
+      wow.items[it.id] = { SS:ItemName(it.id), "item:" .. it.id, q, 60, "Armor", "Plate", 1, "INVTYPE_HEAD",
+        "Interface\\Icons\\" .. icons[math.mod(i, 5) + 1] }
+    end
+  end
+  cp.sel = "e:111"
+  cp.picking = true
+  cp:Refresh()
+  pcall(shot, "calendar-picker")
+  cp.find:SetText("hexxer")
+  cp:Refresh()
+  pcall(shot, "calendar-picker-find")
+  cp.find:SetText("")
+  cp.picking = false
+end)
 -- the popups raiders see
 local function popShot(name, frame)
   if not frame then print("no frame for " .. name) return end

@@ -960,7 +960,7 @@ function sepgp:UpdateBidPopupList()
 
   -- hint line at the bottom
   if f.awardSection and f.awardSection:IsShown() then
-    f.statusText:SetText("Award gives the item and charges GP once the game confirms it.")
+    f.statusText:SetText("Give to: pick who gets it. A bidder pays their bid once the game confirms it.")
   elseif f.closed then
     f.statusText:SetText("Bidding closed.")
   elseif f.listRowCount == 0 then

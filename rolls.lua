@@ -15,8 +15,8 @@
 -- Rolls end after the timer (default 8 s, "Stopping rolls in 3, 2, 1") or
 -- when everyone who can roll has. A tie for the last copy is rolled again by
 -- the tied players only. No rolls: the item can be raid-rolled (a random
--- player in the raid). The winner is announced, and Award gives the item
--- from the loot window (master loot).
+-- player in the raid). The winner is announced; Give to (a menu: the winners
+-- and rollers first) gives the item from the loot window (master loot).
 --
 -- Also: on opening the loot window (master looter, soft-reserve mode) the
 -- items are listed in raid chat with who soft-reserved them, and the roll
@@ -368,6 +368,7 @@ function R:Finish()
     return
   end
   for i = 1, left do if list[i] then table.insert(winners, list[i]) end end
+  cur.ranked = cur.tmogRolls or list
   if self.cur.sr then for _, w in ipairs(winners) do if w.type == "MS" then w.type = "SR" end end end
   R.assignTmog(winners, cur.tmogRolls or list)
   for _, w in ipairs(winners) do
@@ -385,7 +386,8 @@ end
 -- record the winners; announced = the per-winner lines were already sent
 function R:Done(winners, how)
   local cur = self.cur or {}
-  self.result = { link = cur.link, slot = cur.slot, count = cur.count, winners = winners, how = how }
+  self.result = { link = cur.link, slot = cur.slot, count = cur.count, winners = winners, how = how,
+    rolls = cur.ranked or cur.tmogRolls or ranked(cur.rolls or {}) }
   table.insert(self.history, { t = time(), link = cur.link, winners = winners, how = how })
   local w = {}
   for _, x in ipairs(winners) do
@@ -435,6 +437,11 @@ end)
 ---------------------------------------------------------------------------
 -- Giving the item (master loot)
 ---------------------------------------------------------------------------
+local function sameItem(a, b)
+  local _, _, x = string.find(a or "", "item:(%d+)")
+  local _, _, y = string.find(b or "", "item:(%d+)")
+  return x and y and x == y
+end
 local function lootSlotFor(link)
   local _, _, want = string.find(link or "", "(item:%d+)")
   for slot = 1, GetNumLootItems() do
@@ -453,24 +460,64 @@ function R:Award(name, link)
     if GetMasterLootCandidate(i) == name then
       GiveMasterLoot(slot, i)
       say(string.format("Gave %s to %s.", link, name))
+      self:Given(name, link)
       return true
     end
   end
   say(name .. " can't receive loot (not in range, or not eligible). Trade it after.")
 end
 
--- gives the result's next winner their copy (the TMOG roller first)
-function R:AwardNext()
-  local w = self.result and self.result.winners[self.awardIndex or 1]
-  if w and self:Award(w.tm or w.name) then
-    if w.tm then
-      self:Announce(string.format("%s: transmog %s, then trade it to %s.", w.tm, self.result.link or "it", w.name))
-    end
-    self.awardIndex = (self.awardIndex or 1) + 1
-    if self.awardIndex > table.getn(self.result.winners) then self.result = nil self.awardIndex = nil end
-    self:Refresh()
-    return true
+-- a copy of the result's item was given (Give to): to its next winner's
+-- TMOG roller, a reminder to trade it on; the next copy's winner is next.
+-- Nothing is given on its own: the master looter picks who gets it.
+function R:Given(name, link)
+  local res = self.result
+  if not (res and name and link and sameItem(res.link, link)) then return end
+  local w = res.winners[self.awardIndex or 1]
+  if w and w.tm and name == w.tm then
+    self:Announce(string.format("%s: transmog %s, then trade it to %s.", w.tm, res.link or "it", w.name))
   end
+  self.awardIndex = (self.awardIndex or 1) + 1
+  if self.awardIndex > math.max(table.getn(res.winners), 1) or res.none then self.result = nil self.awardIndex = nil end
+  self:Refresh()
+end
+
+-- Give to: the loot window's menu of who gets the result's item, its
+-- winners and rollers first
+function R:GiveMenu(owner)
+  local res = self.result
+  if not res then return end
+  local slot = lootSlotFor(res.link)
+  if not slot then say("Open the loot window with " .. (res.link or "the item") .. " in it to give it.") return end
+  local LW = sepgp_lootWin
+  if LW then LW:GiveMenu(owner, { link = res.link, slot = slot }) end
+end
+
+-- the menu's top part: { {name, right text} } of the result's winners (each
+-- TMOG roller before their winner), then the others who rolled
+function R:GiveChoices(link)
+  local res = self.result
+  if not (res and link and sameItem(res.link, link)) then return nil end
+  local winners, rolled, seen = {}, {}, {}
+  for i = (self.awardIndex or 1), table.getn(res.winners or {}) do
+    local w = res.winners[i]
+    local how = w.roll and string.format("%s %s", TYPE_TEXT[w.type] or w.type or "", rollText(w)) or (w.type == "SR" and "SR" or "won")
+    if w.tm and not seen[w.tm] then
+      seen[w.tm] = true
+      table.insert(winners, { w.tm, string.format("TMOG first, trades to %s", w.name) })
+    end
+    if not seen[w.name] then
+      seen[w.name] = true
+      table.insert(winners, { w.name, how .. (i == (self.awardIndex or 1) and " · won" or " · won a copy") })
+    end
+  end
+  for _, r in ipairs(res.rolls or {}) do
+    if not seen[r.name] then
+      seen[r.name] = true
+      table.insert(rolled, { r.name, string.format("%s %s", TYPE_TEXT[r.type] or r.type or "", rollText(r)) })
+    end
+  end
+  return winners, rolled
 end
 -- who gets the next copy: "Name" or "Tm (TMOG)"
 function R:NextWinnerText()
@@ -641,7 +688,8 @@ function R:Window()
   end
   f.finish = button(f, "Finish now", function() R:FinishNow() end)
   f.cancel = button(f, "Cancel", function() R:Cancel() end, true)
-  f.award = button(f, "Award", function() R:AwardNext() end)
+  -- who gets it: picked from a menu (nothing is given on its own)
+  f.award = button(f, "Give to...", function() R:GiveMenu(this) end)
   f.raidroll = button(f, "Raid roll", function()
     local r = R.result
     if r then R:RaidRoll({ link = r.link, slot = r.slot }, r.count) end
@@ -847,6 +895,7 @@ function R:Refresh()
       local bank, de = self:BankName(), self:DEName()
       if bank then f.bank:SetLabel("Bank · " .. bank) show(f.bank) end
       if de then f.de:SetLabel("D/E · " .. de) show(f.de) end
+      show(f.award)
     else
       for i, w in ipairs(res.winners) do
         local how = w.roll and string.format(" |cffffd100%s|r %s", rollText(w), TYPE_TEXT[w.type] or w.type) or (w.type == "SR" and " soft-ressed" or "")
@@ -854,11 +903,7 @@ function R:Refresh()
         local tm = w.tm and string.format("  |cffa8a8a8%s TMOG first|r", w.tm) or ""
         table.insert(lines, string.format("%d. %s%s%s%s", i, cname(w.name), how, tm, mark))
       end
-      local nextW = res.winners[self.awardIndex or 1]
-      if nextW then
-        f.award:SetLabel(nextW.tm and ("Award to " .. nextW.tm .. " (TMOG)") or ("Award to " .. nextW.name))
-        show(f.award)
-      end
+      if res.winners[self.awardIndex or 1] then show(f.award) end
     end
     show(f.done)
   else

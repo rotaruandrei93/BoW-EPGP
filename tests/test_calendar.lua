@@ -205,6 +205,27 @@ test("the Calendar tab: raids, your sign-up and the item picker", function()
   click(p.choose)
   ok(p.picker.__shown, "the picker")
   local first = p.picker.data[1]
+  -- each item: its icon, its name in its rarity's colour (epic until known)
+  ok(string.find(first.cells[2], "^|cffa335ee"), "epic until the game knows it: " .. first.cells[2])
+  eq(first.icon, "Interface\\Icons\\INV_Misc_QuestionMark", "a ? icon until known")
+  wow.items[first.id] = { "Blue Thing", "|cff0070dd|Hitem:" .. first.id .. ":0:0:0|h[Blue Thing]|h|r", 3,
+    60, "Armor", "Cloth", 1, "INVTYPE_HEAD", "Interface\\Icons\\INV_Helmet_01" }
+  wow.advance(1.2)
+  first = p.picker.data[1]
+  ok(string.find(first.cells[2], "^|cff0070ddBlue Thing"), "rare, once known: " .. first.cells[2])
+  eq(first.icon, "Interface\\Icons\\INV_Helmet_01", "its icon")
+  -- find an item: by name, or its boss
+  local all = table.getn(p.picker.data)
+  p.find:SetText("blue th")
+  p:Refresh()
+  eq(table.getn(p.picker.data), 1, "found by name")
+  eq(p.picker.data[1].id, first.id, "that item")
+  p.find:SetText(string.lower(first.cells[3]))
+  p:Refresh()
+  ok(table.getn(p.picker.data) >= 1 and table.getn(p.picker.data) < all, "found by boss")
+  p.find:SetText("")
+  p:Refresh()
+  eq(table.getn(p.picker.data), all, "all again")
   p.picker.onClick(p.picker.rows[1], first)
   eq(SS:PicksOf(s, "Officer")[1], first.id, "picked")
   ok(string.find(p.pickHead:GetText(), "PICK 1 OF 1"), "count")

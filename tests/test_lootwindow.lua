@@ -329,4 +329,37 @@ test("refreshes don't hide the buttons mid-click; the countdown bar moves every 
   done()
 end)
 
+test("soft-reserve: after a roll the row has Give, its menu has the winner and the rollers first; nothing is given on its own", function()
+  masterRaid()
+  sepgp_lootmode = "sr"
+  local R = sepgp_rollsMod
+  R.cur, R.result, R.awardIndex = nil, nil, nil
+  open({ ASHKANDI })
+  click(row(1).act)
+  wow.roll("Alice", 40, 1, 100)
+  wow.roll("Bob", 70, 1, 100)
+  R:FinishNow()
+  LW:Refresh()
+  ok(string.find(row(1).state:GetText(), "won by.-Bob"), row(1).state:GetText())
+  ok(row(1).give:IsShown() and not row(1).act:IsShown(), "Give on the row")
+  eq(table.getn(wow.given), 0, "nothing given on its own")
+  eq(R.frame.award.label:GetText(), "Give to...", "and Give to in the roll part")
+  local items
+  local was = sepgp_ui.OpenMenu
+  sepgp_ui.OpenMenu = function(_, _, list) items = list end
+  click(row(1).give)
+  sepgp_ui.OpenMenu = was
+  local t = {}
+  for _, it in ipairs(items) do table.insert(t, it.text) end
+  t = table.concat(t, "\n")
+  ok(string.find(t, "^Won the roll\nBob.-MS 70 · won.-\nRolled\nAlice.-MS 40"), t)
+  -- the second one is given it instead
+  for _, it in ipairs(items) do if it.func and string.find(it.text, "Alice", 1, true) == 1 then it.func() break end end
+  eq(wow.given[1][1], "Alice", "to the one picked")
+  ok(not R.result, "the result is done")
+  R.frame:Hide()
+  sepgp_lootmode = nil
+  done()
+end)
+
 runTests()
