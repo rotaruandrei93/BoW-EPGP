@@ -1,5 +1,12 @@
 # Changelog
 
+## 5.5.9
+
+**Calendar**
+- The sign-up list no longer says "+5 more" when the card has room for
+  everyone: it measures only your sign-up and the soft-reserves under it,
+  and leaves less spare room.
+
 ## 5.5.8
 
 **Calendar**
