@@ -119,8 +119,11 @@ local function dump(root, name)
           if (not o.__w or o.__w == 0) and o.__points and table.getn(o.__points) == 1 and p1 then
             just = string.find(p1[1], "LEFT") and "LEFT" or (string.find(p1[1], "RIGHT") and "RIGHT" or "CENTER")
           end
-          f:write(string.format("TEXT\t%d\t%.1f\t%.1f\t%.1f\t%.1f\t%s\t%.1f\t%s\t%.1f\t%s\n", depth, l, b, r, t,
-            just, fontSize(o) * escale(o), col(o.__color), textW(o) * escale(o), esc(plain(o.__text))))
+          -- then its font object and the text with its colour codes (for
+          -- tests/readme_draw.py's pictures)
+          f:write(string.format("TEXT\t%d\t%.1f\t%.1f\t%.1f\t%.1f\t%s\t%.1f\t%s\t%.1f\t%s\t%s\t%s\n", depth, l, b, r, t,
+            just, fontSize(o) * escale(o), col(o.__color), textW(o) * escale(o), esc(plain(o.__text)),
+            o.__fontObject or "", esc(o.__text)))
         end
       elseif kind == "CreateTexture" then
         -- the texture's colour times its vertex colour
@@ -130,7 +133,9 @@ local function dump(root, name)
           (c[3] or 1) * (v[3] or 1), (c[4] or 1) * (v[4] or 1) } or nil
         f:write(string.format("TEX\t%d\t%.1f\t%.1f\t%.1f\t%.1f\t%s\t%s\n", depth, l, b, r, t, col(m), esc(o.__tex)))
       else
-        f:write(string.format("FRAME\t%d\t%.1f\t%.1f\t%.1f\t%.1f\t%s\t%s\t%s\n", depth, l, b, r, t, kind, col(o.__bg), col(o.__border)))
+        -- (then whether a check button is ticked)
+        f:write(string.format("FRAME\t%d\t%.1f\t%.1f\t%.1f\t%.1f\t%s\t%s\t%s\t%s\n", depth, l, b, r, t, kind, col(o.__bg),
+          col(o.__border), o.__checked and "1" or ""))
       end
     end
     for _, x in ipairs(o.__regions or {}) do walk(x, depth + 1) end
@@ -169,19 +174,29 @@ end
 local members = {}
 local names = { "Ironshield", "Alice", "Arameoss", "Benji", "Azoran", "Lagodass", "Toomato", "Flashheal",
   "Holeecow", "Zeno", "Berenar", "Guenhyvvar", "Seltis", "Lirownz", "Bazouka", "Alphaq" }
+local classes = { "Warrior", "Mage", "Paladin", "Priest", "Druid", "Rogue", "Hunter", "Warlock", "Shaman" }
 for i, n in ipairs(names) do
-  table.insert(members, { n, i == 1 and 1 or (i < 4 and 2 or 4), string.format("{%d:%d}", 100 + i * 37, 50 + i * 11) })
+  table.insert(members, { n, i == 1 and 1 or (i < 4 and 2 or 4), string.format("{%d:%d}", 100 + i * 37, 50 + i * 11),
+    { class = i == 1 and "Warrior" or classes[math.mod(i * 5, 9) + 1] } })
 end
+-- a Wednesday evening in December, so the dates and countdowns look like a real week
+wow.time = os.time({ year = 2026, month = 12, day = 9, hour = 20, min = 30 })
 setup(members)
 wow.canEditOfficerNote = 1
 UnitName = function(u) if u == "player" then return "Ironshield" end return nil end
 local UI = sepgp_ui
 
 -- sample data, so each page has rows to look at
-local function item(id, name, q) wow.items[id] = { name, string.format("|cff%s|Hitem:%d:0:0:0|h[%s]|h|r", q == 4 and "a335ee" or "1eff00", id, name), q } end
-item(14152, "Robe of the Archmage", 4) item(16901, "Stormrage Legguards", 4) item(17076, "Bonereaver's Edge", 4)
-item(2589, "Linen Cloth", 1) item(13444, "Major Mana Potion", 1) item(13446, "Major Healing Potion", 1)
-item(20725, "Nexus Crystal", 4) item(12360, "Arcanite Bar", 2) item(18562, "Elementium Ore", 4)
+local function item(id, name, q, kind, icon)
+  wow.items[id] = { name, string.format("|cff%s|Hitem:%d:0:0:0|h[%s]|h|r", q == 4 and "a335ee" or "1eff00", id, name), q,
+    60, kind or "Armor", kind or "Cloth", 1, "", "Interface\\Icons\\" .. (icon or "INV_Misc_QuestionMark") }
+end
+item(14152, "Robe of the Archmage", 4, "Cloth", "INV_Chest_Cloth_25") item(16901, "Stormrage Legguards", 4, "Leather", "INV_Pants_06")
+item(17076, "Bonereaver's Edge", 4, "Two-Handed Swords", "INV_Sword_12")
+item(2589, "Linen Cloth", 1, "Trade Goods", "INV_Fabric_Linen_01") item(13444, "Major Mana Potion", 1, "Consumable", "INV_Potion_76")
+item(13446, "Major Healing Potion", 1, "Consumable", "INV_Potion_54")
+item(20725, "Nexus Crystal", 4, "Trade Goods", "INV_Enchant_ShardNexusLarge") item(12360, "Arcanite Bar", 2, "Trade Goods", "INV_Misc_StoneTablet_05")
+item(18562, "Elementium Ore", 4, "Trade Goods", "INV_Ore_Thorium_02")
 pcall(function()
   sepgp:historyBegin("EP", "Boss kill: Ragnaros")
   for i = 2, 9 do sepgp:historyRow("EP", names[i], 2) end
@@ -204,6 +219,44 @@ GB:DB().board["b1"] = { id = "b1", kind = "W", item = "18562:0", qty = 4, price 
 local CRd = sepgp_crafters:DB()
 CRd.chars.Alice = { t = time() - 300, recipes = { ["i:14152"] = "Tailoring", ["i:2589"] = "Tailoring" } }
 CRd.chars.Benji = { t = time() - 9000, recipes = { ["i:12360"] = "Alchemy", ["i:13444"] = "Alchemy", ["i:13446"] = "Alchemy" } }
+-- more, so the README's pictures have something to show
+item(13442, "Mighty Rage Potion", 1, "Consumable", "INV_Potion_41")
+item(13452, "Elixir of the Mongoose", 1, "Consumable", "INV_Potion_32")
+item(20748, "Brilliant Mana Oil", 1, "Consumable", "INV_Potion_100")
+item(12809, "Guardian Stone", 2, "Trade Goods", "INV_Misc_StoneTablet_04")
+item(12655, "Enchanted Thorium Bar", 2, "Trade Goods", "INV_Ingot_Eternium")
+item(14048, "Bolt of Runecloth", 1, "Trade Goods", "INV_Fabric_Linen_03")
+item(15564, "Rugged Armor Kit", 1, "Trade Goods", "INV_Misc_ArmorKit_09")
+item(16203, "Greater Eternal Essence", 2, "Trade Goods", "INV_Enchant_EssenceEternalLarge")
+item(12644, "Dense Sharpening Stone", 1, "Trade Goods", "INV_Stone_SharpeningStone_05")
+item(18045, "Tender Wolf Steak", 1, "Consumable", "INV_Misc_Food_47")
+item(13461, "Greater Arcane Protection Potion", 1, "Consumable", "INV_Potion_83")
+item(19440, "Powerful Anti-Venom", 1, "Consumable", "INV_Drink_14")
+CRd.chars.Benji = CRd.chars.Benji or { t = time() - 3600, recipes = {} }
+CRd.chars.Benji.recipes["i:13442"] = "Alchemy"
+CRd.chars.Benji = CRd.chars.Benji or { t = time() - 3600, recipes = {} }
+CRd.chars.Benji.recipes["i:13452"] = "Alchemy"
+CRd.chars.Zeno = CRd.chars.Zeno or { t = time() - 3600, recipes = {} }
+CRd.chars.Zeno.recipes["i:20748"] = "Enchanting"
+CRd.chars.Holeecow = CRd.chars.Holeecow or { t = time() - 3600, recipes = {} }
+CRd.chars.Holeecow.recipes["i:12809"] = "Blacksmithing"
+CRd.chars.Holeecow = CRd.chars.Holeecow or { t = time() - 3600, recipes = {} }
+CRd.chars.Holeecow.recipes["i:12655"] = "Blacksmithing"
+CRd.chars.Alice = CRd.chars.Alice or { t = time() - 3600, recipes = {} }
+CRd.chars.Alice.recipes["i:14048"] = "Tailoring"
+CRd.chars.Arameoss = CRd.chars.Arameoss or { t = time() - 3600, recipes = {} }
+CRd.chars.Arameoss.recipes["i:15564"] = "Leatherworking"
+CRd.chars.Zeno = CRd.chars.Zeno or { t = time() - 3600, recipes = {} }
+CRd.chars.Zeno.recipes["i:16203"] = "Enchanting"
+CRd.chars.Holeecow = CRd.chars.Holeecow or { t = time() - 3600, recipes = {} }
+CRd.chars.Holeecow.recipes["i:12644"] = "Blacksmithing"
+CRd.chars.Toomato = CRd.chars.Toomato or { t = time() - 3600, recipes = {} }
+CRd.chars.Toomato.recipes["i:18045"] = "Cooking"
+CRd.chars.Lagodass = CRd.chars.Lagodass or { t = time() - 3600, recipes = {} }
+CRd.chars.Lagodass.recipes["i:13461"] = "Alchemy"
+CRd.chars.Flashheal = CRd.chars.Flashheal or { t = time() - 3600, recipes = {} }
+CRd.chars.Flashheal.recipes["i:19440"] = "First Aid"
+for k, v in pairs({ ["13442:0"] = 40, ["13452:0"] = 25, ["20748:0"] = 12, ["12809:0"] = 6, ["12655:0"] = 30, ["14048:0"] = 60, ["15564:0"] = 20, ["16203:0"] = 14, ["12644:0"] = 50, ["18045:0"] = 80, ["13461:0"] = 15, ["19440:0"] = 20 }) do GB:DB().banks.Bankyalt.items[k] = v end
 local ATd = sepgp_attune:DB()
 ATd.cache.Arameoss = { t = time() - 86400 * 3, d = { ony = true, mc = true, bwl = false, es = false, nax = false, kut = false, ksm = false } }
 ATd.cache.Lagodass = { t = time() - 3600, d = { ony = true, mc = true, bwl = true, es = true, nax = true, kut = true, ksm = false } }
@@ -253,4 +306,36 @@ if p and p.sectionButtons then
     pcall(shot, "settings-" .. k)
   end
 end
+-- the popups raiders see
+local function popShot(name, frame)
+  if not frame then print("no frame for " .. name) return end
+  local okD, errD = pcall(dump, frame, name)
+  if okD then table.insert(screens, name) else print("dump " .. name .. ": " .. tostring(errD)) end
+end
+UI.frame:Hide()
+local okB, errB = pcall(function()
+  sepgp:ShowBidPopup(wow.items[16901][2], "[Stormrage Legguards]", 50, "Ironshield")
+  sepgp.bids_main = { { "Alphaq", "Shaman", 692, 226, 3.06 }, { "Flashheal", "Druid", 396, 138, 2.87 } }
+  sepgp.bids_flex = { { "Lagodass", "Priest", 322, 116, 2.78 } }
+  sepgp.bids_off = { { "Ironshield", "Warrior", 137, 61, 2.25 } }
+  sepgp.bids_tm = {}
+  sepgp:UpdateBidPopupList()
+end)
+if not okB then print("bid popup: " .. tostring(errB)) end
+local bidF = sepgp.CreateBidPopup and sepgp:CreateBidPopup()
+popShot("popup-bid", bidF)
+if bidF then bidF:Hide() end
+local okW, errW = pcall(function() sepgp_fx:Won(wow.items[14152][2], "MS  ·  50 GP") end)
+if not okW then print("banner: " .. tostring(errW)) end
+popShot("popup-won", sepgp_fx.banner)
+if sepgp_fx.banner then sepgp_fx.banner:Hide() end
+local okR, errR = pcall(function()
+  local RP = sepgp_rollPopup
+  RP:Handle("ROLL:S;SR;20;1;-;" .. wow.items[18562][2] .. ";Ironshield:10:1,Zeno:0:1,Benji:0:1,Azoran:0:1", "Ironshield")
+  RP:Handle("ROLL:R;Zeno;91;MS;91", "Ironshield")
+  RP:Handle("ROLL:R;Azoran;79;OS;79", "Ironshield")
+  RP:Handle("ROLL:R;Benji;64;MS;64", "Ironshield")
+end)
+if not okR then print("roll popup: " .. tostring(errR)) end
+popShot("popup-roll", sepgp_rollPopup.frame or BoWEPGPRollPopup)
 print(table.getn(screens) .. " screens")
