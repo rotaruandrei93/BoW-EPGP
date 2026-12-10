@@ -788,6 +788,9 @@ function LW:Refresh()
   f.hint:SetPoint("TOPLEFT", f, "TOPLEFT", PAD, -y)
   y = y + 16
   f:SetHeight(y)
+  -- the roll under it follows (a result whose item was just given goes)
+  local R = sepgp_rollsMod
+  if R and R.frame and R.frame:IsShown() then R:Refresh() end
 end
 
 ---------------------------------------------------------------------------

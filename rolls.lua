@@ -771,6 +771,15 @@ function R:Refresh()
   local f = self.frame
   if not (f and f:IsShown()) then return end
   local FW = self:Attach()
+  if f.attached then
+    -- a finished roll whose item is gone (given from its row) is done
+    local res = self.result
+    if res and res.link and not (self.cur and self.cur.rolling) and not lootSlotFor(res.link) then
+      self.result, self.awardIndex = nil, nil
+    end
+    -- nothing rolling and no result: the loot window says the rest
+    if not self.cur and not self.result then f:Hide() return end
+  end
   local y = 38
   local items = self.items or {}
   local busy = self.cur and self.cur.rolling

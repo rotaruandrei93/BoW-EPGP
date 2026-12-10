@@ -266,4 +266,38 @@ test("Take all: what the game won't hand over opens its own loot window", functi
   done()
 end)
 
+test("the roll sits under the loot window as one window; it goes when there's nothing to show", function()
+  masterRaid()
+  local R = sepgp_rollsMod
+  R.cur, R.result = nil, nil
+  local f = open({ ASHKANDI, HALO })
+  LW:Roll({ link = ASHKANDI, slot = 1 })
+  local rf = R.frame
+  ok(rf:IsShown(), "the roll shows")
+  eq(rf.attached, f, "under the loot window")
+  ok(not rf.title:IsShown() and not rf.close:IsShown(), "no title or X of its own")
+  eq(rf:GetWidth(), f:GetWidth(), "as wide")
+  ok(rf.mine[1]:IsShown(), "your roll buttons")
+  ok(not (sepgp_rollPopup.frame and sepgp_rollPopup.frame:IsShown()), "no popup for you")
+  -- nobody rolls; the item is given from its row: the result goes
+  R:FinishNow()
+  ok(R.result and R.result.none, "no one rolled")
+  ok(rf:IsShown(), "the result shows")
+  wow.loot[1] = nil
+  LW:Refresh()
+  ok(R.result == nil and not rf:IsShown(), "item gone: the roll part goes")
+  -- the loot closes mid-roll: the roll stands alone again
+  wow.loot[1] = ASHKANDI
+  LW:Refresh()
+  LW:Roll({ link = ASHKANDI, slot = 1 })
+  LW.closing = true
+  f:Hide()
+  this = f f.__scripts.OnHide()                       -- (the mock's Hide doesn't run it)
+  LW.closing = nil
+  ok(rf:IsShown() and not rf.attached, "on its own")
+  ok(rf.title:IsShown() and rf.close:IsShown(), "with its title and X")
+  R:Cancel()
+  rf:Hide()
+end)
+
 runTests()
