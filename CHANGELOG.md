@@ -1,5 +1,15 @@
 # Changelog
 
+## 5.6.14
+
+- **Rankings look livelier.**
+  - Bars are in each player's class colour, with a gloss and a bright tip. The score keeps its Chronicle colour next to the bar. Your own best-per-boss bars are in your class colour.
+  - Rows cascade in one after another, their bars grow and the DPS / HPS, kills and scores count up.
+  - The podium builds itself: third place's step rises first, the winner's last, and each player drops onto their step. The winner's icon has a gold glow that breathes.
+  - Every few seconds a shine sweeps across the top 3 bars.
+  - On **You**, your big average score counts up through the score colours and the raid-by-raid columns rise left to right.
+  - It all follows Settings > Animations (the shine follows "Timer bars pulse and shine"), and stops when the window is closed.
+
 ## 5.6.13
 
 - **Rankings (Raid > Rankings).** Your guild's raids from Chronicle (capy.chronicleclassic.com), inside the addon, with nothing to type or install. The guild's bot, WrynnPost, reads each new logged raid from Chronicle's public site and sends it to everyone's addon a few minutes after it's uploaded.
