@@ -143,7 +143,45 @@ test("SR sheets: officers open, raiders pick, the rules hold", function()
   ok(not SS:Toggle(s, c), "locked")
 end)
 
-test("SR sheets: a sheet from a non-officer is ignored; SR+ grows each week", function()
+test("SR sheets: any member opens one and manages it (hard-reserves, lock, delete); others can't touch it", function()
+  fresh()
+  local mk = function(id, by, extra)
+    local t = { id = id, raid = "ZG", zone = "Zul'Gurub", title = "ZG", by = by, raidAt = time() + 3600,
+      per = 1, plus = 0, rev = 1, picks = {} }
+    for k, v in pairs(extra or {}) do t[k] = v end
+    return RC.flatten(t)
+  end
+  -- Bob (a raider) opens a sheet: everyone takes it
+  sr("P;1Bob;1;1;1;" .. mk("1Bob", "Bob"), "Bob")
+  ok(SS:Get("1Bob"), "Bob's own sheet")
+  eq(SS:Get("1Bob").by, "Bob")
+  -- Carl can't change or take it over, nor delete it
+  sr("P;1Bob;2;1;1;" .. mk("1Bob", "Carl", { rev = 2, locked = true }), "Carl")
+  ok(not SS:Get("1Bob").locked and SS:Get("1Bob").by == "Bob", "Carl's copy ignored")
+  sr("D;1Bob", "Carl")
+  ok(SS:Get("1Bob"), "Carl can't delete it")
+  -- Bob changes it (a hard-reserve, locked)
+  sr("P;1Bob;2;1;1;" .. mk("1Bob", "Bob", { rev = 2, locked = true, hr = { [19721] = true } }), "Bob")
+  ok(SS:Get("1Bob").locked and SS:Get("1Bob").hr[19721], "Bob's change")
+  -- a late joiner gets Dee's sheet from Carl when nobody else is on
+  sr("P;5Dee;1;1;1;" .. mk("5Dee", "Dee"), "Carl")
+  ok(SS:Get("5Dee") and SS:Get("5Dee").by == "Dee", "passed on, still Dee's")
+  sr("D;1Bob", "Bob")
+  ok(not SS:Get("1Bob"), "Bob deletes it")
+  -- here, a raider opens and manages their own
+  wow.canEditOfficerNote = nil
+  local s = SS:New("ZG", { per = 1, raidAt = time() + 3600 })
+  ok(s and SS:CanManage(s), "a raider opens one")
+  ok(SS:ToggleHR(s, 19721), "hard-reserves on their own sheet")
+  ok(SS:Edit(s, { locked = true }), "locks it")
+  ok(not SS:CanManage(SS:Get("5Dee")), "not Dee's")
+  ok(not SS:ToggleHR(SS:Get("5Dee"), 19721), "no hard-reserve on Dee's")
+  ok(not SS:Delete(SS:Get("5Dee")), "can't delete Dee's")
+  ok(SS:Delete(s), "deletes their own")
+  wow.canEditOfficerNote = 1
+end)
+
+test("SR sheets: an officer's sheet only from an officer; SR+ grows each week", function()
   fresh()
   local week = 7 * 86400
   -- last week's sheet from the guild master, with Alice's pick
@@ -151,7 +189,7 @@ test("SR sheets: a sheet from a non-officer is ignored; SR+ grows each week", fu
     per = 1, plus = 10, rev = 1, picks = { Alice = { ids = { 17076 }, t = 5 } } }
   local text = RC.flatten(t1)
   sr("P;1Gm;1;1;1;" .. text, "Bob")
-  ok(SS:Get("1Gm") == nil, "Bob isn't an officer")
+  ok(SS:Get("1Gm") == nil, "Bob can't pass on an officer's sheet")
   sr("P;1Gm;1;1;1;" .. text, "Gm")
   ok(SS:Get("1Gm"), "the guild master's sheet")
   t1.id, t1.raidAt = "2Gm", time() - 2 * week
@@ -332,13 +370,19 @@ test("the sheet card lists what is reserved, by whom: icons, rarity, class colou
   ok(p.resList.__shown, "the list under the sheet")
   ok(string.find(p.resHead:GetText(), "2 items · 2 raiders"), p.resHead:GetText())
   local d = p.resList.data
-  eq(table.getn(d), 3, "a line per player and item")
-  ok(string.find(d[1].cells[2], "^|cffa335eeEpic Thing"), "the item in its rarity colour: " .. d[1].cells[2])
+  eq(table.getn(d), 2, "a card per item")
+  ok(string.find(d[1].name, "^|cffa335eeEpic Thing"), "the item in its rarity colour: " .. d[1].name)
   eq(d[1].icon, "Interface\\Icons\\INV_Helmet_01", "its icon")
-  eq(d[2].cells[2], "", "named once")
-  ok(string.find(d[1].cells[4], "Alice") and string.find(d[2].cells[4], "Bob"), "who")
-  ok(string.find(d[1].cells[4], "^|cff"), "class colour")
-  ok(d[1].whoIcon, "a class / spec icon")
+  eq(table.getn(d[1].who), 2, "both on the one card, side by side")
+  eq(d[1].who[1].name .. "," .. d[1].who[2].name, "Alice,Bob", "who")
+  ok(string.find(d[1].who[1].hex, "^|cff"), "class colour")
+  ok(d[1].who[1].icon, "a class / spec icon")
+  local card = p.resList.cards[1]
+  ok(card:IsShown() and card.chips[1]:IsShown() and card.chips[2]:IsShown(), "the chips are shown")
+  ok(string.find(card.sub:GetText(), "2 reserved"), card.sub:GetText())
+  local _, _, _, _, y1 = card.chips[1]:GetPoint(1)
+  local _, _, _, _, y2 = card.chips[2]:GetPoint(1)
+  eq(y1, y2, "on one line, not stacked")
   ok(not p.resBtn.__shown, "no button: it's on the card")
   -- a Discord raid's sheet: the sign-ups have the card; a button opens the list
   local start = time() + 86400
@@ -354,9 +398,61 @@ test("the sheet card lists what is reserved, by whom: icons, rarity, class colou
   ok(string.find(p.pickHead:GetText(), "RESERVATIONS"), p.pickHead:GetText())
   local row = p.resList.data[1]
   local spec = RC:DB().events["111"].signUps[1].specName
-  ok(spec and string.find(row.cells[5], spec, 1, true), "the spec from the sign-up: " .. row.cells[5] .. " / " .. tostring(spec))
+  ok(spec and string.find(row.who[1].spec, spec, 1, true), "the spec from the sign-up: " .. tostring(row.who[1].spec) .. " / " .. tostring(spec))
   click(p.done)
   ok(not p.resList.__shown and p.resBtn.__shown, "back to the card")
+  UI.frame:Hide()
+end)
+
+test("SR for someone else: the opener reserves for a player without BoW-EPGP, by hand or by their whisper", function()
+  fresh()
+  wow.canEditOfficerNote = nil            -- a raider opens the sheet
+  local s = SS:New("ZG", { per = 2, raidAt = time() + 3600 })
+  local items = SS:Items("ZG")
+  local a, b, c = items[1].id, items[2].id, items[3].id
+  -- by hand: the picker's Reserve for
+  UI:Open("calendar")
+  local p = UI.pages.calendar
+  p.sel = "s:" .. s.id p.picking = true
+  p:Refresh()
+  ok(p.forBox:IsShown(), "Reserve for, for the opener")
+  p.forBox:SetText("katy")
+  p:Refresh()
+  ok(string.find(p.pickHead:GetText(), "FOR KATY"), p.pickHead:GetText())
+  local row
+  for _, r in ipairs(p.picker.data) do if r.id == a then row = r end end
+  p.picker.onClick(nil, row)
+  eq(SS:PicksOf(s, "Katy")[1], a, "reserved for Katy")
+  eq(table.getn(SS:PicksOf(s, UnitName("player"))), 0, "not for me")
+  for _ = 1, 20 do wow.advance(1) end
+  ok(sent("BoWSR", "^F;" .. s.id .. ";%d+;Katy;" .. a .. "$"), "the guild hears it")
+  -- someone else's sheet: no Reserve for, and the F message from a stranger is ignored
+  sr("F;" .. s.id .. ";" .. (time() + 50) .. ";Katy;" .. b, "Mallory")
+  eq(SS:PicksOf(s, "Katy")[1], a, "a stranger can't set Katy's")
+  -- by whisper
+  wow.chat = {}
+  wow.fire("CHAT_MSG_WHISPER", "!sr " .. SS:ItemName(b), "Zed")
+  eq(SS:PicksOf(s, "Zed")[1], b, "whispered: reserved for Zed")
+  ok(wow.chat[1] and wow.chat[1][1] == "WHISPER" and wow.chat[1][3] == "Zed" and string.find(wow.chat[1][2], "^%[SR%] Reserved"), "the answer: " .. tostring(wow.chat[1] and wow.chat[1][2]))
+  wow.fire("CHAT_MSG_WHISPER", "!sr item:" .. c .. ":0:0:0", "Zed")
+  eq(table.getn(SS:PicksOf(s, "Zed")), 2, "a link works too")
+  wow.fire("CHAT_MSG_WHISPER", "!sr nothing like this", "Zed")
+  ok(string.find(wow.chat[table.getn(wow.chat)][2], "No item like that"), wow.chat[table.getn(wow.chat)][2])
+  wow.fire("CHAT_MSG_WHISPER", "!sr clear", "Zed")
+  eq(table.getn(SS:PicksOf(s, "Zed")), 0, "cleared")
+  -- off in Settings: whispers are left alone
+  sepgp_anim:SetPref("calWhisper", false)
+  wow.fire("CHAT_MSG_WHISPER", "!sr " .. SS:ItemName(b), "Zed")
+  eq(table.getn(SS:PicksOf(s, "Zed")), 0, "off")
+  sepgp_anim:SetPref("calWhisper", true)
+  -- the Reservations list: right-click takes a pick off
+  p.picking = false p.forBox:SetText("")
+  p:Refresh()
+  local card = p.resList.cards[1]
+  ok(card and card.chips[1].w.name == "Katy", "Katy on the list")
+  this = card.chips[1] arg1 = "RightButton" card.chips[1].__scripts.OnMouseUp() arg1 = nil
+  eq(table.getn(SS:PicksOf(s, "Katy")), 0, "taken off")
+  wow.canEditOfficerNote = 1
   UI.frame:Hide()
 end)
 

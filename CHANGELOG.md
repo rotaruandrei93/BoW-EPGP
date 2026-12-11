@@ -1,5 +1,23 @@
 # Changelog
 
+## 5.6.5
+
+- **Soft-reserve for someone else** (players without BoW-EPGP, pugs). A sheet's opener and officers:
+  - **Reserve for** in Choose items: type the player's name, then click their items (empty is you). It works on a locked sheet too, and the guild gets it like any pick.
+  - **By whisper**: the player whispers you `!sr <item link or name>` and it goes on your sheet for the next raid (the one in use for the rolls first); they get a whisper back with what they have. `!sr` alone tells them what they have and how; `!sr clear` takes theirs off. Part of a name works if only one item matches. On by default: Settings > Calendar.
+  - **Reservations**: right-click a player to take that pick off (anyone's for the opener and officers; your own for you).
+- **Soft-reserve sheets for everyone, not only officers** (SR is for the small raids and pugs). Any guild member opens a sheet (New SR sheet, or for a Discord raid), and its opener has every tool on it whatever their rank: rules, Lock, hard-reserves (Shift+click in Choose items), Use for this raid, Delete, and Invite sign-ups / Sort groups for its raid. Officers keep them on every sheet. Nobody else can change, lock or delete someone's sheet: other players' BoW-EPGP ignores it. With no officer and not its opener online, someone who has the sheet passes it on to a player who logs in (a few seconds later, if nobody did); an officer's sheet only comes from an officer. Players on an older version still only take officers' sheets until they update.
+- Hard-reserves now reach the other players: a sheet's hard-reserved items were sent empty, so only the officer who set them saw them.
+- **Calendar: Reservations redrawn.** A card per item: its icon, its name in its rarity colour, its boss and how many reserved it (in orange when more than one did). The players who reserved it sit side by side on it as chips (spec icon, name in class colour, SR+, "x2" for a double reserve), onto a second line only when the first is full, in place of a line per player stacked under the item. The cards fade and slide in one after another when the list opens, light up under the mouse (the item's tooltip; a chip's shows the player's spec and SR+), and the list scrolls smoothly with a slim position bar.
+- **Award to the winner is back, as a choice** (Settings > Loot > Giving out an item). Give to... (pick who, from a menu) stays the default. With Award, the button reads "Award to Name" and one click gives the item to the winner (EPGP: the top bid, who pays their bid; soft-reserve: the roll's winner, or their TMOG roller first); right-click it for the Give to menu. The loot window's row says Award after a roll. Either way nothing is given until you click.
+- Settings: three new sections for what came in lately, all on by default.
+  - **Loot**: BoW-EPGP's loot window (moved here from Bid window); the roll window sitting under the loot window as one; your own roll buttons in the roll window, without a roll popup for you; who D/E and Bank are, under the loot window.
+  - **Calendar**: a raid's card listing what is reserved and by whom; item, class and spec icons in soft-reserve lists; looking up items the game hasn't seen yet.
+  - **Raid tools** (officers only): Invite sign-ups whispering Late and Maybe when there's room; inviting offline sign-ups when they log in.
+- The disenchanter and the banker are only used while they are in your group. Before, a disenchanter set on an earlier night (or on this character long ago) stayed the D/E target in the Give menus, Bank / D/E the rest, "nobody bid" and transmog-then-D/E, even when they weren't in the raid. Now someone who's there is used, or nobody.
+- The loot window's footer (master looter) shows who D/E and Bank are, and marks one who is set but not in the group. Right-click a player to set them (Set Disenchanter / Set Banker), as before.
+- Bid window: texts are no longer cut off when it takes the docked size (the title read "BoW-", the buttons "FLE", "O", "G", "withdra", names "Sejeun", and the close button showed no X). As the Loot roll window got in 5.6.2: its texts are set again once it's drawn at its new size, and the title, the X and the buttons have fixed widths.
+
 ## 5.6.4
 
 - Calendar > Choose items: typing in the Find box no longer moves your character or opens the spellbook (W, A, S, D, P...). The list redrew on each letter and the box lost its focus, so the keys after the first went to the game.

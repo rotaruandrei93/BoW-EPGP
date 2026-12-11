@@ -342,8 +342,14 @@ local function buildSection()
   sec.selBank = mkSel("Bank", "banker")
   sec.selDE = mkSel("Disenchant", "de")
 
-  -- who gets it: picked from a menu (nothing is given on its own)
-  sec.award = button(sec, "Give to...", function() sepgp:GiveToMenu(this) end)
+  -- who gets it: Give to... picks from a menu; with Settings > Loot >
+  -- "Award to the winner", one click gives it to the winner (right-click:
+  -- the menu). Nothing is given without a click.
+  sec.award = button(sec, "Give to...", function(b)
+    if sepgp:OneClickAward() and arg1 ~= "RightButton" then sepgp:AwardPendingLoot()
+    else sepgp:GiveToMenu(b) end
+  end)
+  sec.award:RegisterForClicks("LeftButtonUp", "RightButtonUp")
   sec.reopen = button(sec, "Reopen", function() sepgp:RebidPendingLoot() end)
   sec.cancel = button(sec, "Cancel", function() sepgp:SkipPendingLoot() end, true)
   -- Award takes the room the other two leave
@@ -530,7 +536,15 @@ function sepgp:LayoutAwardSection()
   awardW = math.max(awardW, 60)
   sec.award:SetWidth(awardW)
   sec.awardW = awardW
-  sec.award:SetLabel("Give to...")
+  local label = "Give to..."
+  if sepgp:OneClickAward() then
+    label = "Award"
+    if sec.winner then
+      sec.award:SetLabel("Award to " .. sec.winner.name)
+      if (sec.award.label:GetStringWidth() or 0) <= awardW - 12 then label = "Award to " .. sec.winner.name end
+    end
+  end
+  sec.award:SetLabel(label)
   sec.award:ClearAllPoints()
   if oneRow then sec.award:SetPoint("LEFT", sec.selDE, "RIGHT", 12, 0)
   else sec.award:SetPoint("TOPLEFT", sec, "TOPLEFT", 10, -y) end
@@ -658,7 +672,7 @@ function sepgp:AwardPendingLoot()
       info.copies = info.copies - done
       sepgp:ShowAwardWindow(info)
     end
-    sepgp:defaultPrint("GP was NOT charged for the undelivered item(s). Fix the problem, then use Give to again (or Reopen / Cancel).")
+    sepgp:defaultPrint("GP was NOT charged for the undelivered item(s). Fix the problem, then " .. (sepgp:OneClickAward() and "click Award" or "use Give to") .. " again (or Reopen / Cancel).")
   end)
 end
 

@@ -65,6 +65,19 @@ A.DEFAULTS = {
   bidAutoHide = "never",-- never, "bid" (after you bid), "closed" (after bidding)
   confirmPass = false,  -- PASS asks "Sure?" first
   infoPrio = true, infoHistory = true, infoWorn = true, infoPR = true, infoStand = true, infoWish = true,
+  -- Settings > Loot (master looter)
+  rollAttach = true,    -- the roll window sits under the loot window, as one
+  mlRollHere = true,    -- your own roll buttons in the roll window (no popup)
+  lootRoles = true,     -- the loot window's footer: who D/E and Bank are
+  -- Settings > Calendar
+  calReserved = true,   -- a sheet's card lists what is reserved, by whom
+  calIcons = true,      -- item and spec icons in the soft-reserve lists
+  calLookup = true,     -- asks the server for items the game hasn't seen
+  calWhisper = true,    -- "!sr item" whispered to a sheet's opener reserves it for the player
+  -- Settings > Raid tools (officers)
+  awardMode = "give", -- giving out loot: "give" (Give to..., a menu) or "award" (one click: Award to the winner)
+  inviteWhisper = true, -- Invite sign-ups: whisper Late / Maybe when there's room
+  inviteOffline = true, -- ... and invite offline sign-ups when they log in
 }
 
 function A:Prefs()

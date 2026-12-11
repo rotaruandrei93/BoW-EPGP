@@ -168,10 +168,12 @@ function RC.flatten(v)
     if isArray(v) then
       for i = 1, table.getn(v) do table.insert(items, RC.flatten(v[i])) end
     else
+      -- sorted by their text; each value looked up by its own key (a
+      -- number key, e.g. a hard-reserved item id, isn't its text)
       local keys = {}
-      for k in pairs(v) do table.insert(keys, tostring(k)) end
-      table.sort(keys)
-      for _, k in ipairs(keys) do table.insert(items, "[\"" .. k .. "\"]=" .. RC.flatten(v[k])) end
+      for k in pairs(v) do table.insert(keys, k) end
+      table.sort(keys, function(a, b) return tostring(a) < tostring(b) end)
+      for _, k in ipairs(keys) do table.insert(items, "[\"" .. tostring(k) .. "\"]=" .. RC.flatten(v[k])) end
     end
     return "{" .. table.concat(items, ",") .. "}"
   elseif t == "string" then

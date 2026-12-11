@@ -43,7 +43,7 @@ if origOnClick then
         sepgp:SetBanker(name)
       end
     else
-      local cur = sepgp:GetDisenchanter()
+      local cur = sepgp:GetDisenchanter(true)
       if cur and norm and string.lower(cur) == string.lower(norm) then
         -- clicking the current disenchanter again clears the role
         if sepgp:deRosterRemove(name) then
@@ -83,7 +83,7 @@ if origHide then
           if target then
             local t = string.lower(target)
             local isBank = (ACTION[value] == "bank")
-            local cur = isBank and sepgp_banker or sepgp:GetDisenchanter()
+            local cur = isBank and sepgp_banker or sepgp:GetDisenchanter(true)
             if cur and string.lower(cur) == t then
               label = isBank and "Remove Banker" or "Remove Disenchanter"
             end

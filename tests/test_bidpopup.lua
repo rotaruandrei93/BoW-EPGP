@@ -607,4 +607,54 @@ test("bid window at 150%: the countdown bar stays inside, and the button labels 
   sepgp_ui:ApplyScales()
 end)
 
+test("a new scale (docked): the texts are set again a couple of frames later, the title and buttons have fixed widths", function()
+  local f = open()
+  local UI = sepgp_ui
+  local resets, was = 0, UI.ResetTexts
+  UI.ResetTexts = function(self, win) if win == f then resets = resets + 1 end end
+  f.textScale = 0.5          -- as if it was drawn at another scale
+  sepgp:PlaceBidPopup()
+  eq(resets, 1, "right away")
+  ok(f.resetter:IsShown(), "and once more later")
+  wow.advance(0.3)
+  eq(resets, 2, "a couple of frames later")
+  ok(not f.resetter:IsShown(), "then done")
+  UI.ResetTexts = was
+  eq(f.title.__w, 72, "the title has room for BoW-EPGP")
+  for _, b in ipairs(f.bidButtons) do
+    ok((b.label.__w or 0) > 0 and (b.cost.__w or 0) > 0, "a fixed width: " .. b.keyword)
+  end
+  f:Hide()
+end)
+
+test("Settings: Loot, Calendar and Raid tools sections; Raid tools for officers only", function()
+  wow.canEditOfficerNote = nil
+  open()
+  sepgp_ui:Open("prefs")
+  local p = sepgp_ui.pages.prefs
+  p:PaintSections()
+  for _, k in ipairs({ "loot", "calendar", "raidtools" }) do
+    ok(p.sectionButtons[k] and p.sections[k], "section " .. k)
+  end
+  ok(not p.sectionButtons.raidtools:IsShown(), "raiders don't see Raid tools")
+  local byKey = {}
+  for _, c in ipairs(p.opts) do byKey[c.key] = c end
+  for _, k in ipairs({ "lootWindow", "rollAttach", "mlRollHere", "lootRoles",
+      "calReserved", "calIcons", "calLookup", "calWhisper", "inviteWhisper", "inviteOffline" }) do
+    ok(byKey[k], "option " .. k)
+    eq(sepgp_anim:Pref(k), true, k .. " on by default")
+  end
+  this = byKey.mlRollHere byKey.mlRollHere:SetChecked(false) byKey.mlRollHere.__scripts.OnClick()
+  eq(sepgp_anim:Pref("mlRollHere"), false, "off")
+  eq(table.getn(sepgp_rollsMod:MyButtons()), 0, "no own roll buttons")
+  sepgp_anim:SetPref("mlRollHere", true)
+  wow.canEditOfficerNote = true
+  p:PaintSections()
+  ok(p.sectionButtons.raidtools:IsShown(), "officers do")
+  this = p.sectionButtons.raidtools p.sectionButtons.raidtools.__scripts.OnClick()
+  ok(p.sections.raidtools:IsShown(), "Raid tools shown")
+  wow.canEditOfficerNote = nil
+  this = p.sectionButtons.windows p.sectionButtons.windows.__scripts.OnClick()
+end)
+
 runTests()

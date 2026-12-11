@@ -362,4 +362,35 @@ test("soft-reserve: after a roll the row has Give, its menu has the winner and t
   done()
 end)
 
+test("a disenchanter or banker who isn't in the raid is not used, and the footer says so", function()
+  masterRaid()
+  sepgp_de_roster, sepgp_de_primary = { Arameoss = true }, "Arameoss"   -- set on an earlier night
+  sepgp_banker = "Bob"
+  eq(sepgp:GetDisenchanter(), nil, "not in the raid: no disenchanter")
+  eq(sepgp:GetDisenchanter(true), "Arameoss", "the setting is kept")
+  eq(sepgp:GetBanker(), "Bob", "the banker is here")
+  eq(LW.SendTarget("de"), "Bob", "D/E goes to the banker instead")
+  local f = open({ ASHKANDI })
+  ok(string.find(f.roles:GetText(), "D/E: .-Arameoss.-not in the group"), f.roles:GetText())
+  ok(string.find(f.roles:GetText(), "Bank: .-Bob"), "the banker")
+  -- the Give menu: no Arameoss
+  local items
+  local was = sepgp_ui.OpenMenu
+  sepgp_ui.OpenMenu = function(_, _, list) items = list end
+  LW:GiveMenu(row(1).give, LW.items[1])
+  sepgp_ui.OpenMenu = was
+  for _, it in ipairs(items) do ok(not string.find(it.text, "Arameoss"), "not offered: " .. it.text) end
+  -- set someone in the raid: they're used
+  sepgp:deRosterAdd("Alice")
+  eq(sepgp:GetDisenchanter(), "Alice", "the new one")
+  LW:Refresh()
+  ok(string.find(f.roles:GetText(), "D/E: .-Alice") and not string.find(f.roles:GetText(), "Arameoss"), f.roles:GetText())
+  -- nobody bid (EPGP): to the one who is here
+  sepgp_banker = nil
+  sepgp_de_roster, sepgp_de_primary = { Arameoss = true }, "Arameoss"
+  eq(sepgp:GetNoBidRecipient(), nil, "nobody to send it to")
+  sepgp_de_roster, sepgp_de_primary, sepgp_banker = {}, nil, nil
+  done()
+end)
+
 runTests()

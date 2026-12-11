@@ -192,8 +192,16 @@ test("officer pages: Raid prep shows the check; the Calendar's invite buttons ar
   c.sel = "e:1" c:Refresh()
   ok(c.inviteB:IsShown() and c.sortB:IsShown(), "officer sees them")
   wow.canEditOfficerNote = nil
+  local lead = wow.raidLeader
+  wow.raidLeader = nil
   c:Refresh()
-  ok(not c.inviteB:IsShown(), "raider doesn't")
+  ok(not c.inviteB:IsShown(), "a raider who doesn't lead and didn't open its sheet doesn't")
+  -- the raider who opened the raid's SR sheet does
+  local sh = sepgp_srsheet:New("ZG", { per = 1, raidAt = time() + 3600, eventId = "1" })
+  c:Refresh()
+  ok(c.inviteB:IsShown(), "its SR sheet's opener does")
+  sepgp_srsheet:Delete(sh)
+  wow.raidLeader = lead
   wow.canEditOfficerNote = 1
 end)
 runTests()

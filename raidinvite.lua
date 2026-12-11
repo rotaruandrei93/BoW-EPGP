@@ -24,6 +24,8 @@ local function say(msg) if sepgp and sepgp.defaultPrint then sepgp:defaultPrint(
 local function admin() return sepgp._isAdmin and sepgp._isAdmin() end
 local function me() return UnitName("player") end
 local function lower(s) return string.lower(s or "") end
+-- an option (Settings > Raid tools); on unless turned off
+local function pref(k) return not (sepgp_anim and sepgp_anim.Pref and sepgp_anim:Pref(k) == false) end
 
 -- the guild, by lower-case name: { name, class, online }
 function INV:Guild()
@@ -104,9 +106,19 @@ function INV:Invite(name)
   InviteByName(name)
 end
 
+-- may I invite this raid's sign-ups? Officers, the opener of its
+-- soft-reserve sheet (whatever their rank), and whoever leads the raid
+function INV:MayRun(e)
+  if admin() then return true end
+  local SS = sepgp_srsheet
+  local s = e and SS and SS.ForEvent and SS:ForEvent(e.id)
+  if s and SS:CanManage(s) then return true end
+  return (GetNumRaidMembers() or 0) > 0 and (IsRaidLeader() or IsRaidOfficer()) and true or false
+end
+
 -- the Calendar's "Invite sign-ups"
 function INV:Start(e)
-  if not admin() then return nil, "Only officers can send raid invites." end
+  if not self:MayRun(e) then return nil, "Only officers, the raid's SR sheet opener or its leader can invite its sign-ups." end
   if not e then return nil, "Pick a raid first." end
   if not canInvite() then return nil, "You need to lead the raid, or be an assistant, to invite." end
   local s = self:Sort(e)
@@ -123,7 +135,7 @@ function INV:Start(e)
       if p.online then
         self:Invite(p.name)
         table.insert(invited, p.name)
-      else
+      elseif pref("inviteOffline") then
         self.waiting[k] = true
         table.insert(offline, p.name)
       end
@@ -133,7 +145,7 @@ function INV:Start(e)
   local limit = tonumber(e.limit) or 0
   if limit <= 0 then limit = 40 end
   local room = limit - table.getn(s.going)
-  if room > 0 then
+  if room > 0 and pref("inviteWhisper") then
     local msg = string.format("There's room in %s tonight. Whisper me inv to join.", e.title or "the raid")
     for _, p in ipairs(s.late) do
       local k = lower(p.name)
@@ -286,7 +298,7 @@ function INV:RoleOf(name, class)
 end
 
 function INV:SortGroups()
-  if not admin() then return nil, "Only officers can sort the raid." end
+  if not self:MayRun(self.event) then return nil, "Only officers, the raid's SR sheet opener or its leader can sort it." end
   local n = GetNumRaidMembers() or 0
   if n == 0 then return nil, "You're not in a raid." end
   if not (IsRaidLeader() or IsRaidOfficer()) then return nil, "You need to lead the raid, or be an assistant." end

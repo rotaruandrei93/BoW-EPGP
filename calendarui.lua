@@ -10,6 +10,10 @@ local text, button, dropdown, card, list, editbox = K.text, K.button, K.dropdown
 local W = K.W
 
 local function admin() return sepgp._isAdmin() end
+-- may I manage this soft-reserve sheet? Its opener (any rank) and officers
+local function manages(sh) return sepgp_srsheet and sepgp_srsheet:CanManage(sh) end
+-- an option (Settings > Calendar); on unless turned off
+local function calPref(k) return not (sepgp_anim and sepgp_anim.Pref and sepgp_anim:Pref(k) == false) end
 local function say(msg) sepgp:defaultPrint(msg) end
 
 local LEFT_W = 252
@@ -123,6 +127,229 @@ function UI.SnapPixel(f, v)
   if not ph or ph <= 0 or sc <= 0 then return math.floor(v + 0.5) end
   local px = 768 / (ph * sc)
   return math.floor(v / px + 0.5) * px
+end
+
+-- What is reserved, and by whom: a card per item (its icon, its name in its
+-- rarity colour, its boss and how many reserved it), and the players who
+-- reserved it side by side on it as chips (spec icon, name in class
+-- colour, SR+). The cards fade and slide in one after another; hovering
+-- one lights it up. Scrolls with the mouse wheel.
+-- items = { { id, icon, qc = {r,g,b}, name, boss, who = { { name, hex,
+-- cc = {r,g,b}, icon, spec, plus, rolls } } } }
+local function makeReserved(parent, width)
+  local A, flat = sepgp_anim, K.flat
+  local V = CreateFrame("Frame", nil, parent)
+  V:SetWidth(width) V:SetHeight(40)
+  local sf = CreateFrame("ScrollFrame", nil, V)
+  sf:SetPoint("TOPLEFT", V, "TOPLEFT", 0, 0)
+  sf:SetPoint("BOTTOMRIGHT", V, "BOTTOMRIGHT", -8, 0)
+  local C = CreateFrame("Frame", nil, sf)
+  C:SetWidth(width - 8) C:SetHeight(40)
+  sf:SetScrollChild(C)
+  -- a slim thumb on the right: where you are in the list
+  local track = V:CreateTexture(nil, "ARTWORK")
+  track:SetTexture(1, 1, 1, 0.05)
+  track:SetWidth(3)
+  track:SetPoint("TOPRIGHT", V, "TOPRIGHT", -1, 0)
+  track:SetPoint("BOTTOMRIGHT", V, "BOTTOMRIGHT", -1, 0)
+  local thumb = V:CreateTexture(nil, "OVERLAY")
+  thumb:SetTexture(1, 0.78, 0.35, 0.55)
+  thumb:SetWidth(3)
+  V.track, V.thumb = track, thumb
+  function V:PaintThumb(at)
+    local h, ch = self:GetHeight() or 0, C:GetHeight() or 0
+    if ch <= h + 1 or h <= 0 then track:Hide() thumb:Hide() return end
+    local th = math.max(16, h * h / ch)
+    local v = at or sf:GetVerticalScroll() or 0
+    thumb:SetHeight(th)
+    thumb:ClearAllPoints()
+    thumb:SetPoint("TOPRIGHT", V, "TOPRIGHT", -1, -(h - th) * v / (ch - h))
+    track:Show() thumb:Show()
+  end
+  sf:EnableMouseWheel(true)
+  sf:SetScript("OnMouseWheel", function()
+    local max = math.max(0, (C:GetHeight() or 0) - (V:GetHeight() or 0))
+    local to = math.max(0, math.min(max, (V.scrollTo or this:GetVerticalScroll() or 0) - (arg1 or 0) * 44))
+    V.scrollTo = to
+    A:Tween(this, "scroll", this:GetVerticalScroll() or 0, to, A:Dur("scroll", 0.16), function(f, v)
+      f:SetVerticalScroll(v) V:PaintThumb(v)
+    end, function() V.scrollTo = nil end)
+  end)
+  V.sf, V.content, V.cards = sf, C, {}
+
+  local CARD_BG, CARD_HI = { 0.075, 0.075, 0.08 }, { 0.13, 0.12, 0.09 }
+  local NAME_X, NAME_W, CHIP_H, GAP = 42, 168, 18, 4
+  local function tip(owner, f)
+    GameTooltip:SetOwner(owner, "ANCHOR_CURSOR")
+    f()
+    GameTooltip:Show()
+  end
+  local function newChip(card)
+    local c = CreateFrame("Frame", nil, card)
+    c.card = card
+    c:SetHeight(CHIP_H)
+    flat(c, 0.1, 0.1, 0.1, 1, 0.3, 0.3, 0.3)
+    c.icon = c:CreateTexture(nil, "OVERLAY")
+    c.icon:SetWidth(CHIP_H - 4) c.icon:SetHeight(CHIP_H - 4)
+    c.icon:SetPoint("LEFT", c, "LEFT", 2, 0)
+    if c.icon.SetTexCoord then c.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92) end
+    c.name = text(c, "GameFontHighlightSmall", 1, 1, 1, "LEFT")
+    c.name:SetPoint("LEFT", c, "LEFT", CHIP_H + 1, 0)
+    c.plus = text(c, "GameFontHighlightSmall", 0.25, 1, 0.25, "LEFT")
+    c.plus:SetPoint("LEFT", c.name, "RIGHT", 4, 0)
+    c:EnableMouse(true)
+    c:SetScript("OnEnter", function()
+      local w = this.w
+      if not w then return end
+      local cc = w.cc
+      this:SetBackdropBorderColor(cc[1], cc[2], cc[3], 1)
+      tip(this, function()
+        GameTooltip:AddLine(w.hex .. w.name .. "|r")
+        if w.spec then GameTooltip:AddLine(w.spec, 0.66, 0.66, 0.66) end
+        if w.plus then GameTooltip:AddLine("SR+ " .. w.plus, 0.25, 1, 0.25) end
+        if (w.rolls or 1) > 1 then GameTooltip:AddLine("Reserved it " .. w.rolls .. " times", 1, 0.82, 0) end
+        if V.canRemove and V.canRemove(w.name) then GameTooltip:AddLine("Right-click: take it off", 0.6, 0.6, 0.6) end
+      end)
+    end)
+    c:SetScript("OnMouseUp", function()
+      local w, card = this.w, this.card
+      if arg1 == "RightButton" and w and card and card.it and V.canRemove and V.canRemove(w.name) and V.onRemove then
+        GameTooltip:Hide()
+        V.onRemove(card.it.id, w.name)
+      end
+    end)
+    c:SetScript("OnLeave", function()
+      local cc = this.w and this.w.cc or { 0.3, 0.3, 0.3 }
+      this:SetBackdropBorderColor(cc[1] * 0.55, cc[2] * 0.55, cc[3] * 0.55, 1)
+      GameTooltip:Hide()
+    end)
+    return c
+  end
+  local function newCard()
+    local card = CreateFrame("Frame", nil, C)
+    flat(card, CARD_BG[1], CARD_BG[2], CARD_BG[3], 1, 0.16, 0.16, 0.17)
+    card.bgColor = CARD_BG
+    card.accent = card:CreateTexture(nil, "ARTWORK")
+    card.accent:SetWidth(2)
+    card.accent:SetPoint("TOPLEFT", card, "TOPLEFT", 1, -1)
+    card.accent:SetPoint("BOTTOMLEFT", card, "BOTTOMLEFT", 1, 1)
+    card.iconBorder = card:CreateTexture(nil, "ARTWORK")
+    card.iconBorder:SetTexture(1, 1, 1, 1)
+    card.iconBorder:SetWidth(26) card.iconBorder:SetHeight(26)
+    card.iconBorder:SetPoint("TOPLEFT", card, "TOPLEFT", 9, -7)
+    card.icon = card:CreateTexture(nil, "OVERLAY")
+    card.icon:SetWidth(24) card.icon:SetHeight(24)
+    card.icon:SetPoint("CENTER", card.iconBorder, "CENTER", 0, 0)
+    if card.icon.SetTexCoord then card.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92) end
+    card.name = text(card, "GameFontHighlightSmall", 1, 1, 1, "LEFT")
+    card.name:SetPoint("TOPLEFT", card, "TOPLEFT", NAME_X, -8)
+    card.name:SetWidth(NAME_W) card.name:SetHeight(14)
+    card.name.sepgpTruncates = true
+    card.sub = text(card, "GameFontDisableSmall", 0.6, 0.6, 0.6, "LEFT")
+    card.sub:SetPoint("TOPLEFT", card.name, "BOTTOMLEFT", 0, -1)
+    card.sub:SetWidth(NAME_W) card.sub:SetHeight(12)
+    card.sub.sepgpTruncates = true
+    card.chips = {}
+    card:EnableMouse(true)
+    card:SetScript("OnEnter", function()
+      UI.FadeBg(this, CARD_HI, 0.12)
+      if this.it and this.it.id then
+        tip(this, function() GameTooltip:SetHyperlink("item:" .. this.it.id .. ":0:0:0") end)
+      end
+    end)
+    card:SetScript("OnLeave", function()
+      UI.FadeBg(this, CARD_BG, 0.25)
+      GameTooltip:Hide()
+    end)
+    return card
+  end
+
+  -- animate = true: the cards come in one after another
+  function V:SetData(items, animate)
+    self.data = items
+    local cw = width - 8
+    local chipX, right = NAME_X + NAME_W + 10, cw - 8
+    local icons = calPref("calIcons")
+    local y = 0
+    for i, it in ipairs(items) do
+      local card = self.cards[i] or newCard()
+      self.cards[i] = card
+      card.it = it
+      card:SetWidth(cw)
+      local q = it.qc or { 0.64, 0.21, 0.93 }
+      card.accent:SetTexture(q[1], q[2], q[3], 0.9)
+      card.iconBorder:SetVertexColor(q[1], q[2], q[3], 0.9)
+      card.icon:SetTexture(it.icon)
+      UI.ShowIf(card.iconBorder, icons) UI.ShowIf(card.icon, icons)
+      card.name:ClearAllPoints()
+      card.name:SetPoint("TOPLEFT", card, "TOPLEFT", icons and NAME_X or 12, -8)
+      card.name:SetText(it.name)
+      local n = table.getn(it.who)
+      card.sub:SetText((it.boss and (it.boss .. " · ") or "") ..
+        (n > 1 and string.format("|cffffb347%d reserved|r", n) or "1 reserved"))
+      -- the chips, left to right, onto a new line when the line is full
+      local x, line = chipX, 0
+      for j, w in ipairs(it.who) do
+        local c = card.chips[j] or newChip(card)
+        card.chips[j] = c
+        c.w = w
+        c.icon:SetTexture(w.icon)
+        UI.ShowIf(c.icon, icons)
+        c.name:ClearAllPoints()
+        c.name:SetPoint("LEFT", c, "LEFT", icons and (CHIP_H + 1) or 5, 0)
+        c.name:SetText(w.hex .. w.name .. "|r")
+        local extra = (w.plus and ("+" .. w.plus) or "") .. ((w.rolls or 1) > 1 and (" |cffffd100x" .. w.rolls .. "|r") or "")
+        c.plus:SetText(extra)
+        local cwid = (icons and (CHIP_H + 1) or 5) + (c.name:GetStringWidth() or 40)
+          + (extra ~= "" and ((c.plus:GetStringWidth() or 16) + 4) or 0) + 6
+        cwid = math.min(cwid, right - chipX)
+        c:SetWidth(cwid)
+        if x + cwid > right and x > chipX then x, line = chipX, line + 1 end
+        c:ClearAllPoints()
+        c:SetPoint("TOPLEFT", card, "TOPLEFT", x, -(10 + line * (CHIP_H + GAP)))
+        c:SetBackdropColor(w.cc[1] * 0.22, w.cc[2] * 0.22, w.cc[3] * 0.22, 1)
+        c:SetBackdropBorderColor(w.cc[1] * 0.55, w.cc[2] * 0.55, w.cc[3] * 0.55, 1)
+        c:Show()
+        x = x + cwid + GAP
+      end
+      for j = n + 1, table.getn(card.chips) do card.chips[j]:Hide() end
+      local h = math.max(40, 20 + (line + 1) * (CHIP_H + GAP) - GAP)
+      card:SetHeight(h)
+      card:ClearAllPoints()
+      card:SetPoint("TOPLEFT", C, "TOPLEFT", 0, -y)
+      card.y = y
+      card:Show()
+      if animate then
+        -- in one after another: fade up and slide in from the right
+        local delay, d = (i - 1) * 0.045, 0.28
+        local total = A:Dur("windows", delay + d)
+        if total > 0 then
+          local k = total / (delay + d)
+          A:Tween(card, "in", 0, 1, total, function(f, t)
+            local u = (t * total - delay * k) / (d * k)
+            if u < 0 then u = 0 elseif u > 1 then u = 1 end
+            u = A.ease.out(u)
+            f:SetAlpha(u)
+            f:ClearAllPoints()
+            f:SetPoint("TOPLEFT", C, "TOPLEFT", (1 - u) * 16, -f.y)
+          end, nil, A.ease.linear)
+        else
+          card:SetAlpha(1)
+        end
+      else
+        if not A:Busy(card, "in") then card:SetAlpha(1) end
+      end
+      y = y + h + 5
+    end
+    for i = table.getn(items) + 1, table.getn(self.cards) do self.cards[i]:Hide() end
+    C:SetHeight(math.max(1, y - 5))
+    if animate then sf:SetVerticalScroll(0) self.scrollTo = nil end
+    local max = math.max(0, (C:GetHeight() or 0) - (self:GetHeight() or 0))
+    if (sf:GetVerticalScroll() or 0) > max then sf:SetVerticalScroll(max) end
+    self:PaintThumb()
+  end
+  V:SetScript("OnSizeChanged", function() this:PaintThumb() end)
+  return V
 end
 
 local function makeRoster(parent, width)
@@ -426,7 +653,7 @@ function UI.builders.calendar(p)
   inviteB:SetPoint("RIGHT", sortB, "LEFT", -6, 0)
   p.inviteB, p.sortB = inviteB, sortB
   function p:OfficerButtons(e)
-    local on = e and admin() and sepgp_invite
+    local on = e and sepgp_invite and sepgp_invite:MayRun(e)
     local w = IN
     if on then
       inviteB:Show() sortB:Show()
@@ -614,6 +841,18 @@ function UI.builders.calendar(p)
   local findL = text(R, "GameFontDisableSmall", 0.66, 0.66, 0.66, "RIGHT")
   findL:SetText("Find")
   findL:SetPoint("RIGHT", find, "LEFT", -6, 0)
+  -- the sheet's opener and officers: reserve for someone else (a player
+  -- without BoW-EPGP); empty is you
+  local forL = text(R, "GameFontHighlightSmall", 1, 1, 1, "LEFT")
+  forL:SetText("Reserve for")
+  forL:SetPoint("TOPLEFT", R, "TOPLEFT", 12, -40)
+  local forBox = editbox(R, 120, function() if p.picking then p:Refresh() end end)
+  forBox:SetPoint("LEFT", forL, "RIGHT", 8, 0)
+  local forHint = text(R, "GameFontDisableSmall", 0.66, 0.66, 0.66, "LEFT")
+  forHint:SetPoint("LEFT", forBox, "RIGHT", 8, 0)
+  forHint:SetWidth(IN - 210) forHint.sepgpTruncates = true
+  forHint:SetText("empty: you. Without BoW-EPGP they can whisper you: !sr item")
+  forL:Hide() forBox:Hide() forHint:Hide()
   local P = list(R, { { title = "", width = 16 }, { title = "Item", width = 182 }, { title = "Boss", width = 110 },
     { title = "Reserved by", width = 128 } }, 16, function(row)
     -- the item's icon, in a thin frame of its rarity colour
@@ -630,6 +869,8 @@ function UI.builders.calendar(p)
   P:SetPoint("BOTTOMRIGHT", R, "BOTTOMRIGHT", -8, 8)
   for _, row in ipairs(P.rows) do for _, c in ipairs(row.cells) do c.sepgpTruncates = true end end
   P.renderRow = function(row, item)
+    if not calPref("calIcons") then row.icon:Hide() row.iconBorder:Hide() return end
+    row.icon:Show() row.iconBorder:Show()
     local k = math.max(12, math.min(20, ((row.GetHeight and row:GetHeight()) or 18) - 3))
     row.iconBorder:SetWidth(k) row.iconBorder:SetHeight(k)
     row.icon:SetWidth(k - 2) row.icon:SetHeight(k - 2)
@@ -642,6 +883,7 @@ function UI.builders.calendar(p)
   -- list is drawn again once they're known (their icon and colour)
   local asked = {}
   function P:Ask(ids)
+    if not calPref("calLookup") then return end
     if not P.tip then
       P.tip = CreateFrame("GameTooltip", "BoWEPGPSRScanTip", nil, "GameTooltipTemplate")
       if P.tip.SetOwner then P.tip:SetOwner(UIParent, "ANCHOR_NONE") end
@@ -676,63 +918,26 @@ function UI.builders.calendar(p)
     GameTooltip:SetOwner(row, "ANCHOR_CURSOR")
     GameTooltip:SetHyperlink("item:" .. item.id .. ":0:0:0")
     if item.hr then GameTooltip:AddLine("Hard-reserved", 1, 0.4, 0.4) end
-    if admin() then GameTooltip:AddLine("Shift+click: hard-reserve", 0.6, 0.6, 0.6) end
+    if manages(p.sheet) then GameTooltip:AddLine("Shift+click: hard-reserve", 0.6, 0.6, 0.6) end
     GameTooltip:Show()
   end
   P.onClick = function(row, item)
     local s = p.sheet
     if not s then return end
     local okT, why
-    if IsShiftKeyDown and IsShiftKeyDown() and admin() then
+    if IsShiftKeyDown and IsShiftKeyDown() and manages(s) then
       okT, why = SS:ToggleHR(s, item.id)
     else
-      okT, why = SS:Toggle(s, item.id)
+      okT, why = SS:Toggle(s, item.id, p:PickFor(s))
     end
     if not okT then say(why) end
     p:Refresh()
   end
 
-  -- What is reserved, and by whom: a line per player and item. The item's
-  -- icon and name (in its rarity colour) on its first line; the player's
-  -- spec icon (class icon if the spec isn't known), name in class colour,
-  -- spec and SR+. Under the sheet when there's room (no Discord raid), else
-  -- over the whole card from the Reservations button.
-  local RCOLS = { { title = "", width = 16 }, { title = "Item", width = 172 }, { title = "", width = 16 },
-    { title = "Reserved by", width = 104 }, { title = "Spec", width = 92 }, { title = "SR+", width = 30, justify = "RIGHT" } }
-  local SL = list(R, RCOLS, 12, function(row)
-    local function icon(x)
-      local b = row:CreateTexture(nil, "ARTWORK")
-      b:SetPoint("LEFT", row, "LEFT", x, 0)
-      b:SetTexture(1, 1, 1, 1)
-      local ic = row:CreateTexture(nil, "OVERLAY")
-      ic:SetPoint("CENTER", b, "CENTER", 0, 0)
-      if ic.SetTexCoord then ic:SetTexCoord(0.08, 0.92, 0.08, 0.92) end
-      return b, ic
-    end
-    row.iconBorder, row.icon = icon(5)
-    row.whoBorder, row.who = icon(RCOLS[3].x - 1)
-  end)
-  for _, row in ipairs(SL.rows) do for _, c in ipairs(row.cells) do c.sepgpTruncates = true end end
-  SL.renderRow = function(row, item)
-    local k = math.max(12, math.min(18, ((row.GetHeight and row:GetHeight()) or 18) - 3))
-    for _, pair in ipairs({ { row.iconBorder, row.icon, item.icon, item.qc }, { row.whoBorder, row.who, item.whoIcon, item.cc } }) do
-      local b, ic, tex, c = pair[1], pair[2], pair[3], pair[4]
-      if tex then
-        b:SetWidth(k) b:SetHeight(k) ic:SetWidth(k - 2) ic:SetHeight(k - 2)
-        ic:SetTexture(tex)
-        b:SetVertexColor(c[1], c[2], c[3], 0.9)
-        b:Show() ic:Show()
-      else
-        b:Hide() ic:Hide()
-      end
-    end
-  end
-  SL.onEnter = function(row, item)
-    if not item.id then return end
-    GameTooltip:SetOwner(row, "ANCHOR_CURSOR")
-    GameTooltip:SetHyperlink("item:" .. item.id .. ":0:0:0")
-    GameTooltip:Show()
-  end
+  -- What is reserved, and by whom (makeReserved): under the sheet when
+  -- there's room (no Discord raid), else over the whole card from the
+  -- Reservations button
+  local SL = makeReserved(R, IN + 8)
   SL.Ask = P.Ask
   SL:SetScript("OnUpdate", P.waitTick)
   SL:Hide()
@@ -753,6 +958,13 @@ function UI.builders.calendar(p)
   p.srHead, p.rules, p.picks, p.choose, p.apply, p.lock, p.del = srHead, rules, picks, choose, apply, lock, del
   p.raidDrop, p.perDrop, p.plusDrop, p.open = raidDrop, perDrop, plusDrop, open
   p.pickHead, p.done, p.picker, p.empty, p.find, p.findL = pickHead, done, P, empty, find, findL
+  p.forL, p.forBox, p.forHint = forL, forBox, forHint
+  -- whose picks the picker shows and changes: the name in Reserve for
+  -- (the sheet's opener and officers), else mine
+  function p:PickFor(sh)
+    local n = manages(sh) and SS.NameOf(self.forBox:GetText() or "")
+    return n or UnitName("player")
+  end
 
   local signParts = { mine, role, sign, linkL, linkName, link, signHead }
   for _, b in pairs(statusBtns) do table.insert(signParts, b) end
@@ -777,7 +989,7 @@ function UI.builders.calendar(p)
     choose:Hide() apply:Hide() lock:Hide() del:Hide()
     raidDrop:Hide() perDrop:Hide() plusDrop:Hide() open:Hide()
     if not s then
-      if admin() then
+      if IsInGuild and IsInGuild() then
         rules:SetText("No soft-reserve sheet for this raid yet. Open one:")
         if not p.newRaid then p.newRaid = guessRaid(e and e.title) end
         local r = p.newRaid and SS:Raid(p.newRaid)
@@ -789,7 +1001,7 @@ function UI.builders.calendar(p)
         raidDrop:Show() perDrop:Show() plusDrop:Show() open:Show()
         open:SetEnabledState(p.newRaid ~= nil)
       else
-        rules:SetText("No soft-reserve sheet for this raid yet. An officer opens one.")
+        rules:SetText("No soft-reserve sheet for this raid yet. Join the guild to open one.")
       end
       return
     end
@@ -813,13 +1025,13 @@ function UI.builders.calendar(p)
         local q = SS:QualityColor(id)
         picks[i].icon:SetTexture(tex or QUESTION)
         picks[i].iconBorder:SetVertexColor(q[1], q[2], q[3], 0.9)
-        picks[i].icon:Show() picks[i].iconBorder:Show()
+        if calPref("calIcons") then picks[i].icon:Show() picks[i].iconBorder:Show() end
       elseif i <= (s.per or 1) then
         picks[i]:SetText("|cff808080(nothing reserved)|r")
         -- an empty slot
         picks[i].icon:SetTexture(0.05, 0.05, 0.06, 1)
         picks[i].iconBorder:SetVertexColor(0.3, 0.3, 0.32, 0.8)
-        picks[i].icon:Show() picks[i].iconBorder:Show()
+        if calPref("calIcons") then picks[i].icon:Show() picks[i].iconBorder:Show() end
       end
     end
     local below = picks[math.max(1, math.min(3, s.per or 1))]
@@ -827,13 +1039,13 @@ function UI.builders.calendar(p)
     choose:SetPoint("TOPLEFT", below, "BOTTOMLEFT", -24, -10)
     choose:Show()
     choose:SetEnabledState(not locked)
-    if admin() then
+    if manages(s) then
       apply:Show() lock:Show() del:Show()
       lock:SetLabel(locked and "Unlock" or "Lock")
       local applied = SS:Applied()
       apply:SetLabel(applied and applied.id == s.id and "In use (update)" or "Use for this raid")
     end
-    p:PaintReserved(s, e, false, admin() and del or choose)
+    p:PaintReserved(s, e, false, manages(s) and del or choose)
   end
 
   -- The resets, as a board of cards: the raid resets (a countdown, the
@@ -1193,7 +1405,7 @@ function UI.builders.calendar(p)
     if d.lastUpdated then s = s .. " · updated " .. K.ago(d.lastUpdated) end
     status:SetText(s)
     if d.discordId then unlink:Show() else unlink:Hide() end
-    if admin() then newSheet:Show() else newSheet:Hide() end
+    sepgp_ui.ShowIf(newSheet, IsInGuild and IsInGuild() and true or false)
 
     -- the list: Discord raids, then sheets of no raid
     local rows = {}
@@ -1240,8 +1452,11 @@ function UI.builders.calendar(p)
     -- focus, and the keys typed after the first letter went to the game)
     local picking = p.picking and sh and true or false
     sepgp_ui.ShowIf(p.find, picking) sepgp_ui.ShowIf(p.findL, picking)
+    local forOn = picking and manages(sh) and true or false
+    sepgp_ui.ShowIf(p.forL, forOn) sepgp_ui.ShowIf(p.forBox, forOn) sepgp_ui.ShowIf(p.forHint, forOn)
+    if not forOn and p.forBox.ClearFocus then p.forBox:ClearFocus() end
     if not picking and p.find.ClearFocus then p.find:ClearFocus() end
-    p.resList:Hide() p.resHead:Hide() p.resBtn:Hide()
+    p.resList.wasShown = p.resList:IsShown() p.resList:Hide() p.resHead:Hide() p.resBtn:Hide()
     if not sh then p.viewing = false end
     if p.viewing and sh then
       pickHead:SetText(string.format("RESERVATIONS · %s", string.upper(sh.zone or "?")))
@@ -1253,8 +1468,12 @@ function UI.builders.calendar(p)
     if p.picking and sh then
       local items = SS:Items(sh.raid)
       local tbl = SS:Table(sh)
+      local who = p:PickFor(sh)
       local myIds = {}
-      for _, x in ipairs(SS:PicksOf(sh, UnitName("player"))) do myIds[x] = true end
+      for _, x in ipairs(SS:PicksOf(sh, who)) do myIds[x] = true end
+      P:ClearAllPoints()
+      P:SetPoint("TOPLEFT", R, "TOPLEFT", 8, manages(sh) and -62 or -36)
+      P:SetPoint("BOTTOMRIGHT", R, "BOTTOMRIGHT", -8, 8)
       local data = {}
       local q = string.lower(p.find:GetText() or "")
       local unknown = {}
@@ -1273,8 +1492,9 @@ function UI.builders.calendar(p)
           table.insert(data, row)
         end
       end
-      local n = table.getn(SS:PicksOf(sh, UnitName("player")))
-      pickHead:SetText(string.format("PICK %d OF %d · %s%s", n, sh.per or 1, string.upper(sh.zone or "?"),
+      local n = table.getn(SS:PicksOf(sh, who))
+      pickHead:SetText(string.format("PICK %d OF %d%s · %s%s", n, sh.per or 1,
+        who ~= UnitName("player") and (" FOR " .. string.upper(who)) or "", string.upper(sh.zone or "?"),
         SS:IsLocked(sh) and " · LOCKED" or ""))
       pickHead:Show() done:Show() P:Show()
       P:SetData(data)
@@ -1283,7 +1503,7 @@ function UI.builders.calendar(p)
     end
 
     if p.sel == "new" then
-      if not admin() then p.sel = nil return end
+      if not (IsInGuild and IsInGuild()) then p.sel = nil return end
       title:SetText("New soft-reserve sheet")
       sub:SetText("For a raid that isn't on Discord. Raiders pick their items in the Calendar tab.")
       title:Show() sub:Show()
@@ -1388,6 +1608,7 @@ function UI.builders.calendar(p)
   -- after the button `after`), or over the card (full = true)
   function p:PaintReserved(s, e, full, after)
     local SL, head, btn = self.resList, self.resHead, self.resBtn
+    if not calPref("calReserved") then return end
     local tbl = SS:Table(s)
     local classOf = {}
     for i = 1, (GetNumGuildMembers and GetNumGuildMembers(true)) or 0 do
@@ -1407,21 +1628,19 @@ function UI.builders.calendar(p)
         end)
         local _, _, _, _, _, _, _, _, tex = GetItemInfo(it.id)
         if not tex then table.insert(unknown, it.id) end
-        local band = math.mod(nItems, 2) == 0 and { 1, 1, 1, 0.035 } or nil
-        for i, r in ipairs(list) do
+        local who = {}
+        for _, r in ipairs(list) do
           if not people[r.name] then people[r.name] = true n = n + 1 end
           local class, spec, role = self:WhoIs(r.name, e, classOf)
           local cr, cg, cb = classColor(class)
-          local hex = cr and string.format("|cff%02x%02x%02x", cr * 255, cg * 255, cb * 255) or "|cffffffff"
-          local row = { id = it.id, bg = band,
-            whoIcon = spec and specIcon(class or role, spec) or (class and CLASS_ICON[class] and (ICONS .. CLASS_ICON[class])) or QUESTION,
+          table.insert(who, { name = r.name, plus = r.plus, rolls = r.rolls,
+            hex = cr and string.format("|cff%02x%02x%02x", cr * 255, cg * 255, cb * 255) or "|cffffffff",
             cc = { cr or 0.5, cg or 0.5, cb or 0.5 },
-            cells = { "", i == 1 and (SS:QualityHex(it.id) .. SS:ItemName(it.id) .. "|r") or "", "", hex .. r.name .. "|r",
-              "|cffa8a8a8" .. (spec or class or "") .. "|r",
-              (r.plus and ("|cff40ff40+" .. r.plus .. "|r") or "") .. ((r.rolls or 1) > 1 and (" |cffffd100x" .. r.rolls .. "|r") or "") } }
-          if i == 1 then row.icon = tex or QUESTION row.qc = SS:QualityColor(it.id) end
-          table.insert(data, row)
+            icon = spec and specIcon(class or role, spec) or (class and CLASS_ICON[class] and (ICONS .. CLASS_ICON[class])) or QUESTION,
+            spec = spec or class })
         end
+        table.insert(data, { id = it.id, boss = it.boss, icon = tex or QUESTION, qc = SS:QualityColor(it.id),
+          name = SS:QualityHex(it.id) .. SS:ItemName(it.id) .. "|r", who = who })
       end
     end
     if not full and e then
@@ -1452,8 +1671,19 @@ function UI.builders.calendar(p)
       SL:SetPoint("TOPLEFT", head, "BOTTOMLEFT", -4, -6)
     end
     SL:SetPoint("BOTTOMRIGHT", self.card, "BOTTOMRIGHT", -8, 8)
+    -- in one after another when it is first shown (or another sheet's)
+    local key = (s.id or "") .. (full and ":full" or "")
+    local animate = not SL.wasShown or SL.key ~= key
+    SL.key = key
+    -- the sheet's opener and officers take anyone's pick off; you, yours
+    SL.canRemove = function(name) return name == UnitName("player") or manages(s) end
+    SL.onRemove = function(id, name)
+      local okR, why = SS:RemovePick(s, name, id)
+      if not okR then say(why) end
+      p:Refresh()
+    end
     SL:Show()
-    SL:SetData(data)
+    SL:SetData(data, animate)
     if table.getn(unknown) > 0 and not SL.waiting then SL:Ask(unknown) end
   end
 

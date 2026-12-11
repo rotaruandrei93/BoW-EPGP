@@ -426,6 +426,20 @@ pcall(function()
   local okD, errD = pcall(dump, screen, "ml-loot-roll", { LW.frame, R.frame })
   if okD then table.insert(screens, "ml-loot-roll") else print("dump ml: " .. tostring(errD)) end
 end)
+-- what a raider (not an officer) sees
+pcall(function()
+  wow.canEditOfficerNote = nil
+  UI:Open("softres")
+  pcall(shot, "raider-softres")
+  UI:Open("calendar")
+  local cp = UI.pages.calendar
+  local list = sepgp_srsheet:List()
+  if list[1] then cp.sel = "s:" .. list[1].id cp.viewing = false cp.picking = false cp:Refresh() end
+  pcall(shot, "raider-calendar-sheet")
+  cp.sel = "new" cp:Refresh()
+  pcall(shot, "raider-calendar")
+  wow.canEditOfficerNote = 1
+end)
 -- the tour, a few of its steps
 pcall(function()
   wow.canEditOfficerNote = nil

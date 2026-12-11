@@ -134,11 +134,7 @@ local function candidates()
 end
 
 -- the banker and the first disenchanter (/banker, /deadd), if set
-local function bankName()
-  local b = sepgp_banker
-  if b == "" then b = nil end
-  return b
-end
+local function bankName() return sepgp.GetBanker and sepgp:GetBanker() or nil end
 local function deName() return sepgp.GetDisenchanter and sepgp:GetDisenchanter() or nil end
 -- who gets what nobody wants: kind "bank" or "de" first, else the other
 local function sendTarget(kind)
@@ -238,6 +234,19 @@ function LW:GiveMenu(owner, e)
   end
   if table.getn(items) == 0 then table.insert(items, { text = "Nobody can receive it", title = true }) end
   sepgp_ui:OpenMenu(owner, items, 160)
+end
+
+-- "D/E: Bob · Bank: Alice", a saved one who isn't in the group marked
+function LW:RolesText()
+  local function one(label, saved, here)
+    if not saved then return label .. ": |cff808080none|r" end
+    if not here then return label .. ": |cff808080" .. saved .. "|r |cffff6a6a(not in the group)|r" end
+    return label .. ": |cffffffff" .. saved .. "|r"
+  end
+  local de = sepgp.GetDisenchanter and sepgp:GetDisenchanter(true)
+  local bank = sepgp.GetBanker and sepgp:GetBanker(true)
+  return one("D/E", de, de and sepgp:InMyGroup(de)) .. "  ·  " .. one("Bank", bank, bank and sepgp:InMyGroup(bank))
+    .. "  |cff606060(right-click a player to set)|r"
 end
 
 -- starts the bids (EPGP) or the roll (soft-reserve) on one item
@@ -498,7 +507,13 @@ function LW:Frame()
     r.state = text(r, "GameFontHighlightSmall", 0.66, 0.66, 0.66, "RIGHT")
     r.state:SetPoint("RIGHT", r, "RIGHT", -PAD, 0)
     -- buttons (master looter): Call bids / Roll, and Give
-    r.give = button(r, "Give", function() LW:GiveMenu(this, this.row.e) end)
+    r.give = button(r, "Give", function(b)
+      -- a roll's result, with Settings > Loot > "Award to the winner": one
+      -- click to the next winner (right-click: the menu)
+      if b.award and arg1 ~= "RightButton" and sepgp_rollsMod then sepgp_rollsMod:AwardNext() LW:Refresh()
+      else LW:GiveMenu(b, b.row.e) end
+    end)
+    r.give:RegisterForClicks("LeftButtonUp", "RightButtonUp")
     r.give.row = r
     r.give:SetHeight(20)
     r.give:SetPoint("RIGHT", r, "RIGHT", -PAD, 0)
@@ -545,6 +560,9 @@ function LW:Frame()
   f.bankRest = button(f, "Bank / D/E the rest", function() LW:BankRest() end)
   f.hint = text(f, "GameFontDisableSmall", 0.5, 0.5, 0.52, "LEFT")
   f.hint:SetWidth(W - 2 * PAD) f.hint.sepgpWidth = W - 2 * PAD
+  -- who gets Bank / D/E (master looter): set by right-clicking a player
+  f.roles = text(f, "GameFontDisableSmall", 0.66, 0.66, 0.66, "LEFT")
+  f.roles:SetWidth(W - 2 * PAD) f.roles.sepgpWidth = W - 2 * PAD
 
   -- live: the countdowns, and calling the next item
   local tick = 0
@@ -732,6 +750,12 @@ function LW:Refresh()
         local who, k = sendTarget(kind)
         if who then kind = k else kind = (kind == "bank") and nil or "roll" end
       end
+      -- a roll's result, with Settings > Loot > "Award to the winner": Award
+      local award = (not kind) and here and ml and won and sr and sepgp:OneClickAward() and true or false
+      if r.give.award ~= award then
+        r.give.award = award
+        r.give:SetLabel(award and "Award" or "Give")
+      end
       r.state:ClearAllPoints()
       if kind then
         r.actKind = kind
@@ -740,7 +764,8 @@ function LW:Refresh()
         rightW = r.give:GetWidth() + r.act:GetWidth() + 4
         r.state:SetPoint("RIGHT", r.act, "LEFT", -6, 0)
       elseif here and ml and (not st or (won and sr)) then
-        -- (hard-reserved, nobody to bank it; or a roll's result: Give only)
+        -- (hard-reserved, nobody to bank it; or a roll's result: Give only,
+        -- or Award with Settings > Loot > "Award to the winner")
         showGive = true
         rightW = r.give:GetWidth()
         r.state:SetPoint("RIGHT", r.give, "LEFT", -6, 0)
@@ -828,6 +853,15 @@ function LW:Refresh()
   f.hint:ClearAllPoints()
   f.hint:SetPoint("TOPLEFT", f, "TOPLEFT", PAD, -y)
   y = y + 16
+  if ml and not (sepgp_anim and not sepgp_anim:Pref("lootRoles")) then
+    f.roles:SetText(LW:RolesText())
+    f.roles:ClearAllPoints()
+    f.roles:SetPoint("TOPLEFT", f, "TOPLEFT", PAD, -y)
+    f.roles:Show()
+    y = y + 14
+  else
+    f.roles:Hide()
+  end
   f:SetHeight(y)
   -- the roll under it follows (a result whose item was just given goes)
   local R = sepgp_rollsMod
