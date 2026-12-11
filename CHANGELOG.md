@@ -13,9 +13,18 @@
 - **Personal bests.** Each player's best on each boss is kept, even after the raid itself is dropped. If you beat yours without making the top 3, you get a "Personal best" banner showing the old number.
 - **Link:** a box with the raid's Chronicle address, ready to copy (Ctrl+C).
 - **Check EP (officers):** who was in the raid's log without getting raid EP that night, and who got raid EP without being in the log. Standby and late joiners show there too, and only guild members count.
+- **Tanks, a new tab.** A 30-day board of the guild's tanks, ranked by the share of the bosses' melee swings they avoided (miss, dodge or parry). Each tank also shows blocks, crits taken, damage taken per second and deaths. Pick a raid to see who tanked each boss, off-tanks included; click one to open the fight. A tank is whoever took at least a quarter of a boss's swings. That comes from the log, not the spec, so bears and off-tanks count too.
+- **Deaths in detail.** The hover card says when a player died and what killed them ("Died at 0:40 to Shadow Shock"), and whether they were the first to die.
+- **Damage taken.** The hover card lists the three abilities that hit the player hardest.
+- **You against your class.** The card shows the best player of your class in that fight and the gap. Under "Your best per boss" (You), each boss shows the best of your class over 30 days.
+- **Wipes and progression in Records.** Each boss shows its wipes, and the tooltip gives the pull of the first kill and who died first most often. Bosses wiped on but not killed yet show at the bottom as "not yet".
+- **Class filter** on the Guild · 30 days and Tanks boards.
+- **Consumes check (officers).** In Consumes, **Check** lists who went without what you ask for: a flask, an elixir (juju, Zanza and the like count), food, a protection potion. Tick what's needed for the night. Guild members who had all of it can get EP from there; it takes two clicks and goes to the EP log.
 - **README:** a Rankings section with screenshots.
 
-**WrynnPost** now also reads Chronicle's public raid event streams: damage, healing, buffs and mana gains. From these it works out each player's abilities and consumables. It reads them only when someone looks at a raid, and keeps the last four raids it read.
+**WrynnPost** now also reads Chronicle's public raid event streams: damage, healing, buffs, mana gains and deaths. From these it works out each player's abilities, consumables, damage taken, deaths with their killing blow, and the tanks' numbers. It also counts the wipes on each boss from the log. After each new raid it posts a summary on Discord: each boss with its time, wipes, top DPS, top healers and first death, the bosses not killed yet, the consumables used most and any records broken. The summary goes to the guild chat channel, or to `chronicle.discord_channel`; set `chronicle.discord_summary = false` to turn it off.
+
+Gold value for consumables was left out: the addon has no auction prices to work from.
 
 ## 5.6.16
 

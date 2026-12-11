@@ -103,14 +103,18 @@ Everyone's **EP, GP and PR** at a glance, highest first, with a PR bar, attendan
 
 Every raid the guild logs on **Chronicle** shows up in the game a few minutes later. It comes through the guild's bot, WrynnPost, so nobody has to upload or press anything. Open **Rankings**: the page fetches the newest raids by itself, and **Refresh** asks again.
 
-- **Last raids:** a podium and every player's DPS or HPS, for the whole raid or one boss. **Hover a player** to see their abilities, like on Chronicle: DPS, share, hits and crits, plus their spec and deaths.
-- **Guild · 30 days:** each player's average DPS / HPS per boss kill, with an arrow showing whether they're up or down on the 30 days before. **Click a player** to open their best fight.
-- **You:** your average score, raid by raid, and your best fight on each boss (click one to open it). Beat your own best and a banner tells you.
-- **Records:** the guild's top damage and healing on every boss, the fastest kill and the kill times. Click any of them to open that fight.
-- **Consumes:** who used what in a raid (elixirs, flasks, juju, potions, food, runes, explosives), and how many were taken before the pull. Click a player, or press **Raid wide**.
+- **Last raids:** a podium and every player's DPS or HPS, for the whole raid or one boss. **Hover a player** to see their abilities, like on Chronicle: DPS, share, hits and crits, plus their spec, when they died and to what, what hit them hardest, and the best of their class in that fight.
+- **Guild · 30 days:** each player's average DPS / HPS per boss kill, with an arrow showing whether they're up or down on the 30 days before. **Click a player** to open their best fight. Pick a class to see only that class.
+- **You:** your average score, raid by raid, and your best fight on each boss (click one to open it), next to the best of your class there. Beat your own best and a banner tells you.
+- **Tanks:** the guild's tanks over 30 days, ranked by how many of the bosses' swings they avoided (miss, dodge, parry), with blocks, crits taken, damage taken per second and deaths. Pick a raid to see who tanked each boss.
+- **Records:** the guild's top damage and healing on every boss, the fastest kill and the kill times, the wipes, the pull of the first kill and who died first most. Bosses not killed yet show their wipes. Click any of them to open that fight.
+- **Consumes:** who used what in a raid (elixirs, flasks, juju, potions, food, runes, explosives), and how many were taken before the pull. Click a player, or press **Raid wide**. Officers get **Check**: tick what everyone should have used (flask, elixir, food, protection potion) to see who went without, and give EP to the rest.
+- After each new raid, WrynnPost posts a summary on Discord: every boss with its time, wipes, top 3 DPS, top healers and first death, the bosses not killed yet, the consumables used most and any records broken.
 - **Link** gives you the raid's Chronicle address to copy. Officers get **Check EP**: who was in the log but got no raid EP that night, and the other way round.
 
 <p align="center"><img src="docs/images/raid-rankings.png" alt="Rankings: a raid, with a player's abilities" width="95%"></p>
+
+<p align="center"><img src="docs/images/raid-tanks.png" alt="The guild's tanks" width="95%"></p>
 
 <p align="center"><img src="docs/images/raid-records.png" alt="Records on each boss" width="95%"></p>
 

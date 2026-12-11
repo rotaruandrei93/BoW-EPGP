@@ -86,6 +86,7 @@ ui.lua
 calendarui.lua
 rankingsui.lua
 rankingsui2.lua
+rankingsui3.lua
 raidinvite.lua
 raidprep.lua
 guildbankui.lua

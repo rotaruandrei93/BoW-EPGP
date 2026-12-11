@@ -459,7 +459,7 @@ end
 ---------------------------------------------------------------------------
 local function viewTabs(p)
   local views = { { "raids", "Last raids" }, { "guild", "Guild  ·  30 days" }, { "you", "You" },
-    { "records", "Records" }, { "consumes", "Consumes" } }
+    { "tanks", "Tanks" }, { "records", "Records" }, { "consumes", "Consumes" } }
   p.views = {}
   local prev
   for _, v in ipairs(views) do
@@ -803,12 +803,12 @@ end
 
 local function showOnly(p, view)
   local function vis(o, on) if on then o:Show() else o:Hide() end end
-  vis(p.raidDrop, view == "raids" or view == "consumes") vis(p.bossDrop, view == "raids") vis(p.length, view == "raids")
+  vis(p.raidDrop, view == "raids" or view == "consumes" or view == "tanks") vis(p.bossDrop, view == "raids") vis(p.length, view == "raids")
   vis(p.left, view == "raids") vis(p.right, view == "raids")
   for _, c in pairs(p.board) do vis(c, view == "guild") end
   vis(p.youLeft, view == "you") vis(p.youRight, view == "you")
-  vis(p.metrics.dps, view ~= "guild" and view ~= "records" and view ~= "consumes")
-  vis(p.metrics.hps, view ~= "guild" and view ~= "records" and view ~= "consumes")
+  local metrics = view == "raids" or view == "you"
+  vis(p.metrics.dps, metrics) vis(p.metrics.hps, metrics)
   vis(p.empty, view == "empty")
   if p.ext then p.ext:ShowOnly(p, view) end
 end

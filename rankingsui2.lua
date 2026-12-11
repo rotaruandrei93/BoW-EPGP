@@ -109,7 +109,34 @@ function R2:Tip(owner, raid, b, metric, row)
   f.heads[2]:SetText(METRIC[metric])
   local list, secs, total = CH:Abilities(raid, b, metric, row.i)
   local notes = {}
-  if (row.deaths or 0) > 0 then table.insert(notes, "|cffff6666Died " .. row.deaths .. (row.deaths == 1 and " time" or " times") .. "|r") end
+  -- when they died and to what (from the log), else how often
+  local died
+  for k, d in ipairs(boss and CH:DeathList(raid, boss) or {}) do
+    if d.i == row.i and not died then
+      died = true
+      table.insert(notes, "|cffff6666Died at " .. mmss(d.sec) .. (d.by ~= "" and (" to " .. d.by) or "") ..
+        (k == 1 and " (first to die)" or "") .. "|r")
+    end
+  end
+  if not died and (row.deaths or 0) > 0 then table.insert(notes, "|cffff6666Died " .. row.deaths .. (row.deaths == 1 and " time" or " times") .. "|r") end
+  -- what hit them hardest
+  local hits = CH:Abilities(raid, b, "taken", row.i)
+  if hits and hits[1] then
+    local parts = {}
+    for k = 1, math.min(3, table.getn(hits)) do table.insert(parts, hits[k].name .. " " .. short(hits[k].amount)) end
+    table.insert(notes, "Took most from: " .. table.concat(parts, ", "))
+  end
+  -- the best of their class in this fight
+  if row.class then
+    for _, o in ipairs(CH:Rows(raid, b > 0 and b or nil, metric)) do
+      if o.class == row.class then
+        if o.name ~= row.name then
+          table.insert(notes, string.format("Top %s here: %s %d (%d)", row.class, o.name, o.value, row.value - o.value))
+        end
+        break
+      end
+    end
+  end
   local pb = boss and CH:PB(row.name, boss.n, metric)
   if pb and pb.id == raid.id then table.insert(notes, "|cffffd100Personal best on " .. boss.n .. "|r") end
   f.sub:SetText((boss and boss.n or "Whole raid") .. "  ·  " .. row.value .. " " .. METRIC[metric] ..
@@ -211,12 +238,23 @@ function R2:BoardItems(p, c, items, metric)
       end
     end
   end
+  if sepgp_rank3 then sepgp_rank3:Filter(p, items) end
 end
 
--- your best per boss: click opens the fight
+-- your best per boss: click opens the fight; the best of your class there beside it
 function R2:YouItems(p, items, metric)
+  local me = UnitName("player")
+  local _, class = UnitClass("player")
+  class = class and (string.upper(string.sub(class, 1, 1)) .. string.lower(string.sub(class, 2)))
   for _, it in ipairs(items) do
     local b = it.row
+    local top = b and class and CH:ClassBest(b.boss, metric, class)
+    if top and top.name == me then
+      table.insert(it.tip, "|cffffd100The best " .. class .. " here (30 days)|r")
+    elseif top then
+      table.insert(it.tip, string.format("Best %s (30 days): %s %d %s (you %s%d)", class, top.name, top.value,
+        METRIC[metric], b.value >= top.value and "+" or "", b.value - top.value))
+    end
     if b and b.id then
       table.insert(it.tip, "|cff999999Click: open this fight|r")
       it.go = function() p:Go(b.id, b.b, metric) end
@@ -264,12 +302,17 @@ function R2:After(p)
   local raid = CH:Raid(p.raidId)
   vis(p.linkBtn, raid and (view == "raids" or view == "consumes"))
   vis(p.checkBtn, raid and view == "raids" and sepgp and sepgp._isAdmin and sepgp._isAdmin() and true or false)
+  if sepgp_rank3 then sepgp_rank3:After(p) end
 end
 
-function R2:Paints(view) return view == "records" or view == "consumes" end
+function R2:Paints(view)
+  return view == "records" or view == "consumes" or (sepgp_rank3 and sepgp_rank3:Paints(view)) and true or false
+end
 
 function R2:Paint(p, view, grow)
-  if view == "records" then self:PaintRecords(p, grow) else self:PaintConsumes(p, grow) end
+  if view == "records" then self:PaintRecords(p, grow)
+  elseif view == "consumes" then self:PaintConsumes(p, grow)
+  elseif sepgp_rank3 then sepgp_rank3:Paint(p, view, grow) end
 end
 
 function R2:ShowOnly(p, view)
@@ -282,6 +325,7 @@ function R2:ShowOnly(p, view)
   if view ~= "raids" and view ~= "consumes" then vis(p.linkBtn, false) vis(p.checkBtn, false) end
   if view ~= "raids" then self:HideTip() end
   if p.popup and view ~= "raids" and view ~= "consumes" then p.popup:Hide() end
+  if sepgp_rank3 then sepgp_rank3:ShowOnly(p, view) end
 end
 
 ---------------------------------------------------------------------------
@@ -375,16 +419,36 @@ function R2:PaintRecords(p)
     local rec = recs[i + off]
     if not rec then r:Hide() else
       r:Show()
-      r.boss:SetText(rec.boss)
+      local wipes = rec.wipes or 0
+      local killed = table.getn(rec.kills) > 0
+      r.boss:SetText((killed and rec.boss or ("|cff999999" .. rec.boss .. "|r")) ..
+        (wipes > 0 and ("  |cff999999" .. wipes .. " wipe" .. (wipes == 1 and "" or "s") .. "|r") or ""))
+      -- the fight: fastest kill, pulls to the first kill, wipes, who died first most
+      local more = {}
+      if killed and rec.pull then
+        table.insert(more, rec.pull == 1 and "First kill on the first pull" or ("First kill on pull " .. rec.pull))
+      end
+      if wipes > 0 then table.insert(more, wipes .. " wipe" .. (wipes == 1 and "" or "s") .. " kept") end
+      if rec.first then
+        table.insert(more, "First to die most: " .. K.classText(rec.first.name, rec.first.class) ..
+          " (" .. rec.first.n .. "×)")
+      end
       local f = rec.fastest
       if f then
         local raid = CH:Raid(f.raid)
         r.fast.t:SetText(mmss(f.s))
         r.fast.tip = { rec.boss, "Fastest kill: " .. mmss(f.s) .. (raid and (", " .. date("%a %d %b", raid.t)) or ""),
-          table.getn(rec.kills) .. " kills kept", "|cff999999Click: open the fight|r" }
+          table.getn(rec.kills) .. " kills kept" }
+        for _, l in ipairs(more) do table.insert(r.fast.tip, l) end
+        table.insert(r.fast.tip, "|cff999999Click: open the fight|r")
         r.fast.go = function() p:Go(f.raid, f.b) end
+      elseif not killed then
+        r.fast.t:SetText("|cffff8866not yet|r")
+        r.fast.tip = { rec.boss, "Not killed yet", wipes .. " wipe" .. (wipes == 1 and "" or "s") .. " kept" }
+        r.fast.go = nil
       else
-        r.fast.t:SetText("-") r.fast.tip, r.fast.go = nil, nil
+        r.fast.t:SetText("-") r.fast.tip, r.fast.go = { rec.boss }, nil
+        for _, l in ipairs(more) do table.insert(r.fast.tip, l) end
       end
       holder(r.dps, rec.dps, "dps", p)
       holder(r.hps, rec.hps, "hps", p)
@@ -649,6 +713,7 @@ function R2:Build(p)
   p.checkBtn = button(p, "Check EP", function() R2:ShowCheck(p) end)
   p.checkBtn:SetPoint("LEFT", p.linkBtn, "RIGHT", 6, 0)
   p.records:Hide() p.cLeft:Hide() p.cRight:Hide() p.linkBtn:Hide() p.checkBtn:Hide()
+  if sepgp_rank3 then sepgp_rank3:Build(p) end
 end
 
--- GLOBALS: sepgp_ui, sepgp_chronicle, sepgp_rankkit, sepgp_rank2, sepgp_historyMod, sepgp, GameTooltip, UIParent
+-- GLOBALS: sepgp_ui, sepgp_chronicle, sepgp_rankkit, sepgp_rank2, sepgp_rank3, sepgp_historyMod, sepgp, GameTooltip, UIParent

@@ -534,10 +534,16 @@ pcall(function()
       table.sort(d, function(x, y) return x[2] > y[2] end)
       table.sort(h, function(x, y) return x[2] > y[2] end)
       local function str(t) local o = {} for _, e in ipairs(t) do table.insert(o, e[1] .. ":" .. e[2] .. ":" .. e[3]) end return table.concat(o, ",") end
-      table.insert(b, { n = boss, s = 60 + rnd(200), d = str(d), h = str(h), x = (rnd(3) == 0) and ("4:1," .. (9 + rnd(5)) .. ":1") or "" })
+      -- tanks: the player and Grimlok (warriors), Kaelith (a bear) now and then
+      local n1, n2 = 40 + rnd(60), 10 + rnd(20)
+      local tk = "1:" .. n1 .. ":" .. math.floor(n1 * (25 + rnd(20)) / 100) .. ":" .. math.floor(rnd(80) / 10) .. ":" .. math.floor(rnd(30) / 10) .. ":" .. (180 + rnd(220)) ..
+        "," .. (rnd(3) == 0 and 7 or 10) .. ":" .. n2 .. ":" .. math.floor(n2 * (20 + rnd(20)) / 100) .. ":" .. rnd(4) .. ":" .. rnd(2) .. ":" .. (120 + rnd(200))
+      local died = rnd(3) == 0
+      table.insert(b, { n = boss, s = 60 + rnd(200), d = str(d), h = str(h), x = died and ("4:1," .. (9 + rnd(5)) .. ":1") or "",
+        w = rnd(4) == 0 and (1 + rnd(2)) or 0, tk = tk, dl = died and ("4:" .. (20 + rnd(60)) .. ":Shadow Flame," .. (9 + rnd(5)) .. ":" .. (90 + rnd(60)) .. ":Melee") or "" })
     end
     CH:Store({ id = rd[1], n = rd[2], t = time() - rd[3] * 86400, k = table.getn(b), site = "https://capy.chronicleclassic.com",
-      pl = roster, sp = specs, b = b, v = 2 })
+      pl = roster, sp = specs, b = b, v = 2, wu = rd[1] == "bw3z" and "Chromaggus:3,Nefarian:2" or nil })
   end
   -- the newest raid's details: abilities and consumables (made up)
   local ab = { "Sinister Strike~Auto Attack~Eviscerate~Blade Flurry~Thorium Grenade", "Bloodthirst~Auto Attack~Whirlwind~Heroic Strike~Execute~Deep Wound",
@@ -554,10 +560,12 @@ pcall(function()
   local dl = {}
   for i = 1, table.getn(roster) do if not healer[i] then table.insert(dl, detail(i)) end end
   local cons = { "Elixir of the Mongoose~2~1^Juju Power~2~0^Winterfall Firewater~2~1^Spirit of Zanza~1~1^Major Healthstone~1~0^Food (Well Fed)~1~1",
-    "Greater Arcane Elixir~2~1^Mana Potion~3~0^Flask of Supreme Power~1~1^Dark Rune~2~0", "Elixir of the Sages~1~1^Mana Potion~4~0^Mageblood Potion~2~2" }
+    "Greater Arcane Elixir~2~1^Mana Potion~3~0^Flask of Supreme Power~1~1^Dark Rune~2~0^Food (Well Fed)~1~1", "Elixir of the Sages~1~1^Mana Potion~4~0^Mageblood Potion~2~2" }
   local cl = {}
   for i = 1, table.getn(roster) do table.insert(cl, i .. "~" .. cons[math.mod(i, 3) + 1]) end
-  CH:StoreDetails({ id = "bw1x", b = 0, s = 1500, d = table.concat(dl, ";"), h = "6~Greater Heal~90000~40~6^Renew~30000~60~0;7~Healing Touch~85000~30~5^Rejuvenation~40000~50~0",
+  local tl = {}
+  for i = 1, table.getn(roster) do table.insert(tl, i .. "~Melee~" .. (i == 1 and 260000 or 12000 + rnd(8000)) .. "~90~3^Shadow Flame~" .. (14000 + rnd(9000)) .. "~4~0^Flame Buffet~" .. (6000 + rnd(4000)) .. "~12~0") end
+  CH:StoreDetails({ id = "bw1x", b = 0, s = 1500, t = table.concat(tl, ";"), d = table.concat(dl, ";"), h = "6~Greater Heal~90000~40~6^Renew~30000~60~0;7~Healing Touch~85000~30~5^Rejuvenation~40000~50~0",
     c = table.concat(cl, ";") })
   sepgp_chronicle_db[(GetGuildInfo and GetGuildInfo("player")) or "?"].got = time() - 720
   UI:ShowTab("rankings")
@@ -587,6 +595,15 @@ pcall(function()
     rp.rows[2].__scripts.OnLeave()
   end
   sepgp_rank2:ShowLink(rp) pcall(shot, "rankings-link") rp.popup:Hide()
+  -- tanks, the class filter, the consumes check
+  rp.view, rp.raidId = "tanks", "bw1x"
+  rp:Refresh() pcall(shot, "rankings-tanks")
+  rp.view, rp.classFilter = "guild", "Warrior"
+  rp:Refresh() pcall(shot, "rankings-guild-class")
+  rp.classFilter = nil
+  rp.view = "consumes"
+  rp:Refresh()
+  sepgp_rank3:ShowConsumeCheck(rp) rp.cpop.ep:SetText("5") pcall(shot, "rankings-consumes-check") rp.cpop:Hide()
   sepgp_chronicle_db = nil
   rp.view = "raids"
 end)
