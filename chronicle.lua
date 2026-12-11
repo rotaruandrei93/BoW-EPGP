@@ -12,7 +12,8 @@
 --   pl; score = Chronicle's 0-100 parse ("" when none).
 --
 --   sp = each player's spec (Chronicle's reading), in pl's order; b[].x =
---   "i:deaths,..." for whoever died on that boss.
+--   "i:deaths,..." for whoever died on that boss; b[].ps = "i:Spec,..." (v8)
+--   for those whose spec on that boss isn't their spec in sp.
 --
 -- Details, asked when they're looked at: RCHROND::{id=<slug>, b=<boss, 0 =
 -- whole raid>} -> CHROND::{id, b, s=<seconds>, d="<damage>", h="<healing>"
@@ -39,7 +40,7 @@ CH.KEEP_DAYS = 60
 CH.ASK_GAP = 300        -- at most one ask every 5 minutes
 CH.BOARD_DAYS = 30
 CH.BOARD_MIN = 3        -- boss kills, to be on the guild board
-CH.FORMAT = 5           -- raids older than this are asked for again (3: tanks, wipes, deaths; 4: the tank score; 5: tanks enemy by enemy)
+CH.FORMAT = 8           -- raids older than this are asked for again (3: tanks, wipes, deaths; 4: the tank score; 5: tanks enemy by enemy; 6: only who was tanking; 7: swaps, Buru, cats; 8: every healer, spec per boss)
 
 local function me() return UnitName("player") end
 local function say(msg) if sepgp and sepgp.defaultPrint then sepgp:defaultPrint(msg) end end
@@ -112,7 +113,9 @@ local function valid(t)
         x = type(b.x) == "string" and b.x or "", w = tonumber(b.w) or 0,
         dl = type(b.dl) == "string" and b.dl or nil, tk = type(b.tk) == "string" and b.tk or nil,
         -- (v4, for the tank score: aggro lost, cleaves into the raid, the others' top threat a second)
-        pu = tonumber(b.pu), cl = tonumber(b.cl), tp = tonumber(b.tp) })
+        pu = tonumber(b.pu), cl = tonumber(b.cl), tp = tonumber(b.tp),
+        -- (v8: the spec on this boss of those who played another than in sp)
+        ps = type(b.ps) == "string" and string.sub(b.ps, 1, 600) or nil })
     end
   end
   return raid
@@ -123,6 +126,15 @@ function CH:Store(t)
   if not raid then return end
   local d = self:DB()
   local new = d.raids[raid.id] == nil
+  -- the same raid uploaded by someone else (same instance, started within
+  -- 15 minutes): the copy the bot sends now replaces it, so it isn't counted
+  -- twice on the boards
+  for id, r in pairs(d.raids) do
+    if id ~= raid.id and r.n == raid.n and math.abs((r.t or 0) - raid.t) <= 900 then
+      d.raids[id] = nil
+      new = false
+    end
+  end
   d.raids[raid.id] = raid
   d.got = time()
   self:Touch()
@@ -150,10 +162,16 @@ end
 
 function CH:Raid(id) return id and self:DB().raids[id] end
 
--- a player's spec on a raid ("Restoration"), or nil
-local function specOf(raid, i)
+-- a player's spec on a raid ("Restoration"), or nil; with boss, the one they
+-- played on that boss (a tank who went fury or arms for a fight)
+local function specOf(raid, i, boss)
+  if boss and boss.ps then
+    for j, sp in string.gfind(boss.ps, "(%d+):([^,]+)") do
+      if tonumber(j) == tonumber(i) and sp ~= "Unknown" then return sp end
+    end
+  end
   local s = raid.sp and raid.sp[tonumber(i) or 0]
-  if s and s ~= "" then return s end
+  if s and s ~= "" and s ~= "Unknown" then return s end
 end
 CH.spec = specOf
 
@@ -193,7 +211,7 @@ function CH:Entries(raid, boss, metric)
     local name, class = who(raid, i)
     if name then
       table.insert(out, { name = name, class = class, value = tonumber(v), score = tonumber(sc), i = tonumber(i),
-        spec = specOf(raid, i), deaths = deathsOf(boss, i) })
+        spec = specOf(raid, i, boss), deaths = deathsOf(boss, i) })
     end
   end
   per[key] = out
@@ -253,7 +271,8 @@ end
 
 -- the guild board: average DPS / HPS per boss kill over the last 30 days
 -- (or, with from, the 30 days before that: for the trend), best first, the
--- average score beside it. Tanks (Protection) aren't on the damage board.
+-- average score beside it. Tanks aren't on the damage board: not where they
+-- played Protection, nor on a boss they tanked (a fury-prot tank's damage).
 -- best: the fight it was best in (raid id, boss), to open it from the board.
 function CH:Board(metric, days, from)
   local now = time() - (from or 0) * 86400
@@ -261,9 +280,13 @@ function CH:Board(metric, days, from)
   local acc, order = {}, {}
   for _, raid in ipairs(self:Raids()) do
     if (raid.t or 0) >= cut and (raid.t or 0) < now then
-      for i in ipairs(raid.b) do
+      for i, b in ipairs(raid.b) do
+        local tanked = {}
+        if metric == "dps" then
+          for j in string.gfind(b.tk or "", "(%d+):[^,]*") do tanked[tonumber(j)] = true end
+        end
         for _, r in ipairs(self:Rows(raid, i, metric)) do
-          if not (metric == "dps" and r.spec == "Protection") then
+          if not (metric == "dps" and (r.spec == "Protection" or tanked[r.i])) then
             local a = acc[r.name]
             if not a then
               a = { name = r.name, class = r.class, sum = 0, n = 0, scores = 0, sn = 0, best = 0, deaths = 0 }
@@ -406,7 +429,7 @@ function CH:Tanks(raid, boss)
       local _, _, tps, style = string.find(rest or "", "^(%d*):?(%a*)")
       table.insert(out, { name = name, class = class, i = tonumber(i), swings = n, avoided = tonumber(a),
         blocked = tonumber(bl), crits = tonumber(c), dtps = tonumber(dt), avoid = tonumber(a) / n,
-        deaths = deathsOf(boss, i), spec = specOf(raid, i), tps = tonumber(tps or ""),
+        deaths = deathsOf(boss, i), spec = specOf(raid, i, boss), tps = tonumber(tps or ""),
         style = CH.STYLES[style or ""] })
     end
   end
@@ -970,7 +993,7 @@ function CH:BotNote()
     return "WrynnPost has no raids yet: it may still be reading Chronicle (Refresh again in a few minutes)"
   end
 end
-CH.BOT_VERSION = "5.8.4"
+CH.BOT_VERSION = "5.8.6"
 
 -- a message from the bot (raidcal.lua checked it is the bot)
 function CH:OnBot(cmd, data)

@@ -144,6 +144,14 @@ function R2:Tip(owner, raid, b, metric, row)
   local n = 0
   if list then
     secs = math.max(1, secs or 1)
+    -- one boss: the abilities' shares of the number on the meter (Chronicle's),
+    -- so they add up to it where the log reads a little differently
+    -- (Razorgore's healing, a pet the log doesn't tie to its owner)
+    local per = total / secs
+    if b > 0 and total > 0 and (row.value or 0) > 0 and math.abs(per - row.value) > row.value * 0.02 then
+      total = row.value * secs
+      for _, a in ipairs(list) do a.amount = a.share * total end
+    end
     f.total:SetText("Total: " .. short(total))
     local cr, cg, cb = RK.classRGB(row.class)
     -- (the biggest row sets the full width: "Other" can be bigger than the top ability)
