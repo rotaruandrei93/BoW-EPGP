@@ -16,11 +16,11 @@ local function me() return UnitName("player") end
 local function bar(name, y)
   local K = sepgp_ui.kit
   local f = CreateFrame("Frame", name, UIParent)
-  f:SetWidth(480) f:SetHeight(30)
+  f:SetWidth(580) f:SetHeight(30)
   f:SetFrameStrata("DIALOG")
   f:SetPoint("TOP", UIParent, "TOP", 0, y)
   K.flat(f, 0.06, 0.06, 0.07, 0.96, 0.42, 0.35, 0.12)
-  f.no = K.button(f, "Later", function() this:GetParent():Hide() end, true)
+  f.no = K.button(f, "Later", function() this:GetParent():Hide() end)
   f.no:SetHeight(20)
   f.no:SetPoint("RIGHT", f, "RIGHT", -5, 0)
   f.yes = K.button(f, "OK", function() end)
@@ -112,7 +112,7 @@ function P:Late()
     local f = bar("BoWEPGPSRLate", -168)
     f.no:SetLabel("No")
     f.no:SetScript("OnClick", function() P:NextLate() end)
-    f.yes:SetLabel("Let them pick")
+    f.yes:SetLabel("Let them pick (15 min)")
     f.yes:SetScript("OnClick", function()
       local okL, why = SS:LetPick(f.sheet, f.name)
       if not okL and why and sepgp then sepgp:defaultPrint(why) end
@@ -136,7 +136,7 @@ function P:NextLate()
   while q and table.getn(SS:PicksOf(q.s, q.name)) > 0 do q = table.remove(self.lateQueue, 1) end
   if not q then f:Hide() return end
   f.sheet, f.name = q.s, q.name
-  f.text:SetText(string.format("|cffffd100%s|r joined after soft-reserves locked, with nothing reserved. Let them pick (15 min)?", q.name))
+  f.text:SetText(string.format("|cffffd100%s|r joined after soft-reserves locked, with nothing reserved.", q.name))
   f:Show()
 end
 

@@ -1734,14 +1734,16 @@ UI.badges, UI.summaries = {}, {}
 local function n(x) return (x and x > 0) and tostring(x) or "" end
 UI.badges.gbank = function() return n(table.getn(sepgp_gbank:Alts())) end
 UI.badges.requests = function()
-  local k = 0
-  for _, rq in ipairs(sepgp_gbank:Requests()) do if rq.status == "pending" then k = k + 1 end end
+  -- officers: all waiting; a raider: theirs
+  local k, me, officer = 0, UnitName("player"), admin()
+  for _, rq in ipairs(sepgp_gbank:Requests()) do
+    if rq.status == "pending" and (officer or rq.by == me) then k = k + 1 end
+  end
   return k > 0 and ("|cffffd100" .. k .. "|r") or ""
 end
 UI.badges.boards = function()
-  local k = 0
-  for _ in pairs(sepgp_gbank:DB().board) do k = k + 1 end
-  return n(k)
+  -- what the Boards page lists (this guild's)
+  return n(table.getn(sepgp_gbank:Board("sell")) + table.getn(sepgp_gbank:Board("want")))
 end
 UI.badges.crafters = function()
   local k = 0
@@ -1754,15 +1756,24 @@ UI.summaries.guild = function()
   local GB = sepgp_gbank
   local alts, total, pending = GB:Alts(), 0, 0
   for _, a in ipairs(alts) do total = total + (a.gold or 0) end
-  for _, rq in ipairs(GB:Requests()) do if rq.status == "pending" then pending = pending + 1 end end
-  local waiting = pending > 0 and ("|cffffd100" .. pending .. "|r request(s) waiting") or "No requests waiting"
+  -- officers: all waiting; a raider: theirs
+  local me, officer = UnitName("player"), admin()
+  for _, rq in ipairs(GB:Requests()) do
+    if rq.status == "pending" and (officer or rq.by == me) then pending = pending + 1 end
+  end
+  local waiting
+  if officer then
+    waiting = pending > 0 and ("|cffffd100" .. pending .. "|r request(s) waiting") or "No requests waiting"
+  else
+    waiting = pending > 0 and ("|cffffd100" .. pending .. "|r of your requests waiting") or "None of your requests waiting"
+  end
   -- on the Vault: the guild bank's own gold
   if UI.currentEntry == "vault" then
     local v = GB:DB().vault
     return "INV_Misc_Coin_02", "Guild vault gold", (v and v.gold) and GB.money(v.gold) or "|cff808080not read yet|r", waiting
   end
   return "INV_Misc_Coin_01", "Bank alts' gold", table.getn(alts) > 0 and GB.money(total) or "|cff808080none yet|r",
-    pending > 0 and ("|cffffd100" .. pending .. "|r request(s) waiting") or "No requests waiting"
+    waiting
 end
 UI.summaries.raid = function()
   local e = sepgp_raidcal:Upcoming()[1]
@@ -2195,6 +2206,7 @@ function UI.builders.standings(p)
   p.pin = pin
 
   local export = button(p, "Export", function() sepgp_standings:Export() end)
+  p.export = export
   export:SetPoint("BOTTOMRIGHT", p, "BOTTOMRIGHT", 0, 0)
   local import = button(p, "Import", function() sepgp_standings:Import() end)
   import:SetPoint("RIGHT", export, "LEFT", -6, 0)
@@ -2241,7 +2253,8 @@ function UI.builders.standings(p)
     for k, b in pairs(self.views) do paintViewTab(b, k == self.view) end
     group:SetChecked(sepgp_groupbyclass and true or false)
     cls:SetLabel(self.classFilter or "All classes")
-    if admin() then import:Show() alts:Show() else import:Hide() alts:Hide() end
+    -- (Export and Import: officers' tools)
+    if admin() then import:Show() alts:Show() export:Show() else import:Hide() alts:Hide() export:Hide() end
     local alts = self.view == "alts"
     local keepRaid = sepgp_raidonly
     if alts then sepgp_raidonly = nil end
@@ -4155,9 +4168,16 @@ local DOCK_STYLES = { { "compact", "Compact (fits a dock)" }, { "slim", "Slim ba
 local SECTIONS = {
   { "windows", "Windows" }, { "bid", "Bid window" }, { "dock", "Docking" }, { "colors", "Colours" },
   { "anim", "Animations" }, { "alerts", "Alerts" }, { "sounds", "Sounds" },
-  { "loot", "Loot" }, { "calendar", "Calendar" }, { "share", "Share" },
+  { "loot", "Loot", lootBoss = true }, { "calendar", "Calendar" }, { "share", "Share" },
   { "raidtools", "Raid tools", officer = true },
 }
+-- a section this player gets: Raid tools for officers; Loot (the loot
+-- window, giving items out) for whoever gives loot out (UI:LootBoss)
+local function sectionShown(sct)
+  if sct.officer then return admin() end
+  if sct.lootBoss then return UI:LootBoss() end
+  return true
+end
 local AUTO_HIDE = { { "never", "Never" }, { "bid", "5 s after you bid" }, { "closed", "5 s after bidding closes" } }
 
 -- The Settings tab: a sidebar of sections on the left, one section shown
@@ -4182,7 +4202,10 @@ function UI.builders.prefs(p)
     return c
   end
   local function showSection(key)
-    if not p.sections[key] or (key == "raidtools" and not admin()) then key = "windows" end
+    for _, sct in ipairs(SECTIONS) do
+      if sct[1] == key and not sectionShown(sct) then key = "windows" end
+    end
+    if not p.sections[key] then key = "windows" end
     p.section = key
     UI:State().prefsSection = key
     for k, s in pairs(p.sections) do if k == key then s:Show() else s:Hide() end end
@@ -4192,7 +4215,20 @@ function UI.builders.prefs(p)
     p:PaintSections()
   end
   function p:PaintSections()
-    if p.sectionButtons.raidtools then UI.ShowIf(p.sectionButtons.raidtools, admin()) end
+    -- the sections this player gets, one under the other
+    local y = 0
+    for _, sct in ipairs(SECTIONS) do
+      local b = p.sectionButtons[sct[1]]
+      if b then
+        local on = sectionShown(sct)
+        UI.ShowIf(b, on)
+        if on then
+          b:ClearAllPoints()
+          b:SetPoint("TOPLEFT", p, "TOPLEFT", 0, -y)
+          y = y + 30
+        end
+      end
+    end
     for k, b in pairs(p.sectionButtons) do
       local on = k == p.section
       local t, bg, bd = UI:Accent()
@@ -4614,16 +4650,19 @@ function UI.builders.prefs(p)
   grey(loc, "Roll length, announces and auto loot: Soft-res page, Loot master tools.", 12, -286)
 
   -- Calendar: soft-reserve sheets
-  local cac = section("calendar", "Calendar", 278)
-  opt(cac, "A raid's card lists what is reserved, and by whom", "calReserved", -36)
-  opt(cac, "Item, class and spec icons in soft-reserve lists", "calIcons", -62)
-  opt(cac, "Look up items the game hasn't seen yet (asks the server)", "calLookup", -88)
-  opt(cac, "Take soft-reserves by whisper (\"!sr item\") on sheets you opened", "calWhisper", -114)
-  opt(cac, "Lock the sheet in use when the first boss is pulled (sheets you opened)", "srAutoLock", -140)
-  opt(cac, "Remind me in a raid when I haven't soft-reserved yet", "srRemind", -166)
-  opt(cac, "Ask me to let a late joiner pick on a locked sheet (sheets you opened)", "srLateAsk", -192)
-  grey(cac, "Without the look-up, items you haven't seen show a question mark and no rarity colour.", 12, -224, PW - 24)
-  grey(cac, "Whispers are for players without BoW-EPGP; they go on your sheet for the next raid.", 12, -246, PW - 24)
+  local cac = section("calendar", "Calendar and soft-reserves", 316)
+  opt(cac, "Remind me in a raid when I haven't soft-reserved yet", "srRemind", -36)
+  opt(cac, "Show what is reserved, and by whom, under a sheet", "calReserved", -62)
+  opt(cac, "Item, class and spec icons in soft-reserve lists", "calIcons", -88)
+  opt(cac, "Look up items the game hasn't seen yet (asks the server)", "calLookup", -114)
+  grey(cac, "Without the look-up, items you haven't seen show a question mark and no rarity colour.", 12, -142, PW - 24)
+  local cah = text(cac, "GameFontNormalSmall", 1, 0.82, 0)
+  cah:SetPoint("TOPLEFT", cac, "TOPLEFT", 12, -174)
+  cah:SetText("Soft-reserve sheets you open")
+  opt(cac, "Take soft-reserves by whisper (\"!sr item\"), for players without BoW-EPGP", "calWhisper", -194)
+  opt(cac, "Lock the sheet in use when the first boss is pulled", "srAutoLock", -220)
+  opt(cac, "Ask me to let a late joiner pick once it's locked", "srLateAsk", -246)
+  grey(cac, "Only matters if you open a sheet (Soft-res page, New SR sheet).", 12, -278, PW - 24)
 
   -- Raid tools (officers): inviting the sign-ups
   local rtc = section("raidtools", "Raid tools", 126)
