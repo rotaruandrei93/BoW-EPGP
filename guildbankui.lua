@@ -501,11 +501,12 @@ function UI.builders.gbank(p)
   p.fills.vault = function(rows, q, officer)
     local stock, v = GB:VaultStock(q)
     if v then
-      info:SetText(string.format("Turtle WoW's guild bank, read by %s %s. Open it at a banker to bring this up to date.", v.by or "?", when(v.at)))
+      info:SetText(string.format("%s's guild bank, read by %s %s. Open it at a banker to bring this up to date.",
+        (GetGuildInfo and GetGuildInfo("player")) or "The guild", v.by or "?", when(v.at)))
     elseif GB.HasVault() then
       info:SetText("Open the guild bank at a banker once: its contents show here, and an officer's copy goes to the guild.")
     else
-      info:SetText("No guild bank seen yet. (Turtle WoW's guild bank: an officer opens it once and everyone sees it here.)")
+      info:SetText("No guild bank seen yet. When someone opens the guild bank at a banker, everyone sees it here.")
     end
     p.selVault = nil
     for _, e in ipairs(stock) do

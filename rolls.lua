@@ -698,7 +698,7 @@ function R:Window()
   f.cancel = button(f, "Cancel", function() R:Cancel() end, true)
   -- who gets it: picked from a menu; with Settings > Loot > "Award to the
   -- winner", one click to the next winner (right-click: the menu)
-  f.award = button(f, "Give to...", function(b)
+  f.award = button(f, "Give to", function(b)
     local res = R.result
     if sepgp:OneClickAward() and arg1 ~= "RightButton" and res and not res.none and res.winners[R.awardIndex or 1] then
       R:AwardNext()
@@ -910,7 +910,7 @@ function R:Refresh()
       local bank, de = self:BankName(), self:DEName()
       if bank then f.bank:SetLabel("Bank · " .. bank) show(f.bank) end
       if de then f.de:SetLabel("D/E · " .. de) show(f.de) end
-      f.award:SetLabel("Give to...")
+      f.award:SetLabel("Give to")
       show(f.award)
     else
       for i, w in ipairs(res.winners) do
@@ -920,7 +920,7 @@ function R:Refresh()
         table.insert(lines, string.format("%d. %s%s%s%s", i, cname(w.name), how, tm, mark))
       end
       if res.winners[self.awardIndex or 1] then
-        f.award:SetLabel(sepgp:OneClickAward() and ("Award to " .. self:NextWinnerText()) or "Give to...")
+        f.award:SetLabel(sepgp:OneClickAward() and ("Award to " .. self:NextWinnerText()) or "Give to")
         show(f.award)
       end
     end

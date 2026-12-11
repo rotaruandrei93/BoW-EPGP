@@ -69,14 +69,37 @@ local function iconBox(parent, size)
   return ic
 end
 
--- a bar grows to its width when shown anew
-local function setBar(fill, w, grow)
-  w = math.max(1, w)
-  if grow and A and A.Tween then
-    A:Tween(fill, "grow", 1, w, A:Dur("tabs", 0.5), function(o, v) o:SetWidth(v) end)
-  elseif not (A and A.Busy and A:Busy(fill, "grow")) then
-    fill:SetWidth(w)
-  end
+-- a class's colour (r, g, b), from the class colours the addon uses elsewhere
+local BC = AceLibrary and AceLibrary("Babble-Class-2.2")
+local function classRGB(class)
+  local hex = class and BC and BC:GetHexColor(class)
+  if type(hex) ~= "string" or string.len(hex) < 6 then return 0.62, 0.62, 0.62 end
+  return tonumber(string.sub(hex, 1, 2), 16) / 255, tonumber(string.sub(hex, 3, 4), 16) / 255,
+    tonumber(string.sub(hex, 5, 6), 16) / 255
+end
+
+-- a bar in a colour: darker on the left, full on the right
+local function paintFill(t, r, g, b)
+  t:SetVertexColor(r, g, b, 0.95)
+  if t.SetGradientAlpha then t:SetGradientAlpha("HORIZONTAL", r * 0.45, g * 0.45, b * 0.45, 0.95, r, g, b, 1) end
+end
+
+-- an animation that starts after `delay`: apply(obj, p) with p eased 0..1
+-- (all at once, p = 1, when animations are off)
+local function play(obj, key, delay, dur, apply)
+  if not (A and A.Tween) then apply(obj, 1) return end
+  local d, dl = A:Dur("tabs", dur), A:Dur("tabs", delay)
+  if d <= 0 then A:Stop(obj, key) apply(obj, 1) return end
+  local total = d + dl
+  A:Tween(obj, key, 0, total, total, function(o, v)
+    local q = (v - dl) / d
+    if q < 0 then q = 0 elseif q > 1 then q = 1 end
+    apply(o, A.ease.out(q))
+  end, nil, A.ease.linear)
+end
+local function settle(obj, key, apply)
+  if A and A.Stop then A:Stop(obj, key) end
+  apply(obj, 1)
 end
 
 ---------------------------------------------------------------------------
@@ -88,6 +111,8 @@ local function barList(parent, width, n, y)
     local r = CreateFrame("Button", nil, parent)
     r:SetHeight(ROW - 1) r:SetWidth(width - 20)
     r:SetPoint("TOPLEFT", parent, "TOPLEFT", 10, y - (i - 1) * ROW)
+    r.hl = tex(r, "BACKGROUND", 1, 1, 1, 0)
+    r.hl:SetAllPoints(r)
     r.place = text(r, "GameFontNormalSmall", 0.7, 0.7, 0.7, "RIGHT")
     r.place:SetPoint("LEFT", r, "LEFT", 0, 0) r.place:SetWidth(18)
     r.icon = iconBox(r, 14)
@@ -99,46 +124,126 @@ local function barList(parent, width, n, y)
     r.track = tex(r, "BACKGROUND", 1, 1, 1, 0.05)
     r.track:SetPoint("LEFT", r, "LEFT", r.barX, 0)
     r.track:SetWidth(r.barW) r.track:SetHeight(12)
-    r.fill = tex(r, "ARTWORK", 1, 1, 1, 0.85)
+    r.fill = tex(r, "ARTWORK", 1, 1, 1, 0.95)
     r.fill:SetPoint("LEFT", r, "LEFT", r.barX, 0)
     r.fill:SetHeight(12) r.fill:SetWidth(1)
+    -- a gloss on the bar's top, and a bright tip at its end
+    r.gloss = tex(r, "OVERLAY", 1, 1, 1, 0.16)
+    r.gloss:SetPoint("TOPLEFT", r.fill, "TOPLEFT", 0, 0)
+    r.gloss:SetPoint("TOPRIGHT", r.fill, "TOPRIGHT", 0, 0)
+    r.gloss:SetHeight(4)
+    r.cap = tex(r, "OVERLAY", 1, 1, 1, 0.75)
+    r.cap:SetWidth(2) r.cap:SetHeight(12)
+    r.cap:SetPoint("RIGHT", r.fill, "RIGHT", 0, 0)
+    -- the shine that sweeps over the best bars now and then
+    r.sheen = tex(r, "OVERLAY", 1, 1, 1, 0.35)
+    r.sheen:SetWidth(28) r.sheen:SetHeight(12)
+    if r.sheen.SetGradientAlpha then r.sheen:SetGradientAlpha("HORIZONTAL", 1, 1, 1, 0, 1, 1, 1, 0.45) end
+    r.sheen:Hide()
     r.value = text(r, "GameFontHighlightSmall", 0.93, 0.93, 0.93, "RIGHT")
     r.value:SetPoint("RIGHT", r, "RIGHT", -38, 0) r.value:SetWidth(52)
     r.score = text(r, "GameFontNormalSmall", 1, 1, 1, "RIGHT")
     r.score:SetPoint("RIGHT", r, "RIGHT", 0, 0) r.score:SetWidth(32)
     r:SetScript("OnEnter", function()
-      if not this.tip then return end
+      this.hl:SetVertexColor(1, 1, 1, 0.06)
+      if this.item and this.item.r then
+        local it = this.item
+        this.fill:SetVertexColor(math.min(1, it.r * 1.25), math.min(1, it.g * 1.25), math.min(1, it.b * 1.25), 1)
+        if this.fill.SetGradientAlpha then this.fill:SetGradientAlpha("HORIZONTAL", it.r * 0.6, it.g * 0.6, it.b * 0.6, 1,
+          math.min(1, it.r * 1.25), math.min(1, it.g * 1.25), math.min(1, it.b * 1.25), 1) end
+      end
+      if not this.tipLines then return end
       GameTooltip:SetOwner(this, "ANCHOR_CURSOR")
-      for k, l in ipairs(this.tip) do
+      for k, l in ipairs(this.tipLines) do
         if k == 1 then GameTooltip:AddLine(l, 1, 0.82, 0) else GameTooltip:AddLine(l, 0.85, 0.85, 0.85, 1) end
       end
       GameTooltip:Show()
     end)
-    r:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    r:SetScript("OnLeave", function()
+      this.hl:SetVertexColor(1, 1, 1, 0)
+      local it = this.item
+      if it and it.r then paintFill(this.fill, it.r, it.g, it.b) end
+      GameTooltip:Hide()
+    end)
     rows[i] = r
   end
   return rows
 end
 
--- fill a bar list: items { name, class, value, score, share (0..1), label, tip }
+local function valueText(it, n)
+  if not it.num then return it.label or "" end
+  return n .. " " .. ((n == 1 and it.unit1) or it.unit or "")
+end
+
+-- one row's look at p (0..1) of its entrance: fades in, its bar grows, its
+-- numbers count up
+local function rowAt(r, q)
+  local it = r.item
+  if not it then return end
+  r:SetAlpha(math.min(1, 0.1 + q * 1.6))
+  r.fill:SetWidth(math.max(1, r.fillW * q))
+  r.value:SetText(valueText(it, q >= 1 and it.num or math.floor((it.num or 0) * q + 0.5)))
+  if it.score then
+    local sc = q >= 1 and it.score or math.floor(it.score * q + 0.5)
+    r.score:SetText("|cff" .. CH.hex(it.score) .. sc .. "|r")
+  else
+    r.score:SetText(scoreText(nil))
+  end
+end
+
+-- fill a bar list: items { name, class, barClass, num, unit, score, share (0..1), tip }
 local function paintRows(rows, items, offset, grow)
   for i, r in ipairs(rows) do
     local it = items[i + (offset or 0)]
+    r.item = it
     if not it then r:Hide() else
       r:Show()
       local place = i + (offset or 0)
       local pc = PLACE[place]
       r.place:SetText(place)
       if pc then r.place:SetTextColor(pc[1], pc[2], pc[3]) else r.place:SetTextColor(0.6, 0.6, 0.6) end
-      if it.icon then r.icon:SetTexture(ICONS .. it.icon) else r.icon:SetTexture(classIcon(it.class)) end
+      if it.icon then r.icon:SetTexture(ICONS .. it.icon) else r.icon:SetTexture(classIcon(it.class or it.barClass)) end
       r.name:SetText(it.class and K.classText(it.name, it.class) or it.name)
-      local cr, cg, cb = CH.color(it.score)
-      r.fill:SetVertexColor(cr, cg, cb, 0.85)
-      setBar(r.fill, r.barW * math.max(0, math.min(1, it.share or 0)), grow)
-      r.value:SetText(it.label or "")
-      r.score:SetText(scoreText(it.score))
-      r.tip = it.tip
+      it.r, it.g, it.b = classRGB(it.barClass or it.class)
+      paintFill(r.fill, it.r, it.g, it.b)
+      r.fillW = r.barW * math.max(0, math.min(1, it.share or 0))
+      r.tipLines = it.tip
+      if grow then play(r, "in", (i - 1) * 0.05, 0.6, rowAt) else settle(r, "in", rowAt) end
     end
+  end
+end
+
+-- the shine: every few seconds it sweeps over the top 3 bars, one after
+-- another; the winner's glow on the podium breathes
+local function sparkle(p, t)
+  for _, r in ipairs(p.sheenRows or {}) do r.sheen:Hide() end
+  local glow = p.podium and p.podium[1].glow
+  if not t then
+    if glow then glow:SetAlpha(0.7) end
+    return
+  end
+  if glow then glow:SetAlpha(0.45 + 0.4 * math.sin(t * 3)) end
+  local cycle = math.mod(t, 4)
+  for k, r in ipairs(p.sheenRows or {}) do
+    local q = (cycle - 1 - (k - 1) * 0.15) / 0.8
+    if r.item and r:IsShown() and q > 0 and q < 1 and r.fillW and r.fillW > 30 then
+      r.sheen:ClearAllPoints()
+      r.sheen:SetPoint("LEFT", r.fill, "LEFT", (r.fillW - 28) * q, 0)
+      r.sheen:SetAlpha(math.sin(q * 3.14159))
+      r.sheen:Show()
+    end
+  end
+end
+
+local function startSparkle(p, rows)
+  p.sheenRows = {}
+  for _, list in ipairs(rows) do
+    for i = 1, 3 do if list[i] then table.insert(p.sheenRows, list[i]) end end
+  end
+  if A and A.Loop and A:On("shine") then
+    A:Loop(p, "sparkle", function(o, t) sparkle(o, t) end)
+  else
+    sparkle(p, nil)
   end
 end
 
@@ -177,6 +282,15 @@ local function podium(parent)
     s.ring = tex(parent, "BACKGROUND", c[1], c[2], c[3], place == 1 and 0.9 or 0.6)
     s.ring:SetWidth((place == 1 and 36 or 30) + 6) s.ring:SetHeight((place == 1 and 36 or 30) + 6)
     s.ring:SetPoint("CENTER", s.icon, "CENTER", 0, 0)
+    -- the winner's glow (the game's action button border, added light)
+    if place == 1 then
+      s.glow = parent:CreateTexture(nil, "OVERLAY")
+      s.glow:SetTexture("Interface\\Buttons\\UI-ActionButton-Border")
+      if s.glow.SetBlendMode then s.glow:SetBlendMode("ADD") end
+      s.glow:SetVertexColor(1, 0.8, 0.25, 1)
+      s.glow:SetWidth(78) s.glow:SetHeight(78)
+      s.glow:SetPoint("CENTER", s.icon, "CENTER", 0, 0)
+    end
     s.name = text(parent, "GameFontHighlightSmall", 1, 1, 1, "CENTER")
     s.name:SetPoint("BOTTOM", s.step, "TOP", 0, 20) s.name:SetWidth(90) s.name:SetHeight(14)
     s.name.sepgpTruncates = true
@@ -187,21 +301,35 @@ local function podium(parent)
   return P
 end
 
+-- a podium place at p (0..1) of its entrance: the step rises, then the
+-- player drops onto it and the numbers count up
+local function placeAt(s, q)
+  local r = s.row
+  if not r then return end
+  s.step:SetHeight(math.max(4, s.h * math.min(1, q * 1.4)))
+  local d = math.max(0, (q - 0.45) / 0.55)
+  s.icon.frame:ClearAllPoints()
+  s.icon.frame:SetPoint("BOTTOM", s.step, "TOP", 0, 36 + 40 * (1 - d))
+  for _, o in ipairs({ s.icon, s.icon.frame, s.ring, s.name, s.value }) do o:SetAlpha(d) end
+  if s.glow then s.glow:SetAlpha(d * 0.8) end
+  s.value:SetText(math.floor(r.value * d + 0.5) .. " " .. s.unit)
+  if r.score then s.score:SetText("|cff" .. CH.hex(r.score) .. math.floor(r.score * d + 0.5) .. "|r") end
+end
+
 local function paintPodium(P, rows, metric, grow)
   for place = 1, 3 do
     local s, r = P[place], rows[place]
+    s.row, s.h, s.unit = r, STEP[place], METRIC[metric]
     local parts = { s.step, s.shine, s.num, s.chip, s.score, s.icon, s.icon.frame, s.ring, s.name, s.value }
+    if s.glow then table.insert(parts, s.glow) end
     for _, o in ipairs(parts) do if r then o:Show() else o:Hide() end end
     if r then
       s.icon:SetTexture(classIcon(r.class))
       s.name:SetText(K.classText(r.name, r.class))
-      s.value:SetText(r.value .. " " .. METRIC[metric])
-      s.score:SetText(r.score and scoreText(r.score) or "")
+      s.score:SetText("")
       if not r.score then s.chip:Hide() end
-      if grow and A and A.Tween then
-        local h = STEP[place]
-        A:Tween(s.step, "rise", 4, h, A:Dur("tabs", 0.35 + place * 0.1), function(o, v) o:SetHeight(v) end)
-      end
+      -- third first, the winner last
+      if grow then play(s, "enter", (3 - place) * 0.22, 0.75, placeAt) else settle(s, "enter", placeAt) end
     end
   end
 end
@@ -395,12 +523,13 @@ local function paintRaid(p, grow)
   local items = {}
   for i, r in ipairs(rows) do
     table.insert(items, { name = r.name, class = r.class, score = r.score, share = r.value / math.max(1, most),
-      label = r.value .. " " .. METRIC[metric],
+      num = r.value, unit = METRIC[metric],
       tip = { r.name, string.format("%d %s%s", r.value, METRIC[metric], boss and "" or " (whole raid, by fight length)"),
         r.score and ("Score " .. r.score .. (boss and "" or " (average of the bosses)")) or "No score" } })
   end
   p.items = items
   paintRows(p.rows, items, p.offset, grow)
+  startSparkle(p, { p.rows })
   -- the best of the other kind
   local other = (metric == "hps") and "dps" or "hps"
   local top = CH:Rows(raid, p.boss, other)[1]
@@ -421,11 +550,15 @@ local function paintGuild(p, grow)
     local items = {}
     for _, r in ipairs(rows) do
       table.insert(items, { name = r.name, class = r.class, score = r.score, share = r.score / 100,
-        label = r.n .. " kill" .. (r.n == 1 and "" or "s"),
+        num = r.n, unit = "kills", unit1 = "kill",
         tip = { r.name, "Average score " .. r.score .. " over " .. r.n .. " boss kills",
           "Best: " .. r.best .. " " .. METRIC[metric] } })
     end
     paintRows(c.rows, items, 0, grow)
+    if grow then
+      -- the board fades in, the healing side a moment later
+      play(c.none, "in", 0, 0.4, function(o, q) o:SetAlpha(q) end)
+    end
     if table.getn(items) == 0 then
       c.none:SetText("Nobody yet: " .. CH.BOARD_MIN .. " ranked boss kills in the last " .. CH.BOARD_DAYS .. " days put you here.")
       c.none:Show()
@@ -433,6 +566,7 @@ local function paintGuild(p, grow)
       c.none:Hide()
     end
   end
+  startSparkle(p, { p.board.dps.rows, p.board.hps.rows })
 end
 
 local function paintYou(p, grow)
@@ -442,15 +576,21 @@ local function paintYou(p, grow)
   local what = (metric == "hps") and "healing" or "damage"
   p.youLeft.title:SetText("Your " .. what .. "  ·  30 days")
   if P.score then
-    local r, g, b = CH.color(P.score)
-    p.big:SetText(P.score)
-    p.big:SetTextColor(r, g, b)
+    local score = P.score
+    -- the number counts up, its colour climbing through the score colours
+    local function bigAt(o, q)
+      local n = math.floor(score * q + 0.5)
+      o:SetText(n)
+      o:SetTextColor(CH.color(n))
+    end
+    if grow then play(p.big, "count", 0.1, 1.1, bigAt) else settle(p.big, "count", bigAt) end
     p.bigSub:SetText("average score")
     -- my place on the guild board
     local place
     for i, row in ipairs(CH:Board(metric)) do if row.name == me then place = i end end
     p.bigNote:SetText(P.n .. " boss kills" .. (place and ("  ·  " .. ord(place) .. " in the guild") or ""))
   else
+    if A and A.Stop then A:Stop(p.big, "count") end
     p.big:SetText("-")
     p.big:SetTextColor(0.5, 0.5, 0.5)
     p.bigSub:SetText("no ranked " .. what .. " yet")
@@ -469,28 +609,33 @@ local function paintYou(p, grow)
   for i, c in ipairs(p.cols) do
     local rr = list[i]
     if rr then
-      for _, o in pairs(c) do o:Show() end
+      for _, o in pairs(c) do if type(o) == "table" then o:Show() end end
       local r, g, b = CH.color(rr.score)
-      c.bar:SetVertexColor(r, g, b, 0.9)
-      local h = math.max(2, 110 * rr.score / 100)
-      if grow and A and A.Tween then
-        A:Tween(c.bar, "rise", 1, h, A:Dur("tabs", 0.3 + i * 0.05), function(o, v) o:SetHeight(v) end)
-      else
-        c.bar:SetHeight(h)
+      c.bar:SetVertexColor(r, g, b, 0.95)
+      if c.bar.SetGradientAlpha then c.bar:SetGradientAlpha("VERTICAL", r * 0.4, g * 0.4, b * 0.4, 0.95, r, g, b, 1) end
+      c.h, c.score = math.max(2, 110 * rr.score / 100), rr.score
+      -- the columns rise one after another, left to right, counting up
+      local function colAt(o, q)
+        o.bar:SetHeight(math.max(1, o.h * q))
+        o.num:SetText(math.floor(o.score * q + 0.5))
+        o.num:SetAlpha(math.min(1, q * 2))
       end
-      c.num:SetText(rr.score)
+      if grow then play(c, "rise", 0.15 + (i - 1) * 0.07, 0.6, colAt) else settle(c, "rise", colAt) end
       c.lab:SetText(CH.short(rr.raid) .. "\n" .. date("%d/%m", rr.t))
     else
-      for _, o in pairs(c) do o:Hide() end
+      for _, o in pairs(c) do if type(o) == "table" then o:Hide() end end
     end
   end
   local items = {}
+  local _, myClass = UnitClass("player")
+  myClass = myClass and (string.upper(string.sub(myClass, 1, 1)) .. string.lower(string.sub(myClass, 2)))
   for _, b in ipairs(P.bosses) do
-    table.insert(items, { name = b.boss, icon = "Ability_Warrior_BattleShout", score = b.score, share = (b.score or 0) / 100,
-      label = b.value .. " " .. METRIC[metric],
+    table.insert(items, { name = b.boss, icon = not myClass and "Ability_Warrior_BattleShout" or nil, score = b.score, share = (b.score or 0) / 100,
+      num = b.value, unit = METRIC[metric], barClass = myClass,
       tip = { b.boss, b.raid .. ", " .. date("%a %d %b", b.t), b.value .. " " .. METRIC[metric] .. ", score " .. (b.score or "-") } })
   end
   paintRows(p.bossRows, items, 0, grow)
+  startSparkle(p, { p.bossRows })
 end
 
 local function showOnly(p, view)
@@ -542,6 +687,8 @@ function UI.builders.rankings(p)
   end
   -- a fresh look each time the page is opened
   p:SetScript("OnShow", function() this.grow = true end)
+  -- the shine stops when the page is closed
+  p:SetScript("OnHide", function() if A and A.Stop then A:Stop(this, "sparkle") end end)
 end
 
--- GLOBALS: sepgp_ui, sepgp_anim, sepgp_chronicle, GameTooltip
+-- GLOBALS: sepgp_ui, sepgp_anim, sepgp_chronicle, GameTooltip, AceLibrary

@@ -201,7 +201,7 @@ test("transmog first: the best TMOG roller gets the item, then trades it to the 
   -- master looter's window: Give to, the TMOG roller first, then the winner
   R:Refresh()
   local f = R.frame
-  eq(f.award.label:GetText(), "Give to...")
+  eq(f.award.label:GetText(), "Give to")
   eq(table.getn(wow.given), 0, "nothing given on its own")
   local items = giveMenu(f.award)
   local t = menuText(items)
@@ -324,7 +324,7 @@ test("master looter: opening the loot lists it with soft-reserves; Award gives i
   click = function(b) this = b b.__scripts.OnClick() end
   click(f.items[2].roll)                    -- Primalist's Band: Bob only
   eq(R.result.winners[1].name, "Bob")
-  eq(f.award.label:GetText(), "Give to...")
+  eq(f.award.label:GetText(), "Give to")
   pickIn(giveMenu(f.award), "Bob")
   eq(wow.given[1][1], "Bob", "given by master loot")
   ok(string.find(wow.given[1][2], "Primalist"), "the right item")

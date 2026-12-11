@@ -377,7 +377,7 @@ local function buildSection()
   -- who gets it: Give to... picks from a menu; with Settings > Loot >
   -- "Award to the winner", one click gives it to the winner (right-click:
   -- the menu). Nothing is given without a click.
-  sec.award = button(sec, "Give to...", function(b)
+  sec.award = button(sec, "Give to", function(b)
     if sepgp:OneClickAward() and arg1 ~= "RightButton" then sepgp:AwardPendingLoot()
     else sepgp:GiveToMenu(b) end
   end)
@@ -576,7 +576,7 @@ function sepgp:LayoutAwardSection()
   awardW = math.max(awardW, 60)
   sec.award:SetWidth(awardW)
   sec.awardW = awardW
-  local label = "Give to..."
+  local label = "Give to"
   if sepgp:OneClickAward() then
     label = "Award"
     if sec.winner then

@@ -139,4 +139,48 @@ test("the Rankings page: empty, a raid, a boss, the guild, you", function()
   ok(p.cols[1].bar:IsShown() and p.cols[2].bar:IsShown() and not p.cols[3].bar:IsShown(), "two raids in the trend")
 end)
 
+test("with animations on: everything rises, counts up and ends on the real numbers", function()
+  fresh()
+  send(raidMsg("abcd1234", time() - 3600))
+  send(raidMsg("efgh5678", time() - 8 * 86400))
+  local A = sepgp_anim
+  rawset(RAID_CLASS_COLORS, "ROGUE", { r = 1, g = 0.96, b = 0.41 })
+  rawset(RAID_CLASS_COLORS, "WARRIOR", { r = 0.78, g = 0.61, b = 0.43 })
+  sepgp_anim_off = nil
+  local errs = {}
+  local failed = A.failed
+  A.failed = function(e) table.insert(errs, tostring(e)) end
+  UI:Open("rankings")
+  local p = UI.pages.rankings
+  local function run(view, metric)
+    p.view, p.metric, p.grow, p.boss = view, metric, true, nil
+    p:Refresh()
+    for _ = 1, 200 do A:Step(0.02) end
+  end
+  run("raids", "dps")
+  p.grow = true p:Refresh()
+  A:Step(0.05)
+  local w = p.rows[1].fill.__w
+  ok(w and w < p.rows[1].fillW, "a bar is still growing")
+  for _ = 1, 200 do A:Step(0.02) end
+  eq(p.rows[1].fill.__w, p.rows[1].fillW, "and ends at its length")
+  ok(string.find(p.rows[1].value:GetText(), "967 DPS"), "the number counted up to its value")
+  ok(string.find(p.podium[1].value:GetText(), "967 DPS"))
+  eq(p.podium[1].step.__h, 96, "the winner's step at full height")
+  ok(p.rows[1].fill.__vcolor[1] ~= p.rows[2].fill.__vcolor[1] or p.rows[1].fill.__vcolor[3] ~= p.rows[2].fill.__vcolor[3],
+    "bars in their classes' colours (a rogue and a warrior)")
+  ok(A:Busy(p, "sparkle"), "the shine runs")
+  run("guild", "dps")
+  ok(string.find(p.board.dps.rows[1].value:GetText(), "4 kills"))
+  run("you", "dps")
+  eq(p.big:GetText(), 83, "the big number ends on my average")
+  eq(p.cols[1].bar.__h, 110 * 0.83, "a trend column at its height")
+  p:Hide()
+  if p.__scripts.OnHide then this = p p.__scripts.OnHide() end
+  ok(not A:Busy(p, "sparkle"), "the shine stops with the page")
+  A.failed = failed
+  sepgp_anim_off = true
+  eq(table.getn(errs), 0, "no animation failed: " .. table.concat(errs, "; "))
+end)
+
 runTests()

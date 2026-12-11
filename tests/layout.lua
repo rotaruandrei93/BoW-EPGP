@@ -277,7 +277,8 @@ pcall(function()
   local sus = table.concat({ su(12, "Ironshield", "Tank", "Protection"), su(5, "Hulkie", "Warrior", "Fury"), su(1, "Morywa", "Druid", "Feral"),
     su(9, "Luka (Azoran)", "Druid", "Restoration"), su(6, "Zeno", "Paladin", "Holy1"), su(8, "Arameoss", "Paladin", "Retribution"),
     su(2, "Knewal", "Rogue", "Combat"), su(4, "KatyBree", "Rogue", "Combat"), su(11, "Solon", "Mage", "Frost"),
-    su(10, "Donzill/Dvinit", "Shaman", "Restoration"), su(3, "Turururu", "Absence"), su(7, "Shydosin", "Absence") }, ",")
+    su(10, "Donzill/Dvinit", "Shaman", "Restoration"), su(3, "Turururu", "Absence"), su(7, "Shydosin", "Mage", "Frost"),
+    su(14, "Storm", "Mage", "Frost"), su(13, "Hoptu", "Tentative"), su(15, "Benji/Touren", "Absence"), su(16, "Epicnamedude", "Absence") }, ",")
   local ev = string.format('{["i"]="111",["tl"]="Blackwing Lair",["s"]=%d,["et"]=%d,["le"]="Ironshield",["su"]=12,["ci"]="555",["t"]="7",["li"]=40,' ..
     cls .. ',["si"]={' .. sus .. '}}', start, start + 3 * 3600)
   fromBot('DAUTH::{["success"]=true,["player"]="Ironshield",["userId"]="912"}')
@@ -498,6 +499,11 @@ end)
 pcall(function()
   local CH = sepgp_chronicle
   sepgp_chronicle_db = nil
+  -- the game's class colours (the emulated client paints every class white)
+  local CC = { WARRIOR = { 0.78, 0.61, 0.43 }, ROGUE = { 1, 0.96, 0.41 }, MAGE = { 0.41, 0.8, 0.94 },
+    WARLOCK = { 0.58, 0.51, 0.79 }, HUNTER = { 0.67, 0.83, 0.45 }, PRIEST = { 1, 1, 1 }, DRUID = { 1, 0.49, 0.04 },
+    PALADIN = { 0.96, 0.55, 0.73 }, SHAMAN = { 0, 0.44, 0.87 } }
+  for k, c in pairs(CC) do rawset(RAID_CLASS_COLORS, k, { r = c[1], g = c[2], b = c[3] }) end
   local roster = { UnitName("player") .. ":WARRIOR", "Brakka:ROGUE", "Elunea:MAGE", "Vexmora:WARLOCK", "Thornak:HUNTER",
     "Sylvari:PRIEST", "Kaelith:DRUID", "Moradin:PALADIN", "Zuljin:SHAMAN", "Grimlok:WARRIOR", "Nyxara:MAGE",
     "Fenwick:ROGUE", "Ashlee:PRIEST", "Durgan:PALADIN", "Ravyn:WARLOCK", "Ilsa:HUNTER" }
@@ -541,6 +547,15 @@ pcall(function()
   rp:Refresh() pcall(shot, "rankings-you")
   sepgp_chronicle_db = nil
   rp.view = "raids"
+end)
+-- the loot window's preview (Settings: Preview loot window)
+pcall(function()
+  local LW = sepgp_lootWin
+  if LW.frame then LW.closing = true LW.frame:Hide() LW.closing = nil end
+  LW:Preview()
+  local okD, errD = pcall(dump, LW.frame, "loot-preview")
+  if okD then table.insert(screens, "loot-preview") else print("dump loot-preview: " .. tostring(errD)) end
+  LW.frame:Hide()
 end)
 -- the tour, a few of its steps
 pcall(function()
