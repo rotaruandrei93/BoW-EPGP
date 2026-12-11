@@ -1,5 +1,9 @@
 # Changelog
 
+## 5.7.1
+
+- **Rankings: tanks, wipes and deaths show for the raids you already had.** Raids saved before 5.7.0 didn't have them, and the addon never asked for those raids again. So the Tanks tab said "this raid came before it read them", and Records showed no wipes. The addon now asks the bot again for those raids and replaces them by itself, with no "new raid" banner. This needs the updated WrynnPost (its raids are marked with the new format).
+
 ## 5.7.0
 
 **Rankings, a lot more of it.** The new parts need the updated WrynnPost (see the bot zip). The rest works as before without it.

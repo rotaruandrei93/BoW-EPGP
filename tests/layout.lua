@@ -543,7 +543,7 @@ pcall(function()
         w = rnd(4) == 0 and (1 + rnd(2)) or 0, tk = tk, dl = died and ("4:" .. (20 + rnd(60)) .. ":Shadow Flame," .. (9 + rnd(5)) .. ":" .. (90 + rnd(60)) .. ":Melee") or "" })
     end
     CH:Store({ id = rd[1], n = rd[2], t = time() - rd[3] * 86400, k = table.getn(b), site = "https://capy.chronicleclassic.com",
-      pl = roster, sp = specs, b = b, v = 2, wu = rd[1] == "bw3z" and "Chromaggus:3,Nefarian:2" or nil })
+      pl = roster, sp = specs, b = b, v = 3, wu = rd[1] == "bw3z" and "Chromaggus:3,Nefarian:2" or nil })
   end
   -- the newest raid's details: abilities and consumables (made up)
   local ab = { "Sinister Strike~Auto Attack~Eviscerate~Blade Flurry~Thorium Grenade", "Bloodthirst~Auto Attack~Whirlwind~Heroic Strike~Execute~Deep Wound",
