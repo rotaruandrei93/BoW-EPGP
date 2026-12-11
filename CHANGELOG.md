@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.8.6
+
+- **Only players who were tanking show as tanks.** A rogue (Knewal on Thekal) could show as a tank, even top a raid's tank podium: since 5.8.4 anyone who took a quarter of one enemy's melee counted as holding it, and the Zealots on Thekal and Mandokir's raptor hit whoever is near. WrynnPost 5.8.6 counts only a warrior in Defensive Stance or using a tank's abilities (Revenge, Shield Slam, Shield Bash, Taunt, Mocking Blow, Shield Block, Shield Wall, Last Stand: fury-prot tanks included), a druid in bear form (or using Maul, Swipe, Growl) and a paladin with Righteous Fury or Holy Shield. Rogues, cats and casters never count.
+- The addon asks WrynnPost for the raids it already has again, to get the corrected tanks. Start WrynnPost 5.8.6 first; until then the footer says WrynnPost is an older version.
+
 ## 5.8.5
 
 - **The tank score follows Chronicle.** A tank Chronicle ranked first on most bosses could score badly here, for two reasons. Tanking a boss alone gave exactly 50, since there was no one to compare with: a 96 on Chronicle scored 50. With two tanks on a boss, whoever was behind got the bottom of each part however close it was: 20 against 80 on a fight where the "worse" tank did more damage. Now:
