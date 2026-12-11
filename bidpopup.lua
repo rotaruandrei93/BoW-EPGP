@@ -449,6 +449,15 @@ function sepgp:PlaceBid(keyword)
     SendChatMessage("PASS", "WHISPER", nil, sepgp_bid_popup_ml)
   end
   SendChatMessage(keyword, "WHISPER", nil, sepgp_bid_popup_ml)
+  -- what I wear in that slot, for the master looter's view of the bids
+  if keyword ~= "PASS" and f.equipped and f.equipped.equippable and f.equipped.links and GetNumRaidMembers() > 0 then
+    local ids = {}
+    for _, l in ipairs(f.equipped.links) do
+      local _, _, id = string.find(l, "item:(%d+)")
+      if id then table.insert(ids, id) end
+    end
+    self:addonMessage("BID;WORN;" .. table.concat(ids, ","), "RAID")
+  end
   f.changing = nil
   if keyword == "PASS" then
     f.currentBid = nil
@@ -1109,6 +1118,7 @@ function sepgp:ShowBidPopup(itemLink, itemName, gpCost, mlName)
   local worn, equippable = {}, false
   if I and itemLink then worn, equippable = I:Equipped(itemLink) end
   f.equipped.links = worn
+  f.equipped.equippable = equippable
   if table.getn(worn) > 0 then
     f.equipped.text:SetText("You wear: " .. table.concat(worn, ", "))
   elseif equippable then

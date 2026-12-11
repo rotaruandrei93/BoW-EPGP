@@ -1302,6 +1302,16 @@ function sepgp:addonComms(prefix,message,channel,sender)
       end
       return
     end
+    -- What a bidder wears in the item's slot (bidpopup.lua: PlaceBid)
+    if string.sub(message, 1, 9) == "BID;WORN;" then
+      if self:inRaid(sender) then
+        local ids = {}
+        for id in string.gfind(string.sub(message, 10), "(%d+)") do table.insert(ids, tonumber(id)) end
+        self.bid_worn = self.bid_worn or {}
+        self.bid_worn[sender] = ids
+      end
+      return
+    end
     -- A raider has the item on their wishlist (wishlist.lua)
     if string.sub(message, 1, 9) == "BID;WANT;" then
       if self:inRaid(sender) and sepgp_wishMod then sepgp_wishMod:Receive(sender, string.sub(message, 10)) end

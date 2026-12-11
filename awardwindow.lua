@@ -275,12 +275,44 @@ local function boardRow(sec, i)
   r.after = fixedText(r, 206, ROW_W - 206 - 2, "RIGHT")
   r:SetScript("OnEnter", function()
     if this.pickable then this.bg:SetVertexColor(1, 1, 1, 0.08) this.bg:Show() end
+    if this.entry then sepgp:BidderCard(this, this.entry.name) end
   end)
-  r:SetScript("OnLeave", function() sepgp:PaintAwardRow(this) end)
+  r:SetScript("OnLeave", function() sepgp:PaintAwardRow(this) GameTooltip:Hide() end)
   r:SetScript("OnClick", function() if this.pickable then sepgp:PickAwardWinner(this.entry.name) end end)
   r:Hide()
   sec.board[i] = r
   return r
+end
+
+-- the bidder's card (hover a row of the board): how often they come, their
+-- last item, how many this month, and what they wear in that slot
+function sepgp:BidderCard(owner, name)
+  local I = sepgp_insights
+  if not (I and I.Fairness) then return end
+  local F = I:Fairness(name)
+  GameTooltip:SetOwner(owner, "ANCHOR_RIGHT")
+  GameTooltip:AddLine(name)
+  if F.nights > 0 then
+    local pct = math.floor(F.att * 100 / F.nights + 0.5)
+    GameTooltip:AddDoubleLine("Attendance", string.format("%d of the last %d raids (%d%%)", F.att, F.nights, pct), 0.66, 0.66, 0.66, 1, 1, 1)
+  end
+  if F.last then
+    GameTooltip:AddDoubleLine("Last item", string.format("%s, %s", F.last.item, F.lastAgo), 0.66, 0.66, 0.66, 1, 1, 1)
+  else
+    GameTooltip:AddDoubleLine("Last item", "none in the EP/GP log", 0.66, 0.66, 0.66, 1, 1, 1)
+  end
+  GameTooltip:AddDoubleLine("Items, last 30 days", tostring(F.month), 0.66, 0.66, 0.66, 1, 1, 1)
+  local worn = self.bid_worn and self.bid_worn[name]
+  if worn and table.getn(worn) > 0 then
+    local t = {}
+    for _, id in ipairs(worn) do
+      table.insert(t, sepgp_srsheet and sepgp_srsheet:ItemLink(id) or ("item " .. id))
+    end
+    GameTooltip:AddDoubleLine("Wears", table.concat(t, ", "), 0.66, 0.66, 0.66, 1, 1, 1)
+  elseif worn then
+    GameTooltip:AddDoubleLine("Wears", "nothing in that slot", 0.66, 0.66, 0.66, 0.5, 1, 0.5)
+  end
+  GameTooltip:Show()
 end
 
 function sepgp:PaintAwardRow(r)
@@ -407,7 +439,15 @@ local function boardLines(info)
       if a then after = string.format("|cffa8a8a8after|r %.2f", a) end
     else
       local won = sepgp_insights and sepgp_insights:RecentWins(e.name) or 0
-      if won > 0 then after = string.format("|cffa8a8a8won %d|r", won) end
+      if won > 0 then after = string.format("|cffa8a8a8won %d|r", won)
+      else
+        -- how often they come: green from 80%, yellow from 50%, red under
+        local F = sepgp_insights and sepgp_insights.Fairness and sepgp_insights:Fairness(e.name)
+        if F and F.nights > 0 then
+          local pct = math.floor(F.att * 100 / F.nights + 0.5)
+          after = string.format("|cff%s%d%%|r", pct >= 80 and "7bd88f" or (pct >= 50 and "ffd100" or "ff8a6a"), pct)
+        end
+      end
     end
     table.insert(out, { entry = e, winnerRow = isW, pickable = pickable,
       num = (isW and "|cffffd100" or "|cffa8a8a8") .. i .. "|r",

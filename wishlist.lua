@@ -98,6 +98,7 @@ function W:OnBidItem(link)
     currentId = id
     toldId = nil
     sepgp.bid_wants = {}
+    sepgp.bid_worn = {}
   end
   local me = sepgp._playerName or UnitName("player")
   if id and self:Has(id) then
