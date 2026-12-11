@@ -151,4 +151,33 @@ test("an officer answers a login catch-up request", function()
   ok(string.find(sent()[1] or "", "^H;"), "entry re-sent")
 end)
 
+test("catch-up: an entry I missed is sent even when I have newer ones", function()
+  fresh({ { "Bob", 3, "{100:20}" } })
+  sepgp:givename_gp("Bob", 50, SWORD, "MS")
+  sepgp:givename_gp("Bob", 20, SWORD, "OS")
+  local list = H:store()
+  local older, newer = list[1], list[2]
+  wow.advance(70)
+  wow.reset()
+  -- Bob has the newer entry but missed the older one (it was made while he
+  -- was offline, and the newer reached him live)
+  local day = math.floor(older.t / 86400)
+  wow.fire("CHAT_MSG_ADDON", "BoWEPGPLog", "Q;" .. newer.t, "GUILD", "Bob")
+  wow.fire("CHAT_MSG_ADDON", "BoWEPGPLog", "C;" .. day .. ":1", "GUILD", "Bob")
+  wow.advance(10)
+  local ids = {}
+  for _, m in ipairs(sent()) do
+    local _, _, id = string.find(m, "^H;([^;]+);")
+    if id then ids[id] = true end
+  end
+  ok(ids[older.id], "the missed one")
+  -- the same counts as mine: nothing to send
+  wow.advance(70)
+  wow.reset()
+  wow.fire("CHAT_MSG_ADDON", "BoWEPGPLog", "Q;" .. newer.t, "GUILD", "Bob")
+  wow.fire("CHAT_MSG_ADDON", "BoWEPGPLog", "C;" .. day .. ":2", "GUILD", "Bob")
+  wow.advance(10)
+  eq(table.getn(sent()), 0, "nothing missing")
+end)
+
 runTests()

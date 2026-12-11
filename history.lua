@@ -388,6 +388,10 @@ end
 --   H;id;t;by;kind;undoOf;nrows;spec;item;reason
 --   R;id;holder:delta:alt,holder:delta:alt,...
 --   Q;since          (login: "send me what I missed")
+--   C;day:n,day:n    (login, too: how many entries I have each day of the
+--                     last SYNC_DAYS, so an officer with more sends that
+--                     day's: entries I missed while I was offline and that
+--                     are older than my newest)
 ---------------------------------------------------------------------------
 local queue = {}          -- entries waiting to be sent: { e = , at = }
 local seen = {}           -- [id] = GetTime() someone else sent it
@@ -436,14 +440,18 @@ end
 function H:receive(msg, sender)
   local _, _, cmd, rest = string.find(msg, "^(%a);(.*)$")
   if not cmd then return end
-  if cmd == "Q" then
+  if cmd == "Q" or cmd == "C" then
     -- an officer answers what the asker missed (at most once a minute)
     if admin() and not (H.lastReply and GetTime() - H.lastReply < 60) then
-      local since = tonumber(rest) or 0
-      if reply then
-        reply.since = math.min(reply.since, since)
+      reply = reply or { since = time(), at = GetTime() + 2 + math.random() * 6, days = {} }
+      if cmd == "Q" then
+        reply.since = math.min(reply.since, tonumber(rest) or 0)
       else
-        reply = { since = since, at = GetTime() + 2 + math.random() * 6 }
+        local theirs = {}
+        for day, n in string.gfind(rest, "(%d+):(%d+)") do theirs[tonumber(day)] = tonumber(n) end
+        for day, n in pairs(H:dayCounts()) do
+          if n > (theirs[day] or 0) then reply.days[day] = true end
+        end
       end
     end
     return
@@ -478,6 +486,22 @@ function H:requestSync()
   local newest = list[table.getn(list)]
   local since = math.max(newest and newest.t or 0, time() - SYNC_DAYS * 86400)
   SendAddonMessage(PREFIX, "Q;" .. since, "GUILD")
+  local parts = {}
+  for day, n in pairs(self:dayCounts()) do table.insert(parts, day .. ":" .. n) end
+  table.sort(parts)
+  SendAddonMessage(PREFIX, "C;" .. table.concat(parts, ","), "GUILD")
+end
+
+-- entries per day (days since 1970) over the catch-up's span
+function H:dayCounts()
+  local out, from = {}, time() - SYNC_DAYS * 86400
+  for _, e in ipairs(self:store()) do
+    if e.t >= from then
+      local day = math.floor(e.t / 86400)
+      out[day] = (out[day] or 0) + 1
+    end
+  end
+  return out
 end
 
 function H:sendReply()
@@ -486,10 +510,14 @@ function H:sendReply()
   self.lastReply = GetTime()
   local list = self:store()
   local pick = {}
+  local from = time() - SYNC_DAYS * 86400
   for i = table.getn(list), 1, -1 do
     local e = list[i]
-    if e.t <= r.since or table.getn(pick) >= SYNC_MAX then break end
-    table.insert(pick, 1, e) -- oldest first
+    if e.t < from or table.getn(pick) >= SYNC_MAX then break end
+    -- newer than the asker's newest, or on a day they have fewer of
+    if e.t > r.since or r.days[math.floor(e.t / 86400)] then
+      table.insert(pick, 1, e) -- oldest first
+    end
   end
   for _, e in ipairs(pick) do table.insert(queue, { e = e, at = GetTime() }) end
 end
