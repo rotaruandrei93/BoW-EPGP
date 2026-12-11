@@ -1,5 +1,11 @@
 # Changelog
 
+## 5.8.4
+
+- **Every tank is found, boss copies and guards included.** WrynnPost picked a boss's tanks from the boss's melee pooled together, so tanks on its copies or adds were missed: on Skeram only one tank of four showed, and Sartura showed none. WrynnPost 5.8.4 looks at each enemy separately. Whoever held one of the boss's copies, Sartura's guards, any of the bugs, or Majordomo's, Lucifron's or Gehennas' adds counts as one of its tanks. Adds that hit whoever is near, like Ouro's scarabs, don't. Logs often miss melee out of the logger's range, so someone who clearly tanked elsewhere in the raid counts even with only a few hits logged on a boss.
+- **The tank's build per boss.** A tank who swaps between fury-prot and deep prot during a raid gets the build they used on each boss.
+- The addon asks WrynnPost for the raids it already has again, to get the new tanks. Start WrynnPost 5.8.4 first; until then the footer says WrynnPost is an older version.
+
 ## 5.8.3
 
 - **A fairer tank score.** A tank who tanked one boss could top a raid's podium over tanks with more threat and more fights. Three changes:

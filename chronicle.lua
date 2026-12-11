@@ -39,7 +39,7 @@ CH.KEEP_DAYS = 60
 CH.ASK_GAP = 300        -- at most one ask every 5 minutes
 CH.BOARD_DAYS = 30
 CH.BOARD_MIN = 3        -- boss kills, to be on the guild board
-CH.FORMAT = 4           -- raids older than this are asked for again (3: tanks, wipes, deaths; 4: the tank score)
+CH.FORMAT = 5           -- raids older than this are asked for again (3: tanks, wipes, deaths; 4: the tank score; 5: tanks enemy by enemy)
 
 local function me() return UnitName("player") end
 local function say(msg) if sepgp and sepgp.defaultPrint then sepgp:defaultPrint(msg) end end
@@ -919,7 +919,7 @@ end
 -- than this addon (its raids come in an older format), or nothing
 function CH:BotNote()
   if self.oldBot or (self.botFormat and self.botFormat < self.FORMAT) then
-    return "WrynnPost is an older version: start WrynnPost " .. self.BOT_VERSION .. " for threat and builds"
+    return "WrynnPost is an older version: start WrynnPost " .. self.BOT_VERSION .. " for the latest tank numbers"
   end
   local t = self.askT
   if t and time() - t >= 20 and (self.okAt or 0) < t and (self:DB().got or 0) < t then
@@ -930,7 +930,7 @@ function CH:BotNote()
     return "WrynnPost has no raids yet: it may still be reading Chronicle (Refresh again in a few minutes)"
   end
 end
-CH.BOT_VERSION = "5.8.0"
+CH.BOT_VERSION = "5.8.4"
 
 -- a message from the bot (raidcal.lua checked it is the bot)
 function CH:OnBot(cmd, data)
