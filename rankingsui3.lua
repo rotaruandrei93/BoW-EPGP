@@ -324,7 +324,11 @@ function R3:PaintTanks(p, grow)
     end
   end
   p.tkCount = table.getn(list)
-  local off = p.tkOffset or 0
+  -- (scrolled down a longer list, another raid or view: back within this one)
+  local off = math.max(0, math.min(p.tkOffset or 0, p.tkCount - TK_ROWS))
+  if p.tkKey ~= (mine and "you" or (raid and raid.id or "")) then off = 0 end
+  p.tkKey = mine and "you" or (raid and raid.id or "")
+  p.tkOffset = off
   if p.tRight.bar then p.tRight.bar:Update(off, p.tkCount or 0, TK_ROWS) end
   for i, r in ipairs(R.rows) do
     local e = list[i + off]

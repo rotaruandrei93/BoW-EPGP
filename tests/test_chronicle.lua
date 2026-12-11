@@ -571,6 +571,8 @@ test("the Tanks view, the class filter, death and damage-taken notes, you agains
   eq(p.tRight.rows[1].cells[4]:GetText(), "40%", "avoided")
   ok(tonumber(p.tRight.rows[1].cells[3]:GetText()), "the tank score")
   eq(p.tRight.rows[2].cells[1]:GetText(), "", "the off-tank under the same boss")
+  p.tkOffset = 50 p:Refresh()
+  ok(p.tRight.rows[1]:IsShown(), "scrolled past the end: back within the list")
   this = p.tRight.rows[1] p.tRight.rows[1].__scripts.OnClick()
   eq(p.view, "raids", "a click opens the fight") eq(p.boss, 1)
   -- the class filter on the 30-day boards

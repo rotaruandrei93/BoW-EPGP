@@ -1,5 +1,9 @@
 # Changelog
 
+## 5.8.2
+
+- **Rankings: lists no longer come up empty after you pick another raid.** A list scrolled down a long raid kept its place, so a shorter raid showed nothing (Last Raids · Tanks on a 9-boss raid, for example). The tanks' table, Records and Consumes now go back to the top for each raid, and never scroll past their end.
+
 ## 5.8.1
 
 - **Last Raids · Tanks: the podium is that raid's tanks.** It showed the guild's 30-day board whatever raid was picked. It now ranks the tanks of the picked raid by their average tank score on its bosses (one boss is enough to be on it), with the raid's short name in the title. Guild · 30 Days keeps the 30-day board.
