@@ -3,6 +3,10 @@
 ## 5.8.6
 
 - **Only players who were tanking show as tanks.** A rogue (Knewal on Thekal) could show as a tank, even top a raid's tank podium: since 5.8.4 anyone who took a quarter of one enemy's melee counted as holding it, and the Zealots on Thekal and Mandokir's raptor hit whoever is near. WrynnPost 5.8.6 counts only a warrior in Defensive Stance or using a tank's abilities (Revenge, Shield Slam, Shield Bash, Taunt, Mocking Blow, Shield Block, Shield Wall, Last Stand: fury-prot tanks included), a druid in bear form (or using Maul, Swipe, Growl) and a paladin with Righteous Fury or Holy Shield. Rogues, cats and casters never count.
+- **Tank swaps count.** On a boss where the tanks swap (Ossirian, Kurinnaxx), the tank who took it for a short while was missed when they took less than a quarter of its hits. A raid's tank now counts on a boss with 15% of its melee and 8 hits or more: Ironshield on Ossirian, 12 of its 72 hits.
+- **Buru shows who tanked his hatchlings, not who he chased.** Buru fixes on a random player, so whoever he chased showed as his tank (Morywa). His own melee no longer makes a tank; holding his Hive'Zara Hatchlings does.
+- **A druid who fought a boss in cat form isn't its tank**, even when the boss hit them during a swap (Azoran on Kurinnaxx). A druid counts on a boss when they used Maul, Swipe, Growl or another bear ability there, or no cat abilities.
+- A tank the log has no boss hits on can't be shown: on the 10 Dec AQ20 log Kurinnaxx hit only Rimorol (and a cat), none of his swings on Ironshield are in it. Logs often miss what happens out of the logger's range.
 - The addon asks WrynnPost for the raids it already has again, to get the corrected tanks. Start WrynnPost 5.8.6 first; until then the footer says WrynnPost is an older version.
 
 ## 5.8.5
