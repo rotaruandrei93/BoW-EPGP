@@ -4076,20 +4076,9 @@ end
 -- The Soft-res tab, the one place for soft-reserves:
 --  reserve: the sheets; everyone picks their items here (calendarui.lua's
 --           sheet panel, the sheets only)
---  setup:   the loot master's side (its Loot master tools button): loot
---           mode, the raidres import, the sheet in use, name matching
-
--- who gets the loot master's side: officers, the raid's leader, assistants
--- and master looter, and a sheet's opener
-function UI:LootBoss()
-  if admin() or (IsRaidLeader and IsRaidLeader()) or (IsRaidOfficer and IsRaidOfficer()) then return true end
-  if sepgp.lootMaster and sepgp:lootMaster() then return true end
-  local SS = sepgp_srsheet
-  for _, s in ipairs(SS and SS:List() or {}) do
-    if SS:CanManage(s) then return true end
-  end
-  return false
-end
+--  setup:   the loot master's side (its Loot master tools button, for
+--           everyone): loot mode, the raidres import, the sheet in use,
+--           name matching
 
 -- the Soft-res page on a sheet ("s:<id>"), picking its items; or on a new
 -- one ("new"), for a Calendar raid
@@ -4121,7 +4110,6 @@ function UI.builders.softres(p)
   p.view = st.srView == "setup" and "setup" or "reserve"
   function p:ShowView(v) p.view = v st.srView = v end
   function p:Refresh()
-    if p.view == "setup" and not UI:LootBoss() then p.view = "reserve" end
     S:Refresh()
     if p.view == "setup" then Rv:Hide() S:Show()
     else S:Hide() Rv:Show() Rv:Refresh() end

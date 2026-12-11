@@ -10,6 +10,7 @@
 - **Less clutter for raiders.**
   - Settings > Loot is titled "Loot: when you give items out (master looter)", so raiders know they can skip it. Everyone still sees it, so you can set it up before you loot a raid.
   - Settings > Calendar is now "Calendar and soft-reserves", split into your own options and options for sheets you open.
+  - The Soft-res page's **Loot master tools** button is shown to everyone again, so whoever will master loot can set up and import reserves before the raid.
   - Standings: Export is for officers only, like Import.
   - Guild menu: the Requests count and the line under the menu count only your own requests (officers still see all). The Boards count now matches what the Boards page lists.
 

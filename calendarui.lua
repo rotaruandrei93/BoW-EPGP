@@ -617,8 +617,8 @@ function UI.builders.calendar(p)
   if srOnly then
     newSheet:ClearAllPoints()
     newSheet:SetPoint("RIGHT", refresh, "LEFT", -6, 0)
-    -- the loot master's side of it (ui.lua): officers, the raid's leader
-    -- and master looter, a sheet's opener
+    -- the loot master's side of it (ui.lua), for everyone: set it up
+    -- before a raid you'll loot
     p.lootTools = button(p, "Loot master tools", function()
       local page = sepgp_ui.pages.softres
       page:ShowView("setup") page:Refresh()
@@ -1459,7 +1459,6 @@ function UI.builders.calendar(p)
     status:SetText(s)
     if d.discordId and not srOnly then unlink:Show() else unlink:Hide() end
     sepgp_ui.ShowIf(newSheet, srOnly and IsInGuild and IsInGuild() and true or false)
-    if p.lootTools then sepgp_ui.ShowIf(p.lootTools, sepgp_ui:LootBoss()) end
 
     -- the list: Discord raids, then sheets of no raid
     local rows = {}

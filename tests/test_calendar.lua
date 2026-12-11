@@ -559,7 +559,7 @@ test("one place for soft-reserves: the Soft-res page; the Calendar sends you the
   eq(page.view, "reserve", "reserving")
   ok(page.reserve:IsShown() and not page.setup:IsShown(), "the reserve view shown")
   local p = page.reserve
-  ok(not p.lootTools.__shown, "no loot master tools for a raider")
+  ok(p.lootTools.__shown, "loot master tools for everyone (set up before a raid)")
   eq(table.getn(p.list.data), 1, "the sheet listed")
   ok(string.find(p.title:GetText(), "Molten Core"), p.title:GetText())
   ok(p.choose.__shown, "choose items")
@@ -582,16 +582,13 @@ test("one place for soft-reserves: the Soft-res page; the Calendar sends you the
   eq(UI.current, "softres", "went to the Soft-res page")
   eq(page.reserve.sel, "s:" .. s.id, "on that sheet")
   ok(page.reserve.picking, "picking straight away")
-  -- officers (and the raid's leader, master looter, a sheet's opener): the loot tools
-  wow.canEditOfficerNote = 1
-  page:Refresh()
-  ok(p.lootTools.__shown, "loot master tools for an officer")
   click(p.lootTools)
   ok(page.setup:IsShown() and not page.reserve:IsShown(), "the loot master side")
   ok(page.mode and page.localSR, "its parts on the page")
   click(page.setup.back)
   ok(page.reserve:IsShown() and not page.setup:IsShown(), "back")
   UI.frame:Hide()
+  wow.canEditOfficerNote = 1
 end)
 
 test("in a raid with an open sheet and nothing reserved: a reminder, Choose items opens it", function()
