@@ -325,7 +325,8 @@ local GROUPS = {
     { key = "log", label = "EP/GP Log", icon = "INV_Misc_Note_02" },
     { key = "wishlist", label = "Wishlist", icon = "INV_Scroll_03" },
     { key = "calendar", label = "Calendar", icon = "INV_Misc_PocketWatch_01", view = "raids" },
-    { key = "softres", label = "Soft-res", icon = "Spell_Holy_SealOfMight" },
+    { key = "softres", label = "Soft-res", icon = "Spell_Holy_SealOfMight", view = "reserve" },
+    { key = "srsetup", tab = "softres", label = "SR loot setup", icon = "INV_Misc_Dice_01", view = "setup" },
     { key = "resets", tab = "calendar", label = "Resets", icon = "Spell_Holy_BorrowedTime", view = "resets" },
   } },
   { key = "guild", label = "Guild", icon = "INV_Shirt_GuildTabard_01", entries = {
@@ -1830,6 +1831,7 @@ function UI:ShowTab(key, view)
   if not view and not ENTRY[key] then
     local p = self.pages[e.tab]
     local cur = (p and p.view) or (e.tab == "gbank" and self:State().gbankView) or (e.tab == "calendar" and self:State().calView)
+      or (e.tab == "softres" and (self:State().srView or "reserve"))
     local ev = cur and self:EntryFor(e.tab, cur)
     if ev and (not ev.officer or admin()) then e = ev end
   end
@@ -3852,7 +3854,7 @@ end
 ---------------------------------------------------------------------------
 -- Soft-res: loot mode, the soft-reserve import, and who reserved what
 ---------------------------------------------------------------------------
-function UI.builders.softres(p)
+local function buildSetup(p)
   local SR, R = sepgp_softresMod, sepgp_rollsMod
   local ml = text(p, "GameFontDisableSmall", 0.66, 0.66, 0.66)
   ml:SetText("Loot mode")
@@ -3932,10 +3934,16 @@ function UI.builders.softres(p)
         value = s.id, checked = cur and cur.id == s.id })
     end
     if table.getn(out) == 0 then table.insert(out, { text = "No local SR sheet yet", title = true }) end
-    table.insert(out, { text = "New sheet (Calendar tab)...", value = "new" })
+    table.insert(out, { text = "New sheet...", value = "new" })
     return out
   end, function(v)
-    if v == "new" then sepgp_ui:Open("calendar") return end
+    if v == "new" then
+      local page = UI.pages.softres
+      page:ShowView("reserve")
+      page.reserve.sel = "new"
+      UI:ShowTab("softres", "reserve")
+      return
+    end
     local s = SS:Get(v)
     if not s then return end
     SS:UseForRaid(s)
@@ -4047,6 +4055,33 @@ function UI.builders.softres(p)
       remind:SetLabel("Remind")
       remind:SetEnabledState(false)
     end
+  end
+end
+
+-- The Soft-res tab: two views (the side menu).
+--  reserve: everyone picks their soft-reserves here (the Calendar tab's
+--           sheet panel, with only the sheets: calendarui.lua)
+--  setup:   the loot master's side: loot mode, imports, the sheet in use
+function UI.builders.softres(p)
+  local S = CreateFrame("Frame", nil, p)
+  S:SetAllPoints(p)
+  buildSetup(S)
+  -- the setup's parts, reachable from the page as before (p.mode, p.info...)
+  for k, v in pairs(S) do
+    if type(k) == "string" and k ~= "Refresh" and k ~= "ShowView" and p[k] == nil then p[k] = v end
+  end
+  local Rv = CreateFrame("Frame", nil, p)
+  Rv:SetAllPoints(p)
+  Rv.srOnly = true
+  UI.builders.calendar(Rv)
+  p.setup, p.reserve = S, Rv
+  local st = UI:State()
+  p.view = st.srView == "setup" and "setup" or "reserve"
+  function p:ShowView(v) p.view = v st.srView = v end
+  function p:Refresh()
+    S:Refresh()
+    if p.view == "setup" then Rv:Hide() S:Show()
+    else S:Hide() Rv:Show() Rv:Refresh() end
   end
 end
 

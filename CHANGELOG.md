@@ -8,6 +8,7 @@
   - New **Announce** button on the sheet: posts the reserve rules, the lock time and the `!sr` whisper help to raid chat.
   - The sheet in use locks on the first boss pull, and the raid is told (you can turn this off in Settings > Calendar).
   - Whisper commands (`!sr <item>`, `!sr`, `!sr clear`, `!sr help`) can be turned off in Settings > Calendar.
+- **Reserve in the Soft-res page.** No more going to the Calendar to soft-reserve: the Soft-res page now opens on the raids' soft-reserve sheets. Pick a raid, press **Choose items**, and see who reserved what, the same as in the Calendar. Opening a new sheet works there too. The loot master's tools (loot mode, the raidres.fly.dev import, the sheet in use, name matching) moved to their own page in the side menu: **SR loot setup**. The raid-chat announcement now points to the Soft-res page.
 - **Fairness at loot time.** On the award board, bidders with no recent wins show their attendance. Hover over a bidder to see attendance, their last item and when, items in the last 30 days, and what they wear in that slot (sent with their bid).
 - **Undo a give.** After an item is given out, a bar shows for 2 minutes:
   - **Undo** refunds the GP, removes the loot record and asks the player to trade the item back.

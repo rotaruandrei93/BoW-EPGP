@@ -528,4 +528,42 @@ test("a pug outside the guild asks the raid for its sheet when they join", funct
   wow.fire("RAID_ROSTER_UPDATE")
 end)
 
+test("raiders reserve in the Soft-res tab: only the sheets, Choose items; the loot setup is its own view", function()
+  fresh()
+  sepgp_ui_state = nil
+  local s = SS:New("MC", { per = 1, plus = 0, raidAt = time() + 3600 })
+  -- a raider (not an officer, didn't open it)
+  wow.canEditOfficerNote = nil
+  UI:Open("softres")
+  local page = UI.pages.softres
+  eq(page.view, "reserve", "reserving first")
+  ok(page.reserve:IsShown() and not page.setup:IsShown(), "the reserve view shown")
+  local p = page.reserve
+  eq(table.getn(p.list.data), 1, "the sheet listed")
+  ok(string.find(p.title:GetText(), "Molten Core"), p.title:GetText())
+  ok(p.choose.__shown, "choose items")
+  ok(not p.unlink.__shown, "nothing of Discord here")
+  click(p.choose)
+  ok(p.picker.__shown, "the picker")
+  local first = p.picker.data[1]
+  p.picker.onClick(p.picker.rows[1], first)
+  eq(SS:PicksOf(s, UnitName("player"))[1], first.id, "reserved from the Soft-res tab")
+  click(p.done)
+  ok(string.find(p.list.data[1].cells[3], "SR"), "marked as reserved in the list")
+  -- the loot master's tools: the other view
+  UI:ShowTab("softres", "setup")
+  ok(page.setup:IsShown() and not page.reserve:IsShown(), "the setup view")
+  ok(page.mode and page.localSR, "its parts on the page")
+  -- the window opened again: where it was
+  UI.frame:Hide()
+  UI:Open()
+  eq(page.view, "setup")
+  -- the tab by name (the minimap menu, a link): reserving
+  UI:Open("softres")
+  eq(page.view, "reserve")
+  UI:ShowTab("softres", "reserve")
+  UI.frame:Hide()
+  wow.canEditOfficerNote = 1
+end)
+
 runTests()

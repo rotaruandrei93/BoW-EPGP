@@ -431,6 +431,13 @@ pcall(function()
   wow.canEditOfficerNote = nil
   UI:Open("softres")
   pcall(shot, "raider-softres")
+  local sp = UI.pages.softres.reserve
+  sp.picking = true sp:Refresh()
+  pcall(shot, "raider-softres-pick")
+  sp.picking = false
+  UI:ShowTab("softres", "setup")
+  pcall(shot, "raider-softres-setup")
+  UI:ShowTab("softres", "reserve")
   UI:Open("calendar")
   local cp = UI.pages.calendar
   local list = sepgp_srsheet:List()

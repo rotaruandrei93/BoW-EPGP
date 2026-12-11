@@ -587,17 +587,20 @@ local function makeRoster(parent, width)
   return V
 end
 
+-- p.srOnly: the Soft-res tab's Reserve view (ui.lua): the same page with
+-- only the soft-reserve sheets, so raiders reserve where they look for it
 function UI.builders.calendar(p)
   local RC, SS = sepgp_raidcal, sepgp_srsheet
+  local srOnly = p.srOnly
   p.sel = nil           -- "e:<eventId>" or "s:<sheetId>"
   p.picking = false
 
   -- top: Discord and the bot
   -- two views: the raids (sign-ups, soft-reserves) and the resets
   local st = UI:State()
-  p.view = st.calView or "raids"
+  p.view = (not srOnly and st.calView) or "raids"
   -- (the window's side menu picks one: Calendar or Resets)
-  function p:ShowView(v) p.view = v st.calView = v end
+  function p:ShowView(v) if not srOnly then p.view = v st.calView = v end end
   local status = line(p, "GameFontHighlightSmall", 430, 0.66, 0.66, 0.66)
   status:SetPoint("TOPLEFT", p, "TOPLEFT", 0, -6)
   local refresh = button(p, "Refresh", function()
@@ -1406,30 +1409,33 @@ function UI.builders.calendar(p)
     local d = RC:DB()
     local bot = d.bot
     local s
-    if not bot then
+    if srOnly then
+      s = "Pick a raid on the left, then Choose items. Sign-ups: the Calendar tab."
+    elseif not bot then
       s = "|cffff8a6aNo Discord bot answering.|r Sign-ups need RaidCalendarBot running in the guild."
     elseif not d.discordId then
       s = "Bot: " .. bot .. " · |cffffd100Discord not linked|r"
     else
       s = "Bot: " .. bot .. " · |cff40ff40Discord linked|r"
     end
-    if d.lastUpdated then s = s .. " · updated " .. K.ago(d.lastUpdated) end
+    if d.lastUpdated and not srOnly then s = s .. " · updated " .. K.ago(d.lastUpdated) end
     status:SetText(s)
-    if d.discordId then unlink:Show() else unlink:Hide() end
+    if d.discordId and not srOnly then unlink:Show() else unlink:Hide() end
     sepgp_ui.ShowIf(newSheet, IsInGuild and IsInGuild() and true or false)
 
     -- the list: Discord raids, then sheets of no raid
     local rows = {}
-    for _, e in ipairs(RC:Upcoming()) do
+    for _, e in ipairs(srOnly and {} or RC:Upcoming()) do
       table.insert(rows, { key = "e:" .. e.id, eventId = e.id, t = tonumber(e.startTime) or 0, when = tonumber(e.startTime),
         cells = { "", e.title or "?", youText(RC:MySignup(e)) } })
     end
     local now = time()
     for _, sh in ipairs(SS:List()) do
-      local linked = sh.eventId and d.events[tostring(sh.eventId)]
+      local linked = not srOnly and sh.eventId and d.events[tostring(sh.eventId)]
       if not linked and (sh.raidAt or 0) > now - 2 * 86400 then
         table.insert(rows, { key = "s:" .. sh.id, sheetId = sh.id, t = sh.raidAt or 0, when = sh.raidAt,
-          cells = { "", "|cffc08cffSR|r " .. (sh.title or sh.zone or "?"), "" } })
+          cells = { "", (srOnly and "" or "|cffc08cffSR|r ") .. (sh.title or sh.zone or "?"),
+            srOnly and table.getn(SS:PicksOf(sh, UnitName("player"))) > 0 and "|cff40ff40SR|r" or "" } })
       end
     end
     table.sort(rows, function(a, b) if a.t ~= b.t then return a.t < b.t end return a.key < b.key end)
@@ -1457,6 +1463,7 @@ function UI.builders.calendar(p)
     p:OfficerButtons(e and not p.picking and not p.viewing and e or nil)
 
     show(headParts, false) show(signParts, false) show(srParts, false)
+    p.announce:Hide()
     p.rosterAll:Hide()
     pickHead:Hide() done:Hide() P:Hide() empty:Hide()
     -- (hidden only when leaving the picker: hiding an edit box takes its
@@ -1516,14 +1523,15 @@ function UI.builders.calendar(p)
     if p.sel == "new" then
       if not (IsInGuild and IsInGuild()) then p.sel = nil return end
       title:SetText("New soft-reserve sheet")
-      sub:SetText("For a raid that isn't on Discord. Raiders pick their items in the Calendar tab.")
+      sub:SetText("For a raid that isn't on Discord. Raiders pick their items in the Soft-res tab.")
       title:Show() sub:Show()
       paintSheet(sub, nil, nil)
       return
     end
 
     if not e and not sh then
-      empty:SetText(bot and "No raids coming up. Click Refresh to ask the bot." or
+      empty:SetText(srOnly and ("No soft-reserve sheet open yet. When the raid's sheet is opened, it shows here: pick it, then Choose items."
+          .. ((IsInGuild and IsInGuild()) and "\n\nRunning the raid? New SR sheet opens one." or "")) or bot and "No raids coming up. Click Refresh to ask the bot." or
         "Raids show here from Discord (raid-helper) once RaidCalendarBot answers in the guild.\n\nOfficers can still open soft-reserve sheets: New SR sheet.")
       empty:Show()
       return

@@ -408,7 +408,7 @@ function SS:Announce(s)
   local chan = ((GetNumRaidMembers() or 0) > 0 and "RAID") or ((GetNumPartyMembers and GetNumPartyMembers() or 0) > 0 and "PARTY") or "GUILD"
   local whisper = (sepgp_anim and sepgp_anim.Pref and sepgp_anim:Pref("calWhisper") == false) and ""
     or string.format(" No addon? Whisper %s: !sr <item link or name>.", me())
-  local text = string.format("[SR] %s soft-reserves%s: %d each%s.%s BoW-EPGP: Calendar tab.%s",
+  local text = string.format("[SR] %s soft-reserves%s: %d each%s.%s BoW-EPGP: Soft-res tab.%s",
     s.title or s.zone or "?", self:IsLocked(s) and " (locked)" or " open",
     s.per or 1, (s.plus or 0) > 0 and (", SR+ " .. s.plus .. " a week") or "", lockText, whisper)
   SendChatMessage(text, chan)
@@ -621,7 +621,7 @@ function SS:Changed()
   -- the sheet in use for the rolls follows its picks
   local a = self:Applied()
   if a then self:Apply(a) end
-  if sepgp_ui and sepgp_ui.IsShown and sepgp_ui:IsShown("calendar") then sepgp_ui:RefreshSoon() end
+  if sepgp_ui and sepgp_ui.IsShown and (sepgp_ui:IsShown("calendar") or sepgp_ui:IsShown("softres")) then sepgp_ui:RefreshSoon() end
 end
 
 ---------------------------------------------------------------------------
