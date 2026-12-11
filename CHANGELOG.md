@@ -1,5 +1,17 @@
 # Changelog
 
+## 5.7.1
+
+- **Rankings: tanks, wipes and deaths show for the raids you already had.** Raids saved before 5.7.0 didn't have them, and the addon never asked for those raids again. So the Tanks tab said "this raid came before it read them", and Records showed no wipes. The addon now asks the bot again for those raids and replaces them by itself, with no "new raid" banner. This needs the updated WrynnPost (its raids are marked with the new format).
+- **Rankings: Records no longer stutters or freezes the game.** Each scroll step worked the whole page out again, from every boss of every raid kept, and with a dozen raids that could freeze the game for seconds. The lists and boards are now worked out once and kept until a raid comes in. Working out who the healers are on a boss is also much quicker. In a test with 12 raids, a Records repaint went from about 0.4 s to almost nothing, and the first one takes about 0.06 s. The other tabs are quicker too.
+- **Rankings: Tanks is a button now, next to Damage and Healing.** On Last raids and Guild · 30 days it shows the tanks' boards; it is no longer a tab of its own.
+- **Consumes: every item shows, with its whole name.** Raid wide only showed the first 14 items (so a Flask of the Titans used once was missing): the list now scrolls with the mouse wheel. The names have more room, so "Flask of Supreme Power" and "Elixir of Superior Defense" show in full.
+- **"Link" is now "Chronicle Link"**, so it says where it goes.
+- **Details come much faster (WrynnPost update).** The bot kept the event logs of only 4 raids, and those were the oldest, so asking about a recent raid made it read that raid's whole log from Chronicle again, one request at a time. It also answered behind its 20-minute refresh. It now keeps every raid it has, answers asks on their own thread, downloads a log's parts together, and looks prices up together. A raid's abilities and consumables now come in seconds instead of a minute or more.
+- **Every label in Title Case.** Buttons, tabs, headings, menus, column titles, card titles and the short labels across the addon now start each word with a capital ("Boss Swings Avoided", "Raid Wide", "Call Bids"). Small joining words stay small inside a label, so names read right ("Temple of Ahn'Qiraj", "Flask of the Titans"). Sentences, such as hints and messages, stay as they are, and so do units after a number ("2 h ago", "8 s").
+- **Bid and roll windows open without a hitch.** When one opened or changed size, it reset its text sizes by going through every text of the whole addon, which took about 50 ms in a big guild: a visible stutter. It now goes through its own texts only, which takes almost nothing.
+- **Rankings boards are cheaper.** Each boss's numbers are read once, not once per board, and the worked-out boards are kept for an hour (or until a raid comes in). The first look at Guild, You or Records takes about half as long as before.
+
 ## 5.7.0
 
 **Rankings, a lot more of it.** The new parts need the updated WrynnPost (see the bot zip). The rest works as before without it.

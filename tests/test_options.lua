@@ -241,7 +241,7 @@ test("You won banner: each style, sparks and confetti", function()
   -- Minimal: one line with the item and the detail
   b = F:Won(ITEMW, "MS", "minimal")
   ok(not b.title:IsShown(), "no title")
-  ok(string.find(b.item:GetText(), "^You won .-Choker.-MS"), b.item:GetText())
+  ok(string.find(b.item:GetText(), "^You Won .-Choker.-MS"), b.item:GetText())
   eq(b.h, 32)
   -- Blades of Wrynn
   b = F:Won(ITEMW, "MS", "guild")
@@ -477,7 +477,7 @@ test("Colours: a wheel and presets for background, border or accent; over pfUI t
   eq(A:Pref("bgColor"), "custom")
   wow.advance(0.1)
   eq(table.concat({ m.bgc[1], m.bgc[2], m.bgc[3] }, ","), "0.2,0.1,0.3", "on the window")
-  ok(string.find(p.colorName:GetText(), "Your own colour"), p.colorName:GetText())
+  ok(string.find(p.colorName:GetText(), "Your Own Colour"), p.colorName:GetText())
   -- presets for the border
   click(p.colorTargets.border)
   eq(p.colorTarget, "border")
@@ -572,7 +572,7 @@ test("Settings > Alerts: the celebrations, grouped in two columns, play in the p
   eq(n, 2, "two columns")
   -- the mouse on "Lion's roar": the preview plays it; closing goes back
   local roar
-  for _, r in ipairs(m.rows) do if r:IsShown() and r.label:GetText() == "Lion's roar" then roar = r end end
+  for _, r in ipairs(m.rows) do if r:IsShown() and r.label:GetText() == "Lion's Roar" then roar = r end end
   this = roar roar.__scripts.OnEnter()
   eq(sepgp_preview.tryExtra, "roar")
   sepgp_preview.scenes.alerts:update(1)

@@ -81,12 +81,12 @@ test("recent wins show in the bid list and the award box", function()
   bids({ { "Bob", "Warrior", 100, 20, 5 }, { "Alice", "Mage", 100, 50, 2 } })
   sepgp:UpdateBidPopupList()
   local f = sepgp:CreateBidPopup()
-  ok(string.find(f.listRows[2].pr:GetText(), "won 1"), "Bob: won 1")
+  ok(string.find(f.listRows[2].pr:GetText(), "Won 1"), "Bob: Won 1")
   ok(not string.find(f.listRows[3].pr:GetText(), "won"), "Alice: nothing")
   sepgp:OnBidCountdownEnd()
   local all = {}
   for i = 1, 10 do if f.awardSection.rows[i]:IsShown() then table.insert(all, f.awardSection.rows[i]:GetText()) end end
-  ok(string.find(table.concat(all, "\n"), "Bob has won 1 item tonight"), table.concat(all, "\n"))
+  ok(string.find(table.concat(all, "\n"), "Bob Has Won 1 Item Tonight"), table.concat(all, "\n"))
   sepgp:SkipPendingLoot()
   wow.lootMethod, wow.lootMasterPartyID = nil, nil
 end)
@@ -116,7 +116,7 @@ test("standby gets raid EP; Give EP to standby; can be turned off", function()
   click(p.sbAdd)
   eq(table.getn(sepgp_standbyMod:Names()), 1, "unknown name refused")
   type_(p.amount, "5")
-  ok(string.find(p.award.label:GetText(), "+ 1 standby"), p.award.label:GetText())
+  ok(string.find(p.award.label:GetText(), "+ 1 Standby"), p.award.label:GetText())
   click(p.award)
   eq(note("Finn"), "{55:20}", "standby got the raid EP")
   ok(wow.said("Standby also gets 5 EP: Finn"), "announced")
@@ -160,7 +160,7 @@ test("wishlist: search, add, the bid window and the master looter see it", funct
   wow.addon = {}
   sepgp:ShowBidPopup("|cffa335ee|Hitem:55092:0:0:0|h[Manahide Slippers]|h|r", "[Manahide Slippers]", "30", "Lootmaster")
   local f = sepgp:CreateBidPopup()
-  ok(string.find(f.itemSub:GetText(), "on your wishlist"), "bid window says so")
+  ok(string.find(f.itemSub:GetText(), "on Your Wishlist"), "Bid Window Says So")
   local told = 0
   for _, m in ipairs(wow.addon) do if m[2] == "BID;WANT;55092" then told = told + 1 end end
   eq(told, 1, "raid told once")
@@ -174,7 +174,7 @@ test("wishlist: search, add, the bid window and the master looter see it", funct
   ok(sepgp.bid_wants.Alice and not sepgp.bid_wants.Bob, "only the item up for bids counts")
   bids({ { "Alice", "Mage", 100, 50, 2 } })
   sepgp:UpdateBidPopupList()
-  ok(string.find(f.listRows[2].tag:GetText(), "wishlist"), "marked in the bid list")
+  ok(string.find(f.listRows[2].tag:GetText(), "Wishlist"), "Marked in the Bid List")
   -- remove from the list again
   click(p.mine.rows[1])
   ok(not sepgp_wishMod:Has(55092), "removed")
@@ -213,7 +213,7 @@ test("dropdowns: open, pick, click again to close", function()
   click(p.mode)
   local m = BoWEPGPMenu
   ok(m and m:IsShown(), "menu open")
-  eq(m.rows[1].label:GetText(), "Auto (soft-reserve in ZG, AQ20, Lower Kara)")
+  eq(m.rows[1].label:GetText(), "Auto (Soft-Reserve in ZG, AQ20, Lower Kara)")
   click(p.mode)
   ok(not m:IsShown(), "closed by clicking the dropdown again")
   click(p.mode)

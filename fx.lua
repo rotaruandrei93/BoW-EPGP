@@ -1032,6 +1032,7 @@ function F:NewBanner(parent, name)
   local item = b:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
   local sub = b:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
   for _, fs in ipairs({ title, item, sub }) do
+    if sepgp_ui and sepgp_ui.TitleText then sepgp_ui.TitleText(fs) end
     fs:SetShadowColor(0, 0, 0, 1)
     fs:SetShadowOffset(1, -1)
   end

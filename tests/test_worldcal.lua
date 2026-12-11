@@ -154,10 +154,10 @@ test("the Resets page: cards with countdowns, bars, heads and boss lockouts", fu
   ok(string.find(table.concat(mc.tip, " "), "Saved: you"), "the tooltip says who")
   eq(RS.bg.big:GetText(), (WC:Battleground(wow.time)), "the battleground of the day")
   ok(string.find(RS.faire.chip:GetText(), "CLOSED"), "the faire is closed on Wednesdays")
-  ok(string.find(RS.heads.O.big:GetText(), "can drop in 1h 50m"), RS.heads.O.big:GetText())
-  ok(string.find(RS.heads.N.big:GetText(), "Can drop now"), "Nefarian's can drop")
+  ok(string.find(RS.heads.O.big:GetText(), "Can Drop in 1h 50m"), RS.heads.O.big:GetText())
+  ok(string.find(RS.heads.N.big:GetText(), "Can Drop Now"), "Nefarian's Can Drop")
   ok(string.find(RS.bosses.ostarius.big:GetText(), "Locked"), "my Ostarius lockout")
-  ok(string.find(RS.bosses.azuregos.big:GetText(), "can kill"), "a free one")
+  ok(string.find(RS.bosses.azuregos.big:GetText(), "Can Kill"), "a Free One")
   ok(string.find(p.status:GetText(), "Realm"), "the realm")
   -- the countdowns tick
   wow.time = wow.time + 60

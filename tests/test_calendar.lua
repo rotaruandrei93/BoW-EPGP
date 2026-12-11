@@ -237,7 +237,7 @@ test("the Calendar tab: raids, your sign-up and the item picker", function()
   ok(string.find(p.mine:GetText(), "haven't signed up"), "not signed up")
   -- no sheet yet: one is opened on the Soft-res page, for this raid
   ok(not p.raidDrop.__shown and not p.choose.__shown, "no sheet tools in the Calendar")
-  ok(p.go.__shown and string.find(p.go.label:GetText(), "Open a soft"), "a button to open one")
+  ok(p.go.__shown and string.find(p.go.label:GetText(), "Open a Soft"), "a button to open one")
   click(p.go)
   eq(UI.current, "softres", "on the Soft-res page")
   local cal = p
@@ -289,7 +289,7 @@ test("the Calendar tab: raids, your sign-up and the item picker", function()
   p = cal
   p:Refresh()
   ok(string.find(p.picks[1]:GetText(), "item:" .. first.id), "your pick in the Calendar")
-  ok(p.go.__shown and p.go.label:GetText() == "Soft-reserve", "Soft-reserve button")
+  ok(p.go.__shown and p.go.label:GetText() == "Soft-Reserve", "Soft-reserve button")
   -- the role and sign-up
   p.role = "Healer|Holy"
   wow.reset()
@@ -320,7 +320,7 @@ test("the Soft-res tab uses a local SR sheet, and follows its picks", function()
   sr("K;" .. s.id .. ";" .. time() .. ";17076", "Alice")
   UI:Open("softres")
   local p = UI.pages.softres
-  ok(string.find(p.localSR.label:GetText(), "local SR"), "not used yet")
+  ok(string.find(p.localSR.label:GetText(), "Local SR"), "not used yet")
   -- the dropdown lists the sheets; pick this one
   local items
   local was = UI.OpenMenu
@@ -382,7 +382,7 @@ test("the sheet card lists what is reserved, by whom: icons, rarity, class colou
   p.sel = "s:" .. s.id
   p:Refresh()
   ok(p.resList.__shown, "the list under the sheet")
-  ok(string.find(p.resHead:GetText(), "2 items · 2 raiders"), p.resHead:GetText())
+  ok(string.find(p.resHead:GetText(), "2 Items · 2 Raiders"), p.resHead:GetText())
   local d = p.resList.data
   eq(table.getn(d), 2, "a card per item")
   ok(string.find(d[1].name, "^|cffa335eeEpic Thing"), "the item in its rarity colour: " .. d[1].name)
@@ -393,7 +393,7 @@ test("the sheet card lists what is reserved, by whom: icons, rarity, class colou
   ok(d[1].who[1].icon, "a class / spec icon")
   local card = p.resList.cards[1]
   ok(card:IsShown() and card.chips[1]:IsShown() and card.chips[2]:IsShown(), "the chips are shown")
-  ok(string.find(card.sub:GetText(), "2 reserved"), card.sub:GetText())
+  ok(string.find(card.sub:GetText(), "2 Reserved"), card.sub:GetText())
   local _, _, _, _, y1 = card.chips[1]:GetPoint(1)
   local _, _, _, _, y2 = card.chips[2]:GetPoint(1)
   eq(y1, y2, "on one line, not stacked")
@@ -603,7 +603,7 @@ test("in a raid with an open sheet and nothing reserved: a reminder, Choose item
   raid({ { "Officer", 60, 1 }, { "Bob", 60, 1 } })
   P:Check()
   ok(P.remind and P.remind:IsShown(), "the reminder")
-  ok(string.find(P.remind.text:GetText(), "haven't soft%-reserved"), P.remind.text:GetText())
+  ok(string.find(P.remind.text:GetText(), "Haven't Soft%-Reserved"), P.remind.text:GetText())
   click(P.remind.yes)
   ok(not P.remind:IsShown(), "gone")
   eq(UI.current, "softres", "the Soft-res page")

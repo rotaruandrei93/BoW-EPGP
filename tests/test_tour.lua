@@ -6,7 +6,7 @@ local function click(b) this = b b.__scripts.OnClick() end
 -- to the step with this title (at most 12 clicks)
 local function to(title)
   for _ = 1, 12 do
-    if T.frame.title:GetText() == title then return true end
+    if T.frame.title:GetText() == sepgp_ui.Title(title) then return true end
     click(T.frame.next)
   end
 end
@@ -26,7 +26,7 @@ test("a new character gets the tour the first time it opens the window, once", f
   ok(not f.arrow:IsShown(), "nothing to point at yet")
   -- Next: your place in the Standings, marked, with an arrow
   click(f.next)
-  eq(f.title:GetText(), "Your place")
+  eq(f.title:GetText(), "Your Place")
   eq(UI.current, "standings")
   ok(f.mark:IsShown(), "marked")
   ok(f.arrow:IsShown(), "an arrow to it")
@@ -38,8 +38,8 @@ test("a new character gets the tour the first time it opens the window, once", f
     click(f.next)
   end
   local seen = table.concat(titles, ",")
-  ok(not string.find(seen, "For officers"), seen)
-  ok(string.find(seen, "Raid sign%-ups") and string.find(seen, "The guild") and string.find(seen, "minimap"), seen)
+  ok(not string.find(seen, "For Officers"), seen)
+  ok(string.find(seen, "Raid Sign%-Ups") and string.find(seen, "The Guild") and string.find(seen, "Minimap"), seen)
   ok(not f.skip:IsShown(), "no Skip on the last step")
   click(f.next)                                         -- Done
   ok(not f:IsShown(), "closed")

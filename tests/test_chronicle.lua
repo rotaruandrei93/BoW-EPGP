@@ -18,7 +18,7 @@ local function click(b)
 end
 -- a raid as the bot sends it (in 240-letter pieces)
 local function raidMsg(id, t, extra, v)
-  return 'CHRONR::{id="' .. id .. '",v=' .. (v or 2) .. ',n="Blackwing Lair",t=' .. t .. ',k=2,site="https://capy.chronicleclassic.com",' ..
+  return 'CHRONR::{id="' .. id .. '",v=' .. (v or 3) .. ',n="Blackwing Lair",t=' .. t .. ',k=2,site="https://capy.chronicleclassic.com",' ..
     'pl={"Officer:WARRIOR","Alice:PRIEST","Bob:ROGUE","Carl:MAGE"},' ..
     'b={{n="Razorgore the Untamed",s=120,d="1:900:96,3:850:80,4:700:40,2:100:",h="2:800:99,1:20:"},' ..
     '{n="Vaelastrasz the Corrupt",s=60,d="3:1200:99,1:1000:70,4:900:50",h="2:1500:90"}' .. (extra or "") .. '}}'
@@ -106,14 +106,20 @@ test("a raid from the old bot (numbers out of step) is asked for again, then rep
   ok(CH:Ask(true))
   ok(not sent("RaidCal", 'have.-oldv'), "not counted as had")
   local banners = table.getn(fired)
-  send('CHRONR::{id="oldv1234",v=2,n="Zul\'Gurub",t=' .. (time() - 3600) .. ',k=1,pl={"Donzill:SHAMAN","Farmr:HUNTER"},' ..
+  send('CHRONR::{id="oldv1234",v=3,n="Zul\'Gurub",t=' .. (time() - 3600) .. ',k=1,pl={"Donzill:SHAMAN","Farmr:HUNTER"},' ..
     'b={{n="Hakkar",s=75,d="2:500:50",h="1:600:92"}}}')
-  eq(CH:Raid("oldv1234").v, 2)
+  eq(CH:Raid("oldv1234").v, 3)
   eq(CH:Rows(CH:Raid("oldv1234"), 1, "hps")[1].name, "Donzill", "the healer is the healer")
   eq(table.getn(fired), banners, "no new-raid banner for a replacement")
   wow.reset()
   ok(CH:Ask(true))
   ok(sent("RaidCal", 'have.-oldv'), "had now")
+  -- a raid from before the tanks, wipes and deaths (v=2) is asked for again too
+  send('CHRONR::{id="tnkv2345",v=2,n="Zul\'Gurub",t=' .. (time() - 3600) .. ',k=1,pl={"Donzill:SHAMAN","Farmr:HUNTER"},' ..
+    'b={{n="Hakkar",s=75,d="2:500:50",h="1:600:92"}}}')
+  wow.reset()
+  ok(CH:Ask(true))
+  ok(not sent("RaidCal", 'have.-tnkv'), "v=2: asked again")
 end)
 
 test("placing on a boss in a new raid: a banner, once", function()
@@ -322,7 +328,7 @@ test("personal bests: kept per boss; beating one gives a banner when not in the 
   eq(CH:PB("Officer", "Hakkar", "dps").v, 600, "the new best kept")
   -- beaten, but not top 3 anywhere (others are better)
   fired = {}
-  local msg = 'CHRONR::{id="pb000003",v=2,n="Zul\'Gurub",t=' .. (time() - 1800) .. ',k=1,pl={"Officer:WARRIOR","Alice:PRIEST","Bob:ROGUE","Carl:WARRIOR","Dan:MAGE"},' ..
+  local msg = 'CHRONR::{id="pb000003",v=3,n="Zul\'Gurub",t=' .. (time() - 1800) .. ',k=1,pl={"Officer:WARRIOR","Alice:PRIEST","Bob:ROGUE","Carl:WARRIOR","Dan:MAGE"},' ..
     'b={{n="Hakkar",s=100,d="3:1300:90,4:1200:80,5:1100:80,1:700:70",h="2:700:80",x=""}}}'
   send(msg)
   eq(table.getn(fired), 1, "a banner")
@@ -416,7 +422,7 @@ test("the details card on hover; consumables view; the link; the EP check", func
   ok(string.find(p.cRight.rows[1].name:GetText(), "Mana Potion"), "the first player's")
   this = p.cLeft.rows[2] p.cLeft.rows[2].__scripts.OnClick()
   ok(string.find(p.cRight.rows[1].name:GetText(), "Mongoose"), "Officer's")
-  eq(p.cRight.rows[1].score:GetText(), "|cff9999991 pre|r", "before the pull")
+  eq(p.cRight.rows[1].score:GetText(), "|cff9999991 Pre|r", "before the pull")
   -- gold, from the bot's prices
   ok(not string.find(p.cRight.title:GetText(), "~"), "no prices, no gold")
   send('CHROND::{id="card0001",b=0,s=100,d="",h="",c="1~Elixir of the Mongoose~2~1^Juju Power~1~0;2~Mana Potion~3~0^Flask of Distilled Wisdom~1~1",' ..
@@ -426,7 +432,7 @@ test("the details card on hover; consumables view; the link; the EP check", func
   ok(string.find(table.concat(p.cRight.rows[1].item.tip, "|"), "About 2g 50s each, 5g in all"))
   eq(CH.gold(13650), "1g 36s") eq(CH.gold(4550), "45s")
   click(p.cRight.all)
-  ok(string.find(p.cRight.title:GetText(), "Raid wide"))
+  ok(string.find(p.cRight.title:GetText(), "Raid Wide"))
   ok(string.find(p.cRight.title:GetText(), "~6g 36s"), "the raid's: 5g + 3 mana potions: " .. p.cRight.title:GetText())
   eq(table.getn(p.cRight.rows) >= 4 and p.cRight.rows[4]:IsShown(), true, "every item used in the raid")
 end)
@@ -478,9 +484,9 @@ test("the Tanks view, the class filter, death and damage-taken notes, you agains
   for k = 1, 3 do send(tankRaid("tank000" .. k, time() - k * 86400)) end
   UI:Open("rankings")
   local p = UI.pages.rankings
-  click(p.views.tanks)
+  click(p.views.raids) click(p.metrics.tanks)
   ok(p.tLeft:IsShown() and p.tRight:IsShown(), "the tanks view")
-  ok(p.raidDrop:IsShown() and not p.metrics.dps:IsShown(), "the raid picker, no damage/healing switch")
+  ok(p.raidDrop:IsShown() and p.metrics.dps:IsShown() and p.metrics.tanks:IsShown(), "the raid picker and the damage/healing/tanks switch")
   ok(string.find(p.tLeft.rows[1].name:GetText(), "Carl"), "best tank first")
   eq(p.tLeft.rows[1].value:GetText(), "36%", "their share avoided")
   eq(p.tRight.rows[1].cells[1]:GetText(), "Hakkar")
@@ -535,10 +541,10 @@ test("the Tanks view, the class filter, death and damage-taken notes, you agains
     if r:IsShown() and string.find(r.boss:GetText(), "^Hakkar") then hak = r end
     if r:IsShown() and string.find(r.boss:GetText(), "Jin'do") then jin = r end
   end
-  ok(string.find(hak.boss:GetText(), "3 wipes"), hak.boss:GetText())
+  ok(string.find(hak.boss:GetText(), "3 Wipes"), hak.boss:GetText())
   ok(string.find(table.concat(hak.fast.tip, "|"), "First kill on pull 2"))
   ok(string.find(table.concat(hak.fast.tip, "|"), "First to die most"))
-  ok(string.find(jin.fast.t:GetText(), "not yet"), "not killed yet")
+  ok(string.find(jin.fast.t:GetText(), "Not Yet"), "Not Killed Yet")
 end)
 
 test("the consumes check: who went without, EP for the rest (officers, two clicks)", function()

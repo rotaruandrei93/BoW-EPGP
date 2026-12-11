@@ -127,7 +127,8 @@ end
 ---------------------------------------------------------------------------
 -- A list of bars: place, class icon, name, bar, value, score
 ---------------------------------------------------------------------------
-local function barList(parent, width, n, y)
+local function barList(parent, width, n, y, nameW)
+  nameW = nameW or 96
   local rows = {}
   for i = 1, n do
     local r = CreateFrame("Button", nil, parent)
@@ -142,9 +143,10 @@ local function barList(parent, width, n, y)
     r.icon = iconBox(r, 14)
     r.icon.frame:SetPoint("LEFT", r, "LEFT", 22, 0)
     r.name = text(r, "GameFontHighlightSmall", 1, 1, 1, "LEFT")
-    r.name:SetPoint("LEFT", r, "LEFT", 42, 0) r.name:SetWidth(96) r.name:SetHeight(14)
+    r.name:SetPoint("LEFT", r, "LEFT", 42, 0) r.name:SetWidth(nameW) r.name:SetHeight(14)
     r.name.sepgpTruncates = true
-    r.barX, r.barW = 142, width - 20 - 142 - 92
+    r.barX = 46 + nameW
+    r.barW = width - 20 - r.barX - 92
     r.track = tex(r, "BACKGROUND", 1, 1, 1, 0.05)
     r.track:SetPoint("LEFT", r, "LEFT", r.barX, 0)
     r.track:SetWidth(r.barW) r.track:SetHeight(12)
@@ -459,7 +461,7 @@ end
 ---------------------------------------------------------------------------
 local function viewTabs(p)
   local views = { { "raids", "Last raids" }, { "guild", "Guild  ·  30 days" }, { "you", "You" },
-    { "tanks", "Tanks" }, { "records", "Records" }, { "consumes", "Consumes" } }
+    { "records", "Records" }, { "consumes", "Consumes" } }
   p.views = {}
   local prev
   for _, v in ipairs(views) do
@@ -482,11 +484,14 @@ local function viewTabs(p)
   rb:SetPoint("TOPRIGHT", p, "TOPRIGHT", 0, 0)
   p.refresh = rb
   p.metrics = {}
+  -- Damage, Healing, Tanks: what Last raids and Guild show (You: damage or healing)
+  local tanks = button(p, "Tanks", function() p.metric = "tanks" UI:State().rankMetric = "tanks" p.grow = true p:Refresh() end)
+  tanks:SetPoint("RIGHT", rb, "LEFT", -12, 0)
   local hps = button(p, "Healing", function() p.metric = "hps" UI:State().rankMetric = "hps" p.grow = true p:Refresh() end)
-  hps:SetPoint("RIGHT", rb, "LEFT", -12, 0)
+  hps:SetPoint("RIGHT", tanks, "LEFT", -4, 0)
   local dps = button(p, "Damage", function() p.metric = "dps" UI:State().rankMetric = "dps" p.grow = true p:Refresh() end)
   dps:SetPoint("RIGHT", hps, "LEFT", -4, 0)
-  p.metrics.dps, p.metrics.hps = dps, hps
+  p.metrics.dps, p.metrics.hps, p.metrics.tanks = dps, hps, tanks
 end
 
 local function pickers(p)
@@ -666,7 +671,7 @@ end
 ---------------------------------------------------------------------------
 local function paintRaid(p, grow)
   local raid = CH:Raid(p.raidId)
-  local metric = p.metric
+  local metric = (p.metric == "tanks") and "dps" or p.metric
   p.raidDrop:SetLabel(raidLabel(raid))
   local boss = p.boss and raid.b[p.boss]
   p.bossDrop:SetLabel(boss and boss.n or "Whole raid")
@@ -731,7 +736,7 @@ local function paintGuild(p, grow)
 end
 
 local function paintYou(p, grow)
-  local metric = p.metric
+  local metric = (p.metric == "tanks") and "dps" or p.metric
   local me = UnitName("player")
   local P = CH:Player(me, metric)
   local what = (metric == "hps") and "healing" or "damage"
@@ -807,8 +812,9 @@ local function showOnly(p, view)
   vis(p.left, view == "raids") vis(p.right, view == "raids")
   for _, c in pairs(p.board) do vis(c, view == "guild") end
   vis(p.youLeft, view == "you") vis(p.youRight, view == "you")
-  local metrics = view == "raids" or view == "you"
+  local metrics = view == "raids" or view == "you" or view == "guild" or view == "tanks"
   vis(p.metrics.dps, metrics) vis(p.metrics.hps, metrics)
+  vis(p.metrics.tanks, metrics and view ~= "you")
   vis(p.empty, view == "empty")
   if p.ext then p.ext:ShowOnly(p, view) end
 end
@@ -817,6 +823,8 @@ function UI.builders.rankings(p)
   local st = UI:State()
   p.view = st.rankView or "raids"
   p.metric = st.rankMetric or "dps"
+  -- (Tanks was a tab of its own before 5.7.1)
+  if p.view == "tanks" then p.view, p.metric = "raids", "tanks" st.rankView, st.rankMetric = "raids", "tanks" end
   p.offset = 0
   p.grow = true
   viewTabs(p)
@@ -831,6 +839,8 @@ function UI.builders.rankings(p)
   function p:Go(raidId, boss, metric)
     if not CH:Raid(raidId) then return end
     self.view, self.raidId, self.boss, self.offset = "raids", raidId, boss, 0
+    -- (a fight opens on its damage or healing, not on the tanks' page)
+    if not metric and self.metric == "tanks" then metric = "dps" end
     if metric then self.metric = metric UI:State().rankMetric = metric end
     UI:State().rankView = "raids"
     self.grow = true
@@ -843,7 +853,16 @@ function UI.builders.rankings(p)
     local grow = self.grow
     self.grow = nil
     for k, b in pairs(self.views) do K.paintViewTab(b, k == self.view) end
-    for k, b in pairs(self.metrics) do K.paintViewTab(b, k == self.metric) end
+    -- Tanks on Last raids or Guild: the tanks' page; You has no tank side
+    local view = self.view
+    if self.metric == "tanks" and (view == "raids" or view == "guild") then view = "tanks" end
+    for k, b in pairs(self.metrics) do
+      local on = k == self.metric
+      -- Guild shows the damage and healing boards side by side
+      if self.view == "guild" and self.metric ~= "tanks" then on = k ~= "tanks" end
+      if self.view == "you" and self.metric == "tanks" then on = k == "dps" end
+      K.paintViewTab(b, on)
+    end
     local raids = CH:Raids()
     if not CH:Raid(self.raidId) then self.raidId = raids[1] and raids[1].id self.boss = nil end
     local d = CH:DB()
@@ -859,10 +878,11 @@ function UI.builders.rankings(p)
         or "They come from Chronicle through the guild's bot, WrynnPost. It isn't online right now: press Refresh once it is.")
       return
     end
-    showOnly(self, self.view)
-    if self.view == "guild" then paintGuild(self, grow)
-    elseif self.view == "you" then paintYou(self, grow)
-    elseif self.ext and self.ext:Paints(self.view) then self.ext:Paint(self, self.view, grow)
+    self.shown = view
+    showOnly(self, view)
+    if view == "guild" then paintGuild(self, grow)
+    elseif view == "you" then paintYou(self, grow)
+    elseif self.ext and self.ext:Paints(view) then self.ext:Paint(self, view, grow)
     else paintRaid(self, grow) end
     if self.ext then self.ext:After(self) end
   end

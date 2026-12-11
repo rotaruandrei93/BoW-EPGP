@@ -200,7 +200,7 @@ test("the Guild tab: views, asking for an item, shift-click into a box", functio
   local p = UI.pages.gbank
   p.view = "alts" p:Refresh()
   eq(table.getn(p.lists.alts.data), 2, "the stock")
-  ok(string.find(p.info:GetText(), "Banky: 2 items, 1g 0s"), "the alt, its gold")
+  ok(string.find(p.info:GetText(), "Banky: 2 Items, 1g 0s"), "the Alt, Its Gold")
   p.lists.alts.onClick(p.lists.alts.rows[1], p.lists.alts.data[1])
   ok(p.ask.enabledState, "Ask enabled")
   p.qty:SetText("3")

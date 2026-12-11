@@ -274,7 +274,7 @@ local function trendArrow(r)
 end
 
 function R2:After(p)
-  local view = p.view
+  local view = p.shown or p.view
   -- the card follows new details in
   if self.tipArgs and self.tip and self.tip:IsShown() then
     local a = self.tipArgs
@@ -530,7 +530,14 @@ local function consumeCards(p)
   local R = card(p, "Consumables")
   R:SetPoint("TOPLEFT", p, "TOPLEFT", RK.LEFT_W + 8, -58)
   R:SetWidth(RK.RIGHT_W) R:SetHeight(310)
-  R.rows = RK.barList(R, RK.RIGHT_W, 14, -34)
+  -- (item names are long: a wider name, a shorter bar)
+  R.rows = RK.barList(R, RK.RIGHT_W, 14, -34, 176)
+  R:EnableMouseWheel(true)
+  R:SetScript("OnMouseWheel", function()
+    local most = math.max(0, table.getn(p.cRItems or {}) - table.getn(R.rows))
+    p.cROffset = math.max(0, math.min(most, (p.cROffset or 0) - arg1 * 3))
+    RK.paintRows(R.rows, p.cRItems or {}, p.cROffset)
+  end)
   R.none = text(R, "GameFontDisableSmall", 0.6, 0.6, 0.6, "CENTER")
   R.none:SetPoint("CENTER", R, "CENTER", 0, 0)
   R.none:SetWidth(RK.RIGHT_W - 40)
@@ -610,7 +617,13 @@ function R2:PaintConsumes(p, grow)
       scoreLabel = it.pre > 0 and ("|cff999999" .. it.pre .. " pre|r") or "",
       barClass = sel and not p.cAll and sel.class or nil, tip = tip })
   end
-  RK.paintRows(R.rows, out, 0, grow)
+  -- another player or the whole raid: back to the top
+  local which = (p.cAll and "*" or (sel and sel.name or "")) .. "|" .. (raid.id or "")
+  if which ~= p.cRWhich then p.cRWhich, p.cROffset = which, 0 end
+  p.cRItems = out
+  local most = math.max(0, table.getn(out) - table.getn(R.rows))
+  if (p.cROffset or 0) > most then p.cROffset = most end
+  RK.paintRows(R.rows, out, p.cROffset or 0, grow)
   if table.getn(out) == 0 then R.none:SetText("No consumables logged.") R.none:Show() else R.none:Hide() end
 end
 
@@ -717,7 +730,7 @@ end
 function R2:Build(p)
   recordCard(p)
   consumeCards(p)
-  p.linkBtn = button(p, "Link", function() R2:ShowLink(p) end)
+  p.linkBtn = button(p, "Chronicle Link", function() R2:ShowLink(p) end)
   p.linkBtn:SetPoint("LEFT", p.bossDrop, "RIGHT", 8, 0)
   p.checkBtn = button(p, "Check EP", function() R2:ShowCheck(p) end)
   p.checkBtn:SetPoint("LEFT", p.linkBtn, "RIGHT", 6, 0)
