@@ -52,6 +52,8 @@ objMeta = {
       if k == "SetTextColor" then self.__color = { arg[1], arg[2], arg[3] } return end
       if k == "SetTexture" then self.__tex = type(arg[1]) == "string" and arg[1] or self.__tex
         if type(arg[1]) == "number" then self.__color = { arg[1], arg[2], arg[3], arg[4] } end return end
+      -- (no backdrop: no colours to draw)
+      if k == "SetBackdrop" then if arg[1] == nil then self.__bg, self.__border = nil, nil end return end
       if k == "SetBackdropColor" then self.__bg = { arg[1], arg[2], arg[3], arg[4] } return end
       if k == "SetBackdropBorderColor" then self.__border = { arg[1], arg[2], arg[3], arg[4] } return end
       if k == "SetVertexColor" then self.__vcolor = { arg[1], arg[2], arg[3], arg[4] } return end
