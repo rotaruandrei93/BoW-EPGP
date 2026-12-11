@@ -327,6 +327,10 @@ if p and p.sectionButtons then
   for k, b in pairs(p.sectionButtons) do
     this = b
     if b.__scripts.OnClick then pcall(b.__scripts.OnClick) end
+    -- its preview, partway through (the shot is otherwise its first frame)
+    local P = sepgp_preview
+    local sc = P and P.current and P.scenes[P.current]
+    if sc and sc.frame then pcall(sc.update, sc, sc.period * 0.45) end
     pcall(shot, "settings-" .. k)
   end
 end

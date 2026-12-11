@@ -927,3 +927,212 @@ function P.scenes.rankings:update(t)
     or LL and LL.supported == false and "This server doesn't share threat: the tank score uses WrynnPost's estimate."
     or "Not checked yet: target a boss in a raid, and the addon asks the server for threat.")
 end
+
+---------------------------------------------------------------------------
+-- Shared bits for the scenes below: a small window and its rows
+---------------------------------------------------------------------------
+local function win(s, x, y, w, h, title)
+  local f = panel(s)
+  put(f, s, x, y, w, h)
+  f:SetBackdropColor(0.05, 0.05, 0.06, 1) f:SetBackdropBorderColor(0.22, 0.22, 0.25, 1)
+  if title then
+    f.title = mini(f, 8, 1, 0.82, 0, "LEFT") put(f.title, f, 6, 4) f.title:SetText(title)
+  end
+  return f
+end
+local function row(f, y, text, r, g, b)
+  local fs = mini(f, 9, r or 0.93, g or 0.93, b or 0.93, "LEFT") put(fs, f, 8, y) fs:SetText(text)
+  return fs
+end
+local function soundName(v)
+  if not v or v == "off" then return "off" end
+  for _, snd in ipairs(sepgp_fx and sepgp_fx.SOUNDS or {}) do if snd[1] == v then return snd[2] end end
+  return tostring(v)
+end
+
+---------------------------------------------------------------------------
+-- Sounds: when each one plays
+---------------------------------------------------------------------------
+P.scenes.sounds = { title = "Sounds", period = 9 }
+function P.scenes.sounds:build(s)
+  local w = win(s, 20, 30, 200, 90, "Bid window")
+  w.item = row(w, 22, "|cffa335ee[Choker of the Firelord]|r")
+  w.barBg = tex(w, 1, 1, 1, 0.06, "BORDER") put(w.barBg, w, 8, 44, 184, 8)
+  w.bar = tex(w, 1, 0.82, 0) put(w.bar, w, 8, 44, 184, 8)
+  w.secs = row(w, 60, "")
+  self.w = w
+  self.note = mini(s, 10, 0.48, 0.85, 0.56, "CENTER") put(self.note, s, 0, 140, SW)
+  self.won = mini(s, 12, 1, 0.82, 0, "CENTER") put(self.won, s, 0, 190, SW) self.won:SetText("You won!")
+end
+function P.scenes.sounds:update(t)
+  local w = self.w
+  local open = t >= 0.5 and t < 6
+  w:SetAlpha(open and 1 or 0.25)
+  local left = math.max(0, 20 - (t - 0.5) * 3.6)
+  w.bar:SetWidth(math.max(1, 184 * left / 20))
+  local urgent = open and left <= 5
+  w.bar:SetVertexColor(urgent and 1 or 1, urgent and 0.3 or 0.82, urgent and 0.3 or 0)
+  w.secs:SetText(open and (math.floor(left + 0.5) .. " s left") or "")
+  local bid, urg, winS = soundName(pref("bidSound")), soundName(pref("urgentSound")),
+    (pref("banner") and pref("sound")) and soundName(pref("winSound")) or "off"
+  local note = ""
+  if t >= 0.5 and t < 1.6 and bid ~= "off" then note = "(" .. bid .. ")"
+  elseif urgent and t < 6 and urg ~= "off" then note = "(" .. urg .. ")"
+  elseif t >= 6.5 and t < 8 and winS ~= "off" then note = "(" .. winS .. ")" end
+  self.note:SetText(note)
+  self.won:SetAlpha(seg(t, 6.3, 6.6) * (1 - seg(t, 8.3, 8.8)))
+  P:Caption(string.format("The bid window: %s. Last 5 seconds, if you haven't bid: %s. \"You won\": %s.", bid, urg, winS))
+end
+
+---------------------------------------------------------------------------
+-- Loot: the master looter's loot window, giving an item out
+---------------------------------------------------------------------------
+P.scenes.loot = { title = "Loot", period = 9 }
+local LOOT = { "|cffa335ee[Choker of the Firelord]|r", "|cffa335ee[Onslaught Girdle]|r", "|cff0070dd[Lava Core]|r" }
+function P.scenes.loot:build(s)
+  local w = win(s, 8, 8, 224, 84, "Loot")
+  w.rows = {}
+  for i, it in ipairs(LOOT) do
+    w.rows[i] = { hl = tex(w, 1, 0.82, 0, 0, "BORDER"), text = row(w, 4 + i * 18, it) }
+    put(w.rows[i].hl, w, 2, 2 + i * 18, 220, 16)
+  end
+  self.w = w
+  local r = win(s, 8, 96, 224, 66, "Rolls")
+  row(r, 20, "Brannoc   |cffff5959MS|r   PR 3.10")
+  row(r, 38, "Grumli    |cffffab33FLEX|r PR 2.40")
+  self.r = r
+  self.roles = mini(s, 8, 0.7, 0.7, 0.7, "LEFT") put(self.roles, s, 10, 168) self.roles:SetText("D/E: Kael  ·  Bank: Mirelle")
+  self.menu = win(s, 120, 40, 104, 40)
+  self.menu.text = row(self.menu, 6, "")
+  self.menu.text2 = row(self.menu, 22, "|cff999999Grumli|r")
+  self.undo = win(s, 8, 196, 224, 26)
+  self.undo.text = row(self.undo, 7, "Gave Choker to Brannoc   |cffffd100Undo|r  ·  |cffffd100Move|r")
+  self.cursor = cursor(s)
+end
+function P.scenes.loot:update(t)
+  local s, w = self.frame, self.w
+  local mode = pref("awardMode") or "give"
+  local attach = pref("rollAttach")
+  put(self.r, s, attach and 8 or 30, attach and 96 or 104)
+  self.roles:SetAlpha(pref("lootRoles") and 1 or 0)
+  local given = t >= 4
+  w.rows[1].hl:SetAlpha((t >= 2 and t < 4) and 0.15 or 0)
+  w.rows[1].text:SetAlpha(given and 0.3 or 1)
+  local menuOn = mode == "give" and t >= 2.6 and t < 4
+  self.menu.text:SetText("Brannoc")
+  if menuOn then self.menu:Show() else self.menu:Hide() end
+  local undoOn = given and pref("undoBar") and t < 8.5
+  if undoOn then self.undo:Show() self.undo:SetAlpha(seg(t, 4, 4.3)) else self.undo:Hide() end
+  if mode == "give" then
+    drive(self.cursor, s, t, { { 1.4, 200, 150 }, { 2.2, 60, 30, true }, { 3.2, 150, 50, true }, { 3.8, 150, 50 } })
+  else
+    drive(self.cursor, s, t, { { 1.4, 200, 150 }, { 2.2, 60, 30, true }, { 3.8, 60, 30, true } })
+  end
+  P:Caption((mode == "give" and "Click an item, pick who from the menu." or "Click an item: it goes to the top roll.")
+    .. (attach and " The roll window sits under the loot window." or "")
+    .. (pref("undoBar") and " Undo or Move for 2 minutes after." or ""))
+end
+
+---------------------------------------------------------------------------
+-- Calendar: a soft-reserve sheet
+---------------------------------------------------------------------------
+P.scenes.calendar = { title = "Soft-reserves", period = 8 }
+local SR = { { "|cffa335ee[Choker of the Firelord]|r", "Brannoc, Veyra" }, { "|cffa335ee[Onslaught Girdle]|r", "Grumli" },
+  { "|cffa335ee[Core Hound Tooth]|r", "Kael" } }
+function P.scenes.calendar:build(s)
+  local w = win(s, 8, 8, 224, 150, "Molten Core  ·  soft-reserves")
+  w.rows = {}
+  for i, e in ipairs(SR) do
+    local y = 20 + (i - 1) * 40
+    local ic = tex(w, 0.5, 0.3, 0.7, 1) put(ic, w, 8, y + 2, 14, 14)
+    local it = mini(w, 9, 1, 1, 1, "LEFT") put(it, w, 26, y + 3) it:SetText(e[1])
+    local who = mini(w, 8, 0.7, 0.7, 0.7, "LEFT") put(who, w, 26, y + 18) who:SetText(e[2])
+    w.rows[i] = { ic = ic, it = it, who = who }
+  end
+  w.lock = mini(w, 8, 1, 0.4, 0.4, "RIGHT") w.lock:SetPoint("TOPRIGHT", w, "TOPRIGHT", -6, -4) w.lock:SetText("Locked")
+  self.w = w
+  self.toast = win(s, 8, 170, 224, 40)
+  self.toast.text = row(self.toast, 6, "You haven't soft-reserved yet.")
+  self.toast.text2 = row(self.toast, 21, "|cffffd100Choose items|r", 1, 0.82, 0)
+end
+function P.scenes.calendar:update(t)
+  local w = self.w
+  for _, r in ipairs(w.rows) do
+    if pref("calIcons") then r.ic:Show() put(r.it, w, 26, 0) else r.ic:Hide() end
+    r.who:SetAlpha(pref("calReserved") and 1 or 0)
+  end
+  for i, r in ipairs(w.rows) do
+    local y = 20 + (i - 1) * 40
+    put(r.it, w, pref("calIcons") and 26 or 8, y + 3) put(r.who, w, pref("calIcons") and 26 or 8, y + 18)
+  end
+  local lockOn = pref("srAutoLock") and t >= 5
+  w.lock:SetAlpha(lockOn and seg(t, 5, 5.3) or 0)
+  local remind = pref("srRemind") and t >= 1 and t < 4.5
+  if remind then self.toast:Show() self.toast:SetAlpha(seg(t, 1, 1.3)) else self.toast:Hide() end
+  P:Caption((pref("srRemind") and "A reminder in a raid when you haven't reserved. " or "")
+    .. (pref("calReserved") and "Who reserved what, under each item. " or "")
+    .. (pref("srAutoLock") and "The sheet locks at the first pull." or ""))
+end
+
+---------------------------------------------------------------------------
+-- Share: settings copied to another character, or as text
+---------------------------------------------------------------------------
+P.scenes.share = { title = "Share", period = 7 }
+function P.scenes.share:build(s)
+  self.a = win(s, 8, 20, 96, 60, "Brannoc") row(self.a, 22, "Your settings", 0.7, 0.7, 0.7)
+  self.b = win(s, 136, 20, 96, 60, "Grumli") self.b.got = row(self.b, 22, "", 0.4, 1, 0.4)
+  self.dots = {}
+  for i = 1, 4 do self.dots[i] = tex(s, 1, 0.82, 0, 1) self.dots[i]:SetWidth(5) self.dots[i]:SetHeight(5) end
+  self.box = win(s, 8, 120, 224, 26)
+  self.box.text = row(self.box, 7, "", 0.85, 0.85, 0.85)
+  self.lbl = mini(s, 8, 0.7, 0.7, 0.7, "LEFT") put(self.lbl, s, 8, 106) self.lbl:SetText("As text, for a guildie:")
+end
+function P.scenes.share:update(t)
+  local s = self.frame
+  for i, d in ipairs(self.dots) do
+    local p = seg(t, 0.6 + i * 0.25, 1.6 + i * 0.25)
+    if p > 0 and p < 1 then put(d, s, 104 + 30 * p, 48) d:Show() else d:Hide() end
+  end
+  self.b.got:SetText(t >= 2.6 and "Copied" or "")
+  local code = "BoWEPGP:5:toasts=1,banner=1,textSize=1.0,listRowH=18,..."
+  local n = math.floor(seg(t, 3.5, 5.5) * string.len(code))
+  self.box.text:SetText(string.sub(code, 1, n))
+  P:Caption("Copy another character's settings, or Export them as text and Import someone else's.")
+end
+
+---------------------------------------------------------------------------
+-- Raid tools: inviting the sign-ups
+---------------------------------------------------------------------------
+P.scenes.raidtools = { title = "Inviting sign-ups", period = 9 }
+local SIGNUPS = { { "Brannoc", "Accepted" }, { "Grumli", "Accepted" }, { "Veyra", "Late" }, { "Kael", "Maybe" },
+  { "Mirelle", "Accepted", true } }
+function P.scenes.raidtools:build(s)
+  local w = win(s, 8, 8, 224, 120, "Sign-ups")
+  w.rows = {}
+  for i, e in ipairs(SIGNUPS) do
+    local name = row(w, 6 + i * 20, e[1] .. "  |cff999999" .. e[2] .. (e[3] and ", offline" or "") .. "|r")
+    local st = mini(w, 9, 0.4, 1, 0.4, "RIGHT") st:SetPoint("TOPRIGHT", w, "TOPRIGHT", -8, -(6 + i * 20))
+    w.rows[i] = { name = name, st = st }
+  end
+  self.w = w
+  self.wh = win(s, 8, 140, 224, 40)
+  self.wh.text = row(self.wh, 6, "|cffff80ffTo Veyra: there's room in the raid. Want an invite? Reply \"inv\".|r")
+  self.wh.text:SetWidth(208)
+end
+function P.scenes.raidtools:update(t)
+  local w = self.w
+  local whisper, offline = pref("inviteWhisper"), pref("inviteOffline")
+  for i, e in ipairs(SIGNUPS) do
+    local st = ""
+    if e[2] == "Accepted" and not e[3] and t >= 0.5 + i * 0.4 then st = "Invited"
+    elseif e[3] and offline and t >= 6 then st = "Logged in: invited"
+    elseif e[3] then st = "|cff999999Offline|r"
+    elseif e[2] ~= "Accepted" and whisper and t >= 3 then st = "|cffff80ffWhispered|r" end
+    w.rows[i].st:SetText(st)
+  end
+  local wOn = whisper and t >= 3 and t < 5.5
+  if wOn then self.wh:Show() self.wh:SetAlpha(seg(t, 3, 3.3)) else self.wh:Hide() end
+  P:Caption("Invite sign-ups invites who accepted."
+    .. (whisper and " Late and Maybe get a whisper when there's room." or "")
+    .. (offline and " Offline sign-ups get invited when they log in." or ""))
+end
