@@ -856,3 +856,74 @@ function P.scenes.alerts:update(t)
   if pref("glow") then table.insert(parts, "the minimap glow") end
   P:Caption(table.getn(parts) > 0 and ("Shown: " .. table.concat(parts, ", ") .. ".") or "All alerts are off.")
 end
+
+---------------------------------------------------------------------------
+-- Rankings: live threat in a boss fight, recorded at the kill
+---------------------------------------------------------------------------
+P.scenes.rankings = { title = "Live threat", period = 10 }
+-- the meter's rows: name, class colour, a tank
+local THREAT = { { "Brannoc", 0.78, 0.61, 0.43, true }, { "Grumli", 0.96, 0.55, 0.73, true },
+  { "Veyra", 0.25, 0.78, 0.92 }, { "Kael", 1, 0.96, 0.41 } }
+function P.scenes.rankings:build(s)
+  -- the boss
+  local boss = mini(s, 9, 1, 0.82, 0, "LEFT") put(boss, s, 8, 8) boss:SetText("Princess Huhuran")
+  self.hpBg = tex(s, 0.15, 0.03, 0.03, 1, "BORDER") put(self.hpBg, s, 8, 24, 224, 8)
+  self.hp = tex(s, 0.75, 0.12, 0.12, 1) put(self.hp, s, 8, 24, 224, 8)
+  -- the meter
+  local w = panel(s)
+  put(w, s, 6, 44, 228, 104)
+  w:SetBackdropColor(0.05, 0.05, 0.06, 1) w:SetBackdropBorderColor(0.18, 0.18, 0.2, 1)
+  local head = mini(w, 8, 1, 0.72, 0.3, "LEFT") put(head, w, 8, 5) head:SetText("THREAT")
+  self.bars = {}
+  for i, who in ipairs(THREAT) do
+    local bg = tex(w, 1, 1, 1, 0.04, "BORDER") put(bg, w, 6, 20 + (i - 1) * 20, 216, 16)
+    local bar = tex(w, who[2], who[3], who[4], 0.55) put(bar, w, 6, 20 + (i - 1) * 20, 10, 16)
+    local name = mini(w, 9, 0.95, 0.95, 0.95, "LEFT") name:SetPoint("LEFT", bg, "LEFT", 4, 0)
+    name:SetText(who[1] .. (who[5] and "  |cff999999(tank)|r" or ""))
+    local pct = mini(w, 9, 0.95, 0.95, 0.95, "RIGHT") pct:SetPoint("RIGHT", bg, "RIGHT", -4, 0)
+    self.bars[i] = { bar = bar, pct = pct }
+  end
+  -- what happens: aggro taken, the kill
+  self.note = mini(s, 9, 1, 0.4, 0.4, "LEFT") put(self.note, s, 8, 156)
+  -- the tank's tooltip on the Tanks page, after the kill
+  local tip = panel(s)
+  tip:SetBackdropColor(0.04, 0.04, 0.06, 0.97) tip:SetBackdropBorderColor(0.4, 0.6, 0.8, 1)
+  put(tip, s, 6, 176, 228, 72)
+  tip.a = mini(tip, 9, 1, 1, 1, "LEFT") put(tip.a, tip, 6, 6) tip.a:SetText("Brannoc")
+  tip.b = mini(tip, 9, 0.27, 1, 0.27, "LEFT") put(tip.b, tip, 6, 20) tip.b:SetText("Tank score 74  ·  Deep Prot")
+  tip.c = mini(tip, 8, 0.4, 0.8, 1, "LEFT") put(tip.c, tip, 6, 36) tip.c:SetWidth(216)
+  tip.c:SetText("Live threat (from the server): 412 a second, 128% of the top other's  ·  others took the boss 1x")
+  self.tip = tip
+end
+function P.scenes.rankings:update(t)
+  local fight = seg(t, 0.3, 6)                 -- the fight, then the kill
+  self.hp:SetWidth(math.max(1, 224 * (1 - fight)))
+  -- threat climbs; the off-tank pulls ahead for a moment around 3 s
+  local peak = 0
+  local vals = {}
+  for i, who in ipairs(THREAT) do
+    local v = fight * (i == 1 and 1 or (i == 2 and 0.62 or (i == 3 and 0.78 or 0.55)))
+    if i == 2 then v = v + 0.5 * math.max(0, 1 - math.abs(t - 3) / 0.6) * fight end
+    vals[i] = v
+    peak = math.max(peak, v)
+  end
+  for i, b in ipairs(self.bars) do
+    local share = peak > 0 and vals[i] / peak or 0
+    b.bar:SetWidth(math.max(1, 216 * share))
+    b.pct:SetText(peak > 0 and (math.floor(share * 100 + 0.5) .. "%") or "")
+  end
+  if t >= 2.7 and t < 3.4 then
+    self.note:SetTextColor(1, 0.4, 0.4) self.note:SetText("Grumli took the boss (counted)")
+  elseif t >= 6 then
+    self.note:SetTextColor(0.4, 1, 0.4) self.note:SetText("Killed: the threat goes to the guild")
+  else
+    self.note:SetText("")
+  end
+  local tp = seg(t, 6.6, 6.6 + dur("windows", 0.25))
+  self.tip:SetAlpha(tp)
+  if tp > 0 then self.tip:Show() else self.tip:Hide() end
+  local LL = sepgp_livelog
+  P:Caption(LL and LL.answered and "This server shares threat: your boss kills are recorded like this."
+    or LL and LL.supported == false and "This server doesn't share threat: the tank score uses WrynnPost's estimate."
+    or "Not checked yet: target a boss in a raid, and the addon asks the server for threat.")
+end
