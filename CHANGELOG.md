@@ -1,5 +1,9 @@
 # Changelog
 
+## 5.6.16
+
+- **Rankings: a longer glow at the tip of the top 3 bars.** It used to fade out just past the bar's end, so it looked cut off. It now stretches about twice as far along the bar, and is a little brighter, but stays clear of the numbers.
+
 ## 5.6.15
 
 - **Soft-res: the reserved list shows as many cards as fit again.** In 5.6.14 it showed only one card at a time. The list now fills the card down to its bottom edge.

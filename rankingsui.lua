@@ -158,7 +158,7 @@ local function barList(parent, width, n, y)
     r.cap:SetWidth(2) r.cap:SetHeight(12)
     r.cap:SetPoint("RIGHT", r.fill, "RIGHT", 0, 0)
     -- the best bars: a soft glow at their tip, breathing
-    r.ember = soft(r, GLOW, 30, 30)
+    r.ember = soft(r, GLOW, 60, 26)
     r.ember:SetPoint("CENTER", r.fill, "RIGHT", 0, 0)
     r.ember:Hide()
     r.value = text(r, "GameFontHighlightSmall", 0.93, 0.93, 0.93, "RIGHT")
@@ -317,7 +317,7 @@ local function sparkle(p, t)
     local it = r.item
     if it and it.r and r:IsShown() and r.fillW and r.fillW > 8 then
       r.ember:SetVertexColor(lighter(it.r, it.g, it.b, 0.3))
-      r.ember:SetAlpha(t and (0.45 + 0.3 * math.sin(t * 2.2 - k * 0.7)) or 0.5)
+      r.ember:SetAlpha(t and (0.6 + 0.3 * math.sin(t * 2.2 - k * 0.7)) or 0.65)
       r.ember:Show()
     else
       r.ember:Hide()
