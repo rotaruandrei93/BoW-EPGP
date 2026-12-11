@@ -1100,7 +1100,7 @@ function F:StyleBanner(b, style, qc, link, detail)
 
   if style == "minimal" then
     b.title:Hide() b.sub:Hide()
-    b.item:SetText("You won " .. (link or "?") .. ((detail and detail ~= "") and ("  |cffa8a8a8" .. detail .. "|r") or ""))
+    b.item:SetText((b.head or "You won") .. (b.join or " ") .. (link or "?") .. ((detail and detail ~= "") and ("  |cffa8a8a8" .. detail .. "|r") or ""))
     font(b.item, 12)
     iconAt(22, "LEFT", b, "LEFT", 5, 0)
     place(b.item, "LEFT", b.iconFrame, "RIGHT", 8, 0)
@@ -1117,7 +1117,7 @@ function F:StyleBanner(b, style, qc, link, detail)
   elseif style == "warning" then
     -- big outlined text, like a raid warning
     b.title:Hide()
-    b.item:SetText("You won " .. (link or "?") .. "!")
+    b.item:SetText((b.head or "You won") .. (b.join or " ") .. (link or "?") .. "!")
     font(b.item, 24, true) font(b.sub, 13, true)
     b.sub:SetTextColor(0.85, 0.85, 0.85)
     iconAt(40, "TOPLEFT", b, "TOPLEFT", 0, 0)
@@ -1135,7 +1135,7 @@ function F:StyleBanner(b, style, qc, link, detail)
     -- across the whole screen, in the middle
     local pw = b:GetParent() and b:GetParent():GetWidth() or 0
     local W = math.max(520, pw or 0)
-    b.title:SetText("YOU WON!")
+    b.title:SetText(string.upper(b.head or "You won") .. "!")
     font(b.title, 34, true) font(b.item, 18, true) font(b.sub, 12, true)
     b.title:SetTextColor(light[1], light[2], light[3])
     for _, fs in ipairs({ b.title, b.item, b.sub }) do fs:SetJustifyH("CENTER") end
@@ -1158,7 +1158,7 @@ function F:StyleBanner(b, style, qc, link, detail)
     return { "CENTER", 0, 120 }, "zoom"
 
   elseif style == "glory" then
-    b.title:SetText("YOU WON!")
+    b.title:SetText(string.upper(b.head or "You won") .. "!")
     font(b.title, 24, true) font(b.item, 14) font(b.sub, 11)
     b.title:SetTextColor(light[1], light[2], light[3])
     b.sub:SetTextColor(0.8, 0.8, 0.8)
@@ -1219,9 +1219,9 @@ function F:StyleBanner(b, style, qc, link, detail)
     b.gGlow:SetAlpha(0.6)
     b.gGlow:Show()
     -- "YOU WON!" in the game's decorative font (sharp at any size)
-    b.title:SetText("YOU WON!")
+    b.title:SetText(string.upper(b.head or "You won") .. "!")
     if not pcall(b.title.SetFont, b.title, "Fonts\\MORPHEUS.TTF", 30, "OUTLINE") then font(b.title, 26, true) end
-    b.title:SetText("YOU WON!")
+    b.title:SetText(string.upper(b.head or "You won") .. "!")
     b.title:SetTextColor(1, 0.83, 0.32)
     b.title:SetShadowOffset(2, -2)
     font(b.item, 14) font(b.sub, 11)
@@ -1240,7 +1240,7 @@ function F:StyleBanner(b, style, qc, link, detail)
   end
 
   -- classic: a dark box, three lines next to the icon
-  b.title:SetText("You won!")
+  b.title:SetText((b.head or "You won") .. "!")
   iconAt(44, "LEFT", b, "LEFT", 10, 0)
   place(b.title, "TOPLEFT", b.iconFrame, "TOPRIGHT", 10, -1)
   place(b.item, "TOPLEFT", b.title, "BOTTOMLEFT", 0, -3)
@@ -1270,8 +1270,9 @@ function F:Play(b, link, detail, style, opts)
     local _n, _l, _m, _t, _s, _st, _e
     _n, _l, quality, _m, _t, _s, _st, _e, texture = GetItemInfo(ref)
   end
-  b.icon:SetTexture(texture or "Interface\\Icons\\INV_Misc_QuestionMark")
-  local qc = quality and ITEM_QUALITY_COLORS and ITEM_QUALITY_COLORS[quality] or { r = 0.64, g = 0.21, b = 0.93 }
+  b.icon:SetTexture(opts.icon or texture or "Interface\\Icons\\INV_Misc_QuestionMark")
+  local qc = opts.qc or quality and ITEM_QUALITY_COLORS and ITEM_QUALITY_COLORS[quality] or { r = 0.64, g = 0.21, b = 0.93 }
+  b.head, b.join = opts.head, opts.join
   style = style or A:Pref("bannerStyle") or "classic"
   if b:IsShown() and not b.animClosing then b:Hide() end
   A:Stop(b, "zoom") A:Stop(b, "border") A:Stop(b.under, "grow") A:Stop(b.ring, "ring")
@@ -1355,6 +1356,18 @@ end
 function F:Won(link, detail, style)
   if not self.banner then self.banner = self:NewBanner(UIParent, "BoWEPGPWonBanner") end
   return self:Play(self.banner, link, detail, style)
+end
+
+-- Chronicle rankings (chronicle.lua): you placed on a boss in a new raid.
+-- The same banner as "You won", with its own headline, in gold, silver or
+-- bronze
+F.PLACE_COLORS = { { r = 1, g = 0.82, b = 0.2 }, { r = 0.8, g = 0.83, b = 0.88 }, { r = 0.85, g = 0.52, b = 0.25 } }
+function F:Ranked(head, boss, detail, place)
+  if not self.rankBanner then self.rankBanner = self:NewBanner(UIParent, "BoWEPGPRankBanner") end
+  local qc = self.PLACE_COLORS[place or 1] or self.PLACE_COLORS[1]
+  local hex = string.format("%02x%02x%02x", qc.r * 255, qc.g * 255, qc.b * 255)
+  return self:Play(self.rankBanner, "|cff" .. hex .. (boss or "?") .. "|r", detail, nil,
+    { head = head, join = " on ", qc = qc, icon = "Interface\\Icons\\Ability_Warrior_BattleShout", silent = place ~= 1 })
 end
 
 -- "[EPGP] Name won [Item] (MS) - Awarded 50 GP - PR: ..." (an alt: Main(Alt))

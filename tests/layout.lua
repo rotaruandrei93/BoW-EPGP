@@ -494,6 +494,54 @@ pcall(function()
   if okD then table.insert(screens, "prompt-late") else print("dump late: " .. tostring(errD)) end
   P.late:Hide()
 end)
+-- the Rankings page, with made-up raids from Chronicle
+pcall(function()
+  local CH = sepgp_chronicle
+  sepgp_chronicle_db = nil
+  local roster = { UnitName("player") .. ":WARRIOR", "Brakka:ROGUE", "Elunea:MAGE", "Vexmora:WARLOCK", "Thornak:HUNTER",
+    "Sylvari:PRIEST", "Kaelith:DRUID", "Moradin:PALADIN", "Zuljin:SHAMAN", "Grimlok:WARRIOR", "Nyxara:MAGE",
+    "Fenwick:ROGUE", "Ashlee:PRIEST", "Durgan:PALADIN", "Ravyn:WARLOCK", "Ilsa:HUNTER" }
+  local healer = { [6] = true, [7] = true, [8] = true, [13] = true, [14] = true }
+  local seed = 7
+  local function rnd(n) seed = math.mod(seed * 1103515245 + 12345, 2147483648) return math.mod(seed, n) end
+  local raids = {
+    { "bw1x", "Blackwing Lair", 2, { "Razorgore the Untamed", "Vaelastrasz the Corrupt", "Broodlord Lashlayer", "Firemaw", "Ebonroc", "Flamegor", "Chromaggus", "Nefarian" } },
+    { "mc2y", "Molten Core", 6, { "Lucifron", "Magmadar", "Gehennas", "Garr", "Baron Geddon", "Shazzrah", "Sulfuron Harbinger", "Golemagg the Incinerator", "Majordomo Executus", "Ragnaros" } },
+    { "bw3z", "Blackwing Lair", 9, { "Razorgore the Untamed", "Vaelastrasz the Corrupt", "Broodlord Lashlayer", "Firemaw", "Ebonroc", "Flamegor" } },
+    { "zg4w", "Zul'Gurub", 13, { "High Priestess Jeklik", "High Priest Venoxis", "High Priestess Mar'li", "Bloodlord Mandokir", "High Priest Thekal", "Hakkar" } },
+  }
+  for _, rd in ipairs(raids) do
+    local b = {}
+    for _, boss in ipairs(rd[4]) do
+      local d, h = {}, {}
+      for i = 1, table.getn(roster) do
+        local base = healer[i] and 60 or (520 + (17 - i) * 22)
+        local v = base + rnd(180)
+        local sc = math.max(5, math.min(100, 100 - i * 5 + rnd(30) - 8))
+        table.insert(d, { i, v, sc })
+        if healer[i] then table.insert(h, { i, 420 + rnd(380), math.max(10, math.min(100, 95 - rnd(50))) }) end
+      end
+      table.sort(d, function(x, y) return x[2] > y[2] end)
+      table.sort(h, function(x, y) return x[2] > y[2] end)
+      local function str(t) local o = {} for _, e in ipairs(t) do table.insert(o, e[1] .. ":" .. e[2] .. ":" .. e[3]) end return table.concat(o, ",") end
+      table.insert(b, { n = boss, s = 60 + rnd(200), d = str(d), h = str(h) })
+    end
+    CH:Store({ id = rd[1], n = rd[2], t = time() - rd[3] * 86400, k = table.getn(b), site = "https://capy.chronicleclassic.com", pl = roster, b = b })
+  end
+  sepgp_chronicle_db[(GetGuildInfo and GetGuildInfo("player")) or "?"].got = time() - 720
+  UI:ShowTab("rankings")
+  local rp = UI.pages.rankings
+  rp.view, rp.metric, rp.boss = "raids", "dps", nil
+  rp:Refresh() pcall(shot, "rankings-raid")
+  rp.boss, rp.metric = 1, "hps"
+  rp:Refresh() pcall(shot, "rankings-boss-healing")
+  rp.view, rp.boss = "guild", nil
+  rp:Refresh() pcall(shot, "rankings-guild")
+  rp.view, rp.metric = "you", "dps"
+  rp:Refresh() pcall(shot, "rankings-you")
+  sepgp_chronicle_db = nil
+  rp.view = "raids"
+end)
 -- the tour, a few of its steps
 pcall(function()
   wow.canEditOfficerNote = nil
