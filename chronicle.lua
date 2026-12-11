@@ -565,6 +565,7 @@ function CH:StoreDetails(t)
   d.det[raid.id][b] = { s = tonumber(t.s) or 0, d = type(t.d) == "string" and t.d or "", h = type(t.h) == "string" and t.h or "",
     t = type(t.t) == "string" and t.t or nil }
   if b == 0 and type(t.c) == "string" then d.det[raid.id].c = t.c end
+  if b == 0 and type(t.g) == "string" then d.det[raid.id].g = t.g end
   -- only the newest raids' details are kept
   local keep = {}
   for k, r in ipairs(self:Raids()) do if k <= self.DETAIL_RAIDS then keep[r.id] = true end end
@@ -596,12 +597,25 @@ function CH:Abilities(raid, b, metric, i)
   return {}, det.s, 0
 end
 
--- the raid's consumables: { {name, class, i, total, pre, items = { {name, uses, pre} }} }
--- most used first; nil when not here yet
+-- gold: copper as "12g 30s"
+function CH.gold(c)
+  c = math.floor((c or 0) + 0.5)
+  if c >= 10000 then
+    local s = math.floor(math.mod(c, 10000) / 100)
+    return math.floor(c / 10000) .. "g" .. (s > 0 and (" " .. s .. "s") or "")
+  end
+  return math.floor(c / 100) .. "s"
+end
+
+-- the raid's consumables: { {name, class, i, total, pre, gold, items = { {name, uses, pre, price, gold} }} }
+-- most used first; nil when not here yet. price / gold: copper, at the
+-- auction house's 30-day average (from the bot; nil for what has none)
 function CH:Consumes(raid)
   local det = raid and self:DB().det
   det = det and det[raid.id]
   if not det or not det.c then return end
+  local price = {}
+  for item, c in string.gfind(det.g or "", "([^~%^]+)~(%d+)") do price[item] = tonumber(c) end
   local out = {}
   for entry in string.gfind(det.c, "[^;]+") do
     local _, _, i, rest = string.find(entry, "^(%d+)~(.*)$")
@@ -609,8 +623,11 @@ function CH:Consumes(raid)
     if name then
       local p = { name = name, class = class, i = tonumber(i), total = 0, pre = 0, items = {} }
       for item, uses, pre in string.gfind(rest, "([^~%^]+)~(%d+)~(%d+)") do
-        table.insert(p.items, { name = item, uses = tonumber(uses), pre = tonumber(pre) })
+        local it = { name = item, uses = tonumber(uses), pre = tonumber(pre), price = price[item] }
+        it.gold = it.price and it.price * it.uses
+        table.insert(p.items, it)
         p.total, p.pre = p.total + tonumber(uses), p.pre + tonumber(pre)
+        if it.gold then p.gold = (p.gold or 0) + it.gold end
       end
       table.insert(out, p)
     end

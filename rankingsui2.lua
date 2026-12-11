@@ -564,9 +564,11 @@ function R2:PaintConsumes(p, grow)
   local sel
   for _, pl in ipairs(list) do
     if pl.name == p.cPlayer then sel = pl end
+    local tip = { pl.name, pl.total .. " used, " .. pl.pre .. " of them before a pull" }
+    if pl.gold then table.insert(tip, "Worth about " .. CH.gold(pl.gold) .. " at auction-house prices") end
+    table.insert(tip, "|cff999999Click: see theirs|r")
     table.insert(items, { name = pl.name, class = pl.class, share = pl.total / math.max(1, most), num = pl.total,
-      unit = "used", noScore = true,
-      tip = { pl.name, pl.total .. " used, " .. pl.pre .. " of them before a pull", "|cff999999Click: see theirs|r" },
+      unit = "used", noScore = true, tip = tip,
       go = function() p.cPlayer, p.cAll = pl.name, false p:Refresh() end })
   end
   sel = sel or list[1]
@@ -579,22 +581,29 @@ function R2:PaintConsumes(p, grow)
     for _, pl in ipairs(list) do
       for _, it in ipairs(pl.items) do
         local a = byItem[it.name]
-        if not a then a = { name = it.name, uses = 0, pre = 0, who = {} } byItem[it.name] = a table.insert(order, a) end
+        if not a then a = { name = it.name, uses = 0, pre = 0, who = {}, price = it.price } byItem[it.name] = a table.insert(order, a) end
         a.uses, a.pre = a.uses + it.uses, a.pre + it.pre
+        if it.gold then a.gold = (a.gold or 0) + it.gold end
         table.insert(a.who, pl.name)
       end
     end
     table.sort(order, function(x, y) if x.uses ~= y.uses then return x.uses > y.uses end return x.name < y.name end)
     rows = order
-    R.title:SetText("Raid wide  ·  " .. raid.n)
+    local spent = 0
+    for _, a in ipairs(order) do spent = spent + (a.gold or 0) end
+    R.title:SetText("Raid wide  ·  " .. raid.n .. (spent > 0 and ("  ·  ~" .. CH.gold(spent)) or ""))
   elseif sel then
     rows = sel.items
-    R.title:SetText(K.classText(sel.name, sel.class) .. "  ·  consumables")
+    R.title:SetText(K.classText(sel.name, sel.class) .. "  ·  consumables" .. (sel.gold and ("  ·  ~" .. CH.gold(sel.gold)) or ""))
   end
   local top = rows[1] and rows[1].uses or 1
   local out = {}
   for _, it in ipairs(rows) do
     local tip = { it.name, it.uses .. " used" .. (it.pre > 0 and (", " .. it.pre .. " before a pull") or "") }
+    if it.price then
+      table.insert(tip, "About " .. CH.gold(it.price) .. " each, " .. CH.gold(it.gold or 0) .. " in all")
+      table.insert(tip, "|cff999999The auction house's 30-day average, from WrynnPost's price check|r")
+    end
     if it.who then table.insert(tip, "By: " .. table.concat(it.who, ", ")) end
     table.insert(out, { name = it.name, iconPath = itemIcon(it.name), share = it.uses / math.max(1, top),
       label = it.uses .. "×", noScore = true,
