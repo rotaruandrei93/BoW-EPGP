@@ -4547,11 +4547,13 @@ function UI.builders.prefs(p)
   grey(loc, "Roll length, announces and auto loot: the Soft-res tab.", 12, -234)
 
   -- Calendar: soft-reserve sheets
-  local cac = section("calendar", "Calendar", 148)
+  local cac = section("calendar", "Calendar", 200)
   opt(cac, "A raid's card lists what is reserved, and by whom", "calReserved", -36)
   opt(cac, "Item, class and spec icons in soft-reserve lists", "calIcons", -62)
   opt(cac, "Look up items the game hasn't seen yet (asks the server)", "calLookup", -88)
-  grey(cac, "Without the look-up, items you haven't seen show a question mark and no rarity colour.", 12, -120, PW - 24)
+  opt(cac, "Take soft-reserves by whisper (\"!sr item\") on sheets you opened", "calWhisper", -114)
+  grey(cac, "Without the look-up, items you haven't seen show a question mark and no rarity colour.", 12, -146, PW - 24)
+  grey(cac, "Whispers are for players without BoW-EPGP; they go on your sheet for the next raid.", 12, -168, PW - 24)
 
   -- Raid tools (officers): inviting the sign-ups
   local rtc = section("raidtools", "Raid tools", 126)

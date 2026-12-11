@@ -186,6 +186,7 @@ local function makeReserved(parent, width)
   end
   local function newChip(card)
     local c = CreateFrame("Frame", nil, card)
+    c.card = card
     c:SetHeight(CHIP_H)
     flat(c, 0.1, 0.1, 0.1, 1, 0.3, 0.3, 0.3)
     c.icon = c:CreateTexture(nil, "OVERLAY")
@@ -207,7 +208,15 @@ local function makeReserved(parent, width)
         if w.spec then GameTooltip:AddLine(w.spec, 0.66, 0.66, 0.66) end
         if w.plus then GameTooltip:AddLine("SR+ " .. w.plus, 0.25, 1, 0.25) end
         if (w.rolls or 1) > 1 then GameTooltip:AddLine("Reserved it " .. w.rolls .. " times", 1, 0.82, 0) end
+        if V.canRemove and V.canRemove(w.name) then GameTooltip:AddLine("Right-click: take it off", 0.6, 0.6, 0.6) end
       end)
+    end)
+    c:SetScript("OnMouseUp", function()
+      local w, card = this.w, this.card
+      if arg1 == "RightButton" and w and card and card.it and V.canRemove and V.canRemove(w.name) and V.onRemove then
+        GameTooltip:Hide()
+        V.onRemove(card.it.id, w.name)
+      end
     end)
     c:SetScript("OnLeave", function()
       local cc = this.w and this.w.cc or { 0.3, 0.3, 0.3 }
@@ -832,6 +841,18 @@ function UI.builders.calendar(p)
   local findL = text(R, "GameFontDisableSmall", 0.66, 0.66, 0.66, "RIGHT")
   findL:SetText("Find")
   findL:SetPoint("RIGHT", find, "LEFT", -6, 0)
+  -- the sheet's opener and officers: reserve for someone else (a player
+  -- without BoW-EPGP); empty is you
+  local forL = text(R, "GameFontHighlightSmall", 1, 1, 1, "LEFT")
+  forL:SetText("Reserve for")
+  forL:SetPoint("TOPLEFT", R, "TOPLEFT", 12, -40)
+  local forBox = editbox(R, 120, function() if p.picking then p:Refresh() end end)
+  forBox:SetPoint("LEFT", forL, "RIGHT", 8, 0)
+  local forHint = text(R, "GameFontDisableSmall", 0.66, 0.66, 0.66, "LEFT")
+  forHint:SetPoint("LEFT", forBox, "RIGHT", 8, 0)
+  forHint:SetWidth(IN - 210) forHint.sepgpTruncates = true
+  forHint:SetText("empty: you. Without BoW-EPGP they can whisper you: !sr item")
+  forL:Hide() forBox:Hide() forHint:Hide()
   local P = list(R, { { title = "", width = 16 }, { title = "Item", width = 182 }, { title = "Boss", width = 110 },
     { title = "Reserved by", width = 128 } }, 16, function(row)
     -- the item's icon, in a thin frame of its rarity colour
@@ -907,7 +928,7 @@ function UI.builders.calendar(p)
     if IsShiftKeyDown and IsShiftKeyDown() and manages(s) then
       okT, why = SS:ToggleHR(s, item.id)
     else
-      okT, why = SS:Toggle(s, item.id)
+      okT, why = SS:Toggle(s, item.id, p:PickFor(s))
     end
     if not okT then say(why) end
     p:Refresh()
@@ -937,6 +958,13 @@ function UI.builders.calendar(p)
   p.srHead, p.rules, p.picks, p.choose, p.apply, p.lock, p.del = srHead, rules, picks, choose, apply, lock, del
   p.raidDrop, p.perDrop, p.plusDrop, p.open = raidDrop, perDrop, plusDrop, open
   p.pickHead, p.done, p.picker, p.empty, p.find, p.findL = pickHead, done, P, empty, find, findL
+  p.forL, p.forBox, p.forHint = forL, forBox, forHint
+  -- whose picks the picker shows and changes: the name in Reserve for
+  -- (the sheet's opener and officers), else mine
+  function p:PickFor(sh)
+    local n = manages(sh) and SS.NameOf(self.forBox:GetText() or "")
+    return n or UnitName("player")
+  end
 
   local signParts = { mine, role, sign, linkL, linkName, link, signHead }
   for _, b in pairs(statusBtns) do table.insert(signParts, b) end
@@ -1424,6 +1452,9 @@ function UI.builders.calendar(p)
     -- focus, and the keys typed after the first letter went to the game)
     local picking = p.picking and sh and true or false
     sepgp_ui.ShowIf(p.find, picking) sepgp_ui.ShowIf(p.findL, picking)
+    local forOn = picking and manages(sh) and true or false
+    sepgp_ui.ShowIf(p.forL, forOn) sepgp_ui.ShowIf(p.forBox, forOn) sepgp_ui.ShowIf(p.forHint, forOn)
+    if not forOn and p.forBox.ClearFocus then p.forBox:ClearFocus() end
     if not picking and p.find.ClearFocus then p.find:ClearFocus() end
     p.resList.wasShown = p.resList:IsShown() p.resList:Hide() p.resHead:Hide() p.resBtn:Hide()
     if not sh then p.viewing = false end
@@ -1437,8 +1468,12 @@ function UI.builders.calendar(p)
     if p.picking and sh then
       local items = SS:Items(sh.raid)
       local tbl = SS:Table(sh)
+      local who = p:PickFor(sh)
       local myIds = {}
-      for _, x in ipairs(SS:PicksOf(sh, UnitName("player"))) do myIds[x] = true end
+      for _, x in ipairs(SS:PicksOf(sh, who)) do myIds[x] = true end
+      P:ClearAllPoints()
+      P:SetPoint("TOPLEFT", R, "TOPLEFT", 8, manages(sh) and -62 or -36)
+      P:SetPoint("BOTTOMRIGHT", R, "BOTTOMRIGHT", -8, 8)
       local data = {}
       local q = string.lower(p.find:GetText() or "")
       local unknown = {}
@@ -1457,8 +1492,9 @@ function UI.builders.calendar(p)
           table.insert(data, row)
         end
       end
-      local n = table.getn(SS:PicksOf(sh, UnitName("player")))
-      pickHead:SetText(string.format("PICK %d OF %d · %s%s", n, sh.per or 1, string.upper(sh.zone or "?"),
+      local n = table.getn(SS:PicksOf(sh, who))
+      pickHead:SetText(string.format("PICK %d OF %d%s · %s%s", n, sh.per or 1,
+        who ~= UnitName("player") and (" FOR " .. string.upper(who)) or "", string.upper(sh.zone or "?"),
         SS:IsLocked(sh) and " · LOCKED" or ""))
       pickHead:Show() done:Show() P:Show()
       P:SetData(data)
@@ -1639,6 +1675,13 @@ function UI.builders.calendar(p)
     local key = (s.id or "") .. (full and ":full" or "")
     local animate = not SL.wasShown or SL.key ~= key
     SL.key = key
+    -- the sheet's opener and officers take anyone's pick off; you, yours
+    SL.canRemove = function(name) return name == UnitName("player") or manages(s) end
+    SL.onRemove = function(id, name)
+      local okR, why = SS:RemovePick(s, name, id)
+      if not okR then say(why) end
+      p:Refresh()
+    end
     SL:Show()
     SL:SetData(data, animate)
     if table.getn(unknown) > 0 and not SL.waiting then SL:Ask(unknown) end

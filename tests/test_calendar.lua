@@ -404,4 +404,56 @@ test("the sheet card lists what is reserved, by whom: icons, rarity, class colou
   UI.frame:Hide()
 end)
 
+test("SR for someone else: the opener reserves for a player without BoW-EPGP, by hand or by their whisper", function()
+  fresh()
+  wow.canEditOfficerNote = nil            -- a raider opens the sheet
+  local s = SS:New("ZG", { per = 2, raidAt = time() + 3600 })
+  local items = SS:Items("ZG")
+  local a, b, c = items[1].id, items[2].id, items[3].id
+  -- by hand: the picker's Reserve for
+  UI:Open("calendar")
+  local p = UI.pages.calendar
+  p.sel = "s:" .. s.id p.picking = true
+  p:Refresh()
+  ok(p.forBox:IsShown(), "Reserve for, for the opener")
+  p.forBox:SetText("katy")
+  p:Refresh()
+  ok(string.find(p.pickHead:GetText(), "FOR KATY"), p.pickHead:GetText())
+  local row
+  for _, r in ipairs(p.picker.data) do if r.id == a then row = r end end
+  p.picker.onClick(nil, row)
+  eq(SS:PicksOf(s, "Katy")[1], a, "reserved for Katy")
+  eq(table.getn(SS:PicksOf(s, UnitName("player"))), 0, "not for me")
+  for _ = 1, 20 do wow.advance(1) end
+  ok(sent("BoWSR", "^F;" .. s.id .. ";%d+;Katy;" .. a .. "$"), "the guild hears it")
+  -- someone else's sheet: no Reserve for, and the F message from a stranger is ignored
+  sr("F;" .. s.id .. ";" .. (time() + 50) .. ";Katy;" .. b, "Mallory")
+  eq(SS:PicksOf(s, "Katy")[1], a, "a stranger can't set Katy's")
+  -- by whisper
+  wow.chat = {}
+  wow.fire("CHAT_MSG_WHISPER", "!sr " .. SS:ItemName(b), "Zed")
+  eq(SS:PicksOf(s, "Zed")[1], b, "whispered: reserved for Zed")
+  ok(wow.chat[1] and wow.chat[1][1] == "WHISPER" and wow.chat[1][3] == "Zed" and string.find(wow.chat[1][2], "^%[SR%] Reserved"), "the answer: " .. tostring(wow.chat[1] and wow.chat[1][2]))
+  wow.fire("CHAT_MSG_WHISPER", "!sr item:" .. c .. ":0:0:0", "Zed")
+  eq(table.getn(SS:PicksOf(s, "Zed")), 2, "a link works too")
+  wow.fire("CHAT_MSG_WHISPER", "!sr nothing like this", "Zed")
+  ok(string.find(wow.chat[table.getn(wow.chat)][2], "No item like that"), wow.chat[table.getn(wow.chat)][2])
+  wow.fire("CHAT_MSG_WHISPER", "!sr clear", "Zed")
+  eq(table.getn(SS:PicksOf(s, "Zed")), 0, "cleared")
+  -- off in Settings: whispers are left alone
+  sepgp_anim:SetPref("calWhisper", false)
+  wow.fire("CHAT_MSG_WHISPER", "!sr " .. SS:ItemName(b), "Zed")
+  eq(table.getn(SS:PicksOf(s, "Zed")), 0, "off")
+  sepgp_anim:SetPref("calWhisper", true)
+  -- the Reservations list: right-click takes a pick off
+  p.picking = false p.forBox:SetText("")
+  p:Refresh()
+  local card = p.resList.cards[1]
+  ok(card and card.chips[1].w.name == "Katy", "Katy on the list")
+  this = card.chips[1] arg1 = "RightButton" card.chips[1].__scripts.OnMouseUp() arg1 = nil
+  eq(table.getn(SS:PicksOf(s, "Katy")), 0, "taken off")
+  wow.canEditOfficerNote = 1
+  UI.frame:Hide()
+end)
+
 runTests()

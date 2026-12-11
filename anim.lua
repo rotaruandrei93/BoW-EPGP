@@ -73,6 +73,7 @@ A.DEFAULTS = {
   calReserved = true,   -- a sheet's card lists what is reserved, by whom
   calIcons = true,      -- item and spec icons in the soft-reserve lists
   calLookup = true,     -- asks the server for items the game hasn't seen
+  calWhisper = true,    -- "!sr item" whispered to a sheet's opener reserves it for the player
   -- Settings > Raid tools (officers)
   awardMode = "give", -- giving out loot: "give" (Give to..., a menu) or "award" (one click: Award to the winner)
   inviteWhisper = true, -- Invite sign-ups: whisper Late / Maybe when there's room
