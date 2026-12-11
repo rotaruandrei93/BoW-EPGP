@@ -637,10 +637,16 @@ test("Settings: Loot, Calendar and Raid tools sections; Raid tools for officers 
     ok(p.sectionButtons[k] and p.sections[k], "section " .. k)
   end
   ok(not p.sectionButtons.raidtools:IsShown(), "raiders don't see Raid tools")
+  -- Loot: for everyone, to set up before they loot a raid
+  local lm, rl = wow.lootMethod, wow.raidLeader
+  wow.lootMethod, wow.raidLeader = "group", nil
+  p:PaintSections()
+  ok(p.sectionButtons.loot:IsShown(), "a raider sees Loot too")
+  wow.lootMethod, wow.raidLeader = lm, rl
   local byKey = {}
   for _, c in ipairs(p.opts) do byKey[c.key] = c end
   for _, k in ipairs({ "lootWindow", "rollAttach", "mlRollHere", "lootRoles",
-      "versionNudge", "undoBar", "calReserved", "calIcons", "calLookup", "calWhisper", "srAutoLock", "inviteWhisper", "inviteOffline" }) do
+      "versionNudge", "undoBar", "calReserved", "calIcons", "calLookup", "calWhisper", "srAutoLock", "srRemind", "srLateAsk", "inviteWhisper", "inviteOffline" }) do
     ok(byKey[k], "option " .. k)
     eq(sepgp_anim:Pref(k), true, k .. " on by default")
   end

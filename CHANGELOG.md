@@ -1,5 +1,19 @@
 # Changelog
 
+## 5.6.8
+
+- **"You haven't soft-reserved yet."** In a raid whose soft-reserve sheet is open, raiders with nothing reserved get a small bar at the top of the screen. **Choose items** opens the sheet with the item list ready; **Later** hides it for that sheet. It goes away once you reserve or the sheet locks. You can turn it off in Settings > Calendar and soft-reserves.
+- **Late joiners in one click.** When someone joins the raid after the sheet locked and has nothing reserved, the sheet's opener (or an officer running it) is asked: **Let them pick (15 min)** or **No**.
+  - Yes lets that one player reserve for 15 minutes, in BoW-EPGP or by whispering `!sr`. They're whispered how. The sheet stays locked for everyone else.
+  - On their Soft-res page the sheet says "locked, but you can still pick".
+  - You can turn the question off in Settings > Calendar and soft-reserves.
+- **Less clutter for raiders.**
+  - Settings > Loot is titled "Loot: when you give items out (master looter)", so raiders know they can skip it. Everyone still sees it, so you can set it up before you loot a raid.
+  - Settings > Calendar is now "Calendar and soft-reserves", split into your own options and options for sheets you open.
+  - The Soft-res page's **Loot master tools** button is shown to everyone again, so whoever will master loot can set up and import reserves before the raid.
+  - Standings: Export is for officers only, like Import.
+  - Guild menu: the Requests count and the line under the menu count only your own requests (officers still see all). The Boards count now matches what the Boards page lists.
+
 ## 5.6.7
 
 - **Late joiners and locked soft-reserves.**

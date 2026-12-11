@@ -218,7 +218,7 @@ local g = GB:GuildKey()
 GB:DB().banks.Bankyalt = { items = { ["2589:0"] = 120, ["13444:0"] = 18, ["13446:0"] = 22, ["20725:0"] = 3, ["12360:0"] = 7 },
   gold = 2345678, at = time() - 7200, guild = g }
 GB:DB().requests["Alice-1-1"] = { id = "Alice-1-1", item = "13444:0", qty = 5, alt = "Bankyalt", by = "Alice", status = "pending", at = time() - 600, note = "for Naxx", guild = g }
-GB:DB().board["b1"] = { id = "b1", kind = "W", item = "18562:0", qty = 4, price = 15000, by = "Benji", at = time() - 900, guild = g }
+GB:DB().board["b1"] = { id = "b1", kind = "want", item = "18562:0", qty = 4, price = 15000, by = "Benji", at = time() - 900, guild = g }
 -- crafters, attunements
 local CRd = sepgp_crafters:DB()
 CRd.chars.Alice = { t = time() - 300, recipes = { ["i:14152"] = "Tailoring", ["i:2589"] = "Tailoring" } }
@@ -446,6 +446,53 @@ pcall(function()
   cp:Refresh()
   pcall(shot, "raider-calendar")
   wow.canEditOfficerNote = 1
+end)
+-- every page a plain raider can open (not an officer, not leading or
+-- master looting, didn't open the soft-reserve sheet): "rv-<page>"
+pcall(function()
+  wow.canEditOfficerNote = nil
+  local lm, rl = wow.lootMethod, wow.raidLeader
+  wow.lootMethod, wow.raidLeader = "group", nil
+  local by = {}
+  for _, sh in ipairs(sepgp_srsheet:List()) do by[sh] = sh.by sh.by = "Hulkie" end
+  UI:Open("standings")
+  for _, g in ipairs(UI.groups) do
+    if not g.officer then
+      for _, e in ipairs(g.entries) do
+        if not e.officer and pcall(function() UI:ShowTab(e.key) end) then pcall(shot, "rv-" .. e.key) end
+      end
+    end
+  end
+  UI:ShowTab("prefs")
+  local pp = UI.pages.prefs
+  for k, b in pairs(pp and pp.sectionButtons or {}) do
+    if b:IsShown() then
+      this = b
+      if b.__scripts.OnClick then pcall(b.__scripts.OnClick) end
+      pcall(shot, "rv-settings-" .. k)
+    end
+  end
+  for sh, v in pairs(by) do sh.by = v end
+  wow.lootMethod, wow.raidLeader = lm, rl
+  wow.canEditOfficerNote = 1
+end)
+-- the soft-reserve prompts: the reminder and the late joiner
+pcall(function()
+  local P, SS = sepgp_srPrompts, sepgp_srsheet
+  local sh = SS:List()[1]
+  if not sh then return end
+  local f = P:Remind()
+  f.sheet = sh
+  f.text:SetText(string.format("You haven't soft-reserved for |cffffd100%s|r yet |cffa8a8a8(%d each, locks 20:30)|r", sh.title or sh.zone, sh.per or 1))
+  f:Show()
+  local okD, errD = pcall(dump, f, "prompt-remind")
+  if okD then table.insert(screens, "prompt-remind") else print("dump remind: " .. tostring(errD)) end
+  f:Hide()
+  P.lateQueue = {}
+  P:AskLate(sh, "Katybree")
+  okD, errD = pcall(dump, P.late, "prompt-late")
+  if okD then table.insert(screens, "prompt-late") else print("dump late: " .. tostring(errD)) end
+  P.late:Hide()
 end)
 -- the tour, a few of its steps
 pcall(function()
