@@ -4335,7 +4335,7 @@ local DOCK_STYLES = { { "compact", "Compact (fits a dock)" }, { "slim", "Slim ba
 local SECTIONS = {
   { "windows", "Windows" }, { "bid", "Bid window" }, { "dock", "Docking" }, { "colors", "Colours" },
   { "anim", "Animations" }, { "alerts", "Alerts" }, { "sounds", "Sounds" },
-  { "loot", "Loot" }, { "calendar", "Calendar" }, { "share", "Share" },
+  { "loot", "Loot" }, { "calendar", "Calendar" }, { "rankings", "Rankings" }, { "share", "Share" },
   { "raidtools", "Raid tools", officer = true },
 }
 -- a section this player gets: Raid tools for officers; the rest for all
@@ -4833,6 +4833,20 @@ function UI.builders.prefs(p)
   opt(cac, "Ask me to let a late joiner pick once it's locked", "srLateAsk", -246)
   grey(cac, "Only matters if you open a sheet (Soft-res page, New SR sheet).", 12, -278, PW - 24)
 
+  -- Rankings: uploading the log (Chronicle Sidekick) and live threat (livelog.lua)
+  local rkc = section("rankings", "Rankings", 250)
+  opt(rkc, "Upload my log to Chronicle when I leave a raid after a kill", "chronUpload", -36)
+  local upNow = button(rkc, "Upload Now", function() sepgp_livelog:Upload() p:Refresh() end)
+  upNow:SetWidth(100)
+  upNow:SetPoint("TOPLEFT", rkc, "TOPLEFT", 12, -66)
+  local upState = grey(rkc, "", 122, -72, PW - 134)
+  grey(rkc, "Needs ChronicleCompanion and the Chronicle Sidekick app running. WrynnPost then brings the raid "
+    .. "into the Rankings within minutes of Chronicle reading it. One upload per raid is enough; more copies "
+    .. "of the same raid are counted once.", 12, -100)
+  lbl(rkc, "|cffffd100Live threat|r", 12, -150)
+  local liveState = grey(rkc, "", 12, -170)
+  p.rankings = { up = upNow, upState = upState, liveState = liveState }
+
   -- Raid tools (officers): inviting the sign-ups
   local rtc = section("raidtools", "Raid tools", 126)
   opt(rtc, "Invite sign-ups: whisper Late and Maybe when there's room", "inviteWhisper", -36)
@@ -4934,6 +4948,19 @@ function UI.builders.prefs(p)
   function p:Refresh()
     p:Fit()
     local animOn = not sepgp_anim_off
+    -- Rankings: is Chronicle Sidekick there and ready, did the server answer
+    local LL, rk = sepgp_livelog, self.rankings
+    if LL and rk then
+      local S, ready, why = LL:Sidekick()
+      rk.up:SetEnabledState(S and ready and true or false)
+      rk.upState:SetText(not S and "ChronicleCompanion isn't installed."
+        or ready and "|cff66ff66Chronicle Sidekick is ready.|r" or ("Chronicle Sidekick: " .. tostring(why or "not ready")))
+      rk.liveState:SetText((LL.answered and "|cff66ff66The server shares threat:|r recorded in boss fights while you target the boss."
+        or LL.supported == false and "This server doesn't share threat, so the tank score uses WrynnPost's estimate."
+        or "Recorded in boss fights while you target the boss, if the server shares threat (as on Turtle WoW, "
+          .. "where TWThreat reads it). Otherwise the tank score uses WrynnPost's estimate.")
+        .. " Kills recorded go to the guild, and the tank score uses them for those bosses.")
+    end
     master:SetChecked(animOn)
     for _, c in ipairs(self.opts) do
       c:SetChecked(A:Pref(c.key) and true or false)

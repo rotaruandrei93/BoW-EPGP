@@ -500,6 +500,76 @@ test("the tank score: threat, damage taken, cleaves, deaths against the others o
   eq(CH:Tanks(CH:Raid("score001"), CH:Raid("score001").b[1])[1].style, "Deep Prot")
 end)
 
+test("live threat from the server: read, kept, shared, and used by the tank score", function()
+  fresh()
+  local L = sepgp_livelog
+  local t0 = time() - 3600
+  send('CHRONR::{id="live0001",v=4,n="Zul\'Gurub",t=' .. t0 .. ',k=1,pl={"Officer:WARRIOR","Alice:PRIEST","Bob:ROGUE","Carl:WARRIOR"},' ..
+    'b={{n="Hakkar",s=100,d="3:900:90,1:800:70,4:300:10",h="2:700:80",x="",w=0,dl="",tk="4:40:16:3:1:250:700:D",pu=5,cl=0,tp=800}}}')
+  -- the server's answers while Carl tanks Hakkar; Bob pulls it once
+  local target = L.Target
+  L.Target = function() return "Hakkar" end
+  L:Start("Hakkar")
+  L.fight.t = t0 + 600
+  L:Packet("TWTv4=Carl:1:1000:100:1;Bob:0:500:50:1")
+  L:Packet("TWTv4=Carl:1:2000:100:1;Bob:0:1500:75:1#TMTv1=x")
+  L:Packet("TWTv4=Carl:0:2100:80:1;Bob:1:2600:100:1")
+  L:Packet("TWTv4=Carl:0:600:20:1;Bob:1:2700:100:1")     -- a threat drop: Carl keeps what he built
+  L.Target = target
+  local f = L.fight
+  eq(f.p.Carl.th, 2100, "threat built only rises") eq(f.p.Bob.took, 1, "Bob took the boss once") eq(f.p.Carl.took, 0)
+  ok(L.answered, "the server answered")
+  L:Store({ key = f.key, t = f.t, s = 100, n = f.n, p = f.p })
+  L.fight = nil
+  local score, e = CH:TankScore(CH:Raid("live0001"), 1, "Carl")
+  ok(score and e.live, "the tank score uses it")
+  eq(e.live.tps, 21, "Carl's real threat a second") eq(e.live.pulls, 1, "aggro lost: Bob, once")
+  eq(e.v.pulls, 1, "in place of the log's 5")
+  -- the same kill from a guildie: one record, each player's highest
+  wow.fire("CHAT_MSG_ADDON", "BoWLive", "H;Dan123;Hakkar;100;" .. (t0 + 610) .. ";Hakkar", "GUILD", "Dan")
+  wow.fire("CHAT_MSG_ADDON", "BoWLive", "P;Dan123;Carl:2500:0,Bob:2000:2", "GUILD", "Dan")
+  wow.fire("CHAT_MSG_ADDON", "BoWLive", "E;Dan123", "GUILD", "Dan")
+  eq(table.getn(CH:DB().live), 1, "merged") eq(CH:DB().live[1].p.Carl.th, 2500) eq(CH:DB().live[1].p.Bob.took, 2)
+  -- a server that never answers: asked a few times, then left alone
+  L.answered, L.supported, L.asks = nil, nil, 0
+  L.Target = function() return "Hakkar" end
+  L:Start("Hakkar")
+  wow.addon = {}
+  for k = 1, 6 do L.askedAt = -100 L:Ask() end
+  L.Target = target L.fight = nil
+  local n = 0
+  for _, m in ipairs(wow.addon) do if m[1] == "TWT_UDTSv4" then n = n + 1 end end
+  eq(n, L.PROBES, "asked " .. L.PROBES .. " times") eq(L.supported, false)
+  L.supported = nil
+end)
+
+test("uploading the log through Chronicle Sidekick tells WrynnPost; nothing without it", function()
+  fresh()
+  local L = sepgp_livelog
+  ChronicleSidekick = nil
+  ok(not L:Upload(), "no Sidekick: nothing")
+  local calls = 0
+  ChronicleSidekick = { status = "ready", Poll = function() end,
+    Ready = function(self) return self.status == "ready", self.status end,
+    ArchiveAndUpload = function() calls = calls + 1 return true end }
+  ChronicleSidekick.status = "offline"
+  wow.addon = {}
+  ok(not L:Upload(), "not ready: not uploaded") eq(calls, 0)
+  ChronicleSidekick.status = "ready"
+  ok(L:Upload(), "uploaded") eq(calls, 1)
+  ok(sent("RaidCal", "^RCHRONUP::"), "WrynnPost is told")
+  -- by itself, leaving the raid instance after a kill, when turned on
+  sepgp_anim:SetPref("chronUpload", true)
+  L.inRaid, L.kills = true, 1
+  local inside = IsInInstance
+  IsInInstance = function() return nil end
+  L:Zone()
+  IsInInstance = inside
+  eq(calls, 2, "uploaded on leaving") eq(L.kills, 0)
+  sepgp_anim:SetPref("chronUpload", false)
+  ChronicleSidekick = nil
+end)
+
 test("the Tanks view, the class filter, death and damage-taken notes, you against your class", function()
   fresh()
   for k = 1, 3 do send(tankRaid("tank000" .. k, time() - k * 86400)) end

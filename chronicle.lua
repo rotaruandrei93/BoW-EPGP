@@ -428,6 +428,34 @@ local function standing(list, v, low)
   return (below + (same - 1) / 2) / (n - 1)
 end
 
+-- the live threat kept for a boss of a raid (livelog.lua), or nil: the
+-- same boss, killed in the hours after the raid's start
+function CH:Live(raid, b)
+  local d = self:DB()
+  if type(d.live) ~= "table" or not (raid and raid.t and b and b.n) then return nil end
+  for _, rec in ipairs(d.live) do
+    if (rec.key == b.n or (rec.n and rec.n[b.n])) and rec.t >= raid.t - 600 and rec.t <= raid.t + 10 * 3600 then
+      return rec
+    end
+  end
+end
+
+-- from the live threat: a tank's real threat a second, its lead over the
+-- others' best, and how often others took the boss (nil without it)
+local function measured(rec, tanks, name)
+  local mine = rec.p[name]
+  if not mine then return nil end
+  local secs, top, pulls = math.max(1, rec.s or 1), 0, 0
+  for who, r in pairs(rec.p) do
+    if not tanks[who] then
+      top = math.max(top, r.th / secs)
+      pulls = pulls + (r.took or 0)
+    end
+  end
+  local tps = mine.th / secs
+  return { tps = math.floor(tps + 0.5), lead = top > 0 and tps / top or nil, pulls = pulls }
+end
+
 -- every tanking of the last `days`: { {raid, bi, boss, t (a CH:Tanks row), parts, score} }
 function CH:TankEntries(days)
   local cut = time() - (days or self.BOARD_DAYS) * 86400
@@ -437,13 +465,25 @@ function CH:TankEntries(days)
   for _, raid in ipairs(self:Raids()) do
     if (raid.t or 0) >= cut then
       for bi, b in ipairs(raid.b) do
-        for _, t in ipairs(self:Tanks(raid, b)) do
+        local tks, live = self:Tanks(raid, b), self:Live(raid, b)
+        local tankSet = {}
+        for _, t in ipairs(tks) do tankSet[t.name] = true end
+        for _, t in ipairs(tks) do
           local e = { raid = raid, bi = bi, boss = b, t = t }
           e.v = {
             tps = t.tps, lead = (t.tps and b.tp and b.tp > 0) and t.tps / b.tp or nil, pulls = b.pu,
             dtps = t.dtps, cleaves = b.cl, mitig = (t.avoided + t.blocked) / math.max(1, t.swings),
             crits = t.crits / math.max(1, t.swings), deaths = t.deaths,
           }
+          -- the server's own threat, when someone recorded it: the lead and
+          -- the aggro lost are real (the threat a second stays the log's
+          -- estimate, so every fight of a boss is on the same scale)
+          local m = live and measured(live, tankSet, t.name)
+          if m then
+            e.live = m
+            if m.lead then e.v.lead = m.lead end
+            e.v.pulls = m.pulls
+          end
           table.insert(list, e)
           byBoss[b.n] = byBoss[b.n] or {}
           table.insert(byBoss[b.n], e)

@@ -316,6 +316,7 @@ function UnitIsUnit(a, b) return UnitName(a) == UnitName(b) end
 -- wow.combat[unit] = true: in combat ("player", "target", "raid3", ...)
 wow.combat = {}
 function UnitAffectingCombat(u) return wow.combat[u] end
+function UnitIsPlayer(u) local n = UnitName(u) if not n then return nil end if n == UnitName("player") then return 1 end for i = 1, GetNumRaidMembers() do if GetRaidRosterInfo(i) == n then return 1 end end return nil end
 -- wow.dead[name] = true: a raider who is dead
 wow.dead = {}
 function UnitIsDeadOrGhost(u) local n = UnitName(u) return n and wow.dead[n] end

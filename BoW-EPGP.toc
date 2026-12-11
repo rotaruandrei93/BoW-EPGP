@@ -76,6 +76,7 @@ anim.lua
 srdb.lua
 raidcal.lua
 chronicle.lua
+livelog.lua
 srsheet.lua
 guildbank.lua
 gbankster.lua

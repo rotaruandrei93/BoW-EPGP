@@ -14,6 +14,8 @@ Also:
 
 - **Each tank's build:** Deep Prot, Fury-Prot, Arms-Prot, Bear or Paladin, read from the abilities they used. The board's tooltip gives their place among tanks of the same build, so a fury-prot tank, who trades damage taken for threat, can be compared with other fury-prot tanks.
 - **The Tanks page:** the podium shows each tank's threat a second with the score on its step. The raid's table has Score, Avoided, TPS (threat a second) and DTPS. Each tooltip breaks the score into its parts ("Threat 22/30 · Damage taken 18/30 · ...") and gives the boss's aggro lost and cleaves into the raid. On You: your score, your place overall and among your build, your threat, avoided or blocked, damage taken, kills tanked, deaths and your best fight.
+- **Live threat, where the server shares it.** Turtle WoW's server answers threat requests (TWThreat by Xerron/MarcelineVQ reads them this way). During a boss fight, while you target the boss, the addon asks too, or just listens when TWThreat is installed. If nothing answers after a few tries, it stops asking. Each kill it records goes to the guild, and for that boss the tank score uses the real lead over the others' threat and the real aggro lost.
+- **Upload the log from the game.** With ChronicleCompanion and the Chronicle Sidekick app, Settings > Rankings has **Upload Now**, plus an option to upload by itself when you leave a raid instance after a kill. WrynnPost is told, and checks Chronicle every 2 minutes until the raid is in, instead of every 20.
 - **Needs WrynnPost 5.8.0.** Raids it sends are marked with the new format, and the addon asks again for older ones, so the raids you already have get the new numbers. With an older bot, the parts it doesn't send count as middling.
 
 ## 5.7.3

@@ -173,11 +173,19 @@ local function tankTip(name, t, extra, e)
     table.insert(tip, partsLine(e and e.parts or t.parts))
   end
   if t.tps then table.insert(tip, "Threat: about " .. t.tps .. " a second (an estimate from the log)") end
+  local m = e and e.live
+  if m then
+    table.insert(tip, "|cff66ccffLive threat (from the server): " .. m.tps .. " a second" ..
+      (m.lead and string.format(", %d%% of the top other's", math.floor(m.lead * 100 + 0.5)) or "") ..
+      "  ·  others took the boss " .. m.pulls .. "x|r")
+  end
   table.insert(tip, string.format("Avoided %s of %d boss swings (miss, dodge, parry)", pct(t.avoid), t.swings))
   table.insert(tip, string.format("Blocked: %d  ·  crits taken: %d", t.blocked, t.crits))
   table.insert(tip, string.format("Damage taken: %d a second", t.dtps))
   local b = e and e.boss
-  if b and (b.pu or b.cl) then
+  if b and m then
+    table.insert(tip, string.format("The raid: %d frontal hits on others (cleaves)", b.cl or 0))
+  elseif b and (b.pu or b.cl) then
     table.insert(tip, string.format("The raid: %d boss swings on others (aggro lost)  ·  %d frontal hits (cleaves)", b.pu or 0, b.cl or 0))
   end
   if (t.deaths or 0) > 0 then table.insert(tip, "|cffff6666Deaths: " .. t.deaths .. "|r") end
