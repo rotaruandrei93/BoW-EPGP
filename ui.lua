@@ -292,7 +292,7 @@ function UI:PickColor(which, key, customKey, prev, done)
   CPF:SetFrameStrata("FULLSCREEN_DIALOG")
 end
 
-local W, H = 1040, 500
+local W, H = 780, 600
 local ROW_H = 18
 local FLAT = { bgFile = "Interface\\Buttons\\WHITE8X8", edgeFile = "Interface\\Buttons\\WHITE8X8",
   tile = false, edgeSize = 1, insets = { left = 0, right = 0, top = 0, bottom = 0 } }
@@ -4352,15 +4352,19 @@ local AUTO_HIDE = { { "never", "Never" }, { "bid", "5 s after you bid" }, { "clo
 -- The Settings tab: a sidebar of sections on the left, one section shown
 -- on the right, the preview buttons under it.
 function UI.builders.prefs(p)
-  local SIDE = 150
-  local PX = SIDE + 14                 -- where the sections start
-  local PW = UI.SETTINGS_W - PX       -- their width
+  -- the sections' buttons: rows across the top (the window is taller
+  -- than it is wide, so the sections get the whole width beside the preview)
+  local PER_ROW = 6
+  local BW = math.floor((UI.SETTINGS_W - (PER_ROW - 1) * 4) / PER_ROW)
+  local TOP = 2 * 30 + 6               -- where the sections start
+  local PX = 0
+  local PW = UI.SETTINGS_W            -- their width
   local COL2 = math.floor(PW / 2) + 6  -- a second column inside a card
   p.opts, p.sections, p.sectionButtons, p.cards = {}, {}, {}, {}
 
   local function section(key, title, height)
     local s = CreateFrame("Frame", nil, p)
-    s:SetPoint("TOPLEFT", p, "TOPLEFT", PX, 0)
+    s:SetPoint("TOPLEFT", p, "TOPLEFT", PX, -TOP)
     s:SetWidth(PW) s:SetHeight(height)
     local c = card(s, title)
     c:SetAllPoints(s)
@@ -4384,8 +4388,8 @@ function UI.builders.prefs(p)
     p:PaintSections()
   end
   function p:PaintSections()
-    -- the sections this player gets, one under the other
-    local y = 0
+    -- the sections this player gets, in rows across the top
+    local i = 0
     for _, sct in ipairs(SECTIONS) do
       local b = p.sectionButtons[sct[1]]
       if b then
@@ -4393,8 +4397,8 @@ function UI.builders.prefs(p)
         UI.ShowIf(b, on)
         if on then
           b:ClearAllPoints()
-          b:SetPoint("TOPLEFT", p, "TOPLEFT", 0, -y)
-          y = y + 30
+          b:SetPoint("TOPLEFT", p, "TOPLEFT", math.mod(i, PER_ROW) * (BW + 4), -math.floor(i / PER_ROW) * 30)
+          i = i + 1
         end
       end
     end
@@ -4416,7 +4420,7 @@ function UI.builders.prefs(p)
     for key, c in pairs(p.cards) do
       UI:Reflow(c)
       local s = p.sections[key]
-      if s then need = math.max(need, (s:GetHeight() or 0) + 40 - (H - 106)) end
+      if s then need = math.max(need, (s:GetHeight() or 0) + TOP + 40 - (H - 106)) end
     end
     if p:IsVisible() then UI:Grow(need) end
   end
@@ -4426,16 +4430,13 @@ function UI.builders.prefs(p)
   for _, sct in ipairs(SECTIONS) do
     local key = sct[1]
     local b = button(p, sct[2], function() showSection(key) end)
-    b:SetWidth(SIDE) b:SetHeight(26)
-    b.label:ClearAllPoints()
-    b.label:SetPoint("LEFT", b, "LEFT", 10, 0)
+    b:SetWidth(BW) b:SetHeight(26)
     b:SetPoint("TOPLEFT", p, "TOPLEFT", 0, -y)
     p.sectionButtons[key] = b
     y = y + 30
   end
-  local side = text(p, "GameFontDisableSmall", 0.66, 0.66, 0.66, "LEFT")
-  side:SetPoint("TOPLEFT", p, "TOPLEFT", 2, -y - 8)
-  side:SetWidth(SIDE - 4)
+  local side = text(p, "GameFontDisableSmall", 0.66, 0.66, 0.66, "RIGHT")
+  p.sideNote = side
   side:SetText("For this character only.")
   -- the preview panel, if it was closed
   local showPreview = button(p, "Show preview", function()
@@ -4837,10 +4838,12 @@ function UI.builders.prefs(p)
   grey(cac, "Only matters if you open a sheet (Soft-res page, New SR sheet).", 12, -278, PW - 24)
 
   -- Rankings: live threat (livelog.lua)
-  local rkc = section("rankings", "Rankings", 100)
+  local rkc = section("rankings", "Rankings", 150)
   lbl(rkc, "|cffffd100Live threat|r", 12, -36)
-  local liveState = grey(rkc, "", 12, -56)
-  p.rankings = { liveState = liveState }
+  local liveStatus = text(rkc, "GameFontHighlightSmall", 1, 1, 1, "LEFT")
+  liveStatus:SetPoint("TOPLEFT", rkc, "TOPLEFT", 12, -58)
+  local liveState = grey(rkc, "", 12, -80)
+  p.rankings = { liveState = liveState, liveStatus = liveStatus }
 
   -- Raid tools (officers): inviting the sign-ups
   local rtc = section("raidtools", "Raid tools", 126)
@@ -4921,6 +4924,7 @@ function UI.builders.prefs(p)
     say("Settings back to their defaults.")
   end)
   reset:SetPoint("BOTTOMRIGHT", p, "BOTTOMRIGHT", 0, 0)
+  p.sideNote:SetPoint("RIGHT", reset, "LEFT", -10, 0)
   p.master, p.speed, p.fps, p.toastS, p.bannerS, p.soundPick, p.play = master, speed, fps, toastS, bannerS, soundPick, play
   p.previews = { bid = pb, won = pw, toast = pt, loot = pl, reset = reset }
   p.uiScale, p.popScale, p.style, p.dock, p.styleText, p.dockText = uiScale, popScale, style, dock, styleText, dockText
@@ -4946,11 +4950,13 @@ function UI.builders.prefs(p)
     -- Rankings: did the server answer
     local LL, rk = sepgp_livelog, self.rankings
     if LL and rk then
-      rk.liveState:SetText((LL.answered and "|cff66ff66The server shares threat:|r recorded in boss fights while you target the boss."
-        or LL.supported == false and "This server doesn't share threat, so the tank score uses WrynnPost's estimate."
-        or "Recorded in boss fights while you target the boss, if the server shares threat (as on Turtle WoW, "
-          .. "where TWThreat reads it). Otherwise the tank score uses WrynnPost's estimate.")
-        .. " Kills recorded go to the guild, and the tank score uses them for those bosses.")
+      rk.liveStatus:SetText("Status: " .. (LL.answered and "|cff66ff66the server shares threat|r"
+        or LL.supported == false and "|cffff8866this server doesn't share threat|r"
+        or "|cffbbbbbbnot checked yet (target a boss in a raid)|r"))
+      rk.liveState:SetText("In a boss fight, while you target the boss, the addon asks the server for everyone's threat "
+        .. "(as TWThreat does on Turtle WoW), or just listens when TWThreat is installed. Nothing is shown during the fight. "
+        .. "At the kill, the threat goes to the guild, and for that boss the tank score uses the real lead over the others "
+        .. "and the real times someone else took the boss. Without it, the tank score uses WrynnPost's estimate from the log.")
     end
     master:SetChecked(animOn)
     for _, c in ipairs(self.opts) do

@@ -26,18 +26,25 @@ local function has(caps, pat)
   for c in pairs(caps) do if string.find(c, pat) then return true end end
 end
 
-test("each section with a preview shows it beside the window; the others don't", function()
+test("every section has a preview beside the window, and plays it without errors", function()
   local p = prefs()
-  for _, k in ipairs({ "windows", "bid", "dock", "colors", "anim", "alerts" }) do
+  for _, k in ipairs({ "windows", "bid", "dock", "colors", "anim", "alerts", "sounds", "loot", "calendar",
+      "rankings", "share", "raidtools" }) do
     click(p.sectionButtons[k])
     ok(P.frame:IsShown(), k .. ": shown")
     eq(P.current, k)
     play(k)
   end
-  for _, k in ipairs({ "sounds", "share" }) do
-    click(p.sectionButtons[k])
-    ok(not P.frame:IsShown(), k .. ": no preview")
-  end
+  -- each caption follows its settings
+  A:SetPref("inviteWhisper", false)
+  click(p.sectionButtons.raidtools)
+  ok(not has(play("raidtools"), "Late and Maybe"), "raid tools: no whisper when it's off")
+  A:SetPref("inviteWhisper", true)
+  ok(has(play("raidtools"), "Late and Maybe"), "raid tools: the whisper when it's on")
+  A:SetPref("awardMode", "award")
+  click(p.sectionButtons.loot)
+  ok(has(play("loot"), "goes to the top roll"), "loot: award mode")
+  A:SetPref("awardMode", "give")
   click(p.sectionButtons.bid)
   wow.advance(3)   -- the panel's own clock drives it
   eq(table.getn(sepgp_errors or {}), 0, "no errors")
