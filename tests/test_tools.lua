@@ -377,4 +377,29 @@ test("versions in the guild: heard at login and when asked, older ones first", f
   sepgp._versionString = was
 end)
 
+test("a guildmate logs in on an older version: one of us tells them a newer one is out", function()
+  guild()
+  local was = sepgp._versionString
+  sepgp._versionString = "5.6.12-Blades of Wrynn"
+  T.verReplyAt, T.verReplied = nil, nil
+  wow.reset()
+  addonMsg("VERSION;5.6.10-Blades of Wrynn;5", "Bob", "GUILD")
+  wow.advance(7)
+  ok(sent("^VERSION;5%.6%.12"), "answered with mine")
+  -- someone as new answered first: I don't
+  T.verReplied = nil
+  wow.reset()
+  addonMsg("VERSION;5.6.10-Blades of Wrynn;5", "Carl", "GUILD")
+  addonMsg("VERSION;5.6.12-Blades of Wrynn;5", "Dana", "GUILD")
+  wow.advance(7)
+  ok(not sent("^VERSION;5%.6%.12"), "Dana told them")
+  -- the same or newer: nothing to say
+  T.verReplied = nil
+  wow.reset()
+  addonMsg("VERSION;5.6.12-Blades of Wrynn;5", "Eve", "GUILD")
+  wow.advance(7)
+  ok(not sent("^VERSION;"), "not older")
+  sepgp._versionString = was
+end)
+
 runTests()

@@ -41,6 +41,7 @@ local COOLDOWN = 30
 local VAULT_TABS, VAULT_SLOTS = 5, 98
 
 local function me() return UnitName("player") end
+local function select9(_, _, _, _, _, _, _, _, ninth) return ninth end
 local function say(msg) if sepgp and sepgp.defaultPrint then sepgp:defaultPrint(msg) end end
 local function admin() return sepgp and sepgp._isAdmin and sepgp._isAdmin() and true or false end
 
@@ -387,6 +388,19 @@ function GB:Request(id, suffix, qty, alt, note)
   return rid
 end
 
+-- seen running BoW-EPGP (the guild's version list, tools.lua)
+function GB:HasAddon(name)
+  return type(sepgp_versions) == "table" and sepgp_versions[name] ~= nil
+end
+
+-- online now, by the guild roster (a whisper to someone offline only fails)
+function GB:Online(name)
+  local idx = sepgp and sepgp.guildIndex and sepgp:guildIndex(name)
+  if not idx then return true end  -- not in the roster we know: try anyway
+  local online = select9(GetGuildRosterInfo(idx))
+  return online and true or false
+end
+
 function GB:Answer(rid, status)
   if not admin() then return nil, "Only officers answer requests." end
   local r = self:DB().requests[rid]
@@ -394,7 +408,8 @@ function GB:Answer(rid, status)
   if r.status == "cancelled" then return nil, r.by .. " cancelled that request." end
   r.status, r.by2, r.at2 = status, me(), time()
   self:Send("A;" .. rid .. ";" .. status)
-  if r.by ~= me() and status ~= "done" then
+  -- the addon tells its own users; a whisper only for those without it
+  if r.by ~= me() and status ~= "done" and not GB:HasAddon(r.by) and GB:Online(r.by) then
     local id, suffix = GB.unkey(r.item)
     SendChatMessage(string.format("[BoW-EPGP] Your guild bank request for %dx %s was %s.", r.qty, GB.nameOf(id, suffix), status),
       "WHISPER", nil, r.by)
@@ -913,6 +928,10 @@ function GB:OnMessage(msg, sender)
     local r = rid and d.requests[rid]
     if r and r.status ~= "cancelled" and (status == "approved" or status == "denied" or status == "done") then
       r.status, r.by2, r.at2 = status, sender, time()
+      if r.by == me() and status ~= "done" then
+        local id, suffix = GB.unkey(r.item)
+        say(string.format("Your guild bank request for %dx %s was %s by %s.", r.qty or 1, GB.nameOf(id, suffix), status, sender))
+      end
       self:Changed()
     end
   elseif cmd == "C" then

@@ -527,7 +527,7 @@ function UI.builders.gbank(p)
         local row = { key = r.id, id = id, suffix = suffix, icon = itemIcon(id),
           tip = (r.note and r.note ~= "") and { "Note: " .. r.note } or nil,
           cells = { date("%b %d %H:%M", r.at or 0), r.by or "?", (GB.linkOf(id, suffix)), tostring(r.qty or 1), r.alt or "?",
-            "|cff" .. (STATUS_COLOR[r.status] or "ffffff") .. r.status .. "|r" .. (r.by2 and (" · " .. r.by2) or "") } }
+            "|cff" .. (STATUS_COLOR[r.status] or "ffffff") .. string.upper(string.sub(r.status, 1, 1)) .. string.sub(r.status, 2) .. "|r" .. (r.by2 and (" · " .. r.by2) or "") } }
         if p.sel == r.id then row.bg = selBg() end
         table.insert(rows, row)
       end
@@ -548,7 +548,7 @@ function UI.builders.gbank(p)
     reqHint:SetPoint("RIGHT", c, "BOTTOMRIGHT", 0, 11)
     row2(reqHint, p.cancel:IsShown() and p.cancel or done, 12)
     reqHint:SetText(officer and "Click a request, then answer. The raider is whispered."
-      or "Officers answer requests; you get a whisper. Click one of yours to cancel it.")
+      or "Officers answer requests; you're told when yours is. Click one of yours to cancel it.")
   end
   p.fills.boards = function(rows, q, officer)
     info:SetText("What the guild bank sells, and what it wants (with a reward). Click one and Whisper the officer who posted it.")
