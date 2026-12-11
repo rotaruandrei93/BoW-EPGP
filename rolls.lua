@@ -740,9 +740,7 @@ end
 
 -- the banker / first disenchanter, if set
 function R:BankName()
-  local b = sepgp_banker
-  if b == "" then b = nil end
-  return b
+  return sepgp.GetBanker and sepgp:GetBanker() or nil
 end
 function R:DEName() return sepgp.GetDisenchanter and sepgp:GetDisenchanter() or nil end
 -- the result's item (nobody rolled) to the banker or a disenchanter

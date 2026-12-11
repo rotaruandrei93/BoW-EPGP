@@ -208,15 +208,8 @@ function sepgp:analyzeLootResolution(data)
       table.insert(plan.route, ">> " .. tm1 .. " transmogs, disenchants after [DE]")
     else
       -- Find a DE player from roster to trade to
-      local dePlayer = nil
-      if sepgp_de_roster then
-        for name, v in pairs(sepgp_de_roster) do
-          if v == true and name ~= tm1 then
-            dePlayer = name
-            break
-          end
-        end
-      end
+      local dePlayer = self:GetDisenchanter()
+      if dePlayer == tm1 then dePlayer = nil end
       if dePlayer then
         table.insert(plan.route, "1. Master loot to: " .. tm1 .. " (TM - 0 GP)")
         table.insert(plan.route, "2. " .. tm1 .. " transmogs, trades to " .. dePlayer .. " [DE]")

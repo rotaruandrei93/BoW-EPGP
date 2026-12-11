@@ -2989,7 +2989,46 @@ end
 -- Falls back to the other one when the preferred one isn't set.
 -- First-choice disenchanter: the one picked via "Set Disenchanter" when still
 -- on the roster, otherwise the first name on the roster alphabetically.
-function sepgp:GetDisenchanter()
+-- is name in your raid or party now? (not in a group: yes, nothing to check)
+function sepgp:InMyGroup(name)
+  if not name then return false end
+  local ln = string.lower(name)
+  local nr = (GetNumRaidMembers and GetNumRaidMembers()) or 0
+  if nr > 0 then
+    for i = 1, nr do
+      local n = GetRaidRosterInfo(i)
+      if n and string.lower(n) == ln then return true end
+    end
+    return false
+  end
+  local np = (GetNumPartyMembers and GetNumPartyMembers()) or 0
+  if np > 0 then
+    if string.lower(UnitName("player") or "") == ln then return true end
+    for i = 1, np do
+      if string.lower(UnitName("party" .. i) or "") == ln then return true end
+    end
+    return false
+  end
+  return true
+end
+
+-- The banker and the disenchanter count only while they are in your group:
+-- loot can't be given to someone who isn't there (a disenchanter set on an
+-- earlier night stayed the D/E target). anywhere = true: the setting as saved.
+function sepgp:GetBanker(anywhere)
+  local b = sepgp_banker
+  if b == "" then b = nil end
+  if b and not anywhere and not self:InMyGroup(b) then return nil end
+  return b
+end
+
+function sepgp:GetDisenchanter(anywhere)
+  local de = self:GetDisenchanterSaved()
+  if de and not anywhere and not self:InMyGroup(de) then return nil end
+  return de
+end
+
+function sepgp:GetDisenchanterSaved()
   local de = nil
   if sepgp_de_roster then
     local names = {}
@@ -3005,8 +3044,7 @@ end
 
 function sepgp:GetNoBidRecipient()
   local de = self:GetDisenchanter()
-  local bank = sepgp_banker
-  if bank == "" then bank = nil end
+  local bank = self:GetBanker()
   if sepgp_nobid_target == "banker" then
     if bank then return bank, "bank" end
     if de then return de, "DE" end
@@ -3777,15 +3815,8 @@ local sepgp_auto_gp_menu = {
             sepgp:adminSay(string.format("[EPGP-AUDIT] %s: %s (0 GP) - TM+DE: %s", UnitName("player"), itemLink or itemDisplayName or "?", tm_name))
           else
             -- Find a DE player from roster to trade to
-            local de_player = nil
-            if sepgp_de_roster then
-              for name, v in pairs(sepgp_de_roster) do
-                if v == true and name ~= tm_name then
-                  de_player = name
-                  break
-                end
-              end
-            end
+            local de_player = sepgp:GetDisenchanter()
+            if de_player == tm_name then de_player = nil end
             if de_player then
               SendChatMessage(string.format("[EPGP] Transmog (0 GP): %s -> trade to %s for DE - %s", tm_name, de_player, itemLink or "item"), "RAID")
               sepgp:adminSay(string.format("[EPGP-AUDIT] %s: %s (0 GP) - TM: %s - DE: %s - Route: %s(TM) -> %s(DE)", UnitName("player"), itemLink or itemDisplayName or "?", tm_name, de_player, tm_name, de_player))
@@ -3934,8 +3965,7 @@ function sepgp:GiveSelectedLootTo(name)
 end
 
 function sepgp:AddLootDropdownEntries()
-  local bank = sepgp_banker
-  if bank == "" then bank = nil end
+  local bank = self:GetBanker()
   local de = self:GetDisenchanter()
   if bank then
     local info = {}

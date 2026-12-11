@@ -2,6 +2,8 @@
 
 ## 5.6.5
 
+- The disenchanter and the banker are only used while they are in your group. Before, a disenchanter set on an earlier night (or on this character long ago) stayed the D/E target in the Give menus, Bank / D/E the rest, "nobody bid" and transmog-then-D/E, even when they weren't in the raid. Now someone who's there is used, or nobody.
+- The loot window's footer (master looter) shows who D/E and Bank are, and marks one who is set but not in the group. Right-click a player to set them (Set Disenchanter / Set Banker), as before.
 - Bid window: texts are no longer cut off when it takes the docked size (the title read "BoW-", the buttons "FLE", "O", "G", "withdra", names "Sejeun", and the close button showed no X). As the Loot roll window got in 5.6.2: its texts are set again once it's drawn at its new size, and the title, the X and the buttons have fixed widths.
 
 ## 5.6.4
