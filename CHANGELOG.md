@@ -3,6 +3,7 @@
 ## 5.7.1
 
 - **Rankings: tanks, wipes and deaths show for the raids you already had.** Raids saved before 5.7.0 didn't have them, and the addon never asked for those raids again. So the Tanks tab said "this raid came before it read them", and Records showed no wipes. The addon now asks the bot again for those raids and replaces them by itself, with no "new raid" banner. This needs the updated WrynnPost (its raids are marked with the new format).
+- **Rankings: Records no longer stutters or freezes the game.** Each scroll step worked the whole page out again, from every boss of every raid kept, and with a dozen raids that could freeze the game for seconds. The lists and boards are now worked out once and kept until a raid comes in. Working out who the healers are on a boss is also much quicker. In a test with 12 raids, a Records repaint went from about 0.4 s to almost nothing, and the first one takes about 0.06 s. The other tabs are quicker too.
 
 ## 5.7.0
 

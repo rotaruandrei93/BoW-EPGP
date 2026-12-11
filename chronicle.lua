@@ -123,6 +123,7 @@ function CH:Store(t)
   local new = d.raids[raid.id] == nil
   d.raids[raid.id] = raid
   d.got = time()
+  self:Touch()
   self:Prune()
   local pbs = self:Bests(raid)
   return raid, new, pbs
@@ -134,6 +135,7 @@ function CH:Prune()
   for id, r in pairs(d.raids) do if (r.t or 0) < cut then d.raids[id] = nil end end
   local list = self:Raids()
   for i = self.KEEP_RAIDS + 1, table.getn(list) do d.raids[list[i].id] = nil end
+  self:Touch()
 end
 
 -- newest first
@@ -189,15 +191,11 @@ end
 
 -- healers on this boss: their healing beats their damage
 local function healers(self, raid, boss)
-  local hv, out = {}, {}
+  local hv, dv, out = {}, {}, {}
   for _, e in ipairs(self:Entries(raid, boss, "hps")) do hv[e.name] = e.value end
-  for _, e in ipairs(self:Entries(raid, boss, "dps")) do
-    if hv[e.name] and hv[e.name] > e.value then out[e.name] = true end
-  end
-  for name in pairs(hv) do
-    local found
-    for _, e in ipairs(self:Entries(raid, boss, "dps")) do if e.name == name then found = true end end
-    if not found then out[name] = true end
+  for _, e in ipairs(self:Entries(raid, boss, "dps")) do dv[e.name] = e.value end
+  for name, h in pairs(hv) do
+    if not dv[name] or h > dv[name] then out[name] = true end
   end
   return out
 end
@@ -792,3 +790,34 @@ end)
 CH.frame = f
 
 -- GLOBALS: sepgp, sepgp_chronicle, sepgp_chronicle_db, sepgp_raidcal, sepgp_ui, sepgp_fx, sepgp_anim
+
+---------------------------------------------------------------------------
+-- Kept answers: the lists and boards are worked out from the bot's strings,
+-- which is slow for many raids (Records goes through every boss of every
+-- raid). Each answer is kept until a raid comes in or goes, or for a minute.
+---------------------------------------------------------------------------
+local kept, keptDb, keptAt = {}, nil, 0
+function CH:Touch() kept = {} end
+
+local function keyOf(v)
+  if type(v) == "table" then return v.id or "?" end
+  return tostring(v)
+end
+
+local function keep(name)
+  local raw = CH[name]
+  CH[name] = function(self, a, b, c, d)
+    local db, now = self:DB(), time()
+    if db ~= keptDb or now - keptAt > 60 or now < keptAt then kept, keptDb, keptAt = {}, db, now end
+    local k = name .. "|" .. keyOf(a) .. "|" .. keyOf(b) .. "|" .. keyOf(c) .. "|" .. keyOf(d)
+    local v = kept[k]
+    if v == nil then
+      v = raw(self, a, b, c, d)
+      kept[k] = (v == nil) and false or v
+    end
+    if v == false then return nil end
+    return v
+  end
+end
+for _, name in ipairs({ "Rows", "Board", "Records", "TankBoard", "ClassBest", "Player" }) do keep(name) end
+
