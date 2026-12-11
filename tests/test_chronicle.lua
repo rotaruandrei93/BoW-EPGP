@@ -217,4 +217,41 @@ test("with animations on: everything rises, counts up and ends on the real numbe
   eq(table.getn(errs), 0, "no animation failed: " .. table.concat(errs, "; "))
 end)
 
+test("Rankings: opening the page asks the bot by itself; Refresh asks again", function()
+  fresh()
+  UI:Open("rankings")
+  local p = UI.pages.rankings
+  wow.reset()
+  CH.askedAt = nil
+  this = p p.__scripts.OnShow()
+  ok(sent("RaidCal", '^RCHRON::'), "asked at once: nothing to show yet")
+  ok(string.find(p.empty.sub:GetText(), "Getting the newest raids"), "says it's getting them")
+  ok(p.refresh and p.refresh.label:GetText() == "Refresh", "a Refresh button")
+  wow.reset()
+  this = p p.__scripts.OnShow()
+  ok(not sent("RaidCal", '^RCHRON::'), "not again on every open")
+  click(p.refresh)
+  ok(sent("RaidCal", '^RCHRON::'), "Refresh asks again")
+  -- with raids already here: at most every 5 minutes by itself
+  send(raidMsg("abcd1234", time() - 3600))
+  wow.reset()
+  CH.askedAt = GetTime() - 60
+  this = p p.__scripts.OnShow()
+  ok(not sent("RaidCal", '^RCHRON::'), "had some a minute ago")
+  CH.askedAt = GetTime() - CH.ASK_GAP - 1
+  this = p p.__scripts.OnShow()
+  ok(sent("RaidCal", '^RCHRON::'), "asked again after 5 minutes")
+  -- the bot not known yet: it is looked for, and asked as soon as it answers
+  RC:DB().bot = nil
+  sepgp_chronicle_db = nil
+  CH.askedAt, RC.askedBot = nil, nil
+  wow.reset()
+  this = p p.__scripts.OnShow()
+  ok(sent("RaidCal", '^RBSTATUS'), "the bot looked for")
+  fromBot('BSTATUS::{["player"]="Officer",["botName"]="Calbot",["srAdmins"]={}}')
+  wow.now = wow.now + 4
+  CH.frame.__scripts.OnUpdate()
+  ok(sent("RaidCal", '^RCHRON::'), "asked once it answered")
+end)
+
 runTests()

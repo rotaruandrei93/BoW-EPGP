@@ -551,8 +551,26 @@ def banner():
     final.resize((1024, 256), Image.LANCZOS).save(os.path.join(OUT, "banner.tga"))
 
 
+def refresh():
+    """The Rankings page's Refresh arrow: a ring open at the top right, an arrowhead at its end."""
+    x, y = grid(32, 32)
+    r = np.hypot(x, y)
+    ang = np.degrees(np.arctan2(y, x)) % 360          # 0 = right, counter-clockwise
+    R, w = 0.6, 0.2
+    ring_ = (np.abs(r - R) < w / 2) & ~((ang > 20) & (ang < 80))
+    # arrowhead at 80 degrees, pointing clockwise (towards the gap)
+    a = math.radians(80)
+    cx, cy = R * math.cos(a), R * math.sin(a)
+    tx, ty = math.sin(a), -math.cos(a)                 # clockwise tangent
+    nx, ny = math.cos(a), math.sin(a)
+    u = (x - cx) * tx + (y - cy) * ty                  # along the tangent
+    v = (x - cx) * nx + (y - cy) * ny                  # across it
+    head = (u >= -0.02) & (u <= 0.36) & (np.abs(v) <= 0.34 * (1 - u / 0.36))
+    save_alpha("refresh.tga", (ring_ | head).astype(float), 32, 32)
+
+
 if __name__ == "__main__":
     os.makedirs(OUT, exist_ok=True)
     glow(); star(); rays(); ring(); shine(); confetti(); thumb(); logo(); logo_fire(); flame(); coin(); snowflake(); banner()
-    sword(); gem(); sack(); petal(); balloon(); comet(); bolt(); lantern()
+    sword(); gem(); sack(); petal(); balloon(); comet(); bolt(); lantern(); refresh()
     print("written to", OUT)

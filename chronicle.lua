@@ -359,7 +359,7 @@ end)
 f:SetScript("OnUpdate", function()
   if CH.askAt and GetTime() >= CH.askAt then
     CH.askAt = nil
-    if not CH:Ask(true) then CH.askAt = GetTime() + 60 end -- bot not known yet
+    if not CH:Ask(true) then CH.askAt = GetTime() + 15 end -- bot not known yet
     if not CH.askAt then this:Hide() end
   end
 end)

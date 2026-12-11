@@ -9,6 +9,7 @@
   - All of it follows Settings > Animations and stops when the window is closed.
 - **Rankings: everyone's numbers are under their own name.** WrynnPost was mixing up who did what, so a pug hunter showed as the top healer with the real healer's numbers. This needs the updated WrynnPost: the bot now numbers players correctly and marks its raids as fixed. The addon then asks again for raids sent the old way and replaces them by itself. No "new raid" banner shows for these.
 - **Rankings: the Guild · 30 days board ranks by DPS and HPS.** Each player's place now comes from their average DPS (or HPS) per boss kill over the last 30 days. The number shown is that average, for example "965 DPS", where it used to be the kill count. The average score is still shown beside it, and the tooltip gives the number of kills and the best fight. Kills without a Chronicle score count too.
+- **Rankings: a Refresh button, and data without having to ask.** The "Ask the bot" button is now a **Refresh** button with a refresh arrow, at the top right. The arrow turns until the new raids arrive. The page asks the guild's bot by itself when you open it: straight away when it's empty, then at most every 5 minutes. If the bot hasn't been seen yet, the page looks for it and asks as soon as it answers.
 
 ## 5.6.14
 

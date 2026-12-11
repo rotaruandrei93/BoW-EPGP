@@ -459,9 +459,21 @@ local function viewTabs(p)
     p.views[key] = b
     prev = b
   end
+  -- Refresh, top right: a turning arrow while the bot is asked
+  local rb = button(p, "Refresh", function() p:Fetch(true) end)
+  rb:SetWidth(84)
+  rb.label:ClearAllPoints()
+  rb.label:SetPoint("CENTER", rb, "CENTER", 8, 0)
+  rb.icon = rb:CreateTexture(nil, "OVERLAY")
+  rb.icon:SetTexture(TEX .. "refresh")
+  rb.icon:SetWidth(14) rb.icon:SetHeight(14)
+  rb.icon:SetPoint("RIGHT", rb.label, "LEFT", -5, 0)
+  rb.icon:SetVertexColor(1, 0.82, 0)
+  rb:SetPoint("TOPRIGHT", p, "TOPRIGHT", 0, 0)
+  p.refresh = rb
   p.metrics = {}
   local hps = button(p, "Healing", function() p.metric = "hps" UI:State().rankMetric = "hps" p.grow = true p:Refresh() end)
-  hps:SetPoint("TOPRIGHT", p, "TOPRIGHT", 0, 0)
+  hps:SetPoint("RIGHT", rb, "LEFT", -12, 0)
   local dps = button(p, "Damage", function() p.metric = "dps" UI:State().rankMetric = "dps" p.grow = true p:Refresh() end)
   dps:SetPoint("RIGHT", hps, "LEFT", -4, 0)
   p.metrics.dps, p.metrics.hps = dps, hps
@@ -606,12 +618,37 @@ end
 local function footer(p)
   p.foot = text(p, "GameFontDisableSmall", 0.6, 0.6, 0.6, "LEFT")
   p.foot:SetPoint("BOTTOMLEFT", p, "BOTTOMLEFT", 2, 4)
-  p.foot:SetWidth(W - 120) p.foot:SetHeight(12) p.foot.sepgpTruncates = true
-  p.ask = button(p, "Ask the bot", function()
-    if CH:Ask(true) then p.foot:SetText("Asked WrynnPost for the newest raids...")
-    else p.foot:SetText("The guild's bot isn't known yet: it shows up once it's online.") end
-  end)
-  p.ask:SetPoint("BOTTOMRIGHT", p, "BOTTOMRIGHT", 0, 0)
+  p.foot:SetWidth(W) p.foot:SetHeight(12) p.foot.sepgpTruncates = true
+end
+
+-- ask the bot for the newest raids: by hand (Refresh), or by itself when the
+-- page opens (at once when there's nothing yet, else at most every 5 minutes)
+local function fetch(p, byHand)
+  local empty = table.getn(CH:Raids()) == 0
+  if not byHand and not empty and CH.askedAt and GetTime() - CH.askedAt < CH.ASK_GAP then return end
+  if not byHand and CH.askedAt and GetTime() - CH.askedAt < 20 then return end
+  p.fetchAt = GetTime()
+  local since = CH:DB().got or 0
+  if not CH:Ask(true) then
+    -- the bot isn't known yet: find it, and ask as soon as it answers
+    local RC = sepgp_raidcal
+    if RC and RC.AskBot and not (RC.askedBot and GetTime() - RC.askedBot < 10) then RC:AskBot() end
+    CH.askAt = GetTime() + 3
+    if CH.frame then CH.frame:Show() end
+  end
+  -- the arrow turns until the raids come in (at least a moment, at most 10 s)
+  local icon = p.refresh.icon
+  if A and A.Loop then
+    A:Loop(icon, "spin", function(o, t)
+      if not t then rotate(o, 0) return end
+      local done = GetTime() - p.fetchAt
+      if done > 10 or (done > 1 and (CH:DB().got or 0) > since) then
+        A:Stop(o, "spin") rotate(o, 0) return
+      end
+      rotate(o, -done * 5)
+    end)
+  end
+  p:Refresh()
 end
 
 ---------------------------------------------------------------------------
@@ -773,6 +810,7 @@ function UI.builders.rankings(p)
   youCards(p)
   emptyState(p)
   footer(p)
+  function p:Fetch(byHand) fetch(self, byHand) end
 
   function p:Refresh()
     local grow = self.grow
@@ -788,8 +826,10 @@ function UI.builders.rankings(p)
       .. (d.got and ("  ·  updated " .. K.ago(d.got)) or ""))
     if not raid then
       showOnly(self, "empty")
-      self.empty.sub:SetText(CH:Bot() and "They come from Chronicle through the guild's bot, WrynnPost, a few minutes after a raid is logged. Ask the bot for them below."
-        or "They come from Chronicle through the guild's bot, WrynnPost. It isn't known yet: it shows up once it's online in the guild.")
+      local asking = self.fetchAt and GetTime() - self.fetchAt < 10
+      self.empty.sub:SetText(asking and "Getting the newest raids from the guild's bot, WrynnPost..."
+        or CH:Bot() and "They come from Chronicle through the guild's bot, WrynnPost, a few minutes after a raid is logged. Press Refresh to look again."
+        or "They come from Chronicle through the guild's bot, WrynnPost. It isn't online right now: press Refresh once it is.")
       return
     end
     showOnly(self, self.view)
@@ -798,9 +838,12 @@ function UI.builders.rankings(p)
     else paintRaid(self, grow) end
   end
   -- a fresh look each time the page is opened
-  p:SetScript("OnShow", function() this.grow = true end)
+  -- and the newest raids asked for (at once the first time, when it's empty)
+  p:SetScript("OnShow", function() this.grow = true this:Fetch(false) end)
   -- the shine stops when the page is closed
-  p:SetScript("OnHide", function() if A and A.Stop then A:Stop(this, "sparkle") end end)
+  p:SetScript("OnHide", function()
+    if A and A.Stop then A:Stop(this, "sparkle") A:Stop(this.refresh.icon, "spin") rotate(this.refresh.icon, 0) end
+  end)
 end
 
 -- GLOBALS: sepgp_ui, sepgp_anim, sepgp_chronicle, GameTooltip, AceLibrary
