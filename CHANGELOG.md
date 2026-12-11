@@ -1,5 +1,9 @@
 # Changelog
 
+## 5.6.16
+
+- **Rankings: the hover highlight goes across the whole row.** It used to stop short of the card's edges. It now reaches from edge to edge, behind the place, name, bar, numbers and score, and is a touch brighter.
+
 ## 5.6.15
 
 - **Soft-res: the reserved list shows as many cards as fit again.** In 5.6.14 it showed only one card at a time. The list now fills the card down to its bottom edge.
