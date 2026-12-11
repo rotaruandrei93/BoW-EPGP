@@ -106,9 +106,19 @@ function INV:Invite(name)
   InviteByName(name)
 end
 
+-- may I invite this raid's sign-ups? Officers, the opener of its
+-- soft-reserve sheet (whatever their rank), and whoever leads the raid
+function INV:MayRun(e)
+  if admin() then return true end
+  local SS = sepgp_srsheet
+  local s = e and SS and SS.ForEvent and SS:ForEvent(e.id)
+  if s and SS:CanManage(s) then return true end
+  return (GetNumRaidMembers() or 0) > 0 and (IsRaidLeader() or IsRaidOfficer()) and true or false
+end
+
 -- the Calendar's "Invite sign-ups"
 function INV:Start(e)
-  if not admin() then return nil, "Only officers can send raid invites." end
+  if not self:MayRun(e) then return nil, "Only officers, the raid's SR sheet opener or its leader can invite its sign-ups." end
   if not e then return nil, "Pick a raid first." end
   if not canInvite() then return nil, "You need to lead the raid, or be an assistant, to invite." end
   local s = self:Sort(e)
@@ -288,7 +298,7 @@ function INV:RoleOf(name, class)
 end
 
 function INV:SortGroups()
-  if not admin() then return nil, "Only officers can sort the raid." end
+  if not self:MayRun(self.event) then return nil, "Only officers, the raid's SR sheet opener or its leader can sort it." end
   local n = GetNumRaidMembers() or 0
   if n == 0 then return nil, "You're not in a raid." end
   if not (IsRaidLeader() or IsRaidOfficer()) then return nil, "You need to lead the raid, or be an assistant." end

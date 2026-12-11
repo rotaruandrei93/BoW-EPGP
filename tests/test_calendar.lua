@@ -143,7 +143,45 @@ test("SR sheets: officers open, raiders pick, the rules hold", function()
   ok(not SS:Toggle(s, c), "locked")
 end)
 
-test("SR sheets: a sheet from a non-officer is ignored; SR+ grows each week", function()
+test("SR sheets: any member opens one and manages it (hard-reserves, lock, delete); others can't touch it", function()
+  fresh()
+  local mk = function(id, by, extra)
+    local t = { id = id, raid = "ZG", zone = "Zul'Gurub", title = "ZG", by = by, raidAt = time() + 3600,
+      per = 1, plus = 0, rev = 1, picks = {} }
+    for k, v in pairs(extra or {}) do t[k] = v end
+    return RC.flatten(t)
+  end
+  -- Bob (a raider) opens a sheet: everyone takes it
+  sr("P;1Bob;1;1;1;" .. mk("1Bob", "Bob"), "Bob")
+  ok(SS:Get("1Bob"), "Bob's own sheet")
+  eq(SS:Get("1Bob").by, "Bob")
+  -- Carl can't change or take it over, nor delete it
+  sr("P;1Bob;2;1;1;" .. mk("1Bob", "Carl", { rev = 2, locked = true }), "Carl")
+  ok(not SS:Get("1Bob").locked and SS:Get("1Bob").by == "Bob", "Carl's copy ignored")
+  sr("D;1Bob", "Carl")
+  ok(SS:Get("1Bob"), "Carl can't delete it")
+  -- Bob changes it (a hard-reserve, locked)
+  sr("P;1Bob;2;1;1;" .. mk("1Bob", "Bob", { rev = 2, locked = true, hr = { [19721] = true } }), "Bob")
+  ok(SS:Get("1Bob").locked and SS:Get("1Bob").hr[19721], "Bob's change")
+  -- a late joiner gets Dee's sheet from Carl when nobody else is on
+  sr("P;5Dee;1;1;1;" .. mk("5Dee", "Dee"), "Carl")
+  ok(SS:Get("5Dee") and SS:Get("5Dee").by == "Dee", "passed on, still Dee's")
+  sr("D;1Bob", "Bob")
+  ok(not SS:Get("1Bob"), "Bob deletes it")
+  -- here, a raider opens and manages their own
+  wow.canEditOfficerNote = nil
+  local s = SS:New("ZG", { per = 1, raidAt = time() + 3600 })
+  ok(s and SS:CanManage(s), "a raider opens one")
+  ok(SS:ToggleHR(s, 19721), "hard-reserves on their own sheet")
+  ok(SS:Edit(s, { locked = true }), "locks it")
+  ok(not SS:CanManage(SS:Get("5Dee")), "not Dee's")
+  ok(not SS:ToggleHR(SS:Get("5Dee"), 19721), "no hard-reserve on Dee's")
+  ok(not SS:Delete(SS:Get("5Dee")), "can't delete Dee's")
+  ok(SS:Delete(s), "deletes their own")
+  wow.canEditOfficerNote = 1
+end)
+
+test("SR sheets: an officer's sheet only from an officer; SR+ grows each week", function()
   fresh()
   local week = 7 * 86400
   -- last week's sheet from the guild master, with Alice's pick
@@ -151,7 +189,7 @@ test("SR sheets: a sheet from a non-officer is ignored; SR+ grows each week", fu
     per = 1, plus = 10, rev = 1, picks = { Alice = { ids = { 17076 }, t = 5 } } }
   local text = RC.flatten(t1)
   sr("P;1Gm;1;1;1;" .. text, "Bob")
-  ok(SS:Get("1Gm") == nil, "Bob isn't an officer")
+  ok(SS:Get("1Gm") == nil, "Bob can't pass on an officer's sheet")
   sr("P;1Gm;1;1;1;" .. text, "Gm")
   ok(SS:Get("1Gm"), "the guild master's sheet")
   t1.id, t1.raidAt = "2Gm", time() - 2 * week

@@ -10,6 +10,8 @@ local text, button, dropdown, card, list, editbox = K.text, K.button, K.dropdown
 local W = K.W
 
 local function admin() return sepgp._isAdmin() end
+-- may I manage this soft-reserve sheet? Its opener (any rank) and officers
+local function manages(sh) return sepgp_srsheet and sepgp_srsheet:CanManage(sh) end
 -- an option (Settings > Calendar); on unless turned off
 local function calPref(k) return not (sepgp_anim and sepgp_anim.Pref and sepgp_anim:Pref(k) == false) end
 local function say(msg) sepgp:defaultPrint(msg) end
@@ -642,7 +644,7 @@ function UI.builders.calendar(p)
   inviteB:SetPoint("RIGHT", sortB, "LEFT", -6, 0)
   p.inviteB, p.sortB = inviteB, sortB
   function p:OfficerButtons(e)
-    local on = e and admin() and sepgp_invite
+    local on = e and sepgp_invite and sepgp_invite:MayRun(e)
     local w = IN
     if on then
       inviteB:Show() sortB:Show()
@@ -895,14 +897,14 @@ function UI.builders.calendar(p)
     GameTooltip:SetOwner(row, "ANCHOR_CURSOR")
     GameTooltip:SetHyperlink("item:" .. item.id .. ":0:0:0")
     if item.hr then GameTooltip:AddLine("Hard-reserved", 1, 0.4, 0.4) end
-    if admin() then GameTooltip:AddLine("Shift+click: hard-reserve", 0.6, 0.6, 0.6) end
+    if manages(p.sheet) then GameTooltip:AddLine("Shift+click: hard-reserve", 0.6, 0.6, 0.6) end
     GameTooltip:Show()
   end
   P.onClick = function(row, item)
     local s = p.sheet
     if not s then return end
     local okT, why
-    if IsShiftKeyDown and IsShiftKeyDown() and admin() then
+    if IsShiftKeyDown and IsShiftKeyDown() and manages(s) then
       okT, why = SS:ToggleHR(s, item.id)
     else
       okT, why = SS:Toggle(s, item.id)
@@ -959,7 +961,7 @@ function UI.builders.calendar(p)
     choose:Hide() apply:Hide() lock:Hide() del:Hide()
     raidDrop:Hide() perDrop:Hide() plusDrop:Hide() open:Hide()
     if not s then
-      if admin() then
+      if IsInGuild and IsInGuild() then
         rules:SetText("No soft-reserve sheet for this raid yet. Open one:")
         if not p.newRaid then p.newRaid = guessRaid(e and e.title) end
         local r = p.newRaid and SS:Raid(p.newRaid)
@@ -971,7 +973,7 @@ function UI.builders.calendar(p)
         raidDrop:Show() perDrop:Show() plusDrop:Show() open:Show()
         open:SetEnabledState(p.newRaid ~= nil)
       else
-        rules:SetText("No soft-reserve sheet for this raid yet. An officer opens one.")
+        rules:SetText("No soft-reserve sheet for this raid yet. Join the guild to open one.")
       end
       return
     end
@@ -1009,13 +1011,13 @@ function UI.builders.calendar(p)
     choose:SetPoint("TOPLEFT", below, "BOTTOMLEFT", -24, -10)
     choose:Show()
     choose:SetEnabledState(not locked)
-    if admin() then
+    if manages(s) then
       apply:Show() lock:Show() del:Show()
       lock:SetLabel(locked and "Unlock" or "Lock")
       local applied = SS:Applied()
       apply:SetLabel(applied and applied.id == s.id and "In use (update)" or "Use for this raid")
     end
-    p:PaintReserved(s, e, false, admin() and del or choose)
+    p:PaintReserved(s, e, false, manages(s) and del or choose)
   end
 
   -- The resets, as a board of cards: the raid resets (a countdown, the
@@ -1375,7 +1377,7 @@ function UI.builders.calendar(p)
     if d.lastUpdated then s = s .. " · updated " .. K.ago(d.lastUpdated) end
     status:SetText(s)
     if d.discordId then unlink:Show() else unlink:Hide() end
-    if admin() then newSheet:Show() else newSheet:Hide() end
+    sepgp_ui.ShowIf(newSheet, IsInGuild and IsInGuild() and true or false)
 
     -- the list: Discord raids, then sheets of no raid
     local rows = {}
@@ -1465,7 +1467,7 @@ function UI.builders.calendar(p)
     end
 
     if p.sel == "new" then
-      if not admin() then p.sel = nil return end
+      if not (IsInGuild and IsInGuild()) then p.sel = nil return end
       title:SetText("New soft-reserve sheet")
       sub:SetText("For a raid that isn't on Discord. Raiders pick their items in the Calendar tab.")
       title:Show() sub:Show()

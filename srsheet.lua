@@ -2,7 +2,8 @@
 -- Soft-reserves picked in game, with raidres' rules, instead of on
 -- raidres.fly.dev (which has no way to be read from the game).
 --
--- An officer opens a sheet for a raid: the zone, how many items each raider
+-- Anyone in the guild opens a sheet for a raid (SR is for the small raids
+-- and pugs, often led by a raider); its opener and the officers manage it: the zone, how many items each raider
 -- may reserve (1-3), the SR+ step (each week a raider reserves the same item
 -- again and doesn't get it, their roll gets +step), hard-reserved items
 -- nobody may reserve, and when it locks. Raiders pick items from the local
@@ -13,10 +14,11 @@
 --
 -- Messages (prefix "BoWSR", GUILD), each under 250 characters:
 --   P;<sid>;<rev>;<i>;<n>;<part>   a sheet (Lua table text, in parts), sent
---                                  by an officer when it changes
+--                                  by its opener or an officer when it
+--                                  changes (from anyone else: ignored)
 --   K;<sid>;<t>;<ids>              your picks (comma-separated item ids)
 --   Q;<sid>:<rev>,...              at login: the sheets I have
---   D;<sid>                        a sheet deleted (officers)
+--   D;<sid>                        a sheet deleted (its opener or officers)
 -- Sheet text is read with sepgp_raidcal.parse, never run.
 -- WoW 1.12 / Lua 5.0 compatible.
 
@@ -97,7 +99,6 @@ end
 ---------------------------------------------------------------------------
 -- id, opened by me, for a raid (short name) at raidAt
 function SS:New(short, opts)
-  if not admin() then return nil, "Only officers open soft-reserve sheets." end
   local r = self:Raid(short)
   if not r then return nil, "Pick a raid." end
   opts = opts or {}
@@ -119,6 +120,13 @@ function SS:New(short, opts)
 end
 
 function SS:Get(id) return id and self:DB().sheets[id] end
+
+-- may I change this sheet (its rules, lock, hard-reserves, delete it)?
+-- Its opener may, whatever their rank, and the officers
+function SS:CanManage(s)
+  return s and (admin() or (s.by and s.by == me())) and true or false
+end
+local NOT_YOURS = "Only the sheet's opener or an officer can do that."
 
 -- newest first; old ones dropped
 function SS:List()
@@ -150,7 +158,7 @@ end
 
 -- officers change a sheet: per, plus, lockAt, locked, title, hr
 function SS:Edit(s, changes)
-  if not admin() then return nil, "Only officers change soft-reserve sheets." end
+  if not self:CanManage(s) then return nil, NOT_YOURS end
   for k, v in pairs(changes) do
     if k == "per" then s.per = math.max(1, math.min(3, tonumber(v) or s.per))
     elseif k == "plus" then s.plus = math.max(0, math.min(50, tonumber(v) or s.plus))
@@ -164,7 +172,7 @@ end
 
 -- hard-reserve an item (nobody may soft-reserve it); picks of it are dropped
 function SS:ToggleHR(s, id)
-  if not admin() then return nil, "Only officers hard-reserve items." end
+  if not self:CanManage(s) then return nil, NOT_YOURS end
   s.hr = s.hr or {}
   if s.hr[id] then s.hr[id] = nil else
     s.hr[id] = true
@@ -181,7 +189,7 @@ function SS:ToggleHR(s, id)
 end
 
 function SS:Delete(s)
-  if not admin() then return nil, "Only officers delete soft-reserve sheets." end
+  if not self:CanManage(s) then return nil, NOT_YOURS end
   self:DB().sheets[s.id] = nil
   self:DB().gone[s.id] = time()
   self:Send("D;" .. s.id)
@@ -315,7 +323,7 @@ function SS:Won(name, item)
   if not (s and id and name) then return end
   s.won = s.won or {}
   s.won[name .. ":" .. id] = true
-  if admin() then
+  if self:CanManage(s) then
     s.rev = (s.rev or 1) + 1
     self:Broadcast(s)
   end
@@ -387,8 +395,10 @@ function SS:Merge(t, sender)
   end
   if not s or (tonumber(t.rev) or 0) >= (s.rev or 0) then
     local old = s and s.picks or {}
+    -- its opener stays its opener (only an officer's copy can say who it is)
+    local by = (s and s.by) or clean(t.by) or sender
     s = {
-      id = t.id, raid = clean(t.raid), zone = clean(t.zone), title = clean(t.title), by = clean(t.by) or sender,
+      id = t.id, raid = clean(t.raid), zone = clean(t.zone), title = clean(t.title), by = by,
       at = tonumber(t.at), raidAt = tonumber(t.raidAt), per = tonumber(t.per) or 1, plus = tonumber(t.plus) or 0,
       lockAt = tonumber(t.lockAt), locked = t.locked == true, eventId = t.eventId and tostring(t.eventId),
       rev = tonumber(t.rev) or 1, hr = {}, won = {}, picks = old,
@@ -409,12 +419,53 @@ function SS:FromOfficer(sender)
   return sepgp and sepgp.isOfficerSender and sepgp:isOfficerSender(sender) and true or false
 end
 
+-- a sheet from sender: theirs (they opened it), or any from an officer; a
+-- member passing on someone else's sheet may only send what we don't have
+-- yet, or a newer copy that keeps its opener and its rules (a late joiner
+-- gets it even with nobody else online)
+function SS:MaySend(t, sender)
+  if self:FromOfficer(sender) then return true end
+  local s = self:DB().sheets[t.id]
+  local by = (s and s.by) or t.by
+  if by == sender then return true end
+  -- someone else's sheet, passed on: never one we have (its opener or an
+  -- officer changes it), and its id is its opener's (time .. name)
+  -- (an officer's sheet only from an officer: anyone could claim one)
+  if s or type(t.by) ~= "string" or self:FromOfficer(t.by) then return false end
+  return string.sub(t.id, -string.len(t.by)) == t.by
+end
+
+-- passing on a sheet (see Q): after a few seconds, unless someone did
+local later = {}
+local laterFrame = CreateFrame("Frame")
+laterFrame:Hide()
+laterFrame:SetScript("OnUpdate", function()
+  local now = GetTime()
+  local left = false
+  for sid, x in pairs(later) do
+    if now >= x.at then
+      later[sid] = nil
+      local s = SS:Get(sid)
+      if s then SS:Broadcast(s) end
+    else left = true end
+  end
+  if not left then this:Hide() end
+end)
+function SS:Later(s)
+  if later[s.id] then return end
+  later[s.id] = { at = GetTime() + 2 + math.random() * 4, rev = s.rev or 1 }
+  laterFrame:Show()
+end
+function SS:Answered(sid, rev)
+  local x = later[sid]
+  if x and (rev or 0) >= x.rev then later[sid] = nil end
+end
+SS.later = later
+
 function SS:OnMessage(msg, sender)
   local _, _, cmd, rest = string.find(msg, "^(%u);(.*)$")
   if not cmd then return end
   local d = self:DB()
-  -- sheets (and deleting them) come only from officers
-  if (cmd == "P" or cmd == "D") and not self:FromOfficer(sender) then return end
   if cmd == "P" then
     local _, _, sid, rev, i, n, part = string.find(rest, "^([^;]+);(%d+);(%d+);(%d+);(.*)$")
     if not sid then return end
@@ -428,7 +479,10 @@ function SS:OnMessage(msg, sender)
     for j = 1, n do if not p.got[j] then return end end
     parts[key] = nil
     local t = sepgp_raidcal.parse(table.concat(p.got))
-    if type(t) == "table" and t.id == sid then self:Merge(t, sender) end
+    if type(t) == "table" and t.id == sid and self:MaySend(t, sender) then
+      self:Merge(t, sender)
+      self:Answered(sid, tonumber(rev))
+    end
   elseif cmd == "K" then
     local _, _, sid, t, list = string.find(rest, "^([^;]+);(%d+);(.*)$")
     local s = sid and d.sheets[sid]
@@ -448,8 +502,10 @@ function SS:OnMessage(msg, sender)
     s.picks[sender] = { ids = ids, t = t }
     self:Changed()
   elseif cmd == "Q" then
-    -- officers send the sheets the asker is missing or has older
-    if not admin() then return end
+    -- the asker is missing a sheet, or has an older one: officers and its
+    -- opener send it now; anyone else who has it sends it a few seconds
+    -- later, if nobody did by then (no officer or opener online)
+    if sender == me() then return end
     local theirs = {}
     for sid, rev in string.gfind(rest, "([^:,]+):(%d+)") do theirs[sid] = tonumber(rev) end
     local n = 0
@@ -457,12 +513,12 @@ function SS:OnMessage(msg, sender)
       if n >= 5 then break end
       if not theirs[s.id] or theirs[s.id] < (s.rev or 1) then
         n = n + 1
-        self:Broadcast(s)
+        if self:CanManage(s) then self:Broadcast(s) else self:Later(s) end
       end
     end
   elseif cmd == "D" then
     local s = d.sheets[rest]
-    if s then
+    if s and (self:FromOfficer(sender) or (s.by and s.by == sender)) then
       d.sheets[rest] = nil
       d.gone[rest] = time()
       self:Changed()
