@@ -520,7 +520,7 @@ test("Colours: a wheel and presets for background, border or accent; over pfUI t
   UI.frame:Hide()
 end)
 
-test("the Settings preview is inside the window: it widens, and back", function()
+test("one window size for every page; the Settings preview fits inside it", function()
   setup({})
   UI:State().previewHidden = nil
   UI:Open("standings")
@@ -529,13 +529,14 @@ test("the Settings preview is inside the window: it widens, and back", function(
   f.SetWidth = function(self, v) table.insert(widths, v) self.w = v end
   UI:ShowTab("prefs")
   UI.pages.prefs:ShowSection("bid")
-  eq(widths[table.getn(widths)], 780 + sepgp_preview.WIDTH + 10, "wider")
+  eq(table.getn(widths), 0, "the window keeps its width")
   eq(sepgp_preview.side, "inside")
   local pt, rel = sepgp_preview.frame:GetPoint(1)
   ok(rel == UI.content, "right of the page")
+  eq(UI.SETTINGS_W + 14 + 10 + sepgp_preview.WIDTH + 14 <= 942, true, "the preview fits")
   UI:ShowTab("standings")
-  eq(widths[table.getn(widths)], 780 + UI.navW, "back (with the side menu)")
-  ok(UI.navW > 0, "Standings has a side menu")
+  UI:ShowTab("gbank", "crafters")
+  eq(table.getn(widths), 0, "still the same width")
   f:Hide()
 end)
 
@@ -646,7 +647,7 @@ test("settings: a text that wraps onto more lines pushes what's under it down", 
   eq(y, -92)
 end)
 
-test("settings: the window grows for a section that needs more room, and back", function()
+test("settings: the window grows for a section that needs more room, and keeps that height", function()
   setup({})
   UI:Open("standings")
   local f = UI.frame
@@ -659,8 +660,10 @@ test("settings: the window grows for a section that needs more room, and back", 
   s.GetHeight = function() return 500 end
   p:Fit()
   eq(hs[table.getn(hs)], 500 + 40 + 106, "taller")
+  local n = table.getn(hs)
   UI:ShowTab("standings")
-  eq(hs[table.getn(hs)], 500, "back")
+  eq(table.getn(hs), n, "the same height on the other pages: no jump")
+  eq(UI:State().extraH, 146, "remembered for the next time the window opens")
   f:Hide()
 end)
 

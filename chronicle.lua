@@ -540,7 +540,7 @@ end
 ---------------------------------------------------------------------------
 -- Details: abilities and consumables, asked for when looked at
 ---------------------------------------------------------------------------
-CH.DETAIL_RAIDS = 8     -- details kept for the newest raids
+CH.DETAIL_RAIDS = 14    -- details kept for the raids looked at last
 CH.DETAIL_GAP = 30      -- seconds between asks for the same thing
 
 function CH:Details(raid, b)
@@ -573,10 +573,16 @@ function CH:StoreDetails(t)
     t = type(t.t) == "string" and t.t or nil }
   if b == 0 and type(t.c) == "string" then d.det[raid.id].c = t.c end
   if b == 0 and type(t.g) == "string" then d.det[raid.id].g = t.g end
-  -- only the newest raids' details are kept
-  local keep = {}
-  for k, r in ipairs(self:Raids()) do if k <= self.DETAIL_RAIDS then keep[r.id] = true end end
-  for id in pairs(d.det) do if not keep[id] then d.det[id] = nil end end
+  -- the details of the raids looked at last are kept (it kept the 8
+  -- newest, so an older raid's details were dropped as soon as they came,
+  -- and its hover card waited for them for ever)
+  d.det[raid.id].at = time()
+  local order = {}
+  for id, e in pairs(d.det) do
+    if self:Raid(id) then table.insert(order, { id = id, at = e.at or 0 }) else d.det[id] = nil end
+  end
+  table.sort(order, function(x, y) return x.at > y.at end)
+  for k = self.DETAIL_RAIDS + 1, table.getn(order) do d.det[order[k].id] = nil end
   return raid, b
 end
 

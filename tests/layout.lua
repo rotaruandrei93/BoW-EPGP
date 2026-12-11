@@ -578,9 +578,9 @@ pcall(function()
   rp:Refresh() pcall(shot, "rankings-guild")
   rp.view, rp.metric = "you", "dps"
   rp:Refresh() pcall(shot, "rankings-you")
-  rp.view = "records"
+  rp.view, rp.metric = "raids", "records"
   rp:Refresh() pcall(shot, "rankings-records")
-  rp.view, rp.raidId, rp.cPlayer = "consumes", "bw1x", nil
+  rp.view, rp.metric, rp.raidId, rp.cPlayer = "raids", "consumes", "bw1x", nil
   rp:Refresh() pcall(shot, "rankings-consumes")
   rp.cAll = true
   rp:Refresh() pcall(shot, "rankings-consumes-all")
@@ -588,7 +588,12 @@ pcall(function()
   -- the details card, beside a row (moved into the window for the picture)
   rp.view, rp.metric, rp.boss = "raids", "dps", nil
   rp:Refresh()
+  -- the mouse on the row's bar, as in the game
+  local oldCursor = GetCursorPosition
+  local okc, cx, cy = pcall(function() local l = rp.rows[2]:GetLeft() local _, y = rp.rows[2]:GetCenter() return l + 60, y end)
+  if okc and cx then GetCursorPosition = function() return cx, cy end end
   this = rp.rows[2] rp.rows[2].__scripts.OnEnter()
+  GetCursorPosition = oldCursor
   local tip = sepgp_rank2.tip
   if tip then
     pcall(shot, "rankings-details")
@@ -601,7 +606,7 @@ pcall(function()
   rp.view, rp.classFilter = "guild", "Warrior"
   rp:Refresh() pcall(shot, "rankings-guild-class")
   rp.classFilter = nil
-  rp.view = "consumes"
+  rp.view, rp.metric = "raids", "consumes"
   rp:Refresh()
   sepgp_rank3:ShowConsumeCheck(rp) rp.cpop.ep:SetText("5") pcall(shot, "rankings-consumes-check") rp.cpop:Hide()
   sepgp_chronicle_db = nil

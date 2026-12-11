@@ -356,7 +356,7 @@ test("trend, records and clicking through to a fight", function()
   eq(p.view, "raids", "the click opens the raid view")
   ok(p.raidId == "now00001" or p.raidId == "now00002", "the raid of their best fight")
   ok(p.boss, "on the boss")
-  click(p.views.records)
+  click(p.views.raids) click(p.metrics.records)
   ok(p.records:IsShown(), "the records view")
   ok(string.find(p.records.rows[1].boss:GetText(), "Hakkar"))
   ok(string.find(p.records.rows[1].dps.t:GetText(), "1000 DPS"))
@@ -413,7 +413,7 @@ test("the details card on hover; consumables view; the link; the EP check", func
   ok(string.find(p.popup.body:GetText(), "Zed"))
   p.popup:Hide()
   -- consumables
-  click(p.views.consumes)
+  click(p.views.raids) click(p.metrics.consumes)
   ok(p.cLeft:IsShown() and p.cRight:IsShown(), "the consumables view")
   ok(string.find(p.cRight.none:GetText(), "Getting the consumables"), "asked")
   send(details("card0001", 0))
@@ -534,7 +534,7 @@ test("the Tanks view, the class filter, death and damage-taken notes, you agains
   CH.ClassBest = mine
   ok(string.find(table.concat(items[1].tip, "|"), "Best Warrior %(30 days%): Zed 1000 DPS %(you %-300%)"), table.concat(items[1].tip, "|"))
   -- records: wipes by the boss, pulls in the tip, a boss not killed yet
-  click(p.views.records)
+  click(p.views.raids) click(p.metrics.records)
   local c = p.records
   local hak, jin
   for _, r in ipairs(c.rows) do
@@ -556,7 +556,7 @@ test("the consumes check: who went without, EP for the rest (officers, two click
   UI:Open("rankings")
   local p = UI.pages.rankings
   p.raidId = "cons0001"
-  click(p.views.consumes)
+  click(p.views.raids) click(p.metrics.consumes)
   ok(p.cCheckBtn:IsShown(), "officers see Check")
   local rows, passed, short = sepgp_rank3:ShowConsumeCheck(p)
   ok(p.cpop:IsShown())
@@ -575,8 +575,66 @@ test("the consumes check: who went without, EP for the rest (officers, two click
   ok(string.find(p.cpop.give.label:GetText(), "Confirm: 5 EP to 2"))
   click(p.cpop.give)
   eq(sepgp:get_ep_v3("Bob"), before + 5, "given")
-  click(p.views.raids)
+  click(p.views.raids) click(p.metrics.dps)
   ok(not p.cpop:IsShown() and not p.cCheckBtn:IsShown(), "only in the consumes view")
+end)
+
+test("Tanks, Consumes and Records are buttons; Guild and You have theirs", function()
+  fresh()
+  send(tankRaid("tank0002", time() - 2 * 86400, 12))
+  send(tankRaid("tank0001", time() - 3600, 20))
+  UI:Open("rankings")
+  local p = UI.pages.rankings
+  ok(p.views.records == nil and p.views.consumes == nil and p.views.tanks == nil, "three tabs only")
+  ok(p.metrics.records and p.metrics.consumes and p.metrics.tanks, "five buttons")
+  -- You + Tanks: the bosses I tanked, raid by raid
+  click(p.views.you) click(p.metrics.tanks)
+  ok(p.tRight:IsShown(), "your tanking")
+  eq(p.tRight.heads[2]:GetText(), "Raid")
+  eq(p.tRight.rows[1].cells[1]:GetText(), "Hakkar")
+  ok(string.find(p.tRight.rows[1].cells[2]:GetText(), "Zul'Gurub"), p.tRight.rows[1].cells[2]:GetText())
+  ok(p.tRight.rows[2]:IsShown() and not p.tRight.rows[3]:IsShown(), "Hakkar in both raids, nothing else")
+  -- the consumables of both raids
+  send('CHROND::{id="tank0001",b=0,s=100,d="",h="",c="1~Elixir of the Mongoose~2~1;2~Mana Potion~3~0"}')
+  send('CHROND::{id="tank0002",b=0,s=100,d="",h="",c="1~Elixir of the Mongoose~1~0^Juju Power~1~1;2~Mana Potion~1~0"}')
+  click(p.metrics.consumes)
+  ok(p.cLeft:IsShown() and not p.raidDrop:IsShown(), "your consumables, no raid picker")
+  ok(string.find(p.cLeft.title:GetText(), "2 Raids"), p.cLeft.title:GetText())
+  eq(p.cLeft.rows[1].value:GetText(), "2 Used", "the newest raid: 2 mongoose")
+  eq(p.cRight.rows[1].name:GetText(), "Elixir of the Mongoose")
+  eq(p.cRight.rows[1].item.label, "3×", "both raids together")
+  this = p.cLeft.rows[2] p.cLeft.rows[2].__scripts.OnClick()
+  eq(p.cRight.rows[1].item.label, "1×", "one raid's")
+  -- Guild + Consumes: everyone over both raids
+  p.cAll = false
+  click(p.views.guild)
+  ok(string.find(p.cLeft.title:GetText(), "2 Raids"))
+  ok(string.find(p.cLeft.rows[1].name:GetText(), "Alice") or string.find(p.cLeft.rows[1].name:GetText(), "Officer"))
+  click(p.cRight.all)
+  ok(string.find(p.cRight.title:GetText(), "Guild"), p.cRight.title:GetText())
+  eq(p.cRight.rows[1].item.label, "4×", "4 mana potions")
+  -- Records from any tab
+  click(p.metrics.records)
+  ok(p.records:IsShown(), "records")
+  -- a fight opens on its damage
+  click(p.views.raids) click(p.metrics.dps)
+  ok(p.left:IsShown(), "back to the raid")
+end)
+
+test("Rankings lists have a scroll bar: shown only when rows run over, clicks page through", function()
+  local got
+  local card = CreateFrame("Frame", nil, UIParent)
+  card:SetHeight(300)
+  local bar = UI.ScrollBar(card, function(v) got = v end)
+  bar:Update(0, 10, 14)
+  ok(not bar:IsShown(), "everything fits: no bar")
+  bar:Update(0, 40, 14)
+  ok(bar:IsShown(), "more rows than room: a bar")
+  this = bar bar.__scripts.OnClick()
+  ok(got and got > 0, "a click below the thumb pages down")
+  UI:Open("rankings")
+  local p = UI.pages.rankings
+  ok(p.rows.bar and p.cLeft.rows.bar and p.cRight.rows.bar and p.records.bar and p.tRight.bar, "on every long list")
 end)
 
 runTests()
