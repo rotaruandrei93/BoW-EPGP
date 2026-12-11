@@ -325,7 +325,7 @@ local GROUPS = {
     { key = "log", label = "EP/GP Log", icon = "INV_Misc_Note_02" },
     { key = "wishlist", label = "Wishlist", icon = "INV_Scroll_03" },
     { key = "calendar", label = "Calendar", icon = "INV_Misc_PocketWatch_01", view = "raids" },
-    { key = "softres", label = "Soft-res", icon = "Spell_Holy_SealOfMight" },
+    { key = "softres", label = "Soft-res", icon = "Spell_Holy_SealOfMight", view = "reserve" },
     { key = "resets", tab = "calendar", label = "Resets", icon = "Spell_Holy_BorrowedTime", view = "resets" },
   } },
   { key = "guild", label = "Guild", icon = "INV_Shirt_GuildTabard_01", entries = {
@@ -3852,7 +3852,7 @@ end
 ---------------------------------------------------------------------------
 -- Soft-res: loot mode, the soft-reserve import, and who reserved what
 ---------------------------------------------------------------------------
-function UI.builders.softres(p)
+local function buildSetup(p)
   local SR, R = sepgp_softresMod, sepgp_rollsMod
   local ml = text(p, "GameFontDisableSmall", 0.66, 0.66, 0.66)
   ml:SetText("Loot mode")
@@ -3876,6 +3876,10 @@ function UI.builders.softres(p)
   announce:SetPoint("LEFT", secs, "RIGHT", 8, 0)
   local win = button(p, "Roll window", function() R:ShowWindow(GetNumLootItems() > 0 and R:LootItems() or nil) end)
   win:SetPoint("TOPRIGHT", p, "TOPRIGHT", 0, 0)
+  -- back to the sheets (this is the Soft-res page's loot master side)
+  local back = button(p, "Back to soft-reserves", function() UI:ShowTab("softres", "reserve") end)
+  back:SetPoint("RIGHT", win, "LEFT", -6, 0)
+  p.back = back
 
   -- RollFor's automation (autoloot.lua) and the raiders' roll popup
   local autoLoot = checkbox(p, "Auto-loot trash to me", function(_, v) sepgp_autoloot = v end)
@@ -3932,13 +3936,19 @@ function UI.builders.softres(p)
         value = s.id, checked = cur and cur.id == s.id })
     end
     if table.getn(out) == 0 then table.insert(out, { text = "No local SR sheet yet", title = true }) end
-    table.insert(out, { text = "New sheet (Calendar tab)...", value = "new" })
+    table.insert(out, { text = "New sheet...", value = "new" })
     return out
   end, function(v)
-    if v == "new" then sepgp_ui:Open("calendar") return end
+    if v == "new" then
+      local page = UI.pages.softres
+      page:ShowView("reserve")
+      page.reserve.sel = "new"
+      UI:ShowTab("softres", "reserve")
+      return
+    end
     local s = SS:Get(v)
     if not s then return end
-    SS:Apply(s)
+    SS:UseForRaid(s)
     say(string.format("Soft-reserves from the local SR sheet %s: %d players.", s.title or s.zone or "?", SS:Count(s)))
     p:Refresh()
   end)
@@ -4047,6 +4057,61 @@ function UI.builders.softres(p)
       remind:SetLabel("Remind")
       remind:SetEnabledState(false)
     end
+  end
+end
+
+-- The Soft-res tab, the one place for soft-reserves:
+--  reserve: the sheets; everyone picks their items here (calendarui.lua's
+--           sheet panel, the sheets only)
+--  setup:   the loot master's side (its Loot master tools button): loot
+--           mode, the raidres import, the sheet in use, name matching
+
+-- who gets the loot master's side: officers, the raid's leader, assistants
+-- and master looter, and a sheet's opener
+function UI:LootBoss()
+  if admin() or (IsRaidLeader and IsRaidLeader()) or (IsRaidOfficer and IsRaidOfficer()) then return true end
+  if sepgp.lootMaster and sepgp:lootMaster() then return true end
+  local SS = sepgp_srsheet
+  for _, s in ipairs(SS and SS:List() or {}) do
+    if SS:CanManage(s) then return true end
+  end
+  return false
+end
+
+-- the Soft-res page on a sheet ("s:<id>"), picking its items; or on a new
+-- one ("new"), for a Calendar raid
+function UI:GoSoftRes(sel, event)
+  self:ShowTab("softres", "reserve")
+  local rv = self.pages.softres.reserve
+  rv.sel, rv.viewing = sel, false
+  rv.newEvent = sel == "new" and event or nil
+  rv.newRaid = nil
+  local s = sel ~= "new" and sepgp_srsheet:Get(string.sub(sel or "", 3))
+  rv.picking = s and not sepgp_srsheet:IsLocked(s) and true or false
+  rv:Refresh()
+end
+
+function UI.builders.softres(p)
+  local S = CreateFrame("Frame", nil, p)
+  S:SetAllPoints(p)
+  buildSetup(S)
+  -- the setup's parts, reachable from the page as before (p.mode, p.info...)
+  for k, v in pairs(S) do
+    if type(k) == "string" and k ~= "Refresh" and k ~= "ShowView" and p[k] == nil then p[k] = v end
+  end
+  local Rv = CreateFrame("Frame", nil, p)
+  Rv:SetAllPoints(p)
+  Rv.srOnly = true
+  UI.builders.calendar(Rv)
+  p.setup, p.reserve = S, Rv
+  local st = UI:State()
+  p.view = st.srView == "setup" and "setup" or "reserve"
+  function p:ShowView(v) p.view = v st.srView = v end
+  function p:Refresh()
+    if p.view == "setup" and not UI:LootBoss() then p.view = "reserve" end
+    S:Refresh()
+    if p.view == "setup" then Rv:Hide() S:Show()
+    else S:Hide() Rv:Show() Rv:Refresh() end
   end
 end
 
@@ -4532,7 +4597,7 @@ function UI.builders.prefs(p)
     if sepgp_lootWin and sepgp_lootWin.Refresh then sepgp_lootWin:Refresh() end
     if sepgp_rollsMod and sepgp_rollsMod.Refresh then sepgp_rollsMod:Refresh() end
   end
-  local loc = section("loot", "Loot", 266)
+  local loc = section("loot", "Loot", 318)
   local AWARD_MODES = { { "give", "Give to... (pick who, from a menu)" }, { "award", "Award to the winner (one click)" } }
   p.awardMode = at(pick(loc, lbl(loc, "Giving out an item", 12, -38), 240, AWARD_MODES, "awardMode", nil, function()
     lootChanged()
@@ -4543,17 +4608,20 @@ function UI.builders.prefs(p)
   opt(loc, "The roll window sits under the loot window, as one", "rollAttach", -128).onChange = lootChanged
   opt(loc, "Your own roll buttons in the roll window (no roll popup for you)", "mlRollHere", -154).onChange = lootChanged
   opt(loc, "Show who D/E and Bank are, under the loot window", "lootRoles", -180).onChange = lootChanged
-  grey(loc, "D/E and Bank are only given to while they are in the group. Right-click a player to set them.", 12, -212, PW - 24)
-  grey(loc, "Roll length, announces and auto loot: the Soft-res tab.", 12, -234)
+  opt(loc, "Raid leader: whisper raiders with an older BoW-EPGP to update (once each)", "versionNudge", -206)
+  opt(loc, "After giving an item: an Undo / Move to bar for 2 minutes", "undoBar", -232)
+  grey(loc, "D/E and Bank are only given to while they are in the group. Right-click a player to set them.", 12, -264, PW - 24)
+  grey(loc, "Roll length, announces and auto loot: Soft-res page, Loot master tools.", 12, -286)
 
   -- Calendar: soft-reserve sheets
-  local cac = section("calendar", "Calendar", 200)
+  local cac = section("calendar", "Calendar", 226)
   opt(cac, "A raid's card lists what is reserved, and by whom", "calReserved", -36)
   opt(cac, "Item, class and spec icons in soft-reserve lists", "calIcons", -62)
   opt(cac, "Look up items the game hasn't seen yet (asks the server)", "calLookup", -88)
   opt(cac, "Take soft-reserves by whisper (\"!sr item\") on sheets you opened", "calWhisper", -114)
-  grey(cac, "Without the look-up, items you haven't seen show a question mark and no rarity colour.", 12, -146, PW - 24)
-  grey(cac, "Whispers are for players without BoW-EPGP; they go on your sheet for the next raid.", 12, -168, PW - 24)
+  opt(cac, "Lock the sheet in use when the first boss is pulled (sheets you opened)", "srAutoLock", -140)
+  grey(cac, "Without the look-up, items you haven't seen show a question mark and no rarity colour.", 12, -172, PW - 24)
+  grey(cac, "Whispers are for players without BoW-EPGP; they go on your sheet for the next raid.", 12, -194, PW - 24)
 
   -- Raid tools (officers): inviting the sign-ups
   local rtc = section("raidtools", "Raid tools", 126)

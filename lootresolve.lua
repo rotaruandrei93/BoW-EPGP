@@ -323,6 +323,7 @@ giveWatch:SetScript("OnUpdate", function()
   if cleared and not (n == 0 and this.lastErr) then
     this.active = false
     sepgp:defaultPrint(string.format("Item sent to %s: %s", this.player, this.link or "item"))
+    if sepgp.RecordGive then sepgp:RecordGive(this.link, this.player) end
     this.cb(true)
   elseif this.t > 2 or (cleared and this.lastErr) then
     this.active = false

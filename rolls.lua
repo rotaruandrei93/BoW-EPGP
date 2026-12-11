@@ -460,6 +460,7 @@ function R:Award(name, link)
     if GetMasterLootCandidate(i) == name then
       GiveMasterLoot(slot, i)
       say(string.format("Gave %s to %s.", link, name))
+      if sepgp.RecordGive then sepgp:RecordGive(link, name) end
       self:Given(name, link)
       return true
     end

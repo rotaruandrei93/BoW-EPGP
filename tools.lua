@@ -49,6 +49,90 @@ local function vernum(v)
 end
 T.vernum = vernum
 
+---------------------------------------------------------------------------
+-- The nudge: the raid leader (or the master looter, when the leader has no
+-- BoW-EPGP) checks the raid by itself when it forms and when people join,
+-- and whispers once each who has an older version to update. With a
+-- soft-reserve sheet of theirs in use, those without the addon are told
+-- how to reserve by whisper (!sr item). Settings > Loot.
+---------------------------------------------------------------------------
+T.URL = "github.com/rotaruandrei93/BoW-EPGP/releases"
+T.nudged, T.srTold = {}, {}
+
+local function pref(k) return not (sepgp_anim and sepgp_anim.Pref and sepgp_anim:Pref(k) == false) end
+local function short(v)
+  local _, _, n = string.find(v or "", "^(%d+[%.%d]*)")
+  return n or v or "?"
+end
+T.short = short
+
+-- do I check and whisper for this raid?
+function T:Checker()
+  if GetNumRaidMembers() == 0 then return false end
+  if IsRaidLeader() then return true end
+  return sepgp:lootMaster() and true or false
+end
+
+-- the whispers, once the answers are in
+function T:Nudge()
+  local c = self.check
+  if not c or not self:Checker() then return end
+  -- the master looter steps in only when the leader has no BoW-EPGP
+  if not IsRaidLeader() then
+    for i = 1, GetNumRaidMembers() do
+      local name, rank = GetRaidRosterInfo(i)
+      if rank == 2 and c.got[name] then return end
+    end
+  end
+  local mine = vernum(sepgp._versionString)
+  local SS = sepgp_srsheet
+  local sheet = pref("calWhisper") and SS and SS.WhisperSheet and SS:WhisperSheet()
+  for _, r in ipairs(self:CheckRows()) do
+    if r.name ~= me() then
+      if r.version and vernum(r.version) < mine and pref("versionNudge") and not self.nudged[r.name] then
+        self.nudged[r.name] = true
+        SendChatMessage(string.format("[BoW-EPGP] You have %s; %s is out (soft-reserve sheets and loot need it). Download: %s",
+          short(r.version), short(sepgp._versionString), self.URL), "WHISPER", nil, r.name)
+      elseif r.state == "none" and sheet and not self.srTold[r.name] then
+        self.srTold[r.name] = true
+        SendChatMessage(string.format("[SR] Soft-reserves for %s: whisper me !sr <item link or name> (%d each). !sr shows yours.",
+          sheet.title or sheet.zone or "this raid", sheet.per or 1), "WHISPER", nil, r.name)
+      end
+    end
+  end
+end
+
+-- the raid changed: once it settles (8 s), check again if someone joined
+-- or the last check is old (5 min)
+local auto = CreateFrame("Frame")
+auto:Hide()
+auto:RegisterEvent("RAID_ROSTER_UPDATE")
+auto:SetScript("OnEvent", function()
+  local n = GetNumRaidMembers() or 0
+  if n == 0 then T.lastCount = 0 return end
+  if n > (T.lastCount or 0) or not T.check or GetTime() - T.check.at > 300 then
+    T.dueAt = GetTime() + 8
+    this:Show()
+  end
+  T.lastCount = n
+end)
+auto:SetScript("OnUpdate", function()
+  local now = GetTime()
+  if T.dueAt and now >= T.dueAt then
+    T.dueAt = nil
+    if T:Checker() and (pref("versionNudge") or pref("calWhisper")) then
+      T:RaidCheck()
+      T.nudgeAt = now + T.WAIT + 1
+    end
+  end
+  if T.nudgeAt and now >= T.nudgeAt then
+    T.nudgeAt = nil
+    T:Nudge()
+  end
+  if not T.dueAt and not T.nudgeAt then this:Hide() end
+end)
+T.autoFrame = auto
+
 -- { {name=, class=, version=, state="ok"|"old"|"none"|"waiting"} }, sorted:
 -- missing and old first
 function T:CheckRows()

@@ -57,7 +57,7 @@ T.STEPS = {
     target = function() return T.sample end, enter = showSample, leave = hideSample },
   { title = "Raid sign-ups",
     text = "The guild's raids from Discord. Link Discord once, then pick your role and press Sign up, "
-      .. "or Late, Maybe, Bench or Absent. Soft-reserve your items for a raid here too.",
+      .. "or Late, Maybe, Bench or Absent. Soft-reserve your items on the Soft-res page.",
     target = tab("calendar"), page = "calendar" },
   { title = "Your wishlist",
     text = "Add the items you're after. When one drops you're told, and entering a raid tells you which of "

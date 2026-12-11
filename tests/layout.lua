@@ -431,12 +431,19 @@ pcall(function()
   wow.canEditOfficerNote = nil
   UI:Open("softres")
   pcall(shot, "raider-softres")
+  local sp = UI.pages.softres.reserve
+  sp.picking = true sp:Refresh()
+  pcall(shot, "raider-softres-pick")
+  sp.picking = false
+  local sw = UI.pages.softres
+  wow.canEditOfficerNote = 1
+  sw:ShowView("setup") sw:Refresh()
+  pcall(shot, "ml-softres-setup")
+  sw:ShowView("reserve") sw:Refresh()
+  wow.canEditOfficerNote = nil
   UI:Open("calendar")
   local cp = UI.pages.calendar
-  local list = sepgp_srsheet:List()
-  if list[1] then cp.sel = "s:" .. list[1].id cp.viewing = false cp.picking = false cp:Refresh() end
-  pcall(shot, "raider-calendar-sheet")
-  cp.sel = "new" cp:Refresh()
+  cp:Refresh()
   pcall(shot, "raider-calendar")
   wow.canEditOfficerNote = 1
 end)

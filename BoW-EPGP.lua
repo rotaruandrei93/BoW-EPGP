@@ -428,6 +428,13 @@ local admincmd, membercmd = {type = "group", handler = sepgp, args = {
       func = function() sepgp_ui:Checklist() end,
       order = 37,
     },
+    undogive = {
+      type = "execute",
+      name = "Undo the last give",
+      desc = "The last item you gave (2 minutes): its GP back, its loot record gone, the player asked to trade it back.",
+      func = function() if sepgp_undoGive then sepgp_undoGive:Undo() end end,
+      order = 35,
+    },
     raidcheck = {
       type = "execute",
       name = "Raid addon check",
@@ -1299,6 +1306,16 @@ function sepgp:addonComms(prefix,message,channel,sender)
     if string.sub(message, 1, 8) == "BID;REQ;" then
       if (IsRaidLeader() or self:lootMaster()) and self:inRaid(sender) then
         self:sendBidItem(sender)
+      end
+      return
+    end
+    -- What a bidder wears in the item's slot (bidpopup.lua: PlaceBid)
+    if string.sub(message, 1, 9) == "BID;WORN;" then
+      if self:inRaid(sender) then
+        local ids = {}
+        for id in string.gfind(string.sub(message, 10), "(%d+)") do table.insert(ids, tonumber(id)) end
+        self.bid_worn = self.bid_worn or {}
+        self.bid_worn[sender] = ids
       end
       return
     end

@@ -1,5 +1,24 @@
 # Changelog
 
+## 5.6.6
+
+- **Version check with a nudge.** When people join the raid, the raid leader's addon (or the master looter's, if the leader has none) checks everyone's BoW-EPGP version quietly. Anyone on an old version gets one whisper with the new version number and the download link. If a soft-reserve sheet is open, people without the addon are whispered how to reserve with `!sr`. Turn it off in Settings > Loot.
+- **Pug-ready soft-reserves.**
+  - Sheets now go over the raid channel too, so players outside the guild who have the addon get them. A pug who joins asks for the sheet once.
+  - New **Announce** button on the sheet: posts the reserve rules, the lock time and the `!sr` whisper help to raid chat.
+  - The sheet in use locks on the first boss pull, and the raid is told (you can turn this off in Settings > Calendar).
+  - Whisper commands (`!sr <item>`, `!sr`, `!sr clear`, `!sr help`) can be turned off in Settings > Calendar.
+- **One place for soft-reserves: the Soft-res page.** Raiders no longer have to look for reserving in the Calendar.
+  - The Soft-res page lists the raids' soft-reserve sheets. Pick one, press **Choose items**, and see who reserved what. New sheets are opened here too.
+  - The Calendar is for sign-ups. Each raid shows your reserves in one line and a **Soft-reserve** button that takes you to its sheet with the item list open. A raid without a sheet has an **Open a soft-reserve sheet** button instead.
+  - The loot master's tools (loot mode, the raidres.fly.dev import, the sheet in use, name matching) are behind a **Loot master tools** button on the same page. Only officers, the raid leader and assistants, the master looter and a sheet's opener see it.
+  - The raid-chat announcement points to the Soft-res page.
+- **Fairness at loot time.** On the award board, bidders with no recent wins show their attendance. Hover over a bidder to see attendance, their last item and when, items in the last 30 days, and what they wear in that slot (sent with their bid).
+- **Undo a give.** After an item is given out, a bar shows for 2 minutes:
+  - **Undo** refunds the GP, removes the loot record and asks the player to trade the item back.
+  - **Move to...** moves the item and its GP to the right player and asks the holder to trade it on.
+  - `/bowepgp undogive` does the same. Turn the bar off in Settings > Loot.
+
 ## 5.6.5
 
 - **Soft-reserve for someone else** (players without BoW-EPGP, pugs). A sheet's opener and officers:

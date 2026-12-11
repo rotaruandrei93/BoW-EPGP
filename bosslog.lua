@@ -65,6 +65,8 @@ function B:Engage(name)
   if not key then return end
   if self.fight and self.fight.key == key then return end
   self.fight = { key = key, since = GetTime(), dead = {}, calm = 0 }
+  -- the soft-reserve sheet in use locks (srsheet.lua)
+  if sepgp_srsheet and sepgp_srsheet.OnPull then pcall(sepgp_srsheet.OnPull, sepgp_srsheet) end
 end
 
 function B:OnDeath(name)

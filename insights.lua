@@ -184,6 +184,18 @@ function I:Equipped(link)
   return out, EQUIP_SLOTS[equipLoc or ""] ~= nil
 end
 
+-- For the master looter at loot time: how a bidder stands.
+-- { att=, nights=, month=(items charged in the last 30 days),
+--   last={item=, t=, gp=, spec=} or nil, lastAgo="2 weeks ago" }
+function I:Fairness(name)
+  local att, nights = self:Attendance()
+  local wins = self:Wins(name, time() - 30 * 86400)
+  local all = self:Wins(name)
+  local last = all[1]
+  return { att = att[name] or 0, nights = nights, month = table.getn(wins), last = last,
+    lastAgo = last and agoText(last.t) or nil }
+end
+
 -- "[Ashkandi]" from a full item link (chat/Discord friendly)
 function I:PlainItem(s)
   if not s then return "" end

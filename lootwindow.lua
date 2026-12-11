@@ -165,6 +165,7 @@ function LW:Give(e, name)
   self.givenTo = self.givenTo or {}
   self.givenTo[e.slot] = name
   GiveMasterLoot(e.slot, i)
+  if sepgp.RecordGive then sepgp:RecordGive(e.link, name) end
   -- a roll's result: that copy is given (soft-reserve)
   local R = sepgp_rollsMod
   if R and R.Given then R:Given(name, e.link) end

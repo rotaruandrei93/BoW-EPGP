@@ -235,6 +235,14 @@ test("the Calendar tab: raids, your sign-up and the item picker", function()
   for _, h in ipairs(p.roster.heads) do if h.__shown then table.insert(heads, h.label:GetText()) end end
   ok(table.getn(heads) >= 1 and string.find(heads[1], "%(1%)"), table.concat(heads, ","))
   ok(string.find(p.mine:GetText(), "haven't signed up"), "not signed up")
+  -- no sheet yet: one is opened on the Soft-res page, for this raid
+  ok(not p.raidDrop.__shown and not p.choose.__shown, "no sheet tools in the Calendar")
+  ok(p.go.__shown and string.find(p.go.label:GetText(), "Open a soft"), "a button to open one")
+  click(p.go)
+  eq(UI.current, "softres", "on the Soft-res page")
+  local cal = p
+  p = UI.pages.softres.reserve
+  ok(string.find(p.sub:GetText(), "Molten Core"), "for the raid: " .. p.sub:GetText())
   ok(p.raidDrop.__shown and string.find(p.raidDrop.label:GetText(), "Molten Core"), "officer: open a sheet, raid guessed")
   click(p.open)
   local s = SS:ForEvent("111")
@@ -276,6 +284,12 @@ test("the Calendar tab: raids, your sign-up and the item picker", function()
   ok(string.find(p.pickHead:GetText(), "PICK 1 OF 1"), "count")
   click(p.done)
   ok(string.find(p.picks[1]:GetText(), "item:" .. first.id), "your pick shown")
+  -- the Calendar shows it too, with the way back to it
+  UI:Open("calendar")
+  p = cal
+  p:Refresh()
+  ok(string.find(p.picks[1]:GetText(), "item:" .. first.id), "your pick in the Calendar")
+  ok(p.go.__shown and p.go.label:GetText() == "Soft-reserve", "Soft-reserve button")
   -- the role and sign-up
   p.role = "Healer|Holy"
   wow.reset()
@@ -363,8 +377,8 @@ test("the sheet card lists what is reserved, by whom: icons, rarity, class colou
   sr("K;" .. s.id .. ";" .. time() .. ";" .. a .. "," .. b, "Alice")
   sr("K;" .. s.id .. ";" .. time() .. ";" .. a, "Bob")
   wow.items[a] = { "Epic Thing", "item:" .. a, 4, 60, "Armor", "Plate", 1, "INVTYPE_HEAD", "Interface\\Icons\\INV_Helmet_01" }
-  UI:Open("calendar")
-  local p = UI.pages.calendar
+  UI:Open("softres")
+  local p = UI.pages.softres.reserve
   p.sel = "s:" .. s.id
   p:Refresh()
   ok(p.resList.__shown, "the list under the sheet")
@@ -384,23 +398,17 @@ test("the sheet card lists what is reserved, by whom: icons, rarity, class colou
   local _, _, _, _, y2 = card.chips[2]:GetPoint(1)
   eq(y1, y2, "on one line, not stacked")
   ok(not p.resBtn.__shown, "no button: it's on the card")
-  -- a Discord raid's sheet: the sign-ups have the card; a button opens the list
+  -- a Discord raid's sheet: the specs from the sign-ups
   local start = time() + 86400
   fromBot("EVENT::" .. string.format(EVENT, start, start + 3600))
   local s2 = SS:New("MC", { per = 1, raidAt = start, eventId = "111" })
   sr("K;" .. s2.id .. ";" .. time() .. ";" .. a, "Alice")
-  p.sel = "e:111"
+  p.sel = "s:" .. s2.id
   p:Refresh()
-  ok(not p.resList.__shown, "not under the sign-ups")
-  ok(p.resBtn.__shown and string.find(p.resBtn.label:GetText(), "Reservations %(1%)"), "the button")
-  click(p.resBtn)
-  ok(p.resList.__shown and p.done.__shown, "the list over the card")
-  ok(string.find(p.pickHead:GetText(), "RESERVATIONS"), p.pickHead:GetText())
+  ok(p.resList.__shown, "the list under it")
   local row = p.resList.data[1]
   local spec = RC:DB().events["111"].signUps[1].specName
   ok(spec and string.find(row.who[1].spec, spec, 1, true), "the spec from the sign-up: " .. tostring(row.who[1].spec) .. " / " .. tostring(spec))
-  click(p.done)
-  ok(not p.resList.__shown and p.resBtn.__shown, "back to the card")
   UI.frame:Hide()
 end)
 
@@ -411,8 +419,8 @@ test("SR for someone else: the opener reserves for a player without BoW-EPGP, by
   local items = SS:Items("ZG")
   local a, b, c = items[1].id, items[2].id, items[3].id
   -- by hand: the picker's Reserve for
-  UI:Open("calendar")
-  local p = UI.pages.calendar
+  UI:Open("softres")
+  local p = UI.pages.softres.reserve
   p.sel = "s:" .. s.id p.picking = true
   p:Refresh()
   ok(p.forBox:IsShown(), "Reserve for, for the opener")
@@ -453,6 +461,126 @@ test("SR for someone else: the opener reserves for a player without BoW-EPGP, by
   this = card.chips[1] arg1 = "RightButton" card.chips[1].__scripts.OnMouseUp() arg1 = nil
   eq(table.getn(SS:PicksOf(s, "Katy")), 0, "taken off")
   wow.canEditOfficerNote = 1
+  UI.frame:Hide()
+end)
+
+test("pugs: the raid's sheet goes over the raid too; Announce; it locks at the first pull", function()
+  fresh()
+  raid({ { "Officer", 60, 1 }, { "Pugger", 60, 1 }, { "Zed", 60, 1 } })
+  local s = SS:New("ZG", { per = 2, raidAt = time() + 1800 })
+  SS:UseForRaid(s)
+  for _ = 1, 30 do wow.advance(1) end
+  local onRaid = false
+  for _, m in ipairs(wow.addon) do if m[1] == "BoWSR" and m[3] == "RAID" and string.find(m[2], "^P;" .. s.id) then onRaid = true end end
+  ok(onRaid, "the sheet went over the raid")
+  -- a pick from a raider outside the guild, over the raid
+  local a = SS:Items("ZG")[1].id
+  wow.fire("CHAT_MSG_ADDON", "BoWSR", "K;" .. s.id .. ";" .. time() .. ";" .. a, "RAID", "Pugger")
+  eq(SS:PicksOf(s, "Pugger")[1], a, "the pug's pick counts")
+  wow.fire("CHAT_MSG_ADDON", "BoWSR", "K;" .. s.id .. ";" .. time() .. ";" .. a, "RAID", "Stranger")
+  eq(table.getn(SS:PicksOf(s, "Stranger")), 0, "not from outside the raid")
+  -- Announce: the rules and the whisper, in raid chat
+  wow.chat = {}
+  local text, chan = SS:Announce(s)
+  eq(chan, "RAID")
+  ok(string.find(text, "2 each") and string.find(text, "!sr"), text)
+  -- the first boss pulled: locked, and the raid hears it
+  wow.chat = {}
+  SS:OnPull()
+  ok(SS:IsLocked(s), "locked")
+  ok(wow.chat[1] and wow.chat[1][1] == "RAID" and string.find(wow.chat[1][2], "locked"), "the raid hears it")
+  -- off in Settings
+  SS:Edit(s, { locked = false })
+  sepgp_anim:SetPref("srAutoLock", false)
+  SS:OnPull()
+  ok(not SS:IsLocked(s), "not locked")
+  sepgp_anim:SetPref("srAutoLock", true)
+  -- someone else's sheet in use: not locked by me
+  wow.canEditOfficerNote = nil
+  local t2 = { id = "9Dee", raid = "ZG", zone = "Zul'Gurub", title = "ZG", by = "Dee", raidAt = time(), per = 1, plus = 0, rev = 1, picks = {} }
+  sr("P;9Dee;1;1;1;" .. RC.flatten(t2), "Dee")
+  SS:Apply(SS:Get("9Dee"))
+  SS:OnPull()
+  ok(not SS:IsLocked(SS:Get("9Dee")), "not mine to lock")
+  wow.canEditOfficerNote = 1
+  -- the raid leader tells those without BoW-EPGP how to reserve by whisper
+  SS:Apply(s)
+  local T = sepgp_toolsMod
+  wow.raidLeader = true
+  T.nudged, T.srTold = {}, {}
+  T:RaidCheck()
+  addonMsg("VERA;" .. sepgp._versionString, "Pugger", "RAID")
+  wow.advance(5)
+  wow.chat = {}
+  T:Nudge()
+  local toZed
+  for _, m in ipairs(wow.chat) do if m[1] == "WHISPER" and m[3] == "Zed" then toZed = m[2] end end
+  ok(toZed and string.find(toZed, "!sr"), "Zed has no addon: told how to reserve: " .. tostring(toZed))
+  wow.raidLeader = nil
+  wow.raid = {}
+end)
+
+test("a pug outside the guild asks the raid for its sheet when they join", function()
+  fresh()
+  local was = IsInGuild
+  IsInGuild = function() return nil end
+  SS.raidAsked = nil
+  raid({ { "Officer", 60, 1 }, { "Lead", 60, 1 } })
+  wow.addon = {}
+  wow.fire("RAID_ROSTER_UPDATE")
+  local asked = false
+  for _, m in ipairs(wow.addon) do if m[1] == "BoWSR" and m[3] == "RAID" and string.sub(m[2], 1, 2) == "Q;" then asked = true end end
+  ok(asked, "asked over the raid")
+  IsInGuild = was
+  wow.raid = {}
+  wow.fire("RAID_ROSTER_UPDATE")
+end)
+
+test("one place for soft-reserves: the Soft-res page; the Calendar sends you there", function()
+  fresh()
+  sepgp_ui_state = nil
+  local s = SS:New("MC", { per = 1, plus = 0, raidAt = time() + 3600 })
+  -- a raider (not an officer, didn't open it)
+  wow.canEditOfficerNote = nil
+  wow.raidLeader = nil
+  SS:DB().sheets[s.id].by = "Gm"
+  UI:Open("softres")
+  local page = UI.pages.softres
+  eq(page.view, "reserve", "reserving")
+  ok(page.reserve:IsShown() and not page.setup:IsShown(), "the reserve view shown")
+  local p = page.reserve
+  ok(not p.lootTools.__shown, "no loot master tools for a raider")
+  eq(table.getn(p.list.data), 1, "the sheet listed")
+  ok(string.find(p.title:GetText(), "Molten Core"), p.title:GetText())
+  ok(p.choose.__shown, "choose items")
+  ok(not p.unlink.__shown, "nothing of Discord here")
+  click(p.choose)
+  ok(p.picker.__shown, "the picker")
+  local first = p.picker.data[1]
+  p.picker.onClick(p.picker.rows[1], first)
+  eq(SS:PicksOf(s, UnitName("player"))[1], first.id, "reserved from the Soft-res page")
+  click(p.done)
+  ok(string.find(p.list.data[1].cells[3], "SR"), "marked as reserved in the list")
+  -- the Calendar: no sheets in its list, no picker; its button goes to Soft-res
+  page.reserve.sel = nil
+  UI:Open("calendar")
+  local cp = UI.pages.calendar
+  for _, r in ipairs(cp.list.data) do ok(not r.sheetId, "no sheet rows in the Calendar") end
+  ok(not cp.newSheet.__shown, "no New SR sheet in the Calendar")
+  cp.sheet = s
+  click(cp.go)
+  eq(UI.current, "softres", "went to the Soft-res page")
+  eq(page.reserve.sel, "s:" .. s.id, "on that sheet")
+  ok(page.reserve.picking, "picking straight away")
+  -- officers (and the raid's leader, master looter, a sheet's opener): the loot tools
+  wow.canEditOfficerNote = 1
+  page:Refresh()
+  ok(p.lootTools.__shown, "loot master tools for an officer")
+  click(p.lootTools)
+  ok(page.setup:IsShown() and not page.reserve:IsShown(), "the loot master side")
+  ok(page.mode and page.localSR, "its parts on the page")
+  click(page.setup.back)
+  ok(page.reserve:IsShown() and not page.setup:IsShown(), "back")
   UI.frame:Hide()
 end)
 
