@@ -28,7 +28,7 @@ local function pref(k)
   return A:Pref(k)
 end
 
-local PW, PH = 260, 394      -- the panel (as tall as the window's page area)
+local PW, PH = 260, 494      -- the panel (as tall as the window's page area)
 P.WIDTH = PW
 local SW, SH = 240, 280      -- the scene inside it
 local WHITE = "Interface\\Buttons\\WHITE8X8"

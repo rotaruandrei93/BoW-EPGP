@@ -534,7 +534,7 @@ test("one window size for every page; the Settings preview sits inside it", func
   eq(sepgp_preview.side, "inside", "inside the window")
   local pt, rel = sepgp_preview.frame:GetPoint(1)
   ok(rel == UI.content, "right of the page")
-  eq(UI.SETTINGS_W, 1202 - 28 - UI.PREVIEW_ROOM, "the settings: the page less the preview's room")
+  eq(UI.SETTINGS_W, 942 - 28 - UI.PREVIEW_ROOM, "the settings: the page less the preview's room")
   UI:ShowTab("standings")
   UI:ShowTab("gbank", "crafters")
   eq(table.getn(widths), 0, "still the same width")
@@ -659,13 +659,13 @@ test("settings: the window grows for a section that needs more room, and keeps t
   local p = UI.pages.prefs
   p:ShowSection("windows")
   local s = p.sections.windows
-  s.GetHeight = function() return 500 end
+  s.GetHeight = function() return 560 end
   p:Fit()
-  eq(hs[table.getn(hs)], 500 + 40 + 106, "taller")
+  eq(hs[table.getn(hs)], 560 + 66 + 40 + 106, "taller (the section, under the rows of section buttons)")
   local n = table.getn(hs)
   UI:ShowTab("standings")
   eq(table.getn(hs), n, "the same height on the other pages: no jump")
-  eq(UI:State().extraH, 146, "remembered for the next time the window opens")
+  eq(UI:State().extraH, 560 + 66 + 40 + 106 - 600, "remembered for the next time the window opens")
   f:Hide()
 end)
 
