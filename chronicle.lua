@@ -310,8 +310,13 @@ end
 --    kills = { {t, s, raid, b} } oldest first, wipes, pull (the first kill's
 --    pull: wipes before it + 1), first = {name, class, n} (first to die most)} }
 -- in the order first killed; then bosses wiped on and never killed (no kills)
-function CH:Records()
+-- With name: only the raids they were in, and their own best damage and
+-- healing on each boss (with their place in that fight).
+function CH:Records(name)
   local byBoss, order, firsts = {}, {}, {}
+  local function present(raid)
+    for i = 1, table.getn(raid.pl) do if who(raid, i) == name then return true end end
+  end
   local raids = self:Raids()
   local function recOf(name)
     local rec = byBoss[name]
@@ -322,9 +327,10 @@ function CH:Records()
     return rec
   end
   for k = table.getn(raids), 1, -1 do
-    local raid = raids[k]
-    for name, n in string.gfind(raid.wu or "", "([^:,]+):(%d+)") do
-      local rec = recOf(name)
+   local raid = raids[k]
+   if not name or present(raid) then
+    for boss, n in string.gfind(raid.wu or "", "([^:,]+):(%d+)") do
+      local rec = recOf(boss)
       rec.wipes = rec.wipes + tonumber(n)
     end
     for i, b in ipairs(raid.b) do
@@ -346,12 +352,19 @@ function CH:Records()
       table.insert(rec.kills, { t = raid.t, s = b.s, raid = raid.id, b = i })
       if (b.s or 0) > 0 and (not rec.fastest or b.s < rec.fastest.s) then rec.fastest = { s = b.s, raid = raid.id, b = i } end
       for _, metric in ipairs({ "dps", "hps" }) do
-        local top = self:Rows(raid, i, metric)[1]
+        local rows, top, place = self:Rows(raid, i, metric), nil, nil
+        if name then
+          for j, r in ipairs(rows) do if r.name == name then top, place = r, j end end
+        else
+          top = rows[1]
+        end
         if top and (not rec[metric] or top.value > rec[metric].value) then
-          rec[metric] = { name = top.name, class = top.class, value = top.value, raid = raid.id, b = i, t = raid.t }
+          rec[metric] = { name = top.name, class = top.class, value = top.value, raid = raid.id, b = i, t = raid.t,
+            place = place, of = table.getn(rows) }
         end
       end
     end
+   end
   end
   for _, rec in ipairs(order) do
     for _, f in pairs(firsts[rec.boss] or {}) do
@@ -460,7 +473,8 @@ end
 function CH:TankEntries(days)
   local cut = time() - (days or self.BOARD_DAYS) * 86400
   -- (kept until a raid comes in or goes: CH:Touch)
-  if self.tankCache and self.tankCache.days == (days or 0) then return self.tankCache.list end
+  local ck = days or 0
+  if self.tankCache and self.tankCache[ck] then return self.tankCache[ck] end
   local list, byBoss = {}, {}
   for _, raid in ipairs(self:Raids()) do
     if (raid.t or 0) >= cut then
@@ -508,26 +522,37 @@ function CH:TankEntries(days)
       e.parts, e.score = parts, math.floor(sum + 0.5)
     end
   end
-  self.tankCache = { days = days or 0, list = list }
+  self.tankCache = self.tankCache or {}
+  self.tankCache[ck] = list
   return list
 end
 
 -- a tanking's score (from CH:TankEntries), or nil
 function CH:TankScore(raid, bi, name)
-  for _, e in ipairs(self:TankEntries()) do
+  for _, e in ipairs(self:TankEntries(self:TankDays(raid))) do
     if e.raid == raid and e.bi == bi and e.t.name == name then return e.score, e end
   end
 end
 
 CH.TANK_MIN = 3   -- bosses tanked, to be on the tank board
 
+-- the days of tanking a raid's scores come from: the last 30, or all kept
+-- for a raid older than that
+function CH:TankDays(raid)
+  if raid and (raid.t or 0) < time() - self.BOARD_DAYS * 86400 then return self.KEEP_DAYS end
+  return nil
+end
+
 -- the tank board: over the last 30 days, each tank's average tank score
 -- (CH:TankEntries), best first; with the share of boss swings avoided,
 -- blocks, crits taken, damage and threat a second, deaths, their build and
 -- the average of each part of the score. best: their best-scored fight.
-function CH:TankBoard(days)
+-- With raid: that raid's tanks only (a boss is enough to be on it).
+function CH:TankBoard(days, raid)
   local acc, order = {}, {}
+  if raid and not days then days = self:TankDays(raid) end
   for _, e in ipairs(self:TankEntries(days)) do
+   if not raid or e.raid == raid then
     local t = e.t
     local a = acc[t.name]
     if not a then
@@ -544,10 +569,11 @@ function CH:TankBoard(days)
     if t.style then a.styles[t.style] = (a.styles[t.style] or 0) + 1 end
     a.spec = a.spec or t.spec
     if (e.score or 0) > a.best then a.best, a.bestRaid, a.bestBoss = e.score or 0, e.raid.id, e.bi end
+   end
   end
   local rows = {}
   for _, a in ipairs(order) do
-    if a.n >= self.TANK_MIN then
+    if a.n >= (raid and 1 or self.TANK_MIN) then
       local style, most = nil, 0
       for st, c in pairs(a.styles) do if c > most then style, most = st, c end end
       local parts = {}

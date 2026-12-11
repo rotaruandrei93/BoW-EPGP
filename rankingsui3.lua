@@ -241,16 +241,18 @@ end
 function R3:PaintTanks(p, grow)
   local raid = CH:Raid(p.raidId)
   p.raidDrop:SetLabel(RK.raidLabel(raid))
-  -- the 30-day board
+  -- the 30-day board; Last raids: that raid's tanks
   local L = p.tLeft
-  local rows = CH:TankBoard()
+  local perRaid = p.view == "raids" and p.shown ~= "youtanks" and raid
+  local rows = perRaid and CH:TankBoard(nil, raid) or CH:TankBoard()
   local most = rows[1] and rows[1].score or 1
   local items = {}
   for _, r in ipairs(rows) do
     local place = r.style and (RK.ord(r.stylePlace) .. " of " .. r.styleOf .. " " .. r.style .. " tanks") or nil
     table.insert(items, { name = r.name, class = r.class, row = r, share = r.score / math.max(1, most),
       label = tostring(r.score), noScore = true,
-      tip = tankTip(r.name, r, { r.n .. " boss kills tanked" .. (place and ("  ·  " .. place) or ""),
+      tip = tankTip(r.name, r, { r.n .. " boss kills tanked" .. (place and ("  ·  " .. place) or "")
+        .. (perRaid and "  ·  this raid" or ""),
         "|cff999999Click: open their best fight|r" }),
       go = r.bestRaid and function() p:Go(r.bestRaid, r.bestBoss, "dps") end or nil })
   end
@@ -275,12 +277,14 @@ function R3:PaintTanks(p, grow)
     self:PaintYou(p, rows)
   else
     L.you:Hide()
-    L.title:SetText("Tanks  ·  " .. CH.BOARD_DAYS .. " Days  ·  Tank Score")
+    L.title:SetText(perRaid and ("Tanks  ·  " .. RK.shortName(raid.n) .. "  ·  Tank Score")
+      or ("Tanks  ·  " .. CH.BOARD_DAYS .. " Days  ·  Tank Score"))
   end
   if mine then
     -- (PaintYou says when there's nothing)
   elseif table.getn(items) == 0 then
     L.none:SetText(p.classFilter and ("No " .. p.classFilter .. " tanks on the board.")
+      or perRaid and "Nobody's tanking was read in this raid."
       or ("Nobody yet: tanking " .. CH.TANK_MIN .. " boss kills in the last " .. CH.BOARD_DAYS .. " days puts you here."))
     L.none:Show()
   else
