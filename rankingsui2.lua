@@ -392,12 +392,14 @@ local function recordCard(p)
   for i = 1, REC_ROWS do c.rows[i] = recordRow(c, i) end
   c.none = text(c, "GameFontDisableSmall", 0.6, 0.6, 0.6, "CENTER")
   c.none:SetPoint("CENTER", c, "CENTER", 0, 0)
-  c:EnableMouseWheel(true)
-  c:SetScript("OnMouseWheel", function()
+  local function recTo(v)
     local most = math.max(0, (p.recCount or 0) - REC_ROWS)
-    p.recOffset = math.max(0, math.min(most, (p.recOffset or 0) - arg1 * 3))
+    p.recOffset = math.max(0, math.min(most, v))
     R2:PaintRecords(p)
-  end)
+  end
+  c.bar = UI.ScrollBar(c, recTo, -52)
+  c:EnableMouseWheel(true)
+  c:SetScript("OnMouseWheel", function() recTo((p.recOffset or 0) - arg1 * 3) end)
   p.records = c
 end
 
@@ -415,6 +417,7 @@ function R2:PaintRecords(p)
   local recs = CH:Records()
   p.recCount = table.getn(recs)
   local off = p.recOffset or 0
+  if c.bar then c.bar:Update(off, p.recCount, table.getn(c.rows)) end
   for i, r in ipairs(c.rows) do
     local rec = recs[i + off]
     if not rec then r:Hide() else
@@ -520,24 +523,28 @@ local function consumeCards(p)
   L:SetPoint("TOPLEFT", p, "TOPLEFT", 0, -58)
   L:SetWidth(RK.LEFT_W) L:SetHeight(310)
   L.rows = RK.barList(L, RK.LEFT_W, 14, -34)
-  L:EnableMouseWheel(true)
-  L:SetScript("OnMouseWheel", function()
+  local function leftTo(v)
     local most = math.max(0, table.getn(p.cItems or {}) - table.getn(L.rows))
-    p.cOffset = math.max(0, math.min(most, (p.cOffset or 0) - arg1 * 3))
+    p.cOffset = math.max(0, math.min(most, v))
     RK.paintRows(L.rows, p.cItems or {}, p.cOffset)
-  end)
+  end
+  L.rows.bar = UI.ScrollBar(L, leftTo)
+  L:EnableMouseWheel(true)
+  L:SetScript("OnMouseWheel", function() leftTo((p.cOffset or 0) - arg1 * 3) end)
   p.cLeft = L
   local R = card(p, "Consumables")
   R:SetPoint("TOPLEFT", p, "TOPLEFT", RK.LEFT_W + 8, -58)
   R:SetWidth(RK.RIGHT_W) R:SetHeight(310)
   -- (item names are long: a wider name, a shorter bar)
   R.rows = RK.barList(R, RK.RIGHT_W, 14, -34, 176)
-  R:EnableMouseWheel(true)
-  R:SetScript("OnMouseWheel", function()
+  local function rightTo(v)
     local most = math.max(0, table.getn(p.cRItems or {}) - table.getn(R.rows))
-    p.cROffset = math.max(0, math.min(most, (p.cROffset or 0) - arg1 * 3))
+    p.cROffset = math.max(0, math.min(most, v))
     RK.paintRows(R.rows, p.cRItems or {}, p.cROffset)
-  end)
+  end
+  R.rows.bar = UI.ScrollBar(R, rightTo)
+  R:EnableMouseWheel(true)
+  R:SetScript("OnMouseWheel", function() rightTo((p.cROffset or 0) - arg1 * 3) end)
   R.none = text(R, "GameFontDisableSmall", 0.6, 0.6, 0.6, "CENTER")
   R.none:SetPoint("CENTER", R, "CENTER", 0, 0)
   R.none:SetWidth(RK.RIGHT_W - 40)

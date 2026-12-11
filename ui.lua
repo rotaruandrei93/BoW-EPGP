@@ -1264,6 +1264,72 @@ function UI.WhenParts(row, item)
   for i = 1, 3 do row.when[i]:SetText(parts[i]) end
 end
 
+-- A slim scroll bar on a card's right edge, for lists painted a row at a
+-- time (Rankings): bar:Update(offset, total, shown) places the thumb (hidden
+-- when everything fits); dragging the thumb or clicking the track calls
+-- onScroll(newOffset).
+function UI.ScrollBar(parent, onScroll, top, bottom)
+  local b = CreateFrame("Button", nil, parent)
+  b:SetWidth(8)
+  b:SetPoint("TOPRIGHT", parent, "TOPRIGHT", -2, top or -34)
+  b:SetPoint("BOTTOMRIGHT", parent, "BOTTOMRIGHT", -2, bottom or 8)
+  b:RegisterForClicks("LeftButtonUp")
+  local track = b:CreateTexture(nil, "BACKGROUND")
+  track:SetTexture(1, 1, 1, 0.06)
+  track:SetWidth(4)
+  track:SetPoint("TOP", b, "TOP", 0, 0)
+  track:SetPoint("BOTTOM", b, "BOTTOM", 0, 0)
+  local th = CreateFrame("Button", nil, b)
+  th:SetWidth(8)
+  local tt = th:CreateTexture(nil, "ARTWORK")
+  tt:SetTexture(1, 0.78, 0.35, 0.6)
+  tt:SetWidth(4)
+  tt:SetPoint("TOP", th, "TOP", 0, 0)
+  tt:SetPoint("BOTTOM", th, "BOTTOM", 0, 0)
+  th:SetScript("OnEnter", function() tt:SetTexture(1, 0.82, 0.4, 0.95) end)
+  th:SetScript("OnLeave", function() if not this.drag then tt:SetTexture(1, 0.78, 0.35, 0.6) end end)
+  b.thumb, b.offset, b.total, b.shown = th, 0, 0, 0
+  local function span() return math.max(1, (b:GetHeight() or 0) - (th:GetHeight() or 0)) end
+  local function most() return math.max(0, b.total - b.shown) end
+  local function cursorY()
+    local _, y = GetCursorPosition()
+    return (y or 0) / ((b.GetEffectiveScale and b:GetEffectiveScale()) or 1)
+  end
+  function b:Update(offset, total, shown)
+    self.offset, self.total, self.shown = offset or 0, total or 0, shown or 0
+    if self.total <= self.shown then self:Hide() return end
+    self:Show()
+    local h = self:GetHeight() or 0
+    th:SetHeight(math.max(16, h * self.shown / self.total))
+    th:ClearAllPoints()
+    th:SetPoint("TOP", self, "TOP", 0, -span() * self.offset / most())
+  end
+  th:RegisterForDrag("LeftButton")
+  th:SetScript("OnMouseDown", function()
+    this.drag, this.fromY, this.fromOff = true, cursorY(), b.offset
+  end)
+  th:SetScript("OnMouseUp", function()
+    this.drag = nil
+    if not MouseIsOver or not MouseIsOver(this) then tt:SetTexture(1, 0.78, 0.35, 0.6) end
+  end)
+  th:SetScript("OnUpdate", function()
+    if not this.drag then return end
+    local v = this.fromOff + (this.fromY - cursorY()) / span() * most()
+    v = math.max(0, math.min(most(), math.floor(v + 0.5)))
+    if v ~= b.offset then onScroll(v) end
+  end)
+  -- a click on the track: a page towards it
+  b:SetScript("OnClick", function()
+    local top = this:GetTop()
+    if not top then return end
+    local above = cursorY() > (th:GetTop() or top)
+    local v = b.offset + (above and -1 or 1) * math.max(1, b.shown - 1)
+    onScroll(math.max(0, math.min(most(), v)))
+  end)
+  b:Hide()
+  return b
+end
+
 local function list(parent, columns, nrows, decorate)
   local L = CreateFrame("Frame", nil, parent)
   L.rows, L.data, L.offset = {}, {}, 0

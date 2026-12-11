@@ -104,12 +104,14 @@ local function tankCards(p)
   R.none = text(R, "GameFontDisableSmall", 0.6, 0.6, 0.6, "CENTER")
   R.none:SetPoint("CENTER", R, "CENTER", 0, -10)
   R.none:SetWidth(RK.RIGHT_W - 40)
-  R:EnableMouseWheel(true)
-  R:SetScript("OnMouseWheel", function()
+  local function tkTo(v)
     local most = math.max(0, (p.tkCount or 0) - TK_ROWS)
-    p.tkOffset = math.max(0, math.min(most, (p.tkOffset or 0) - arg1 * 3))
+    p.tkOffset = math.max(0, math.min(most, v))
     R3:PaintTanks(p)
-  end)
+  end
+  R.bar = UI.ScrollBar(R, tkTo, -52)
+  R:EnableMouseWheel(true)
+  R:SetScript("OnMouseWheel", function() tkTo((p.tkOffset or 0) - arg1 * 3) end)
   p.tRight = R
 end
 
@@ -159,7 +161,7 @@ function R3:PaintTanks(p, grow)
     for _, r in ipairs(CH:Raids()) do
       if (r.t or 0) >= cut then
         for bi, b in ipairs(r.b) do
-          if b.tk then any = true end
+          if b.tk and b.tk ~= "" then any = true end
           for _, t in ipairs(CH:Tanks(r, b)) do
             if t.name == me then
               table.insert(list, { boss = b.n, who = r.n .. " " .. date("%d/%m", r.t), t = t, bi = bi, bossName = b.n, raid = r })
@@ -173,7 +175,7 @@ function R3:PaintTanks(p, grow)
     R.title:SetText("Tanks  ·  " .. (raid and raid.n or ""))
     R.heads[2]:SetText("Tank")
     for bi, b in ipairs(raid and raid.b or {}) do
-      if b.tk then any = true end
+      if b.tk and b.tk ~= "" then any = true end
       local tanks = CH:Tanks(raid, b)
       for k, t in ipairs(tanks) do
         table.insert(list, { boss = k == 1 and b.n or "", t = t, bi = bi, bossName = b.n, raid = raid })
@@ -182,6 +184,7 @@ function R3:PaintTanks(p, grow)
   end
   p.tkCount = table.getn(list)
   local off = p.tkOffset or 0
+  if p.tRight.bar then p.tRight.bar:Update(off, p.tkCount or 0, TK_ROWS) end
   for i, r in ipairs(R.rows) do
     local e = list[i + off]
     if not e then r:Hide() else
@@ -203,7 +206,7 @@ function R3:PaintTanks(p, grow)
     R.none:SetText(mine and (any and "You haven't tanked a boss in the last " .. CH.BOARD_DAYS .. " days."
         or "The tanks come from the guild's bot, WrynnPost: these raids came before it read them.")
       or any and "No tanks found in this raid." or
-      "The tanks come from the guild's bot, WrynnPost: this raid came before it read them.")
+      "WrynnPost hasn't read this raid's tanks yet. It reads them again on its next update, and they show up here.")
     R.none:Show()
   else
     R.none:Hide()

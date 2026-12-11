@@ -243,6 +243,7 @@ local function paintRows(rows, items, offset, grow)
       if grow then play(r, "in", (i - 1) * 0.05, 0.6, rowAt) else settle(r, "in", rowAt) end
     end
   end
+  if rows.bar then rows.bar:Update(offset or 0, table.getn(items), table.getn(rows)) end
 end
 
 -- the living part, every frame while the page is open: the best bars'
@@ -537,12 +538,14 @@ local function raidCards(p)
   R:SetPoint("TOPLEFT", p, "TOPLEFT", LEFT_W + 8, -58)
   R:SetWidth(RIGHT_W) R:SetHeight(310)
   p.rows = barList(R, RIGHT_W, 14, -34)
-  R:EnableMouseWheel(true)
-  R:SetScript("OnMouseWheel", function()
+  local function scrollTo(v)
     local most = math.max(0, table.getn(p.items or {}) - table.getn(p.rows))
-    p.offset = math.max(0, math.min(most, (p.offset or 0) - arg1 * 3))
+    p.offset = math.max(0, math.min(most, v))
     paintRows(p.rows, p.items or {}, p.offset)
-  end)
+  end
+  p.rows.bar = UI.ScrollBar(R, scrollTo)
+  R:EnableMouseWheel(true)
+  R:SetScript("OnMouseWheel", function() scrollTo((p.offset or 0) - arg1 * 3) end)
   p.right = R
 end
 

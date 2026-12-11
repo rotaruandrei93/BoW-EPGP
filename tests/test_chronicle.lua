@@ -621,4 +621,20 @@ test("Tanks, Consumes and Records are buttons; Guild and You have theirs", funct
   ok(p.left:IsShown(), "back to the raid")
 end)
 
+test("Rankings lists have a scroll bar: shown only when rows run over, clicks page through", function()
+  local got
+  local card = CreateFrame("Frame", nil, UIParent)
+  card:SetHeight(300)
+  local bar = UI.ScrollBar(card, function(v) got = v end)
+  bar:Update(0, 10, 14)
+  ok(not bar:IsShown(), "everything fits: no bar")
+  bar:Update(0, 40, 14)
+  ok(bar:IsShown(), "more rows than room: a bar")
+  this = bar bar.__scripts.OnClick()
+  ok(got and got > 0, "a click below the thumb pages down")
+  UI:Open("rankings")
+  local p = UI.pages.rankings
+  ok(p.rows.bar and p.cLeft.rows.bar and p.cRight.rows.bar and p.records.bar and p.tRight.bar, "on every long list")
+end)
+
 runTests()

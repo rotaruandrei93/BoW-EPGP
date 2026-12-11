@@ -1,5 +1,20 @@
 # Changelog
 
+## 5.7.2
+
+- **Rankings: three tabs and five buttons.** The tabs are Last Raids, Guild · 30 Days and You. Damage, Healing, Tanks, Consumes and Records are buttons on the top right, and they work on every tab:
+  - **Tanks on You:** every boss you tanked in the last 30 days, raid by raid. Click one to open the fight.
+  - **Consumes on Guild:** everyone's consumables over the last 30 days' raids, added up. **Raid Wide** adds up every item.
+  - **Consumes on You:** your consumables raid by raid. Click a raid to see its items, or see every raid together.
+  - **Records** is a button now, not a tab.
+- **Rankings: a scroll bar on every long list** (Damage, Players, Consumables, Tanks, Records). Drag it, click above or below it to page, or use the mouse wheel as before. It only shows when the list runs over.
+- **Abilities and consumables for older raids.** The addon kept the details of only the 8 newest raids, and it threw away an older raid's details as soon as they came in. So hovering a player in an older raid said "Getting…" for ever. It now keeps the details of 14 raids and drops the ones that came in longest ago.
+- **Tanks for raids WrynnPost read too early (WrynnPost update).** When Chronicle hadn't finished a raid's log yet, or the log download timed out, the bot kept that raid without its tanks, deaths and wipes, and never read it again. That's why the Tanks card said "No tanks found in this raid" for a new raid while the 30-day board had tanks. The bot now reads such raids again on each update and sends them again when they're complete; it also waits longer for big logs. Until then the card says the tanks are still coming.
+- **One window size.** The window no longer changes width from page to page: it is as wide as the widest page, and Settings' preview fits inside it. A height you dragged it to is kept between pages and after a reload.
+- **The same look for every table.** Lists such as Standings, the EP/GP log, and Loot now sit on a dark card with a border, like the Rankings and Settings cards, and their column titles are in Title Case like the cards' ("Last Item", not "LAST ITEM").
+- **Title Case after a dot or a colon.** "Records · The Guild's Best on Each Boss": a small word right after "·", ":" or "(" now starts with a capital too.
+- **Settings:** the preview buttons sit under a "Preview:" label.
+
 ## 5.7.1
 
 - **Rankings: tanks, wipes and deaths show for the raids you already had.** Raids saved before 5.7.0 didn't have them, and the addon never asked for those raids again. So the Tanks tab said "this raid came before it read them", and Records showed no wipes. The addon now asks the bot again for those raids and replaces them by itself, with no "new raid" banner. This needs the updated WrynnPost (its raids are marked with the new format).
