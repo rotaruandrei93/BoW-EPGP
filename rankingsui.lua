@@ -288,9 +288,15 @@ local function sparks(p, P, t, dt)
   end
 end
 
-local function podiumLife(p, t, dt)
-  local P = p.podium
-  if not (P and p.left and p.left:IsVisible()) then return end
+local podiumLife
+local function podiumsLife(p, t, dt)
+  podiumLife(p, p.podium, p.left, t, dt)
+  -- the Tanks card's podium (rankingsui3.lua)
+  podiumLife(p, p.tkPodium, p.tLeft, t, dt)
+end
+
+podiumLife = function(p, P, card, t, dt)
+  if not (P and card and card:IsVisible()) then return end
   for place = 1, 3 do
     local s = P[place]
     local d = s.d or 1
@@ -335,7 +341,7 @@ local function sparkle(p, t)
       r.ember:Hide()
     end
   end
-  podiumLife(p, t, dt)
+  podiumsLife(p, t, dt)
 end
 
 local function startSparkle(p, rows)
@@ -433,14 +439,14 @@ local function placeAt(s, q)
   s.d = d
   s.halo:SetAlpha(d * 0.6)
   if s.rays then s.rays:SetAlpha(d * 0.45) end
-  s.value:SetText(math.floor(r.value * d + 0.5) .. " " .. s.unit)
+  s.value:SetText(math.floor(r.value * d + 0.5) .. (s.unit == "%" and "" or " ") .. s.unit)
   if r.score then s.score:SetText("|cff" .. CH.hex(r.score) .. math.floor(r.score * d + 0.5) .. "|r") end
 end
 
 local function paintPodium(P, rows, metric, grow)
   for place = 1, 3 do
     local s, r = P[place], rows[place]
-    s.row, s.h, s.unit = r, STEP[place], METRIC[metric]
+    s.row, s.h, s.unit = r, STEP[place], METRIC[metric] or metric
     local parts = { s.step, s.shine, s.num, s.chip, s.score, s.icon, s.icon.frame, s.ring, s.name, s.value }
     table.insert(parts, s.halo)
     if s.rays then table.insert(parts, s.rays) end
@@ -494,6 +500,10 @@ local function viewTabs(p)
     p.metrics[key] = b
     prev = b
   end
+  -- all five the same width, so they read as one row of equal buttons
+  local w = 0
+  for _, b in pairs(p.metrics) do w = math.max(w, (b.label:GetStringWidth() or 42) + 18) end
+  for _, b in pairs(p.metrics) do b:SetWidth(math.max(56, math.floor(w + 0.5))) end
 end
 
 local function pickers(p)
@@ -537,7 +547,8 @@ local function raidCards(p)
   local R = card(p, "Damage")
   R:SetPoint("TOPLEFT", p, "TOPLEFT", LEFT_W + 8, -58)
   R:SetWidth(RIGHT_W) R:SetHeight(310)
-  p.rows = barList(R, RIGHT_W, 14, -34)
+  -- (10 px kept free on the right for the scroll bar)
+  p.rows = barList(R, RIGHT_W - 10, 14, -34)
   local function scrollTo(v)
     local most = math.max(0, table.getn(p.items or {}) - table.getn(p.rows))
     p.offset = math.max(0, math.min(most, v))
@@ -902,10 +913,31 @@ function UI.builders.rankings(p)
   end)
 end
 
+-- a raid's short name, for narrow columns: "AQ20", "BWL" (others as they are)
+local SHORT = { ["Ruins of Ahn'Qiraj"] = "AQ20", ["Temple of Ahn'Qiraj"] = "AQ40", ["Blackwing Lair"] = "BWL",
+  ["Molten Core"] = "MC", ["Zul'Gurub"] = "ZG", ["Onyxia's Lair"] = "Onyxia", ["Naxxramas"] = "Naxx",
+  ["Emerald Sanctum"] = "ES", ["Lower Karazhan Halls"] = "Kara10", ["Upper Karazhan Halls"] = "Kara40" }
+local function shortName(n) return SHORT[n or ""] or n or "" end
+
+-- a bar list's columns: the name's width, and whether the score column is
+-- used (without it, the value goes to the row's end and the bar is longer)
+local function layoutRows(rows, nameW, noScore)
+  for _, r in ipairs(rows) do
+    local width = (r:GetWidth() or 200) + 20
+    r.name:SetWidth(nameW)
+    r.barX = 46 + nameW
+    r.barW = math.max(10, width - 20 - r.barX - (noScore and 58 or 92))
+    r.track:ClearAllPoints() r.track:SetPoint("LEFT", r, "LEFT", r.barX, 0) r.track:SetWidth(r.barW)
+    r.fill:ClearAllPoints() r.fill:SetPoint("LEFT", r, "LEFT", r.barX, 0)
+    r.value:ClearAllPoints() r.value:SetPoint("RIGHT", r, "RIGHT", noScore and 0 or -38, 0)
+  end
+end
+
 -- what rankingsui2.lua builds with
 sepgp_rankkit = { tex = tex, soft = soft, iconBox = iconBox, classIcon = classIcon, classRGB = classRGB,
   barList = barList, paintRows = paintRows, play = play, settle = settle, scoreText = scoreText,
   raidLabel = raidLabel, ord = ord, METRIC = METRIC, W = W, LEFT_W = LEFT_W, RIGHT_W = RIGHT_W, ROW = ROW,
-  ICONS = ICONS, TEX = TEX, WHITE = WHITE, PLACE = PLACE }
+  ICONS = ICONS, TEX = TEX, WHITE = WHITE, PLACE = PLACE, podium = podium, paintPodium = paintPodium,
+  shortName = shortName, layoutRows = layoutRows }
 
 -- GLOBALS: sepgp_ui, sepgp_anim, sepgp_chronicle, sepgp_rank2, sepgp_rankkit, GameTooltip, AceLibrary

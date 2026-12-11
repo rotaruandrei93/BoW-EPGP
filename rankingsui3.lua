@@ -61,10 +61,42 @@ local function tankCards(p)
   local L = card(p, "Tanks  ·  30 days  ·  boss swings avoided")
   L:SetPoint("TOPLEFT", p, "TOPLEFT", 0, -58)
   L:SetWidth(RK.LEFT_W) L:SetHeight(310)
-  L.rows = RK.barList(L, RK.LEFT_W, 14, -34)
+  -- the best 3 on a podium, like Damage and Healing; the rest under it
+  p.tkPodium = RK.podium(L)
+  L.rows = RK.barList(L, RK.LEFT_W - 10, 3, -250)
+  local function restTo(v)
+    local most = math.max(0, table.getn(p.tkItems or {}) - 3 - table.getn(L.rows))
+    p.tkRest = math.max(0, math.min(most, v))
+    R3:PaintRest(p)
+  end
+  L.bar = UI.ScrollBar(L, restTo, -250)
+  L:EnableMouseWheel(true)
+  L:SetScript("OnMouseWheel", function() restTo((p.tkRest or 0) - arg1) end)
   L.none = text(L, "GameFontDisableSmall", 0.6, 0.6, 0.6, "CENTER")
   L.none:SetPoint("CENTER", L, "CENTER", 0, 0)
   L.none:SetWidth(RK.LEFT_W - 30)
+  -- on You: your own tanking over 30 days, in place of the guild's board
+  local Y = CreateFrame("Frame", nil, L)
+  Y:SetPoint("TOPLEFT", L, "TOPLEFT", 0, -30)
+  Y:SetPoint("BOTTOMRIGHT", L, "BOTTOMRIGHT", 0, 0)
+  Y.big = text(Y, "GameFontNormalHuge", 1, 1, 1, "LEFT")
+  if Y.big.SetFont then Y.big:SetFont("Fonts\\FRIZQT__.TTF", 40, "OUTLINE") end
+  Y.big:SetPoint("TOPLEFT", Y, "TOPLEFT", 14, -6)
+  Y.sub = text(Y, "GameFontHighlightSmall", 0.75, 0.75, 0.75, "LEFT")
+  Y.sub:SetPoint("TOPLEFT", Y, "TOPLEFT", 14, -54)
+  Y.sub:SetWidth(RK.LEFT_W - 28)
+  Y.lines = {}
+  for i = 1, 6 do
+    local k = text(Y, "GameFontHighlightSmall", 0.66, 0.66, 0.66, "LEFT")
+    k:SetPoint("TOPLEFT", Y, "TOPLEFT", 14, -88 - (i - 1) * 22)
+    k:SetWidth(150)
+    local v = text(Y, "GameFontHighlightSmall", 1, 1, 1, "RIGHT")
+    v:SetPoint("TOPRIGHT", Y, "TOPRIGHT", -14, -88 - (i - 1) * 22)
+    v:SetWidth(120)
+    Y.lines[i] = { k = k, v = v }
+  end
+  Y:Hide()
+  L.you = Y
   p.tLeft = L
   local R = card(p, "Tanks")
   R:SetPoint("TOPLEFT", p, "TOPLEFT", RK.LEFT_W + 8, -58)
@@ -126,6 +158,49 @@ local function tankTip(name, t, extra)
   return tip
 end
 
+-- You: your own numbers from the 30-day board (rows: all of it, unfiltered)
+function R3:PaintYou(p, rows)
+  local L, Y = p.tLeft, p.tLeft.you
+  local me = UnitName("player")
+  local mine, place
+  for i, r in ipairs(rows) do if r.name == me then mine, place = r, i end end
+  L.title:SetText("You  ·  " .. CH.BOARD_DAYS .. " Days")
+  if not mine then
+    Y:Hide()
+    L.none:SetText("You aren't on the tanks' board: tanking " .. CH.TANK_MIN .. " boss kills in the last "
+      .. CH.BOARD_DAYS .. " days puts you there.")
+    L.none:Show()
+    return
+  end
+  L.none:Hide()
+  Y.big:SetText(pct(mine.avoid))
+  Y.sub:SetText("of " .. mine.swings .. " boss swings avoided (miss, dodge, parry)  ·  " ..
+    RK.ord(place) .. " of " .. table.getn(rows) .. " tanks")
+  local lines = {
+    { "Boss kills tanked", mine.n },
+    { "Swings blocked", mine.blocked },
+    { "Crits taken", mine.crits },
+    { "Damage taken", mine.dtps .. " a second" },
+    { "Deaths", (mine.deaths or 0) > 0 and ("|cffff6666" .. mine.deaths .. "|r") or "0" },
+  }
+  local best = mine.bestRaid and CH:Raid(mine.bestRaid)
+  local bb = best and best.b[mine.bestBoss]
+  if bb then table.insert(lines, { "Best fight", bb.n .. "  ·  " .. pct(mine.best) }) end
+  for i, l in ipairs(Y.lines) do
+    local e = lines[i]
+    l.k:SetText(e and e[1] or "") l.v:SetText(e and tostring(e[2]) or "")
+  end
+  Y:Show()
+end
+
+-- the tanks after the podium's 3 (4th, 5th, ...), scrolled by p.tkRest
+function R3:PaintRest(p, grow)
+  local L, items = p.tLeft, p.tkItems or {}
+  local off = 3 + (p.tkRest or 0)
+  RK.paintRows(L.rows, items, off, grow)
+  L.bar:Update(p.tkRest or 0, math.max(0, table.getn(items) - 3), table.getn(L.rows))
+end
+
 function R3:PaintTanks(p, grow)
   local raid = CH:Raid(p.raidId)
   p.raidDrop:SetLabel(RK.raidLabel(raid))
@@ -141,8 +216,26 @@ function R3:PaintTanks(p, grow)
       go = r.bestRaid and function() p:Go(r.bestRaid, r.bestBoss, "dps") end or nil })
   end
   self:Filter(p, items)
-  RK.paintRows(L.rows, items, 0, grow)
-  if table.getn(items) == 0 then
+  -- the podium: the share avoided, in %
+  local top = {}
+  for i = 1, 3 do
+    local it = items[i]
+    if it then top[i] = { name = it.name, class = it.class, value = math.floor((it.row.avoid or 0) * 100 + 0.5) } end
+  end
+  local mine = p.shown == "youtanks"
+  RK.paintPodium(p.tkPodium, mine and {} or top, "%", grow)
+  p.tkItems = mine and {} or items
+  p.tkRest = 0
+  self:PaintRest(p, grow)
+  if mine then
+    self:PaintYou(p, rows)
+  else
+    L.you:Hide()
+    L.title:SetText("Tanks  ·  " .. CH.BOARD_DAYS .. " Days  ·  Boss Swings Avoided")
+  end
+  if mine then
+    -- (PaintYou says when there's nothing)
+  elseif table.getn(items) == 0 then
     L.none:SetText(p.classFilter and ("No " .. p.classFilter .. " tanks on the board.")
       or ("Nobody yet: tanking " .. CH.TANK_MIN .. " boss kills in the last " .. CH.BOARD_DAYS .. " days puts you here."))
     L.none:Show()
@@ -151,7 +244,7 @@ function R3:PaintTanks(p, grow)
   end
   local R = p.tRight
   local list, any = {}, false
-  local mine = p.shown == "youtanks"
+  mine = p.shown == "youtanks"
   if mine then
     -- yours: every boss you tanked in the last 30 days, newest raid first
     local me = UnitName("player")
@@ -164,7 +257,7 @@ function R3:PaintTanks(p, grow)
           if b.tk and b.tk ~= "" then any = true end
           for _, t in ipairs(CH:Tanks(r, b)) do
             if t.name == me then
-              table.insert(list, { boss = b.n, who = r.n .. " " .. date("%d/%m", r.t), t = t, bi = bi, bossName = b.n, raid = r })
+              table.insert(list, { boss = b.n, who = RK.shortName(r.n) .. "  ·  " .. date("%a %d %b", r.t), t = t, bi = bi, bossName = b.n, raid = r })
             end
           end
         end
@@ -369,12 +462,12 @@ end
 
 function R3:Build(p)
   tankCards(p)
-  p.classDrop = K.dropdown(p, 120, function()
+  p.classDrop = K.dropdown(p, 96, function()
     local out = { { text = "All classes", value = "" } }
     for _, c in ipairs(CLASSES) do table.insert(out, { text = K.classText(c, c), value = c }) end
     return out
   end, function(v) p.classFilter = (v ~= "" and v) or nil p.grow = true p:Refresh() end)
-  p.classDrop:SetPoint("RIGHT", p.metrics.dps, "LEFT", -12, 0)
+  p.classDrop:SetPoint("RIGHT", p.metrics.dps, "LEFT", -6, 0)
   p.cCheckBtn = button(p, "Check", function() R3:ShowConsumeCheck(p) end)
   p.cCheckBtn:SetPoint("LEFT", p.linkBtn, "RIGHT", 6, 0)
   p.tLeft:Hide() p.tRight:Hide() p.classDrop:Hide() p.cCheckBtn:Hide()

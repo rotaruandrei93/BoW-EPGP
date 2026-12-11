@@ -707,6 +707,12 @@ end
 ---------------------------------------------------------------------------
 function CH:Bot() return sepgp_raidcal and sepgp_raidcal:DB().bot end
 
+-- does any boss of the raid have its tanks?
+function CH:HasTanks(r)
+  for _, b in ipairs(r.b or {}) do if b.tk and b.tk ~= "" then return true end end
+  return false
+end
+
 -- ask the bot for the raids we're missing
 function CH:Ask(force)
   local RC = sepgp_raidcal
@@ -716,8 +722,12 @@ function CH:Ask(force)
   local have = {}
   local cut = time() - 30 * 86400
   for _, r in ipairs(self:Raids()) do
-    -- an old-format raid isn't "had": the bot sends it again, numbered right
-    if (r.t or 0) >= cut and (r.v or 1) >= self.FORMAT and table.getn(have) < 30 then table.insert(have, string.sub(r.id, 1, 4)) end
+    -- an old-format raid isn't "had": the bot sends it again, numbered right.
+    -- Nor is one with no tanks on any boss: the bot read it before Chronicle
+    -- had its whole log, and it may have read it fully since.
+    if (r.t or 0) >= cut and (r.v or 1) >= self.FORMAT and self:HasTanks(r) and table.getn(have) < 30 then
+      table.insert(have, string.sub(r.id, 1, 4))
+    end
   end
   return RC:Send("RCHRON", { have = table.concat(have, ",") })
 end
