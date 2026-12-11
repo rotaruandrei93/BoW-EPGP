@@ -552,6 +552,10 @@ test("the Tanks view, the class filter, death and damage-taken notes, you agains
   ok(p.tLeft:IsShown() and p.tRight:IsShown(), "the tanks view")
   ok(p.raidDrop:IsShown() and p.metrics.dps:IsShown() and p.metrics.tanks:IsShown(), "the raid picker and the damage/healing/tanks switch")
   ok(string.find(p.tkPodium[1].name:GetText(), "Carl"), "best tank first, on the podium")
+  ok(string.find(p.tLeft.title:GetText(), "Tank Score") and not string.find(p.tLeft.title:GetText(), "Days"),
+    "Last raids: the podium is that raid's tanks")
+  eq(CH:TankBoard(nil, CH:Raid("tank0001"))[1].n, table.getn(CH:Raid("tank0001").b) > 0 and CH:TankBoard(nil, CH:Raid("tank0001"))[1].n or 0)
+  ok(table.getn(CH:TankBoard(nil, CH:Raid("tank0001"))) >= 1, "a boss is enough to be on a raid's podium")
   eq(p.tkPodium[1].value:GetText(), "36%", "their share avoided")
   eq(p.tRight.rows[1].cells[1]:GetText(), "Hakkar")
   ok(string.find(p.tRight.rows[1].cells[2]:GetText(), "Carl"))

@@ -146,7 +146,9 @@ function R2:Tip(owner, raid, b, metric, row)
     secs = math.max(1, secs or 1)
     f.total:SetText("Total: " .. short(total))
     local cr, cg, cb = RK.classRGB(row.class)
-    local most = list[1] and list[1].amount or 1
+    -- (the biggest row sets the full width: "Other" can be bigger than the top ability)
+    local most = 1
+    for _, a in ipairs(list) do if a.amount > most then most = a.amount end end
     for i, rw in ipairs(f.rows) do
       local a = list[i]
       if a then
@@ -158,7 +160,7 @@ function R2:Tip(owner, raid, b, metric, row)
         rw.cells[4]:SetText(a.hits)
         rw.cells[5]:SetText(a.hits > 0 and string.format("%d%%", math.floor(a.crits / a.hits * 100 + 0.5)) or "-")
         rw.bar:SetVertexColor(cr, cg, cb, 0.22)
-        rw.bar:SetWidth(math.max(1, (TIP_W - 12) * a.amount / math.max(1, most)))
+        rw.bar:SetWidth(math.max(1, (TIP_W - 12) * math.min(1, a.amount / most)))
       else
         rw:Hide()
       end

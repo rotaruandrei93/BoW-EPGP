@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.8.1
+
+- **Last Raids · Tanks: the podium is that raid's tanks.** It showed the guild's 30-day board whatever raid was picked. It now ranks the tanks of the picked raid by their average tank score on its bosses (one boss is enough to be on it), with the raid's short name in the title. Guild · 30 Days keeps the 30-day board.
+- **The ability card's bars stay inside it.** Each bar was measured against the top ability, so "Other", when bigger than that, ran past the card's edge. The biggest row now sets the full width.
+
 ## 5.8.0
 
 **A tank score.** Tanks were ranked only by the share of boss swings they avoided, which mostly measures gear and class (a bear can't parry or block). They are now ranked by a tank score from 0 to 100. Each time someone tanks a boss, they are compared with everyone who tanked that boss in the last 30 days, so a hard boss doesn't count against anyone:
