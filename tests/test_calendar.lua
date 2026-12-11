@@ -456,4 +456,76 @@ test("SR for someone else: the opener reserves for a player without BoW-EPGP, by
   UI.frame:Hide()
 end)
 
+test("pugs: the raid's sheet goes over the raid too; Announce; it locks at the first pull", function()
+  fresh()
+  raid({ { "Officer", 60, 1 }, { "Pugger", 60, 1 }, { "Zed", 60, 1 } })
+  local s = SS:New("ZG", { per = 2, raidAt = time() + 1800 })
+  SS:UseForRaid(s)
+  for _ = 1, 30 do wow.advance(1) end
+  local onRaid = false
+  for _, m in ipairs(wow.addon) do if m[1] == "BoWSR" and m[3] == "RAID" and string.find(m[2], "^P;" .. s.id) then onRaid = true end end
+  ok(onRaid, "the sheet went over the raid")
+  -- a pick from a raider outside the guild, over the raid
+  local a = SS:Items("ZG")[1].id
+  wow.fire("CHAT_MSG_ADDON", "BoWSR", "K;" .. s.id .. ";" .. time() .. ";" .. a, "RAID", "Pugger")
+  eq(SS:PicksOf(s, "Pugger")[1], a, "the pug's pick counts")
+  wow.fire("CHAT_MSG_ADDON", "BoWSR", "K;" .. s.id .. ";" .. time() .. ";" .. a, "RAID", "Stranger")
+  eq(table.getn(SS:PicksOf(s, "Stranger")), 0, "not from outside the raid")
+  -- Announce: the rules and the whisper, in raid chat
+  wow.chat = {}
+  local text, chan = SS:Announce(s)
+  eq(chan, "RAID")
+  ok(string.find(text, "2 each") and string.find(text, "!sr"), text)
+  -- the first boss pulled: locked, and the raid hears it
+  wow.chat = {}
+  SS:OnPull()
+  ok(SS:IsLocked(s), "locked")
+  ok(wow.chat[1] and wow.chat[1][1] == "RAID" and string.find(wow.chat[1][2], "locked"), "the raid hears it")
+  -- off in Settings
+  SS:Edit(s, { locked = false })
+  sepgp_anim:SetPref("srAutoLock", false)
+  SS:OnPull()
+  ok(not SS:IsLocked(s), "not locked")
+  sepgp_anim:SetPref("srAutoLock", true)
+  -- someone else's sheet in use: not locked by me
+  wow.canEditOfficerNote = nil
+  local t2 = { id = "9Dee", raid = "ZG", zone = "Zul'Gurub", title = "ZG", by = "Dee", raidAt = time(), per = 1, plus = 0, rev = 1, picks = {} }
+  sr("P;9Dee;1;1;1;" .. RC.flatten(t2), "Dee")
+  SS:Apply(SS:Get("9Dee"))
+  SS:OnPull()
+  ok(not SS:IsLocked(SS:Get("9Dee")), "not mine to lock")
+  wow.canEditOfficerNote = 1
+  -- the raid leader tells those without BoW-EPGP how to reserve by whisper
+  SS:Apply(s)
+  local T = sepgp_toolsMod
+  wow.raidLeader = true
+  T.nudged, T.srTold = {}, {}
+  T:RaidCheck()
+  addonMsg("VERA;" .. sepgp._versionString, "Pugger", "RAID")
+  wow.advance(5)
+  wow.chat = {}
+  T:Nudge()
+  local toZed
+  for _, m in ipairs(wow.chat) do if m[1] == "WHISPER" and m[3] == "Zed" then toZed = m[2] end end
+  ok(toZed and string.find(toZed, "!sr"), "Zed has no addon: told how to reserve: " .. tostring(toZed))
+  wow.raidLeader = nil
+  wow.raid = {}
+end)
+
+test("a pug outside the guild asks the raid for its sheet when they join", function()
+  fresh()
+  local was = IsInGuild
+  IsInGuild = function() return nil end
+  SS.raidAsked = nil
+  raid({ { "Officer", 60, 1 }, { "Lead", 60, 1 } })
+  wow.addon = {}
+  wow.fire("RAID_ROSTER_UPDATE")
+  local asked = false
+  for _, m in ipairs(wow.addon) do if m[1] == "BoWSR" and m[3] == "RAID" and string.sub(m[2], 1, 2) == "Q;" then asked = true end end
+  ok(asked, "asked over the raid")
+  IsInGuild = was
+  wow.raid = {}
+  wow.fire("RAID_ROSTER_UPDATE")
+end)
+
 runTests()

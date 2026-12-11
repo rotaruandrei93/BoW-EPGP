@@ -196,7 +196,7 @@ function SS:Delete(s)
   if not self:CanManage(s) then return nil, NOT_YOURS end
   self:DB().sheets[s.id] = nil
   self:DB().gone[s.id] = time()
-  self:Send("D;" .. s.id)
+  self:Send("D;" .. s.id, s)
   self:Changed()
   return true
 end
@@ -244,10 +244,10 @@ function SS:SetPicks(s, ids, name)
   for _, id in ipairs(ids) do table.insert(list, tostring(id)) end
   if other then
     s.picks[name] = { ids = ids, t = t, by = me() }
-    self:Send("F;" .. s.id .. ";" .. t .. ";" .. name .. ";" .. table.concat(list, ","))
+    self:Send("F;" .. s.id .. ";" .. t .. ";" .. name .. ";" .. table.concat(list, ","), s)
   else
     s.picks[me()] = { ids = ids, t = t }
-    self:Send("K;" .. s.id .. ";" .. t .. ";" .. table.concat(list, ","))
+    self:Send("K;" .. s.id .. ";" .. t .. ";" .. table.concat(list, ","), s)
   end
   self:Changed()
   return true
@@ -365,10 +365,54 @@ end
 ---------------------------------------------------------------------------
 local queue = {}
 
-function SS:Send(msg)
-  if not (IsInGuild and IsInGuild()) then return end
-  table.insert(queue, msg)
+-- to the guild; with s, also to the raid while it is that raid's sheet
+-- (pugs outside the guild get it there)
+function SS:Send(msg, s)
+  if IsInGuild and IsInGuild() then table.insert(queue, { msg, "GUILD" }) end
+  if s and self:Current(s) then table.insert(queue, { msg, "RAID" }) end
   self.frame:Show()
+end
+
+-- is s the sheet of the raid I'm in? (in use for the rolls, or for a
+-- raid from 12 hours ago to 12 hours from now)
+function SS:Current(s)
+  if not (s and (GetNumRaidMembers() or 0) > 0) then return false end
+  if self.applied == s.id then return true end
+  return math.abs((s.raidAt or 0) - time()) <= 12 * 3600
+end
+
+-- "Use for this raid": its picks go to the rolls, and the raid gets the
+-- sheet (pugs outside the guild, and anyone missing it)
+function SS:UseForRaid(s)
+  self:Apply(s)
+  if (GetNumRaidMembers() or 0) > 0 then self:Broadcast(s) end
+  return true
+end
+
+-- the raid's sheet goes round when the first boss is pulled: locked
+-- (Settings > Calendar), with a line in raid chat
+function SS:OnPull()
+  local s = self:Applied()
+  if not (s and self:CanManage(s) and not self:IsLocked(s)) then return end
+  if sepgp_anim and sepgp_anim.Pref and sepgp_anim:Pref("srAutoLock") == false then return end
+  if self:Edit(s, { locked = true }) then
+    SendChatMessage(string.format("[SR] Soft-reserves for %s are locked: the first boss is pulled.", s.title or s.zone or "the raid"), "RAID")
+  end
+end
+
+-- the rules and how to reserve, in raid chat (party / guild if not in a
+-- raid): for those without BoW-EPGP, by whisper
+function SS:Announce(s)
+  local lockText = ""
+  if s.lockAt and not s.locked then lockText = " Locks " .. date("%H:%M", s.lockAt) .. "." end
+  local chan = ((GetNumRaidMembers() or 0) > 0 and "RAID") or ((GetNumPartyMembers and GetNumPartyMembers() or 0) > 0 and "PARTY") or "GUILD"
+  local whisper = (sepgp_anim and sepgp_anim.Pref and sepgp_anim:Pref("calWhisper") == false) and ""
+    or string.format(" No addon? Whisper %s: !sr <item link or name>.", me())
+  local text = string.format("[SR] %s soft-reserves%s: %d each%s.%s BoW-EPGP: Calendar tab.%s",
+    s.title or s.zone or "?", self:IsLocked(s) and " (locked)" or " open",
+    s.per or 1, (s.plus or 0) > 0 and (", SR+ " .. s.plus .. " a week") or "", lockText, whisper)
+  SendChatMessage(text, chan)
+  return text, chan
 end
 
 -- what goes round: everything but the local "applied" state
@@ -384,7 +428,7 @@ function SS:Broadcast(s)
   local text = sepgp_raidcal.flatten(wire(s))
   local n = math.ceil(string.len(text) / PART)
   for i = 1, n do
-    self:Send(string.format("P;%s;%d;%d;%d;%s", s.id, s.rev or 1, i, n, string.sub(text, (i - 1) * PART + 1, i * PART)))
+    self:Send(string.format("P;%s;%d;%d;%d;%s", s.id, s.rev or 1, i, n, string.sub(text, (i - 1) * PART + 1, i * PART)), s)
   end
 end
 
@@ -665,12 +709,26 @@ f:Hide()
 f.t = 0
 f:RegisterEvent("CHAT_MSG_ADDON")
 f:RegisterEvent("CHAT_MSG_WHISPER")
+f:RegisterEvent("RAID_ROSTER_UPDATE")
 f:RegisterEvent("PLAYER_ENTERING_WORLD")
 f:SetScript("OnEvent", function()
   if event == "CHAT_MSG_ADDON" then
-    if arg1 == SS.PREFIX and arg4 ~= me() and arg3 == "GUILD" then SS:OnMessage(arg2 or "", arg4) end
+    -- the guild; or the raid (a pug outside the guild), from someone in it
+    if arg1 == SS.PREFIX and arg4 ~= me() and (arg3 == "GUILD"
+        or (arg3 == "RAID" and sepgp and sepgp.inRaid and sepgp:inRaid(arg4))) then
+      SS:OnMessage(arg2 or "", arg4)
+    end
   elseif event == "CHAT_MSG_WHISPER" then
     SS:OnWhisper(arg1, arg2)
+  elseif event == "RAID_ROSTER_UPDATE" then
+    -- joined a raid from outside the guild: ask it for its sheet
+    local inRaid = (GetNumRaidMembers() or 0) > 0
+    if inRaid and not SS.raidAsked and not (IsInGuild and IsInGuild()) then
+      SS.raidAsked = true
+      SendAddonMessage(SS.PREFIX, "Q;", "RAID")
+    elseif not inRaid then
+      SS.raidAsked = nil
+    end
   elseif event == "PLAYER_ENTERING_WORLD" and not SS.asked then
     SS.asked = true
     SS.askAt = GetTime() + 20
@@ -684,7 +742,7 @@ f:SetScript("OnUpdate", function()
   if f.t > 0 then return end
   local m = table.remove(queue, 1)
   if m then
-    SendAddonMessage(SS.PREFIX, m, "GUILD")
+    SendAddonMessage(SS.PREFIX, m[1], m[2])
     f.t = 0.2
   elseif not SS.askAt then
     f:Hide()
@@ -692,7 +750,10 @@ f:SetScript("OnUpdate", function()
 end)
 SS.frame = f
 function SS:Flush()
-  while table.getn(queue) > 0 do SendAddonMessage(self.PREFIX, table.remove(queue, 1), "GUILD") end
+  while table.getn(queue) > 0 do
+    local m = table.remove(queue, 1)
+    SendAddonMessage(self.PREFIX, m[1], m[2])
+  end
 end
 
 -- GLOBALS: sepgp, sepgp_srsheet, sepgp_srsheets, sepgp_softres, sepgp_softresMod, sepgp_raidcal, sepgp_ui, SEPGP_SRDB, SEPGP_SRDB_NAMES

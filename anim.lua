@@ -73,6 +73,7 @@ A.DEFAULTS = {
   calReserved = true,   -- a sheet's card lists what is reserved, by whom
   calIcons = true,      -- item and spec icons in the soft-reserve lists
   calLookup = true,     -- asks the server for items the game hasn't seen
+  srAutoLock = true,    -- the sheet in use locks when the first boss is pulled
   calWhisper = true,    -- "!sr item" whispered to a sheet's opener reserves it for the player
   -- Settings > Raid tools (officers)
   versionNudge = true,  -- the raid leader whispers raiders with an older BoW-EPGP to update

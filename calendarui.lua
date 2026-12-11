@@ -781,9 +781,20 @@ function UI.builders.calendar(p)
     fs.iconBorder, fs.icon = ib, ic
     picks[i] = fs
   end
+  -- the rules and how to reserve (by whisper, without the addon), in raid
+  -- chat: the sheet's opener and officers
+  p.announce = button(R, "Announce", function()
+    if p.sheet then
+      local _, chan = SS:Announce(p.sheet)
+      say("Announced in " .. string.lower(chan) .. " chat.")
+    end
+  end)
+  p.announce:SetHeight(18)
+  p.announce:SetPoint("RIGHT", srHead, "RIGHT", 0, 0)
+  p.announce:Hide()
   local choose = button(R, "Choose items", function() p.picking = true p:Refresh() end)
   local apply = button(R, "Use for this raid", function()
-    if p.sheet then SS:Apply(p.sheet) say("Soft-reserves for this raid: " .. (p.sheet.title or "?") .. ", " .. SS:Count(p.sheet) .. " raiders.") end
+    if p.sheet then SS:UseForRaid(p.sheet) say("Soft-reserves for this raid: " .. (p.sheet.title or "?") .. ", " .. SS:Count(p.sheet) .. " raiders.") end
     p:Refresh()
   end)
   apply:SetPoint("LEFT", choose, "RIGHT", 6, 0)
@@ -986,7 +997,7 @@ function UI.builders.calendar(p)
     srHead:Show()
     rules:Show()
     for _, fs in ipairs(picks) do fs:SetText("") fs:Show() fs.icon:Hide() fs.iconBorder:Hide() end
-    choose:Hide() apply:Hide() lock:Hide() del:Hide()
+    choose:Hide() apply:Hide() lock:Hide() del:Hide() p.announce:Hide()
     raidDrop:Hide() perDrop:Hide() plusDrop:Hide() open:Hide()
     if not s then
       if IsInGuild and IsInGuild() then
@@ -1040,7 +1051,7 @@ function UI.builders.calendar(p)
     choose:Show()
     choose:SetEnabledState(not locked)
     if manages(s) then
-      apply:Show() lock:Show() del:Show()
+      apply:Show() lock:Show() del:Show() p.announce:Show()
       lock:SetLabel(locked and "Unlock" or "Lock")
       local applied = SS:Applied()
       apply:SetLabel(applied and applied.id == s.id and "In use (update)" or "Use for this raid")

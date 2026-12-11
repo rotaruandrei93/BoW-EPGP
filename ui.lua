@@ -3938,7 +3938,7 @@ function UI.builders.softres(p)
     if v == "new" then sepgp_ui:Open("calendar") return end
     local s = SS:Get(v)
     if not s then return end
-    SS:Apply(s)
+    SS:UseForRaid(s)
     say(string.format("Soft-reserves from the local SR sheet %s: %d players.", s.title or s.zone or "?", SS:Count(s)))
     p:Refresh()
   end)
@@ -4548,13 +4548,14 @@ function UI.builders.prefs(p)
   grey(loc, "Roll length, announces and auto loot: the Soft-res tab.", 12, -260)
 
   -- Calendar: soft-reserve sheets
-  local cac = section("calendar", "Calendar", 200)
+  local cac = section("calendar", "Calendar", 226)
   opt(cac, "A raid's card lists what is reserved, and by whom", "calReserved", -36)
   opt(cac, "Item, class and spec icons in soft-reserve lists", "calIcons", -62)
   opt(cac, "Look up items the game hasn't seen yet (asks the server)", "calLookup", -88)
   opt(cac, "Take soft-reserves by whisper (\"!sr item\") on sheets you opened", "calWhisper", -114)
-  grey(cac, "Without the look-up, items you haven't seen show a question mark and no rarity colour.", 12, -146, PW - 24)
-  grey(cac, "Whispers are for players without BoW-EPGP; they go on your sheet for the next raid.", 12, -168, PW - 24)
+  opt(cac, "Lock the sheet in use when the first boss is pulled (sheets you opened)", "srAutoLock", -140)
+  grey(cac, "Without the look-up, items you haven't seen show a question mark and no rarity colour.", 12, -172, PW - 24)
+  grey(cac, "Whispers are for players without BoW-EPGP; they go on your sheet for the next raid.", 12, -194, PW - 24)
 
   -- Raid tools (officers): inviting the sign-ups
   local rtc = section("raidtools", "Raid tools", 126)
