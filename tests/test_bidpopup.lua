@@ -627,4 +627,34 @@ test("a new scale (docked): the texts are set again a couple of frames later, th
   f:Hide()
 end)
 
+test("Settings: Loot, Calendar and Raid tools sections; Raid tools for officers only", function()
+  wow.canEditOfficerNote = nil
+  open()
+  sepgp_ui:Open("prefs")
+  local p = sepgp_ui.pages.prefs
+  p:PaintSections()
+  for _, k in ipairs({ "loot", "calendar", "raidtools" }) do
+    ok(p.sectionButtons[k] and p.sections[k], "section " .. k)
+  end
+  ok(not p.sectionButtons.raidtools:IsShown(), "raiders don't see Raid tools")
+  local byKey = {}
+  for _, c in ipairs(p.opts) do byKey[c.key] = c end
+  for _, k in ipairs({ "lootWindow", "rollAttach", "mlRollHere", "lootRoles",
+      "calReserved", "calIcons", "calLookup", "inviteWhisper", "inviteOffline" }) do
+    ok(byKey[k], "option " .. k)
+    eq(sepgp_anim:Pref(k), true, k .. " on by default")
+  end
+  this = byKey.mlRollHere byKey.mlRollHere:SetChecked(false) byKey.mlRollHere.__scripts.OnClick()
+  eq(sepgp_anim:Pref("mlRollHere"), false, "off")
+  eq(table.getn(sepgp_rollsMod:MyButtons()), 0, "no own roll buttons")
+  sepgp_anim:SetPref("mlRollHere", true)
+  wow.canEditOfficerNote = true
+  p:PaintSections()
+  ok(p.sectionButtons.raidtools:IsShown(), "officers do")
+  this = p.sectionButtons.raidtools p.sectionButtons.raidtools.__scripts.OnClick()
+  ok(p.sections.raidtools:IsShown(), "Raid tools shown")
+  wow.canEditOfficerNote = nil
+  this = p.sectionButtons.windows p.sectionButtons.windows.__scripts.OnClick()
+end)
+
 runTests()

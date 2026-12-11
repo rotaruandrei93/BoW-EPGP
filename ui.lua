@@ -4090,7 +4090,8 @@ local DOCK_STYLES = { { "compact", "Compact (fits a dock)" }, { "slim", "Slim ba
 local SECTIONS = {
   { "windows", "Windows" }, { "bid", "Bid window" }, { "dock", "Docking" }, { "colors", "Colours" },
   { "anim", "Animations" }, { "alerts", "Alerts" }, { "sounds", "Sounds" },
-  { "share", "Share" },
+  { "loot", "Loot" }, { "calendar", "Calendar" }, { "share", "Share" },
+  { "raidtools", "Raid tools", officer = true },
 }
 local AUTO_HIDE = { { "never", "Never" }, { "bid", "5 s after you bid" }, { "closed", "5 s after bidding closes" } }
 
@@ -4116,7 +4117,7 @@ function UI.builders.prefs(p)
     return c
   end
   local function showSection(key)
-    if not p.sections[key] then key = "windows" end
+    if not p.sections[key] or (key == "raidtools" and not admin()) then key = "windows" end
     p.section = key
     UI:State().prefsSection = key
     for k, s in pairs(p.sections) do if k == key then s:Show() else s:Hide() end end
@@ -4126,6 +4127,7 @@ function UI.builders.prefs(p)
     p:PaintSections()
   end
   function p:PaintSections()
+    if p.sectionButtons.raidtools then UI.ShowIf(p.sectionButtons.raidtools, admin()) end
     for k, b in pairs(p.sectionButtons) do
       local on = k == p.section
       local t, bg, bd = UI:Accent()
@@ -4282,7 +4284,7 @@ function UI.builders.prefs(p)
   resetPos:SetPoint("TOPLEFT", wc, "TOPLEFT", 12, -284)
 
   -- Bid window: style and dock
-  local bc = section("bid", "Bid window", 344)
+  local bc = section("bid", "Bid window", 316)
   local style = at(pick(bc, lbl(bc, "Style", 12, -38), 150, STYLES, "bidStyle", nil, bidChanged), bc, -38)
   local styleText = grey(bc, "", 12, -58)
   local minimized = opt(bc, "Open as the Slim bar (+ shows the whole window)", "bidMinimized", -92)
@@ -4295,8 +4297,7 @@ function UI.builders.prefs(p)
   opt(bc, "Your PR if you win", "infoPR", -198, nil, nil, COL2).onChange = bidChanged
   opt(bc, "\"on your wishlist\"", "infoWish", -220, nil, nil, COL2).onChange = bidChanged
   opt(bc, "Where you'd stand", "infoStand", -242, nil, nil, COL2).onChange = bidChanged
-  grey(bc, "To have it pop up in a pfUI chat panel: Docking.", 12, -282)
-  opt(bc, "BoW-EPGP's loot window in master-loot raids (in place of the game's or pfUI's)", "lootWindow", -306)
+  grey(bc, "To have it pop up in a pfUI chat panel: Docking. The loot window: Loot.", 12, -282)
 
   -- Docking: where the bid window pops up, and how big it is there
   local dc = section("dock", "Docking", 316)
@@ -4525,6 +4526,32 @@ function UI.builders.prefs(p)
   local urgentPick = at(pick(sc, usL, 130, bidSoundList, "urgentSound", nil, function(v)
     if v ~= "off" then sepgp_fx:PlayWinSound(v) end
   end), sc, -136)
+
+  -- Loot: the master looter's loot window and the roll window with it
+  local lootChanged = function()
+    if sepgp_lootWin and sepgp_lootWin.Refresh then sepgp_lootWin:Refresh() end
+    if sepgp_rollsMod and sepgp_rollsMod.Refresh then sepgp_rollsMod:Refresh() end
+  end
+  local loc = section("loot", "Loot", 200)
+  opt(loc, "BoW-EPGP's loot window in master-loot raids (in place of the game's or pfUI's)", "lootWindow", -36).onChange = lootChanged
+  opt(loc, "The roll window sits under the loot window, as one", "rollAttach", -62).onChange = lootChanged
+  opt(loc, "Your own roll buttons in the roll window (no roll popup for you)", "mlRollHere", -88).onChange = lootChanged
+  opt(loc, "Show who D/E and Bank are, under the loot window", "lootRoles", -114).onChange = lootChanged
+  grey(loc, "D/E and Bank are only given to while they are in the group. Right-click a player to set them.", 12, -146, PW - 24)
+  grey(loc, "Roll length, announces and auto loot: the Soft-res tab.", 12, -168)
+
+  -- Calendar: soft-reserve sheets
+  local cac = section("calendar", "Calendar", 148)
+  opt(cac, "A raid's card lists what is reserved, and by whom", "calReserved", -36)
+  opt(cac, "Item, class and spec icons in soft-reserve lists", "calIcons", -62)
+  opt(cac, "Look up items the game hasn't seen yet (asks the server)", "calLookup", -88)
+  grey(cac, "Without the look-up, items you haven't seen show a question mark and no rarity colour.", 12, -120, PW - 24)
+
+  -- Raid tools (officers): inviting the sign-ups
+  local rtc = section("raidtools", "Raid tools", 126)
+  opt(rtc, "Invite sign-ups: whisper Late and Maybe when there's room", "inviteWhisper", -36)
+  opt(rtc, "Invite offline sign-ups when they log in", "inviteOffline", -62)
+  grey(rtc, "Officers only. Used by Invite sign-ups on a raid's card.", 12, -96)
 
   -- Share: copy another character's settings, or as text
   local shc = section("share", "Share", 250)

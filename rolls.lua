@@ -779,6 +779,7 @@ end
 function R:Attach()
   local f = self.frame
   local lw = sepgp_lootWin and sepgp_lootWin:Active() and sepgp_lootWin.frame
+  if lw and sepgp_anim and not sepgp_anim:Pref("rollAttach") then lw = nil end
   if lw then
     if f.attached ~= lw then
       f:ClearAllPoints()
@@ -809,6 +810,7 @@ end
 -- popup's own): { {key, label}, ... }
 function R:MyButtons()
   local P, cur = sepgp_rollPopup, self.cur
+  if sepgp_anim and not sepgp_anim:Pref("mlRollHere") then return {} end
   if not (P and cur and cur.rolling and P.cur and P.cur.link == cur.link and not P.cur.done) then return {} end
   return P:Buttons(), P.cur.clicked or {}
 end

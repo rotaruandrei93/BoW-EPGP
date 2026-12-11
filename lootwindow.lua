@@ -840,7 +840,7 @@ function LW:Refresh()
   f.hint:ClearAllPoints()
   f.hint:SetPoint("TOPLEFT", f, "TOPLEFT", PAD, -y)
   y = y + 16
-  if ml then
+  if ml and not (sepgp_anim and not sepgp_anim:Pref("lootRoles")) then
     f.roles:SetText(LW:RolesText())
     f.roles:ClearAllPoints()
     f.roles:SetPoint("TOPLEFT", f, "TOPLEFT", PAD, -y)

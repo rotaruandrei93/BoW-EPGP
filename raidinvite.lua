@@ -24,6 +24,8 @@ local function say(msg) if sepgp and sepgp.defaultPrint then sepgp:defaultPrint(
 local function admin() return sepgp._isAdmin and sepgp._isAdmin() end
 local function me() return UnitName("player") end
 local function lower(s) return string.lower(s or "") end
+-- an option (Settings > Raid tools); on unless turned off
+local function pref(k) return not (sepgp_anim and sepgp_anim.Pref and sepgp_anim:Pref(k) == false) end
 
 -- the guild, by lower-case name: { name, class, online }
 function INV:Guild()
@@ -123,7 +125,7 @@ function INV:Start(e)
       if p.online then
         self:Invite(p.name)
         table.insert(invited, p.name)
-      else
+      elseif pref("inviteOffline") then
         self.waiting[k] = true
         table.insert(offline, p.name)
       end
@@ -133,7 +135,7 @@ function INV:Start(e)
   local limit = tonumber(e.limit) or 0
   if limit <= 0 then limit = 40 end
   local room = limit - table.getn(s.going)
-  if room > 0 then
+  if room > 0 and pref("inviteWhisper") then
     local msg = string.format("There's room in %s tonight. Whisper me inv to join.", e.title or "the raid")
     for _, p in ipairs(s.late) do
       local k = lower(p.name)

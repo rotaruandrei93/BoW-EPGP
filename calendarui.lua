@@ -10,6 +10,8 @@ local text, button, dropdown, card, list, editbox = K.text, K.button, K.dropdown
 local W = K.W
 
 local function admin() return sepgp._isAdmin() end
+-- an option (Settings > Calendar); on unless turned off
+local function calPref(k) return not (sepgp_anim and sepgp_anim.Pref and sepgp_anim:Pref(k) == false) end
 local function say(msg) sepgp:defaultPrint(msg) end
 
 local LEFT_W = 252
@@ -630,6 +632,8 @@ function UI.builders.calendar(p)
   P:SetPoint("BOTTOMRIGHT", R, "BOTTOMRIGHT", -8, 8)
   for _, row in ipairs(P.rows) do for _, c in ipairs(row.cells) do c.sepgpTruncates = true end end
   P.renderRow = function(row, item)
+    if not calPref("calIcons") then row.icon:Hide() row.iconBorder:Hide() return end
+    row.icon:Show() row.iconBorder:Show()
     local k = math.max(12, math.min(20, ((row.GetHeight and row:GetHeight()) or 18) - 3))
     row.iconBorder:SetWidth(k) row.iconBorder:SetHeight(k)
     row.icon:SetWidth(k - 2) row.icon:SetHeight(k - 2)
@@ -642,6 +646,7 @@ function UI.builders.calendar(p)
   -- list is drawn again once they're known (their icon and colour)
   local asked = {}
   function P:Ask(ids)
+    if not calPref("calLookup") then return end
     if not P.tip then
       P.tip = CreateFrame("GameTooltip", "BoWEPGPSRScanTip", nil, "GameTooltipTemplate")
       if P.tip.SetOwner then P.tip:SetOwner(UIParent, "ANCHOR_NONE") end
@@ -715,9 +720,10 @@ function UI.builders.calendar(p)
   for _, row in ipairs(SL.rows) do for _, c in ipairs(row.cells) do c.sepgpTruncates = true end end
   SL.renderRow = function(row, item)
     local k = math.max(12, math.min(18, ((row.GetHeight and row:GetHeight()) or 18) - 3))
+    local icons = calPref("calIcons")
     for _, pair in ipairs({ { row.iconBorder, row.icon, item.icon, item.qc }, { row.whoBorder, row.who, item.whoIcon, item.cc } }) do
       local b, ic, tex, c = pair[1], pair[2], pair[3], pair[4]
-      if tex then
+      if tex and icons then
         b:SetWidth(k) b:SetHeight(k) ic:SetWidth(k - 2) ic:SetHeight(k - 2)
         ic:SetTexture(tex)
         b:SetVertexColor(c[1], c[2], c[3], 0.9)
@@ -813,13 +819,13 @@ function UI.builders.calendar(p)
         local q = SS:QualityColor(id)
         picks[i].icon:SetTexture(tex or QUESTION)
         picks[i].iconBorder:SetVertexColor(q[1], q[2], q[3], 0.9)
-        picks[i].icon:Show() picks[i].iconBorder:Show()
+        if calPref("calIcons") then picks[i].icon:Show() picks[i].iconBorder:Show() end
       elseif i <= (s.per or 1) then
         picks[i]:SetText("|cff808080(nothing reserved)|r")
         -- an empty slot
         picks[i].icon:SetTexture(0.05, 0.05, 0.06, 1)
         picks[i].iconBorder:SetVertexColor(0.3, 0.3, 0.32, 0.8)
-        picks[i].icon:Show() picks[i].iconBorder:Show()
+        if calPref("calIcons") then picks[i].icon:Show() picks[i].iconBorder:Show() end
       end
     end
     local below = picks[math.max(1, math.min(3, s.per or 1))]
@@ -1388,6 +1394,7 @@ function UI.builders.calendar(p)
   -- after the button `after`), or over the card (full = true)
   function p:PaintReserved(s, e, full, after)
     local SL, head, btn = self.resList, self.resHead, self.resBtn
+    if not calPref("calReserved") then return end
     local tbl = SS:Table(s)
     local classOf = {}
     for i = 1, (GetNumGuildMembers and GetNumGuildMembers(true)) or 0 do

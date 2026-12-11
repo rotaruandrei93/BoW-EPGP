@@ -2,6 +2,10 @@
 
 ## 5.6.5
 
+- Settings: three new sections for what came in lately, all on by default.
+  - **Loot**: BoW-EPGP's loot window (moved here from Bid window); the roll window sitting under the loot window as one; your own roll buttons in the roll window, without a roll popup for you; who D/E and Bank are, under the loot window.
+  - **Calendar**: a raid's card listing what is reserved and by whom; item, class and spec icons in soft-reserve lists; looking up items the game hasn't seen yet.
+  - **Raid tools** (officers only): Invite sign-ups whispering Late and Maybe when there's room; inviting offline sign-ups when they log in.
 - The disenchanter and the banker are only used while they are in your group. Before, a disenchanter set on an earlier night (or on this character long ago) stayed the D/E target in the Give menus, Bank / D/E the rest, "nobody bid" and transmog-then-D/E, even when they weren't in the raid. Now someone who's there is used, or nobody.
 - The loot window's footer (master looter) shows who D/E and Bank are, and marks one who is set but not in the group. Right-click a player to set them (Set Disenchanter / Set Banker), as before.
 - Bid window: texts are no longer cut off when it takes the docked size (the title read "BoW-", the buttons "FLE", "O", "G", "withdra", names "Sejeun", and the close button showed no X). As the Loot roll window got in 5.6.2: its texts are set again once it's drawn at its new size, and the title, the X and the buttons have fixed widths.

@@ -65,7 +65,8 @@ function P:Handle(msg, sender)
     -- the master looter's own roll: its buttons are in the roll window
     -- (rolls.lua), under the loot window; no popup of its own
     local R = sepgp_rollsMod
-    if sender == me() and R and R.cur and R.cur.link == link then
+    if sender == me() and R and R.cur and R.cur.link == link
+        and not (sepgp_anim and not sepgp_anim:Pref("mlRollHere")) then
       if self.frame then self.frame:Hide() end
       if R.frame and R.frame:IsShown() then R:Refresh() else R:ShowWindow() end
       return
