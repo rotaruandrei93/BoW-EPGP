@@ -303,6 +303,7 @@ function sepgp:historyMove(e, newName)
   moveLootRecord(e.item, from, to)
   self:simpleSay(string.format("%s GP for %s moved from %s to %s.", gp, plainItem(e.item) or "the item", from, to))
   self:refreshPRTablets()
+  return true
 end
 
 -- newest entry this officer made that can still be undone

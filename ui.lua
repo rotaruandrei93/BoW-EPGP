@@ -4532,7 +4532,7 @@ function UI.builders.prefs(p)
     if sepgp_lootWin and sepgp_lootWin.Refresh then sepgp_lootWin:Refresh() end
     if sepgp_rollsMod and sepgp_rollsMod.Refresh then sepgp_rollsMod:Refresh() end
   end
-  local loc = section("loot", "Loot", 292)
+  local loc = section("loot", "Loot", 318)
   local AWARD_MODES = { { "give", "Give to... (pick who, from a menu)" }, { "award", "Award to the winner (one click)" } }
   p.awardMode = at(pick(loc, lbl(loc, "Giving out an item", 12, -38), 240, AWARD_MODES, "awardMode", nil, function()
     lootChanged()
@@ -4544,8 +4544,9 @@ function UI.builders.prefs(p)
   opt(loc, "Your own roll buttons in the roll window (no roll popup for you)", "mlRollHere", -154).onChange = lootChanged
   opt(loc, "Show who D/E and Bank are, under the loot window", "lootRoles", -180).onChange = lootChanged
   opt(loc, "Raid leader: whisper raiders with an older BoW-EPGP to update (once each)", "versionNudge", -206)
-  grey(loc, "D/E and Bank are only given to while they are in the group. Right-click a player to set them.", 12, -238, PW - 24)
-  grey(loc, "Roll length, announces and auto loot: the Soft-res tab.", 12, -260)
+  opt(loc, "After giving an item: an Undo / Move to bar for 2 minutes", "undoBar", -232)
+  grey(loc, "D/E and Bank are only given to while they are in the group. Right-click a player to set them.", 12, -264, PW - 24)
+  grey(loc, "Roll length, announces and auto loot: the Soft-res tab.", 12, -286)
 
   -- Calendar: soft-reserve sheets
   local cac = section("calendar", "Calendar", 226)

@@ -428,6 +428,13 @@ local admincmd, membercmd = {type = "group", handler = sepgp, args = {
       func = function() sepgp_ui:Checklist() end,
       order = 37,
     },
+    undogive = {
+      type = "execute",
+      name = "Undo the last give",
+      desc = "The last item you gave (2 minutes): its GP back, its loot record gone, the player asked to trade it back.",
+      func = function() if sepgp_undoGive then sepgp_undoGive:Undo() end end,
+      order = 35,
+    },
     raidcheck = {
       type = "execute",
       name = "Raid addon check",

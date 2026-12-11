@@ -298,4 +298,56 @@ test("fairness: the board shows how often a bidder comes; hovering shows their c
   wow.lootMethod, wow.lootMasterPartyID = nil, nil
 end)
 
+test("Undo a give: the GP back and the item asked back; Move to: the GP goes to the right player", function()
+  local function round(ms)
+    bids(ms, {}, {})
+    sepgp.bid_item = { link = "item:19019:0:0:0", linkFull = SWORD, name = "Thunderfury", price = 50, off_price = 12, copies = 1 }
+    sepgp:OnBidCountdownEnd()
+  end
+  setup({ { "Alice", 3, "{100:50}" }, { "Bob", 3, "{100:20}" } })
+  raiders()
+  wow.lootMethod, wow.lootMasterPartyID = "master", 0
+  wow.loot = { SWORD }
+  sepgp._usedSlots = {}
+  round({ { "Bob", "Warrior", 100, 20, 5 } })
+  sepgp:AwardPendingLoot()
+  wow.advance(5)
+  eq(note("Bob"), "{100:70}", "Bob charged")
+  local U = sepgp_undoGive
+  ok(U.bar and U.bar:IsShown(), "the Undo bar")
+  ok(string.find(U.bar.text:GetText(), "to Bob"), U.bar.text:GetText())
+  wow.chat = {}
+  U:Undo()
+  eq(note("Bob"), "{100:20}", "GP back")
+  ok(not U.bar:IsShown(), "bar gone")
+  local toBob
+  for _, m in ipairs(wow.chat) do if m[1] == "WHISPER" and m[3] == "Bob" then toBob = m[2] end end
+  ok(toBob and string.find(toBob, "trade it back to"), tostring(toBob))
+  -- Move to: given to Bob, should have been Alice's
+  wow.loot = { SWORD }
+  wow.given = {}
+  sepgp._usedSlots = {}
+  round({ { "Bob", "Warrior", 100, 20, 5 } })
+  sepgp:AwardPendingLoot()
+  wow.advance(5)
+  eq(note("Bob"), "{100:70}")
+  wow.chat = {}
+  U:Move("Alice")
+  eq(note("Bob"), "{100:20}", "Bob's GP back")
+  eq(note("Alice"), "{100:100}", "Alice charged the same")
+  local said
+  for _, m in ipairs(wow.chat) do if m[1] == "WHISPER" and m[3] == "Bob" then said = m[2] end end
+  ok(said and string.find(said, "please trade it to Alice"), tostring(said))
+  -- after 2 minutes: nothing to undo
+  wow.loot = { SWORD }
+  sepgp._usedSlots = {}
+  round({ { "Bob", "Warrior", 100, 20, 5 } })
+  sepgp:AwardPendingLoot()
+  wow.advance(5)
+  for _ = 1, 13 do wow.advance(10) end
+  ok(not U:Current(), "too late")
+  ok(not U.bar:IsShown(), "the bar went by itself")
+  wow.lootMethod, wow.lootMasterPartyID = nil, nil
+end)
+
 runTests()
