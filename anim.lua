@@ -74,7 +74,6 @@ A.DEFAULTS = {
   calIcons = true,      -- item and spec icons in the soft-reserve lists
   calLookup = true,     -- asks the server for items the game hasn't seen
   srRelay = true,       -- take "!sr" whispers for the guild's sheets (passed to the opener)
-  chronUpload = false,   -- upload the log to Chronicle (Chronicle Sidekick) when leaving a raid after a kill
   chronBanner = true,    -- a banner when a new Chronicle raid has you in a boss's top 3
   srHideWhispers = true, -- "!sr" whispers I answer, and my answers, out of my chat
   srRemind = true,      -- "You haven't soft-reserved yet" in a raid with an open sheet

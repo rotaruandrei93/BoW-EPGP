@@ -1,8 +1,6 @@
 -- livelog.lua
--- Two things that make the Rankings come sooner and the tank score truer,
--- each used only when what it needs is there:
---
--- 1. Live threat. Some servers (Turtle WoW's threat API, the one TWThreat by
+-- Live threat, for a truer tank score, used only where the server has it:
+-- Some servers (Turtle WoW's threat API, the one TWThreat by
 --    Xerron/MarcelineVQ uses: https://github.com/MarcelineVQ/TWThreat) answer
 --    an addon message "TWT_UDTSv4" with the real threat list of your target:
 --    "TWTv4=name:tank:threat:percent:melee;...". During a boss fight, while
@@ -15,14 +13,6 @@
 --    score uses it for that boss (chronicle.lua, CH:Live): the tank's lead
 --    over the others' real threat and the real aggro lost, in place of the
 --    bot's estimate. Our own code, the message format read from TWThreat.
---
--- 2. Uploading the log. Chronicle Sidekick (with ChronicleCompanion, by
---    Emyrk: https://github.com/Emyrk/ChronicleCompanion) uploads the combat
---    log to Chronicle from the game. "Upload Now" (Settings > Alerts), or by
---    itself when you leave a raid instance after a kill if you turn it on,
---    calls its ArchiveAndUpload and tells WrynnPost (RCHRONUP), which then
---    looks at Chronicle every 2 minutes until the raid is in, instead of
---    every 20.
 -- WoW 1.12 / Lua 5.0 compatible.
 
 local L = {}
@@ -38,7 +28,6 @@ L.KEEP_DAYS = 60
 L.KEEP = 200
 
 local function say(msg) if sepgp and sepgp.defaultPrint then sepgp:defaultPrint(msg) end end
-local function pref(k) return sepgp_anim and sepgp_anim.Pref and sepgp_anim:Pref(k) end
 
 local function keyOf(name)
   local e = SEPGP_BOSS_AWARDS and name and SEPGP_BOSS_AWARDS[name]
@@ -205,54 +194,10 @@ function L:Store(rec)
 end
 
 ---------------------------------------------------------------------------
--- Uploading the log through Chronicle Sidekick
----------------------------------------------------------------------------
--- ChronicleSidekick, whether it's ready, and why not
-function L:Sidekick()
-  local S = ChronicleSidekick
-  if type(S) ~= "table" or type(S.ArchiveAndUpload) ~= "function" or type(S.Ready) ~= "function" then return nil end
-  if S.Poll then pcall(S.Poll, S) end
-  local ok, ready, why = pcall(S.Ready, S)
-  if not ok then return S, false, "Sidekick isn't answering" end
-  return S, ready, why
-end
-
-function L:Upload(auto)
-  local S, ready, why = self:Sidekick()
-  if not S then
-    if not auto then say("Uploading the log needs ChronicleCompanion and the Chronicle Sidekick app.") end
-    return false
-  end
-  if not ready then
-    say("The log wasn't uploaded: " .. tostring(why or "Sidekick isn't ready") .. ".")
-    return false
-  end
-  local ok, done = pcall(S.ArchiveAndUpload, S)
-  if not (ok and done) then return false end
-  self.kills = 0
-  -- WrynnPost looks at Chronicle every 2 minutes until the raid is in
-  if sepgp_raidcal and sepgp_raidcal.Send then sepgp_raidcal:Send("RCHRONUP", {}) end
-  say("Your log is on its way to Chronicle. The Rankings get it a few minutes after Chronicle has read it.")
-  return true
-end
-
--- leaving a raid instance after a kill: upload, if turned on
-function L:Zone()
-  local inside, kind = IsInInstance()
-  if inside and (kind == "raid" or GetNumRaidMembers() > 0) then self.inRaid = true return end
-  if self.inRaid and not inside then
-    self.inRaid = false
-    if (self.kills or 0) > 0 and pref("chronUpload") then self:Upload(true) end
-  end
-end
-
----------------------------------------------------------------------------
 -- Events
 ---------------------------------------------------------------------------
 local f = CreateFrame("Frame")
 f:RegisterEvent("CHAT_MSG_ADDON")
-f:RegisterEvent("PLAYER_ENTERING_WORLD")
-f:RegisterEvent("ZONE_CHANGED_NEW_AREA")
 f:SetScript("OnEvent", function()
   if event == "CHAT_MSG_ADDON" then
     if arg1 == L.PREFIX then
@@ -260,8 +205,6 @@ f:SetScript("OnEvent", function()
     elseif arg2 and string.find(arg2, L.API, 1, true) then
       L:Packet(arg2)
     end
-  else
-    L:Zone()
   end
 end)
 f.t = 0
@@ -271,14 +214,7 @@ f:SetScript("OnUpdate", function()
   this.t = 0
   if GetNumRaidMembers() == 0 then L.fight = nil return end
   L:Tick()
-  -- kills in this instance (bosslog.lua's newest entry), for the upload
-  local log = sepgp_bossLog and sepgp_bossLog:store()
-  local last = log and log[table.getn(log)]
-  if last and last.t ~= L.lastT then
-    if L.lastT and last.kind == "kill" and L.inRaid then L.kills = (L.kills or 0) + 1 end
-    L.lastT = last.t
-  end
 end)
 L.frame = f
 
--- GLOBALS: sepgp, sepgp_livelog, sepgp_bossLog, sepgp_chronicle, sepgp_raidcal, sepgp_anim, SEPGP_BOSS_AWARDS, ChronicleSidekick
+-- GLOBALS: sepgp, sepgp_livelog, sepgp_bossLog, sepgp_chronicle, SEPGP_BOSS_AWARDS

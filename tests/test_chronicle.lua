@@ -543,33 +543,6 @@ test("live threat from the server: read, kept, shared, and used by the tank scor
   L.supported = nil
 end)
 
-test("uploading the log through Chronicle Sidekick tells WrynnPost; nothing without it", function()
-  fresh()
-  local L = sepgp_livelog
-  ChronicleSidekick = nil
-  ok(not L:Upload(), "no Sidekick: nothing")
-  local calls = 0
-  ChronicleSidekick = { status = "ready", Poll = function() end,
-    Ready = function(self) return self.status == "ready", self.status end,
-    ArchiveAndUpload = function() calls = calls + 1 return true end }
-  ChronicleSidekick.status = "offline"
-  wow.addon = {}
-  ok(not L:Upload(), "not ready: not uploaded") eq(calls, 0)
-  ChronicleSidekick.status = "ready"
-  ok(L:Upload(), "uploaded") eq(calls, 1)
-  ok(sent("RaidCal", "^RCHRONUP::"), "WrynnPost is told")
-  -- by itself, leaving the raid instance after a kill, when turned on
-  sepgp_anim:SetPref("chronUpload", true)
-  L.inRaid, L.kills = true, 1
-  local inside = IsInInstance
-  IsInInstance = function() return nil end
-  L:Zone()
-  IsInInstance = inside
-  eq(calls, 2, "uploaded on leaving") eq(L.kills, 0)
-  sepgp_anim:SetPref("chronUpload", false)
-  ChronicleSidekick = nil
-end)
-
 test("the Tanks view, the class filter, death and damage-taken notes, you against your class", function()
   fresh()
   for k = 1, 3 do send(tankRaid("tank000" .. k, time() - k * 86400)) end
