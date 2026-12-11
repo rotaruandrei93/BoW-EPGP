@@ -3,6 +3,7 @@
 ## 5.8.1
 
 - **Last Raids · Tanks: the podium is that raid's tanks.** It showed the guild's 30-day board whatever raid was picked. It now ranks the tanks of the picked raid by their average tank score on its bosses (one boss is enough to be on it), with the raid's short name in the title. Guild · 30 Days keeps the 30-day board.
+- **You · Records shows your records.** It showed the guild's. It now covers only the raids you were in. For each boss it gives your best damage and healing, with your place in that fight ("1008 DPS 1st"), and the fastest kill and kill times you were there for. Last Raids and Guild keep the guild's records.
 - **The ability card's bars stay inside it.** Each bar was measured against the top ability, so "Other", when bigger than that, ran past the card's edge. The biggest row now sets the full width.
 
 ## 5.8.0

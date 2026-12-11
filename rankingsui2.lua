@@ -402,10 +402,12 @@ local function recordCard(p)
   c:SetWidth(W) c:SetHeight(338)
   local heads = { { "Boss", REC_COLS.boss }, { "Fastest", REC_COLS.fast }, { "Kill times", REC_COLS.spark },
     { "Most damage", REC_COLS.dps }, { "Most healing", REC_COLS.hps } }
-  for _, h in ipairs(heads) do
+  c.heads = {}
+  for k, h in ipairs(heads) do
     local t = text(c, "GameFontNormalSmall", 1, 0.72, 0.3, "LEFT")
     t:SetPoint("TOPLEFT", c, "TOPLEFT", h[2], -34)
     t:SetText(h[1])
+    c.heads[k] = t
   end
   c.rows = {}
   for i = 1, REC_ROWS do c.rows[i] = recordRow(c, i) end
@@ -422,18 +424,31 @@ local function recordCard(p)
   p.records = c
 end
 
-local function holder(b, rec, metric, p)
+local function holder(b, rec, metric, p, mine)
   if not rec then b.t:SetText("|cff777777-|r") b.go, b.tip = nil, nil return end
   local raid = CH:Raid(rec.raid)
-  b.t:SetText(K.classText(rec.name, rec.class) .. "  " .. rec.value .. " " .. METRIC[metric])
-  b.tip = { rec.name, rec.value .. " " .. METRIC[metric] .. (raid and (", " .. raid.n .. ", " .. date("%a %d %b", raid.t)) or ""),
+  if mine then
+    -- yours: the number and your place in that fight
+    b.t:SetText(rec.value .. " " .. METRIC[metric] .. (rec.place and ("  |cff999999" .. RK.ord(rec.place) .. "|r") or ""))
+  else
+    b.t:SetText(K.classText(rec.name, rec.class) .. "  " .. rec.value .. " " .. METRIC[metric])
+  end
+  b.tip = { mine and ("Your best " .. (metric == "dps" and "damage" or "healing")) or rec.name,
+    rec.value .. " " .. METRIC[metric] .. (raid and (", " .. raid.n .. ", " .. date("%a %d %b", raid.t)) or ""),
+    (mine and rec.place) and (RK.ord(rec.place) .. " of " .. rec.of .. " in that fight") or nil,
     "|cff999999Click: open the fight|r" }
+  if not b.tip[3] then b.tip[3], b.tip[4] = b.tip[4], nil end
   b.go = function() p:Go(rec.raid, rec.b, metric) end
 end
 
 function R2:PaintRecords(p)
   local c = p.records
-  local recs = CH:Records()
+  -- You: only the raids you were in, and your own bests
+  local mine = p.view == "you" and UnitName("player") or nil
+  local recs = CH:Records(mine)
+  c.title:SetText(mine and "Records  ·  Your Best on Each Boss" or "Records  ·  The Guild's Best on Each Boss")
+  c.heads[4]:SetText(mine and "Your Best Damage" or "Most Damage")
+  c.heads[5]:SetText(mine and "Your Best Healing" or "Most Healing")
   p.recCount = table.getn(recs)
   local off = p.recOffset or 0
   if c.bar then c.bar:Update(off, p.recCount, table.getn(c.rows)) end
@@ -472,8 +487,8 @@ function R2:PaintRecords(p)
         r.fast.t:SetText("-") r.fast.tip, r.fast.go = { rec.boss }, nil
         for _, l in ipairs(more) do table.insert(r.fast.tip, l) end
       end
-      holder(r.dps, rec.dps, "dps", p)
-      holder(r.hps, rec.hps, "hps", p)
+      holder(r.dps, rec.dps, "dps", p, mine)
+      holder(r.hps, rec.hps, "hps", p, mine)
       -- the last 8 kill times, as columns: lower is faster
       local kills, most = {}, 1
       for k = math.max(1, table.getn(rec.kills) - 7), table.getn(rec.kills) do
@@ -493,7 +508,10 @@ function R2:PaintRecords(p)
       end
     end
   end
-  if p.recCount == 0 then c.none:SetText("No boss kills kept yet.") c.none:Show() else c.none:Hide() end
+  if p.recCount == 0 then
+    c.none:SetText(mine and "None of the raids kept has you in it yet." or "No boss kills kept yet.")
+    c.none:Show()
+  else c.none:Hide() end
 end
 
 ---------------------------------------------------------------------------

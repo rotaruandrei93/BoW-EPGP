@@ -583,6 +583,9 @@ pcall(function()
   rp:Refresh() pcall(shot, "rankings-you")
   rp.view, rp.metric = "raids", "records"
   rp:Refresh() pcall(shot, "rankings-records")
+  rp.view, rp.metric = "you", "records"
+  rp:Refresh() pcall(shot, "rankings-you-records")
+  rp.view, rp.metric = "raids", "records"
   rp.view, rp.metric, rp.raidId, rp.cPlayer = "raids", "consumes", "bw1x", nil
   rp:Refresh() pcall(shot, "rankings-consumes")
   rp.cAll = true

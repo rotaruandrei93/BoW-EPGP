@@ -310,8 +310,13 @@ end
 --    kills = { {t, s, raid, b} } oldest first, wipes, pull (the first kill's
 --    pull: wipes before it + 1), first = {name, class, n} (first to die most)} }
 -- in the order first killed; then bosses wiped on and never killed (no kills)
-function CH:Records()
+-- With name: only the raids they were in, and their own best damage and
+-- healing on each boss (with their place in that fight).
+function CH:Records(name)
   local byBoss, order, firsts = {}, {}, {}
+  local function present(raid)
+    for i = 1, table.getn(raid.pl) do if who(raid, i) == name then return true end end
+  end
   local raids = self:Raids()
   local function recOf(name)
     local rec = byBoss[name]
@@ -322,9 +327,10 @@ function CH:Records()
     return rec
   end
   for k = table.getn(raids), 1, -1 do
-    local raid = raids[k]
-    for name, n in string.gfind(raid.wu or "", "([^:,]+):(%d+)") do
-      local rec = recOf(name)
+   local raid = raids[k]
+   if not name or present(raid) then
+    for boss, n in string.gfind(raid.wu or "", "([^:,]+):(%d+)") do
+      local rec = recOf(boss)
       rec.wipes = rec.wipes + tonumber(n)
     end
     for i, b in ipairs(raid.b) do
@@ -346,12 +352,19 @@ function CH:Records()
       table.insert(rec.kills, { t = raid.t, s = b.s, raid = raid.id, b = i })
       if (b.s or 0) > 0 and (not rec.fastest or b.s < rec.fastest.s) then rec.fastest = { s = b.s, raid = raid.id, b = i } end
       for _, metric in ipairs({ "dps", "hps" }) do
-        local top = self:Rows(raid, i, metric)[1]
+        local rows, top, place = self:Rows(raid, i, metric), nil, nil
+        if name then
+          for j, r in ipairs(rows) do if r.name == name then top, place = r, j end end
+        else
+          top = rows[1]
+        end
         if top and (not rec[metric] or top.value > rec[metric].value) then
-          rec[metric] = { name = top.name, class = top.class, value = top.value, raid = raid.id, b = i, t = raid.t }
+          rec[metric] = { name = top.name, class = top.class, value = top.value, raid = raid.id, b = i, t = raid.t,
+            place = place, of = table.getn(rows) }
         end
       end
     end
+   end
   end
   for _, rec in ipairs(order) do
     for _, f in pairs(firsts[rec.boss] or {}) do
