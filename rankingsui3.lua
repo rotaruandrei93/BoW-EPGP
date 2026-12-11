@@ -311,6 +311,28 @@ function R3:PaintTanks(p, grow)
         end
       end
     end
+  elseif p.view == "guild" then
+    -- the guild's last 30 days, boss by boss: the best 3 tankings of each
+    R.title:SetText("Tanks  ·  " .. CH.BOARD_DAYS .. " Days  ·  Best on Each Boss")
+    R.heads[2]:SetText("Tank")
+    local groups, order = {}, {}
+    for _, e in ipairs(CH:TankEntries()) do
+      if e.boss.tk and e.boss.tk ~= "" then any = true end
+      if not p.classFilter or e.t.class == p.classFilter then
+        local g = groups[e.boss.n]
+        if not g then g = {} groups[e.boss.n] = g table.insert(order, e.boss.n) end
+        table.insert(g, e)
+      end
+    end
+    for _, bn in ipairs(order) do
+      local g = groups[bn]
+      table.sort(g, function(x, y) return (x.score or 0) > (y.score or 0) end)
+      for k = 1, math.min(3, table.getn(g)) do
+        local e = g[k]
+        table.insert(list, { boss = k == 1 and bn or "", t = e.t, bi = e.bi, bossName = bn, raid = e.raid,
+          when = RK.shortName(e.raid.n) .. "  ·  " .. date("%a %d %b", e.raid.t) })
+      end
+    end
   else
     -- the raid's tanks, boss by boss
     R.title:SetText("Tanks  ·  " .. (raid and raid.n or ""))
@@ -326,8 +348,9 @@ function R3:PaintTanks(p, grow)
   p.tkCount = table.getn(list)
   -- (scrolled down a longer list, another raid or view: back within this one)
   local off = math.max(0, math.min(p.tkOffset or 0, p.tkCount - TK_ROWS))
-  if p.tkKey ~= (mine and "you" or (raid and raid.id or "")) then off = 0 end
-  p.tkKey = mine and "you" or (raid and raid.id or "")
+  local key = mine and "you" or p.view == "guild" and ("guild" .. (p.classFilter or "")) or (raid and raid.id or "")
+  if p.tkKey ~= key then off = 0 end
+  p.tkKey = key
   p.tkOffset = off
   if p.tRight.bar then p.tRight.bar:Update(off, p.tkCount or 0, TK_ROWS) end
   for i, r in ipairs(R.rows) do
@@ -347,7 +370,7 @@ function R3:PaintTanks(p, grow)
       r.cells[4]:SetText(pct(t.avoid))
       r.cells[5]:SetText(t.tps or "-")
       r.cells[6]:SetText(t.dtps)
-      r.tip = tankTip(t.name .. "  ·  " .. e.bossName, t, { "|cff999999Click: open the fight|r" }, se)
+      r.tip = tankTip(t.name .. "  ·  " .. e.bossName, t, e.when and { e.when, "|cff999999Click: open the fight|r" } or { "|cff999999Click: open the fight|r" }, se)
       local bi, rid = e.bi, e.raid.id
       r.go = function() p:Go(rid, bi, "dps") end
     end
@@ -355,6 +378,8 @@ function R3:PaintTanks(p, grow)
   if p.tkCount == 0 then
     R.none:SetText(mine and (any and "You haven't tanked a boss in the last " .. CH.BOARD_DAYS .. " days."
         or "The tanks come from the guild's bot, WrynnPost: these raids came before it read them.")
+      or p.view == "guild" and (p.classFilter and ("No " .. p.classFilter .. " tanks in the last " .. CH.BOARD_DAYS .. " days.")
+        or ("No boss tanking read in the last " .. CH.BOARD_DAYS .. " days."))
       or any and "No tanks found in this raid." or
       "WrynnPost hasn't read this raid's tanks yet. It reads them again on its next update, and they show up here.")
     R.none:Show()

@@ -552,6 +552,20 @@ test("live threat from the server: read, kept, shared, and used by the tank scor
   L.supported = nil
 end)
 
+test("the footer says when WrynnPost didn't answer, or is older than the addon", function()
+  fresh()
+  CH.oldBot, CH.botFormat, CH.okAt = nil, nil, nil
+  CH.askT = time() - 30
+  ok(string.find(CH:BotNote() or "", "didn't answer"), "asked 30 s ago, nothing heard")
+  fromBot("CHRONOK::{n=12,s=0,f=4}")
+  eq(CH:BotNote(), nil, "it answered: nothing to say") eq(CH.botFormat, 4)
+  send(raidMsg("old00009", time() - 3600, nil, 3))
+  ok(string.find(CH:BotNote() or "", "older version"), "a raid in the old format: an old bot")
+  send(raidMsg("new00009", time() - 3600))
+  eq(CH:BotNote(), nil, "the new format again")
+  CH.askT = nil
+end)
+
 test("the Tanks view, the class filter, death and damage-taken notes, you against your class", function()
   fresh()
   for k = 1, 3 do send(tankRaid("tank000" .. k, time() - k * 86400)) end
@@ -576,7 +590,11 @@ test("the Tanks view, the class filter, death and damage-taken notes, you agains
   this = p.tRight.rows[1] p.tRight.rows[1].__scripts.OnClick()
   eq(p.view, "raids", "a click opens the fight") eq(p.boss, 1)
   -- the class filter on the 30-day boards
-  click(p.views.guild)
+  click(p.views.guild) click(p.metrics.tanks)
+  ok(not p.raidDrop:IsShown(), "Guild: no raid picker")
+  ok(string.find(p.tRight.title:GetText(), "Days"), "Guild: the last 30 days, boss by boss")
+  ok(p.tRight.rows[1]:IsShown(), "with rows")
+  click(p.metrics.dps)
   ok(p.classDrop:IsShown(), "a class filter on the boards")
   p.classFilter = "Warrior" p:Refresh()
   for _, r in ipairs(p.board.dps.rows) do

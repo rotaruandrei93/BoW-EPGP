@@ -1788,7 +1788,14 @@ function UI:Reflow(card)
 end
 
 -- (the window keeps one width now: the preview has its room in Settings)
+-- Settings' preview sits inside the window, right of the page: the window
+-- grows by its width while it shows (0: back to its size)
 function UI:Widen(extra, done)
+  local f = self.frame
+  if f then
+    self.widened = extra or 0
+    f:SetWidth(FULL_W + self.widened)
+  end
   if done then done() end
 end
 function UI:LayoutTabs()
