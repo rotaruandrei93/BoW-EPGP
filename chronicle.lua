@@ -29,7 +29,7 @@ CH.KEEP_RAIDS = 40
 CH.KEEP_DAYS = 60
 CH.ASK_GAP = 300        -- at most one ask every 5 minutes
 CH.BOARD_DAYS = 30
-CH.BOARD_MIN = 3        -- boss kills with a score, to be on the guild board
+CH.BOARD_MIN = 3        -- boss kills, to be on the guild board
 CH.FORMAT = 2           -- raids older than this are asked for again
 
 local function me() return UnitName("player") end
@@ -208,6 +208,8 @@ end
 
 -- the guild board: each player's average score over the boss kills of the
 -- last days (at least BOARD_MIN of them), best first
+-- the guild board: average DPS / HPS per boss kill over the last 30 days,
+-- best first (the average score beside it)
 function CH:Board(metric, days)
   local cut = time() - (days or self.BOARD_DAYS) * 86400
   local acc, order = {}, {}
@@ -215,16 +217,15 @@ function CH:Board(metric, days)
     if (raid.t or 0) >= cut then
       for i in ipairs(raid.b) do
         for _, r in ipairs(self:Rows(raid, i, metric)) do
-          if r.score then
-            local a = acc[r.name]
-            if not a then
-              a = { name = r.name, class = r.class, scores = 0, n = 0, best = 0 }
-              acc[r.name] = a
-              table.insert(order, a)
-            end
-            a.scores, a.n = a.scores + r.score, a.n + 1
-            a.best = math.max(a.best, r.value)
+          local a = acc[r.name]
+          if not a then
+            a = { name = r.name, class = r.class, sum = 0, n = 0, scores = 0, sn = 0, best = 0 }
+            acc[r.name] = a
+            table.insert(order, a)
           end
+          a.sum, a.n = a.sum + (r.value or 0), a.n + 1
+          if r.score then a.scores, a.sn = a.scores + r.score, a.sn + 1 end
+          a.best = math.max(a.best, r.value or 0)
         end
       end
     end
@@ -232,11 +233,12 @@ function CH:Board(metric, days)
   local rows = {}
   for _, a in ipairs(order) do
     if a.n >= self.BOARD_MIN then
-      table.insert(rows, { name = a.name, class = a.class, score = math.floor(a.scores / a.n + 0.5), n = a.n, best = a.best })
+      table.insert(rows, { name = a.name, class = a.class, value = math.floor(a.sum / a.n + 0.5), n = a.n,
+        score = a.sn > 0 and math.floor(a.scores / a.sn + 0.5) or nil, best = a.best })
     end
   end
   table.sort(rows, function(x, y)
-    if x.score ~= y.score then return x.score > y.score end
+    if x.value ~= y.value then return x.value > y.value end
     if x.n ~= y.n then return x.n > y.n end
     return x.name < y.name
   end)

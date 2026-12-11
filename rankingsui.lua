@@ -3,7 +3,7 @@
 -- (chronicle.lua, brought in by the guild's bot).
 --   Last raids: a podium (gold, silver, bronze) and every player's bar for
 --               a raid, or one boss of it; damage or healing
---   Guild:      the best average scores of the last 30 days
+--   Guild:      the best average DPS / HPS of the last 30 days
 --   You:        your average score, its trend raid by raid, your best fights
 -- WoW 1.12 / Lua 5.0 compatible.
 
@@ -522,7 +522,7 @@ local function guildCards(p)
   p.board = {}
   for i, metric in ipairs({ "dps", "hps" }) do
     local w = (W - 8) / 2
-    local c = card(p, metric == "dps" and "Damage  ·  average score" or "Healing  ·  average score")
+    local c = card(p, metric == "dps" and "Damage  ·  average DPS" or "Healing  ·  average HPS")
     c:SetPoint("TOPLEFT", p, "TOPLEFT", (i - 1) * (w + 8), -30)
     c:SetWidth(w) c:SetHeight(338)
     c.rows = barList(c, w, 15, -34)
@@ -658,12 +658,13 @@ end
 local function paintGuild(p, grow)
   for metric, c in pairs(p.board) do
     local rows = CH:Board(metric)
+    local most = rows[1] and rows[1].value or 1
     local items = {}
     for _, r in ipairs(rows) do
-      table.insert(items, { name = r.name, class = r.class, score = r.score, share = r.score / 100,
-        num = r.n, unit = "kills", unit1 = "kill",
-        tip = { r.name, "Average score " .. r.score .. " over " .. r.n .. " boss kills",
-          "Best: " .. r.best .. " " .. METRIC[metric] } })
+      table.insert(items, { name = r.name, class = r.class, score = r.score, share = r.value / math.max(1, most),
+        num = r.value, unit = METRIC[metric],
+        tip = { r.name, "Average " .. r.value .. " " .. METRIC[metric] .. " over " .. r.n .. " boss kills",
+          "Average score: " .. (r.score or "none"), "Best: " .. r.best .. " " .. METRIC[metric] } })
     end
     paintRows(c.rows, items, 0, grow)
     if grow then
@@ -671,7 +672,7 @@ local function paintGuild(p, grow)
       play(c.none, "in", 0, 0.4, function(o, q) o:SetAlpha(q) end)
     end
     if table.getn(items) == 0 then
-      c.none:SetText("Nobody yet: " .. CH.BOARD_MIN .. " ranked boss kills in the last " .. CH.BOARD_DAYS .. " days put you here.")
+      c.none:SetText("Nobody yet: " .. CH.BOARD_MIN .. " boss kills in the last " .. CH.BOARD_DAYS .. " days put you here.")
       c.none:Show()
     else
       c.none:Hide()
