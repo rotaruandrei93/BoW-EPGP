@@ -25,6 +25,7 @@ local function fresh()
   sepgp_gbank_db, sepgp_gbank_char = nil, nil
   GB.lastSig, GB.restock, GB.relays, GB.answered, GB.relayed = nil, nil, nil, nil, nil
   GB.syncAt, GB.lastSync, GB.syncSeen, GB.syncGot, GB.lastBoards = nil, nil, nil, nil, nil
+  sepgp_versions = nil
   bags = {}
   wow.items[2589] = { "Linen Cloth", nil, 1 }
 end
@@ -522,6 +523,34 @@ test("Requests page: Cancel for your own pending request", function()
   p.cancel.__scripts.OnClick()
   eq(GB:DB().requests[rid].status, "cancelled", "cancelled from the page")
   wow.canEditOfficerNote = 1
+end)
+
+test("answers: a whisper only for requesters without the addon, out of the officer's chat", function()
+  fresh()
+  gb("K;Alice-1-1;7076:0;2;Banky;", "Alice")
+  gb("K;Bob-1-1;7076:0;1;Banky;", "Bob")
+  sepgp_versions = { Alice = { v = "5.6.11", t = time() } }
+  wow.reset()
+  GB:Answer("Alice-1-1", "approved")
+  ok(not wow.said("was approved", "WHISPER"), "Alice has the addon: no whisper")
+  GB:Answer("Bob-1-1", "denied")
+  ok(wow.said("was denied", "WHISPER"), "Bob isn't known to have it: whispered")
+  gb("K;Banky-1-2;7076:0;1;Banky;", "Banky")
+  for _, m in ipairs(wow.guild) do if m.name == "Banky" then m.online = nil end end
+  wow.reset()
+  GB:Answer("Banky-1-2", "approved")
+  ok(not wow.said("was approved", "WHISPER"), "Banky is offline: no whisper (it would only fail)")
+  ok(sepgp_srsheet:HideWhisper("CHAT_MSG_WHISPER_INFORM", "[BoW-EPGP] Your guild bank request for 1x X was denied.", "Bob"),
+    "kept out of the officer's chat")
+  -- my own request answered while I'm online: the addon says so
+  GB:DB().requests["Officer-1-1"] = { id = "Officer-1-1", item = "2589:0", qty = 3, alt = "Banky", by = "Officer",
+    status = "pending", at = time(), guild = GB:GuildKey() }
+  wow.reset()
+  gb("A;Officer-1-1;approved", "Gm")
+  local told
+  for _, c in ipairs(wow.chat) do if string.find(c[2] or "", "was approved by Gm") then told = true end end
+  ok(told, "told in my chat")
+  sepgp_versions = nil
 end)
 
 runTests()

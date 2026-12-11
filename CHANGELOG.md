@@ -1,5 +1,11 @@
 # Changelog
 
+## 5.6.12
+
+- **Hearing about updates.** When someone logs in on an older BoW-EPGP, one guildmate on a newer version answers, so they get the "New version available" line right away. Before, they only heard if someone newer logged in after them.
+- **Fewer guild bank whispers.** When an officer answers a request, players who have BoW-EPGP are told by the addon, with one chat line, not a whisper. Only players without it are whispered, and only while they're online. The whisper no longer shows in the officer's chat. Your own requests now get that chat line when they're answered while you're online, too.
+- Guild pages: "1 request waiting" / "2 requests waiting" (was "request(s)"), and request statuses start with a capital letter (Pending, Approved, Denied, Done, Cancelled).
+
 ## 5.6.11
 
 - **Cancel a guild bank request.** On Guild > Requests, click one of your own requests that's still waiting and press **Cancel request**. Officers see it as cancelled and can't answer it any more. The cancel reaches officers who were offline when you made it, too.

@@ -1043,7 +1043,9 @@ function SS:HideWhisper(event, msg, sender)
   if event == "CHAT_MSG_WHISPER" then
     return string.find(msg or "", "^%s*![Ss][Rr]") and sender ~= me() and self:WhisperTarget(sender) and true or false
   elseif event == "CHAT_MSG_WHISPER_INFORM" then
-    return string.find(msg or "", "^%[SR%] ") and true or false
+    -- also the guild bank's answer to a requester without the addon
+    return (string.find(msg or "", "^%[SR%] ") or string.find(msg or "", "^%[BoW%-EPGP%] Your guild bank request"))
+      and true or false
   end
   return false
 end

@@ -1763,7 +1763,7 @@ UI.summaries.guild = function()
   end
   local waiting
   if officer then
-    waiting = pending > 0 and ("|cffffd100" .. pending .. "|r request(s) waiting") or "No requests waiting"
+    waiting = pending > 0 and ("|cffffd100" .. pending .. "|r " .. (pending == 1 and "request" or "requests") .. " waiting") or "No requests waiting"
   else
     waiting = pending > 0 and ("|cffffd100" .. pending .. "|r of your requests waiting") or "None of your requests waiting"
   end

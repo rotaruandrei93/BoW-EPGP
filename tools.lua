@@ -55,6 +55,21 @@ function T:Seen(name, version)
   if self.onGuildChange then self.onGuildChange() end
 end
 
+-- a guildmate logged in with an older version: one of us (the first whose
+-- short random wait ends) answers with ours, so they hear a newer one is out
+function T:OnVersion(sender, version)
+  local mine = T.vernum(sepgp._versionString)
+  local theirs = T.vernum(version)
+  if theirs < mine then
+    if not self.verReplyAt and GetTime() - (self.verReplied or -999) > 60 then
+      self.verReplyAt = GetTime() + 1 + math.random(0, 50) / 10
+      if self.autoFrame then self.autoFrame:Show() end
+    end
+  else
+    self.verReplyAt = nil  -- someone as new as me said so: they've been told
+  end
+end
+
 function T:AskGuild()
   if not (IsInGuild and IsInGuild()) then say("You are not in a guild.") return end
   self:Seen(me(), sepgp._versionString)
@@ -188,7 +203,12 @@ auto:SetScript("OnUpdate", function()
     T.guildAnswerAt = nil
     sepgp:addonMessage("VERA;" .. (sepgp._versionString or "?"), "GUILD")
   end
-  if not T.dueAt and not T.nudgeAt and not T.guildAnswerAt then this:Hide() end
+  if T.verReplyAt and now >= T.verReplyAt then
+    T.verReplyAt, T.verReplied = nil, now
+    sepgp:addonMessage(string.format("VERSION;%s;%d", sepgp._versionString or "?",
+      (sepgp._version and sepgp._version.major) or 0), "GUILD")
+  end
+  if not T.dueAt and not T.nudgeAt and not T.guildAnswerAt and not T.verReplyAt then this:Hide() end
 end)
 T.autoFrame = auto
 

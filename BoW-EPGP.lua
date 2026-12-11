@@ -1375,7 +1375,7 @@ function sepgp:addonComms(prefix,message,channel,sender)
     elseif who == "RAID" and what == "AWARD" then
       msg = string.format(L["%d EP awarded to Raid."],amount)
     elseif who == "VERSION" then
-      if sepgp_toolsMod then sepgp_toolsMod:Seen(sender, what) end
+      if sepgp_toolsMod then sepgp_toolsMod:Seen(sender, what) sepgp_toolsMod:OnVersion(sender, what) end
       local out_of_date, version_type = self:parseVersion(self._versionString,what)
       if (out_of_date) and self._newVersionNotification == nil then
         self._newVersionNotification = true -- only inform once per session
