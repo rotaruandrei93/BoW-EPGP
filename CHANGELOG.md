@@ -2,6 +2,10 @@
 
 ## 5.8.3
 
+- **A fairer tank score.** A tank who tanked one boss could top a raid's podium over tanks with more threat and more fights. Three changes:
+  - **Damage per hit instead of damage a second.** Damage taken a second rewarded whoever was hit less, not whoever tanked better: an off-tank on a lighter add, or the second tank while the main tank held the boss, looked better than the tank doing the hard job. The score now uses how much each boss hit that landed hurt, which reflects armour, blocks and cooldowns. Tooltips show both.
+  - **Few fights count for less.** A tank's average on the podium and the 30-day board leans toward a middling 50 as if they had two more middling fights, so one good fight can't beat a steady record over many. The tooltip gives the plain average too.
+  - **Threat weighs more:** 35 instead of 30, and damage taken 25 instead of 30.
 - **The Rankings footer says when WrynnPost has no raids yet.** After a restart, WrynnPost answers before it has read Chronicle. The footer now says "WrynnPost has no raids yet: it may still be reading Chronicle" instead of saying nothing.
 
 ## 5.8.2

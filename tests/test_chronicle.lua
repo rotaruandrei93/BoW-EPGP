@@ -478,7 +478,12 @@ test("wipes, deaths in order, tanks: read; records count pulls; the tank board",
   eq(board[1].avoid, 69 / 210, "the share of all their swings")
   ok(board[1].score >= 0 and board[1].score <= 100 and board[1].value == board[1].score, "ranked by the tank score")
   eq(board[2].name, "Officer") eq(board[2].n, 3)
-  eq(board[1].bestRaid, "tank0001", "their best fight") eq(board[1].bestBoss, 1)
+  local top = -1
+  for _, id in ipairs({ "tank0001", "tank0002", "tank0003" }) do
+    for bi = 1, 2 do top = math.max(top, CH:TankScore(CH:Raid(id), bi, "Carl") or -1) end
+  end
+  eq(board[1].bestScore, top, "their best fight")
+  eq(CH:TankScore(CH:Raid(board[1].bestRaid), board[1].bestBoss, "Carl"), top)
   -- records: wipes, the first kill's pull, who died first most, the boss not killed yet
   local recs = CH:Records()
   local hak, jin
@@ -507,6 +512,31 @@ test("the tank score: threat, damage taken, cleaves, deaths against the others o
   eq(e.t.style, "Fury-Prot", "the build") eq(e.t.tps, 480)
   eq(e.parts.cleaves, 0, "the most cleaves into the raid: the bottom of that part")
   eq(CH:Tanks(CH:Raid("score001"), CH:Raid("score001").b[1])[1].style, "Deep Prot")
+end)
+
+test("the tank score: damage per landed hit, not a second; few fights lean toward 50", function()
+  fresh()
+  -- 100 s, 40 swings: Carl avoided 16 (24 landed) at 240 a second = 1000 a hit
+  eq(CH.PerHit({ swings = 40, avoided = 16, dtps = 240 }, { s = 100 }), 1000)
+  eq(CH.PerHit({ swings = 10, avoided = 10, dtps = 50 }, { s = 100 }), nil, "nothing landed: middling")
+  eq(CH.PerHit({ swings = 10, avoided = 0, dtps = 50 }, { s = 0 }), nil, "no fight length: middling")
+  -- two tanks on one boss: Carl held the hard hitter (more a second, less a hit)
+  send('CHRONR::{id="hit00001",v=4,n="Zul\'Gurub",t=' .. (time() - 3600) .. ',k=1,pl={"Officer:WARRIOR","Alice:PRIEST","Bob:ROGUE","Carl:WARRIOR"},' ..
+    'b={{n="Hakkar",s=100,d="3:900:90",h="2:700:80",x="",w=0,dl="",tk="4:60:20:3:1:400:600:D,1:20:4:1:1:200:300:D",pu=0,cl=0,tp=800}}}')
+  local _, carl = CH:TankScore(CH:Raid("hit00001"), 1, "Carl")
+  local _, off = CH:TankScore(CH:Raid("hit00001"), 1, "Officer")
+  eq(carl.v.hit, 1000) eq(off.v.hit, 1250)
+  eq(carl.parts.hit, 1, "less a hit: the top of that part, though more a second")
+  eq(CH.TANK_WEIGHTS.tps + CH.TANK_WEIGHTS.lead + CH.TANK_WEIGHTS.pulls, 35, "threat weighs 35")
+  local sum = 0
+  for _, w in pairs(CH.TANK_WEIGHTS) do sum = sum + w end
+  eq(sum, 100)
+  -- one fight: the podium score leans toward 50, the plain average is kept
+  local row
+  for _, r in ipairs(CH:TankBoard(nil, CH:Raid("hit00001"))) do if r.name == "Carl" then row = r end end
+  eq(row.avg, carl.score)
+  eq(row.score, math.floor((carl.score + 100) / 3 + 0.5), "one fight counts as a third")
+  eq(row.hit, 1000)
 end)
 
 test("live threat from the server: read, kept, shared, and used by the tank score", function()
