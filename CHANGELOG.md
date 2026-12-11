@@ -1,5 +1,22 @@
 # Changelog
 
+## 5.7.0
+
+**Rankings, a lot more of it.** The new parts need the updated WrynnPost (see the bot zip). The rest works as before without it.
+
+- **Hover a player for their abilities.** On Last raids, hovering a player shows a card like Chronicle's: each ability's DPS (or HPS), its share, hits and crit %, and the total. It works for one boss or the whole raid. The card also gives their spec ("Fury Warrior"), how often they died, and whether that fight was their personal best. The details are fetched from the bot while you look at the raid, so hovering is quick.
+- **Consumes, a new tab.** For each raid: every player with how many consumables they used. Click one to see theirs: elixirs, flasks, juju, Zanza, food, potions, healthstones, runes, sappers and grenades. Each item shows how many times it was used and how many of those were before a pull. **Raid wide** adds up the whole raid, with who used each item.
+- **Records, a new tab.** For each boss, the guild's most damage and most healing, the fastest kill and the last 8 kill times, with the fastest in gold. Click any of them to open that fight.
+- **Click through to the fight.** Clicking a player on the Guild · 30 days board opens their best fight there. Clicking a boss under "Your best per boss" opens that fight too.
+- **Trend arrows** on the 30-day board: up (green) or down (red) against the 30 days before. The tooltip gives the old number and their deaths.
+- **Tanks are off the damage board.** Players Chronicle reads as Protection don't count there any more.
+- **Personal bests.** Each player's best on each boss is kept, even after the raid itself is dropped. If you beat yours without making the top 3, you get a "Personal best" banner showing the old number.
+- **Link:** a box with the raid's Chronicle address, ready to copy (Ctrl+C).
+- **Check EP (officers):** who was in the raid's log without getting raid EP that night, and who got raid EP without being in the log. Standby and late joiners show there too, and only guild members count.
+- **README:** a Rankings section with screenshots.
+
+**WrynnPost** now also reads Chronicle's public raid event streams: damage, healing, buffs and mana gains. From these it works out each player's abilities and consumables. It reads them only when someone looks at a raid, and keeps the last four raids it read.
+
 ## 5.6.16
 
 - **Rankings: the hover highlight goes across the whole row.** It used to stop short of the card's edges. It now reaches from edge to edge, behind the place, name, bar, numbers and score, and is a touch brighter.

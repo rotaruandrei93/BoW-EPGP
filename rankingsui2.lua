@@ -1,0 +1,654 @@
+-- rankingsui2.lua
+-- The Rankings page's second half (rankingsui.lua builds the page and calls
+-- in here through p.ext):
+--   * the details card: hover a player in a raid for what they did, ability
+--     by ability (DPS / HPS, share, hits, crits), like Chronicle's own
+--   * Records: the guild's best on each boss, the fastest kill and the kill
+--     times; click one to open that fight
+--   * Consumes: who used what in a raid, from Chronicle's log
+--   * the boards: a trend arrow against the 30 days before; click a player
+--     to open their best fight; "your best per boss" opens the fight too
+--   * a copyable link to the raid on Chronicle, and (officers) an EP check:
+--     who was in the log without raid EP that night, and the other way round
+-- The details come from the guild's bot (chronicle.lua: CH:AskDetails).
+-- WoW 1.12 / Lua 5.0 compatible.
+
+local UI = sepgp_ui
+local K = UI.kit
+local CH = sepgp_chronicle
+local RK = sepgp_rankkit
+local text, button, card = K.text, K.button, K.card
+
+local R2 = {}
+sepgp_rank2 = R2
+
+local METRIC = RK.METRIC
+local W = RK.W
+
+local function short(n)
+  if n >= 10000 then return string.format("%.1fK", n / 1000) end
+  return string.format("%d", n)
+end
+
+local function mmss(s) return string.format("%d:%02d", math.floor((s or 0) / 60), math.mod(s or 0, 60)) end
+
+local function vis(o, on) if on then o:Show() else o:Hide() end end
+
+---------------------------------------------------------------------------
+-- The details card
+---------------------------------------------------------------------------
+local TIP_W, TIP_ROWS = 400, 9
+local COLS = { { "Ability", 168, "LEFT" }, { "DPS", 62, "RIGHT" }, { "%", 52, "RIGHT" }, { "Hits", 44, "RIGHT" }, { "Crit%", 50, "RIGHT" } }
+
+local function tipCard()
+  if R2.tip then return R2.tip end
+  -- in the window (it hides and scales with it), above everything
+  local f = CreateFrame("Frame", nil, UI.frame or UIParent)
+  f:SetFrameStrata("TOOLTIP")
+  f:SetWidth(TIP_W) f:SetHeight(100)
+  K.flat(f, 0.06, 0.055, 0.05, 0.97, 0.45, 0.37, 0.2)
+  f.icon = RK.iconBox(f, 18)
+  f.icon.frame:SetPoint("TOPLEFT", f, "TOPLEFT", 10, -10)
+  f.name = text(f, "GameFontNormal", 1, 1, 1, "LEFT")
+  f.name:SetPoint("LEFT", f.icon.frame, "RIGHT", 8, 0)
+  f.spec = text(f, "GameFontNormalSmall", 0.7, 0.66, 0.6, "RIGHT")
+  f.spec:SetPoint("TOPRIGHT", f, "TOPRIGHT", -12, -14)
+  f.sub = text(f, "GameFontHighlightSmall", 0.8, 0.8, 0.8, "LEFT")
+  f.sub:SetPoint("TOPLEFT", f, "TOPLEFT", 12, -38)
+  f.total = text(f, "GameFontHighlightSmall", 0.8, 0.8, 0.8, "RIGHT")
+  f.total:SetPoint("TOPRIGHT", f, "TOPRIGHT", -12, -38)
+  f.head = CreateFrame("Frame", nil, f)
+  f.head:SetPoint("TOPLEFT", f, "TOPLEFT", 6, -56)
+  f.head:SetWidth(TIP_W - 12) f.head:SetHeight(18)
+  f.headBg = RK.tex(f.head, "BACKGROUND", 0.45, 0.37, 0.2, 0.35)
+  f.headBg:SetAllPoints(f.head)
+  local function cells(parent, y, font, r, g, b)
+    local out, x = {}, 6
+    for k, c in ipairs(COLS) do
+      local t = text(parent, font, r, g, b, c[3])
+      t:SetWidth(c[2]) t:SetHeight(14)
+      t:SetPoint("TOPLEFT", parent, "TOPLEFT", x, y)
+      out[k] = t
+      x = x + c[2]
+    end
+    return out
+  end
+  f.heads = cells(f.head, -2, "GameFontNormalSmall", 1, 0.82, 0.45)
+  for k, c in ipairs(COLS) do f.heads[k]:SetText(c[1]) end
+  f.rows = {}
+  for i = 1, TIP_ROWS do
+    local row = CreateFrame("Frame", nil, f)
+    row:SetPoint("TOPLEFT", f, "TOPLEFT", 6, -76 - (i - 1) * 18)
+    row:SetWidth(TIP_W - 12) row:SetHeight(17)
+    row.bar = RK.tex(row, "BACKGROUND", 1, 1, 1, 0.12)
+    row.bar:SetPoint("TOPLEFT", row, "TOPLEFT", 0, 0)
+    row.bar:SetHeight(17) row.bar:SetWidth(1)
+    row.cells = cells(row, -2, "GameFontHighlightSmall", 0.93, 0.93, 0.93)
+    f.rows[i] = row
+  end
+  f.foot = CreateFrame("Frame", nil, f)
+  f.foot:SetWidth(TIP_W - 12) f.foot:SetHeight(18)
+  f.footBg = RK.tex(f.foot, "BACKGROUND", 1, 1, 1, 0.05)
+  f.footBg:SetAllPoints(f.foot)
+  f.foots = cells(f.foot, -2, "GameFontNormalSmall", 0.9, 0.9, 0.9)
+  f.note = text(f, "GameFontHighlightSmall", 0.75, 0.75, 0.75, "LEFT")
+  f.note:SetWidth(TIP_W - 24)
+  f:Hide()
+  R2.tip = f
+  return f
+end
+
+-- fill and place the card: raid, boss (0 = whole raid), metric, row = the Rows entry
+function R2:Tip(owner, raid, b, metric, row)
+  local f = tipCard()
+  self.tipArgs = { owner, raid, b, metric, row }
+  f.icon:SetTexture(RK.classIcon(row.class))
+  f.name:SetText(K.classText(row.name, row.class))
+  f.spec:SetText(string.upper(((row.spec and (row.spec .. " ")) or "") .. (row.class or "")))
+  local boss = b > 0 and raid.b[b]
+  f.heads[2]:SetText(METRIC[metric])
+  local list, secs, total = CH:Abilities(raid, b, metric, row.i)
+  local notes = {}
+  if (row.deaths or 0) > 0 then table.insert(notes, "|cffff6666Died " .. row.deaths .. (row.deaths == 1 and " time" or " times") .. "|r") end
+  local pb = boss and CH:PB(row.name, boss.n, metric)
+  if pb and pb.id == raid.id then table.insert(notes, "|cffffd100Personal best on " .. boss.n .. "|r") end
+  f.sub:SetText((boss and boss.n or "Whole raid") .. "  ·  " .. row.value .. " " .. METRIC[metric] ..
+    (row.score and ("  ·  score " .. row.score) or ""))
+  local n = 0
+  if list then
+    secs = math.max(1, secs or 1)
+    f.total:SetText("Total: " .. short(total))
+    local cr, cg, cb = RK.classRGB(row.class)
+    local most = list[1] and list[1].amount or 1
+    for i, rw in ipairs(f.rows) do
+      local a = list[i]
+      if a then
+        n = i
+        rw:Show()
+        rw.cells[1]:SetText(a.name)
+        rw.cells[2]:SetText(string.format("%.1f", a.amount / secs))
+        rw.cells[3]:SetText(string.format("%.1f%%", a.share * 100))
+        rw.cells[4]:SetText(a.hits)
+        rw.cells[5]:SetText(a.hits > 0 and string.format("%d%%", math.floor(a.crits / a.hits * 100 + 0.5)) or "-")
+        rw.bar:SetVertexColor(cr, cg, cb, 0.22)
+        rw.bar:SetWidth(math.max(1, (TIP_W - 12) * a.amount / math.max(1, most)))
+      else
+        rw:Hide()
+      end
+    end
+    local hits, crits = 0, 0
+    for _, a in ipairs(list) do hits, crits = hits + a.hits, crits + a.crits end
+    f.foots[1]:SetText("Total") f.foots[2]:SetText(string.format("%.1f", total / secs))
+    f.foots[3]:SetText(total > 0 and "100%" or "") f.foots[4]:SetText(hits)
+    f.foots[5]:SetText(hits > 0 and string.format("%d%%", math.floor(crits / hits * 100 + 0.5)) or "-")
+    if n == 0 then table.insert(notes, 1, "Nothing logged for this one.") end
+  else
+    f.total:SetText("")
+    for _, rw in ipairs(f.rows) do rw:Hide() end
+    local asked = CH:AskDetails(raid, b) or (CH.detAsked and CH.detAsked[raid.id .. "#" .. b])
+    table.insert(notes, 1, (CH:Bot() and asked) and "Getting the abilities from WrynnPost..."
+      or "The abilities come from the guild's bot, WrynnPost: it isn't online right now.")
+  end
+  vis(f.head, n > 0) vis(f.foot, n > 0)
+  local y = -76 - n * 18
+  if n > 0 then
+    f.foot:ClearAllPoints()
+    f.foot:SetPoint("TOPLEFT", f, "TOPLEFT", 6, y - 2)
+    y = y - 22
+  else
+    y = -56
+  end
+  f.note:ClearAllPoints()
+  f.note:SetPoint("TOPLEFT", f, "TOPLEFT", 12, y - 4)
+  f.note:SetText(table.concat(notes, "\n"))
+  local noteH = table.getn(notes) * 14
+  f:SetHeight(-y + 10 + noteH)
+  -- beside the row, on the side with room
+  f:ClearAllPoints()
+  local cx = owner.GetCenter and owner:GetCenter()
+  if cx and cx > (UIParent:GetWidth() or 1024) / 2 then
+    f:SetPoint("TOPRIGHT", owner, "TOPLEFT", -10, 10)
+  else
+    f:SetPoint("TOPLEFT", owner, "TOPRIGHT", 10, 10)
+  end
+  f:Show()
+end
+
+function R2:HideTip()
+  self.tipArgs = nil
+  if self.tip then self.tip:Hide() end
+end
+
+---------------------------------------------------------------------------
+-- Hooks from rankingsui.lua
+---------------------------------------------------------------------------
+-- the raid view's rows: the details card on hover
+function R2:RaidItems(p, raid, items, metric)
+  local b = p.boss or 0
+  for _, it in ipairs(items) do
+    local row = it.row
+    if row and row.i then
+      it.onTip = function(owner) R2:Tip(owner, raid, b, metric, row) end
+      it.offTip = function() R2:HideTip() end
+    end
+  end
+end
+
+-- the guild board: click opens their best fight; a trend against the 30 days before
+function R2:BoardItems(p, c, items, metric)
+  local before = CH:Before(metric)
+  for _, it in ipairs(items) do
+    local row = it.row
+    if row then
+      local was = before[row.name]
+      it.trend = was and (row.value - was) or nil
+      if was then table.insert(it.tip, string.format("The 30 days before: %d %s (%s%d)", was, METRIC[metric],
+        row.value >= was and "+" or "", row.value - was)) end
+      if (row.deaths or 0) > 0 then table.insert(it.tip, "Deaths: " .. row.deaths .. " in " .. row.n .. " kills") end
+      if row.bestRaid then
+        table.insert(it.tip, "|cff999999Click: open their best fight|r")
+        it.go = function() p:Go(row.bestRaid, row.bestBoss, metric) end
+      end
+    end
+  end
+end
+
+-- your best per boss: click opens the fight
+function R2:YouItems(p, items, metric)
+  for _, it in ipairs(items) do
+    local b = it.row
+    if b and b.id then
+      table.insert(it.tip, "|cff999999Click: open this fight|r")
+      it.go = function() p:Go(b.id, b.b, metric) end
+    end
+  end
+end
+
+-- a small arrow by the score: up (green) or down (red) against the 30 days before
+local function trendArrow(r)
+  if r.trendTex then return r.trendTex end
+  local t = r:CreateTexture(nil, "OVERLAY")
+  t:SetTexture(RK.TEX .. "caret")
+  t:SetWidth(9) t:SetHeight(9)
+  t:SetPoint("RIGHT", r.score, "LEFT", 8, 0)
+  r.trendTex = t
+  return t
+end
+
+function R2:After(p)
+  local view = p.view
+  -- the card follows new details in
+  if self.tipArgs and self.tip and self.tip:IsShown() then
+    local a = self.tipArgs
+    if view == "raids" then self:Tip(a[1], a[2], a[3], a[4], a[5]) else self:HideTip() end
+  end
+  if p.board then
+    for _, c in pairs(p.board) do
+      for _, r in ipairs(c.rows) do
+        local t = r.trendTex
+        local d = view == "guild" and r.item and r.item.trend
+        if d and d ~= 0 then
+          t = trendArrow(r)
+          if d > 0 then t:SetTexCoord(0, 1, 1, 0) t:SetVertexColor(0.3, 0.9, 0.35)
+          else t:SetTexCoord(0, 1, 0, 1) t:SetVertexColor(0.95, 0.35, 0.3) end
+          t:Show()
+        elseif t then t:Hide() end
+      end
+    end
+  end
+  -- the details of the raid on screen, asked ahead so hovering is quick
+  if view == "raids" or view == "consumes" then
+    local raid = CH:Raid(p.raidId)
+    if raid then CH:AskDetails(raid, view == "raids" and (p.boss or 0) or 0) end
+  end
+  local raid = CH:Raid(p.raidId)
+  vis(p.linkBtn, raid and (view == "raids" or view == "consumes"))
+  vis(p.checkBtn, raid and view == "raids" and sepgp and sepgp._isAdmin and sepgp._isAdmin() and true or false)
+end
+
+function R2:Paints(view) return view == "records" or view == "consumes" end
+
+function R2:Paint(p, view, grow)
+  if view == "records" then self:PaintRecords(p, grow) else self:PaintConsumes(p, grow) end
+end
+
+function R2:ShowOnly(p, view)
+  -- the link sits by the boss picker, or by the raid picker where that's alone
+  p.linkBtn:ClearAllPoints()
+  if view == "consumes" then p.linkBtn:SetPoint("LEFT", p.raidDrop, "RIGHT", 8, 0)
+  else p.linkBtn:SetPoint("LEFT", p.bossDrop, "RIGHT", 8, 0) end
+  vis(p.records, view == "records")
+  vis(p.cLeft, view == "consumes") vis(p.cRight, view == "consumes")
+  if view ~= "raids" and view ~= "consumes" then vis(p.linkBtn, false) vis(p.checkBtn, false) end
+  if view ~= "raids" then self:HideTip() end
+  if p.popup and view ~= "raids" and view ~= "consumes" then p.popup:Hide() end
+end
+
+---------------------------------------------------------------------------
+-- Records
+---------------------------------------------------------------------------
+local REC_ROWS = 14
+local REC_COLS = { boss = 12, fast = 196, spark = 262, dps = 400, hps = 590 }
+
+local function recordRow(parent, i)
+  local r = CreateFrame("Frame", nil, parent)
+  r:SetPoint("TOPLEFT", parent, "TOPLEFT", 0, -52 - (i - 1) * 20)
+  r:SetWidth(W) r:SetHeight(19)
+  r.hl = RK.tex(r, "BACKGROUND", 1, 1, 1, math.mod(i, 2) == 0 and 0.025 or 0)
+  r.hl:SetAllPoints(r)
+  r.boss = text(r, "GameFontHighlightSmall", 1, 0.86, 0.5, "LEFT")
+  r.boss:SetPoint("LEFT", r, "LEFT", REC_COLS.boss, 0) r.boss:SetWidth(178) r.boss:SetHeight(14)
+  r.boss.sepgpTruncates = true
+  -- clickable bits: the fastest kill, the best damage, the best healing
+  local function link(x, w)
+    local b = CreateFrame("Button", nil, r)
+    b:SetPoint("LEFT", r, "LEFT", x, 0)
+    b:SetWidth(w) b:SetHeight(18)
+    b.t = text(b, "GameFontHighlightSmall", 1, 1, 1, "LEFT")
+    b.t:SetPoint("LEFT", b, "LEFT", 0, 0) b.t:SetWidth(w) b.t:SetHeight(14)
+    b.t.sepgpTruncates = true
+    b:SetScript("OnClick", function() if this.go then this.go() end end)
+    b:SetScript("OnEnter", function()
+      if not this.tip then return end
+      GameTooltip:SetOwner(this, "ANCHOR_CURSOR")
+      for k, l in ipairs(this.tip) do
+        if k == 1 then GameTooltip:AddLine(l, 1, 0.82, 0) else GameTooltip:AddLine(l, 0.85, 0.85, 0.85, 1) end
+      end
+      GameTooltip:Show()
+    end)
+    b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    return b
+  end
+  r.fast = link(REC_COLS.fast, 60)
+  r.dps = link(REC_COLS.dps, 180)
+  r.hps = link(REC_COLS.hps, 160)
+  -- kill times, oldest on the left, the fastest in gold
+  r.spark = {}
+  for k = 1, 8 do
+    local t = RK.tex(r, "ARTWORK", 0.6, 0.6, 0.6, 0.8)
+    t:SetWidth(10) t:SetHeight(2)
+    t:SetPoint("BOTTOMLEFT", r, "BOTTOMLEFT", REC_COLS.spark + (k - 1) * 13, 2)
+    r.spark[k] = t
+  end
+  return r
+end
+
+local function recordCard(p)
+  local c = card(p, "Records  ·  the guild's best on each boss")
+  c:SetPoint("TOPLEFT", p, "TOPLEFT", 0, -30)
+  c:SetWidth(W) c:SetHeight(338)
+  local heads = { { "Boss", REC_COLS.boss }, { "Fastest", REC_COLS.fast }, { "Kill times", REC_COLS.spark },
+    { "Most damage", REC_COLS.dps }, { "Most healing", REC_COLS.hps } }
+  for _, h in ipairs(heads) do
+    local t = text(c, "GameFontNormalSmall", 1, 0.72, 0.3, "LEFT")
+    t:SetPoint("TOPLEFT", c, "TOPLEFT", h[2], -34)
+    t:SetText(h[1])
+  end
+  c.rows = {}
+  for i = 1, REC_ROWS do c.rows[i] = recordRow(c, i) end
+  c.none = text(c, "GameFontDisableSmall", 0.6, 0.6, 0.6, "CENTER")
+  c.none:SetPoint("CENTER", c, "CENTER", 0, 0)
+  c:EnableMouseWheel(true)
+  c:SetScript("OnMouseWheel", function()
+    local most = math.max(0, (p.recCount or 0) - REC_ROWS)
+    p.recOffset = math.max(0, math.min(most, (p.recOffset or 0) - arg1 * 3))
+    R2:PaintRecords(p)
+  end)
+  p.records = c
+end
+
+local function holder(b, rec, metric, p)
+  if not rec then b.t:SetText("|cff777777-|r") b.go, b.tip = nil, nil return end
+  local raid = CH:Raid(rec.raid)
+  b.t:SetText(K.classText(rec.name, rec.class) .. "  " .. rec.value .. " " .. METRIC[metric])
+  b.tip = { rec.name, rec.value .. " " .. METRIC[metric] .. (raid and (", " .. raid.n .. ", " .. date("%a %d %b", raid.t)) or ""),
+    "|cff999999Click: open the fight|r" }
+  b.go = function() p:Go(rec.raid, rec.b, metric) end
+end
+
+function R2:PaintRecords(p)
+  local c = p.records
+  local recs = CH:Records()
+  p.recCount = table.getn(recs)
+  local off = p.recOffset or 0
+  for i, r in ipairs(c.rows) do
+    local rec = recs[i + off]
+    if not rec then r:Hide() else
+      r:Show()
+      r.boss:SetText(rec.boss)
+      local f = rec.fastest
+      if f then
+        local raid = CH:Raid(f.raid)
+        r.fast.t:SetText(mmss(f.s))
+        r.fast.tip = { rec.boss, "Fastest kill: " .. mmss(f.s) .. (raid and (", " .. date("%a %d %b", raid.t)) or ""),
+          table.getn(rec.kills) .. " kills kept", "|cff999999Click: open the fight|r" }
+        r.fast.go = function() p:Go(f.raid, f.b) end
+      else
+        r.fast.t:SetText("-") r.fast.tip, r.fast.go = nil, nil
+      end
+      holder(r.dps, rec.dps, "dps", p)
+      holder(r.hps, rec.hps, "hps", p)
+      -- the last 8 kill times, as columns: lower is faster
+      local kills, most = {}, 1
+      for k = math.max(1, table.getn(rec.kills) - 7), table.getn(rec.kills) do
+        table.insert(kills, rec.kills[k])
+        most = math.max(most, rec.kills[k].s or 0)
+      end
+      for k, t in ipairs(r.spark) do
+        local kill = kills[k]
+        if kill and (kill.s or 0) > 0 then
+          t:Show()
+          t:SetHeight(math.max(2, 14 * kill.s / most))
+          if f and kill.raid == f.raid and kill.b == f.b then t:SetVertexColor(1, 0.82, 0.2, 1)
+          else t:SetVertexColor(0.55, 0.6, 0.7, 0.8) end
+        else
+          t:Hide()
+        end
+      end
+    end
+  end
+  if p.recCount == 0 then c.none:SetText("No boss kills kept yet.") c.none:Show() else c.none:Hide() end
+end
+
+---------------------------------------------------------------------------
+-- Consumes
+---------------------------------------------------------------------------
+-- an icon for each: the game's own item icon (when the game knows the item)
+local ITEM = {
+  ["Elixir of the Mongoose"] = 13452, ["Elixir of Greater Agility"] = 9187, ["Elixir of Giants"] = 9206,
+  ["Greater Arcane Elixir"] = 13454, ["Arcane Elixir"] = 9155, ["Elixir of the Sages"] = 13447,
+  ["Elixir of Greater Firepower"] = 21546, ["Elixir of Firepower"] = 6373, ["Elixir of Shadow Power"] = 9264,
+  ["Elixir of Frost Power"] = 17708, ["Elixir of Superior Defense"] = 13445, ["Elixir of Fortitude"] = 3825,
+  ["Mageblood Potion"] = 20007, ["Juju Power"] = 12451, ["Juju Might"] = 12460, ["Juju Flurry"] = 12450,
+  ["Juju Guile"] = 12458, ["Juju Ember"] = 12455, ["Juju Chill"] = 12457, ["Juju Escape"] = 12459,
+  ["Winterfall Firewater"] = 12820, ["Spirit of Zanza"] = 20079, ["Swiftness of Zanza"] = 20081,
+  ["Sheen of Zanza"] = 20080, ["Ground Scorpok Assay"] = 8412, ["Lung Juice Cocktail"] = 8411,
+  ["Cerebral Cortex Compound"] = 8423, ["R.O.I.D.S."] = 8410, ["Flask of Supreme Power"] = 13512,
+  ["Flask of Distilled Wisdom"] = 13511, ["Flask of the Titans"] = 13510, ["Flask of Chromatic Resistance"] = 13513,
+  ["Fire Protection Potion"] = 13457, ["Frost Protection Potion"] = 13456, ["Shadow Protection Potion"] = 13459,
+  ["Nature Protection Potion"] = 13458, ["Arcane Protection Potion"] = 13461,
+  ["Limited Invulnerability Potion"] = 3387, ["Free Action Potion"] = 5634, ["Living Action Potion"] = 20008,
+  ["Gift of Arthas"] = 9088, ["Rumsey Rum Black Label"] = 21151, ["Major Healthstone"] = 9421,
+  ["Greater Healthstone"] = 5510, ["Healthstone"] = 5509, ["Healing Potion"] = 13446, ["Mana Potion"] = 13444,
+  ["Dark Rune"] = 20520, ["Demonic Rune"] = 12662, ["Thistle Tea"] = 7676, ["Mighty Rage Potion"] = 13442,
+  ["Great Rage Potion"] = 5633, ["Goblin Sapper Charge"] = 10646, ["Thorium Grenade"] = 15993,
+  ["Dense Dynamite"] = 18641, ["Iron Grenade"] = 4390, ["Stratholme Holy Water"] = 13180,
+  ["Whipper Root Tuber"] = 11951, ["Night Dragon's Breath"] = 11952, ["Blessed Sunfruit Juice"] = 13813,
+  ["Crystal Ward"] = 11564, ["Crystal Force"] = 11563,
+}
+R2.ITEM = ITEM
+
+local function itemIcon(name)
+  local id = ITEM[name]
+  if id and GetItemInfo then
+    local _, _, _, _, _, _, _, _, tex = GetItemInfo(id)
+    if tex then return tex end
+  end
+  if string.find(name, "Food") then return RK.ICONS .. "INV_Misc_Food_14" end
+  if string.find(name, "Juju") then return RK.ICONS .. "INV_Misc_MonsterScales_11" end
+  if string.find(name, "Flask") then return RK.ICONS .. "INV_Potion_62" end
+  return RK.ICONS .. "INV_Potion_51"
+end
+R2.itemIcon = itemIcon
+
+local function consumeCards(p)
+  local L = card(p, "Players")
+  L:SetPoint("TOPLEFT", p, "TOPLEFT", 0, -58)
+  L:SetWidth(RK.LEFT_W) L:SetHeight(310)
+  L.rows = RK.barList(L, RK.LEFT_W, 14, -34)
+  L:EnableMouseWheel(true)
+  L:SetScript("OnMouseWheel", function()
+    local most = math.max(0, table.getn(p.cItems or {}) - table.getn(L.rows))
+    p.cOffset = math.max(0, math.min(most, (p.cOffset or 0) - arg1 * 3))
+    RK.paintRows(L.rows, p.cItems or {}, p.cOffset)
+  end)
+  p.cLeft = L
+  local R = card(p, "Consumables")
+  R:SetPoint("TOPLEFT", p, "TOPLEFT", RK.LEFT_W + 8, -58)
+  R:SetWidth(RK.RIGHT_W) R:SetHeight(310)
+  R.rows = RK.barList(R, RK.RIGHT_W, 14, -34)
+  R.none = text(R, "GameFontDisableSmall", 0.6, 0.6, 0.6, "CENTER")
+  R.none:SetPoint("CENTER", R, "CENTER", 0, 0)
+  R.none:SetWidth(RK.RIGHT_W - 40)
+  R.all = button(R, "Raid wide", function()
+    p.cAll = not p.cAll
+    p:Refresh()
+  end)
+  R.all:SetPoint("TOPRIGHT", R, "TOPRIGHT", -8, -6)
+  p.cRight = R
+end
+
+function R2:PaintConsumes(p, grow)
+  local raid = CH:Raid(p.raidId)
+  p.raidDrop:SetLabel(RK.raidLabel(raid))
+  local L, R = p.cLeft, p.cRight
+  K.paintViewTab(R.all, p.cAll and true or false)
+  local list = CH:Consumes(raid)
+  if not list then
+    RK.paintRows(L.rows, {}, 0)
+    RK.paintRows(R.rows, {}, 0)
+    local asked = CH:AskDetails(raid, 0) or (CH.detAsked and CH.detAsked[raid.id .. "#0"])
+    R.none:SetText((CH:Bot() and asked) and "Getting the consumables from WrynnPost..."
+      or "The consumables come from the guild's bot, WrynnPost: it isn't online right now.")
+    R.none:Show()
+    R.title:SetText("Consumables")
+    return
+  end
+  -- the players, most used first; click one for theirs
+  local most = list[1] and list[1].total or 1
+  local items = {}
+  local sel
+  for _, pl in ipairs(list) do
+    if pl.name == p.cPlayer then sel = pl end
+    table.insert(items, { name = pl.name, class = pl.class, share = pl.total / math.max(1, most), num = pl.total,
+      unit = "used", noScore = true,
+      tip = { pl.name, pl.total .. " used, " .. pl.pre .. " of them before a pull", "|cff999999Click: see theirs|r" },
+      go = function() p.cPlayer, p.cAll = pl.name, false p:Refresh() end })
+  end
+  sel = sel or list[1]
+  p.cItems = items
+  RK.paintRows(L.rows, items, p.cOffset or 0, grow)
+  -- theirs, or the whole raid's
+  local rows = {}
+  if p.cAll then
+    local byItem, order = {}, {}
+    for _, pl in ipairs(list) do
+      for _, it in ipairs(pl.items) do
+        local a = byItem[it.name]
+        if not a then a = { name = it.name, uses = 0, pre = 0, who = {} } byItem[it.name] = a table.insert(order, a) end
+        a.uses, a.pre = a.uses + it.uses, a.pre + it.pre
+        table.insert(a.who, pl.name)
+      end
+    end
+    table.sort(order, function(x, y) if x.uses ~= y.uses then return x.uses > y.uses end return x.name < y.name end)
+    rows = order
+    R.title:SetText("Raid wide  ·  " .. raid.n)
+  elseif sel then
+    rows = sel.items
+    R.title:SetText(K.classText(sel.name, sel.class) .. "  ·  consumables")
+  end
+  local top = rows[1] and rows[1].uses or 1
+  local out = {}
+  for _, it in ipairs(rows) do
+    local tip = { it.name, it.uses .. " used" .. (it.pre > 0 and (", " .. it.pre .. " before a pull") or "") }
+    if it.who then table.insert(tip, "By: " .. table.concat(it.who, ", ")) end
+    table.insert(out, { name = it.name, iconPath = itemIcon(it.name), share = it.uses / math.max(1, top),
+      label = it.uses .. "×", noScore = true,
+      scoreLabel = it.pre > 0 and ("|cff999999" .. it.pre .. " pre|r") or "",
+      barClass = sel and not p.cAll and sel.class or nil, tip = tip })
+  end
+  RK.paintRows(R.rows, out, 0, grow)
+  if table.getn(out) == 0 then R.none:SetText("No consumables logged.") R.none:Show() else R.none:Hide() end
+end
+
+---------------------------------------------------------------------------
+-- The link box, and the EP check (officers)
+---------------------------------------------------------------------------
+local function popup(p)
+  if p.popup then return p.popup end
+  local f = CreateFrame("Frame", nil, p)
+  f:SetFrameStrata("DIALOG")
+  f:SetWidth(460) f:SetHeight(110)
+  f:SetPoint("CENTER", p, "CENTER", 0, 40)
+  K.flat(f, 0.06, 0.055, 0.05, 0.98, 0.45, 0.37, 0.2)
+  f:EnableMouse(true)
+  f.title = text(f, "GameFontNormal", 1, 0.82, 0, "LEFT")
+  f.title:SetPoint("TOPLEFT", f, "TOPLEFT", 12, -10)
+  f.body = text(f, "GameFontHighlightSmall", 0.85, 0.85, 0.85, "LEFT")
+  f.body:SetPoint("TOPLEFT", f, "TOPLEFT", 12, -32)
+  f.body:SetWidth(436)
+  f.edit = K.editbox(f, 436)
+  f.edit:SetPoint("TOPLEFT", f, "TOPLEFT", 12, -50)
+  f.edit:SetScript("OnEscapePressed", function() this:ClearFocus() f:Hide() end)
+  f.close = K.closeButton and K.closeButton(f, function() f:Hide() end)
+  if f.close then f.close:SetPoint("TOPRIGHT", f, "TOPRIGHT", -6, -6) end
+  f:Hide()
+  p.popup = f
+  return f
+end
+
+-- the raid's Chronicle address, ready to copy
+function R2:ShowLink(p)
+  local raid = CH:Raid(p.raidId)
+  if not raid then return end
+  local f = popup(p)
+  local url = CH:Link(raid)
+  f.title:SetText("This raid on Chronicle")
+  f.body:SetText("Press Ctrl+C to copy, then paste it in your browser.")
+  f.edit:Show()
+  f.edit:SetText(url)
+  f.edit:SetFocus()
+  f.edit:HighlightText()
+  f.edit:SetScript("OnTextChanged", function() if this:GetText() ~= url then this:SetText(url) this:HighlightText() end end)
+  f:SetHeight(86)
+  f:Show()
+end
+
+-- who was in the log without raid EP that night, and who got it without being in the log
+function R2:Attendance(raid)
+  local H = sepgp_historyMod
+  local got = {}
+  if H and H.store then
+    for _, e in ipairs(H:store()) do
+      if e.kind == "EP" and not e.undone and e.t and e.t >= raid.t - 2 * 3600 and e.t <= raid.t + 8 * 3600 then
+        for _, row in ipairs(e.rows or {}) do
+          if (row[2] or 0) > 0 then
+            if row[1] then got[row[1]] = true end
+            if row[3] then got[row[3]] = true end
+          end
+        end
+      end
+    end
+  end
+  local guild = {}
+  for i = 1, (GetNumGuildMembers and GetNumGuildMembers(true)) or 0 do
+    local n = GetGuildRosterInfo(i)
+    if n then guild[n] = true end
+  end
+  local inLog, missing, extra = {}, {}, {}
+  for i in ipairs(raid.pl) do
+    local name = CH.who(raid, i)
+    if name then
+      inLog[name] = true
+      if guild[name] and not got[name] then table.insert(missing, name) end
+    end
+  end
+  for name in pairs(got) do if not inLog[name] and guild[name] then table.insert(extra, name) end end
+  table.sort(missing) table.sort(extra)
+  return missing, extra
+end
+
+function R2:ShowCheck(p)
+  local raid = CH:Raid(p.raidId)
+  if not raid then return end
+  local missing, extra = self:Attendance(raid)
+  local f = popup(p)
+  f.title:SetText("EP check  ·  " .. RK.raidLabel(raid))
+  f.edit:Hide()
+  local lines = {}
+  table.insert(lines, "|cffffd100In the log, no EP that night:|r " ..
+    (table.getn(missing) > 0 and table.concat(missing, ", ") or "|cff66dd66nobody|r"))
+  table.insert(lines, "")
+  table.insert(lines, "|cffffd100EP that night, not in the log:|r " ..
+    (table.getn(extra) > 0 and table.concat(extra, ", ") or "|cff66dd66nobody|r"))
+  table.insert(lines, "|cff999999(Standby and late joiners show here too. Guild members only.)|r")
+  f.body:SetText(table.concat(lines, "\n"))
+  f:SetHeight(math.max(110, 50 + (f.body.GetHeight and f.body:GetHeight() or 60)))
+  f:Show()
+  return missing, extra
+end
+
+---------------------------------------------------------------------------
+-- Building
+---------------------------------------------------------------------------
+function R2:Build(p)
+  recordCard(p)
+  consumeCards(p)
+  p.linkBtn = button(p, "Link", function() R2:ShowLink(p) end)
+  p.linkBtn:SetPoint("LEFT", p.bossDrop, "RIGHT", 8, 0)
+  p.checkBtn = button(p, "Check EP", function() R2:ShowCheck(p) end)
+  p.checkBtn:SetPoint("LEFT", p.linkBtn, "RIGHT", 6, 0)
+  p.records:Hide() p.cLeft:Hide() p.cRight:Hide() p.linkBtn:Hide() p.checkBtn:Hide()
+end
+
+-- GLOBALS: sepgp_ui, sepgp_chronicle, sepgp_rankkit, sepgp_rank2, sepgp_historyMod, sepgp, GameTooltip, UIParent

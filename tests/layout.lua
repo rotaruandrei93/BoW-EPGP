@@ -508,6 +508,8 @@ pcall(function()
     "Sylvari:PRIEST", "Kaelith:DRUID", "Moradin:PALADIN", "Zuljin:SHAMAN", "Grimlok:WARRIOR", "Nyxara:MAGE",
     "Fenwick:ROGUE", "Ashlee:PRIEST", "Durgan:PALADIN", "Ravyn:WARLOCK", "Ilsa:HUNTER" }
   local healer = { [6] = true, [7] = true, [8] = true, [13] = true, [14] = true }
+  local specs = { "Fury", "Combat", "Fire", "Affliction", "Marksmanship", "Holy", "Restoration", "Holy", "Enhancement",
+    "Fury", "Frost", "Combat", "Discipline", "Holy", "Destruction", "Beast Mastery" }
   local seed = 7
   local function rnd(n) seed = math.mod(seed * 1103515245 + 12345, 2147483648) return math.mod(seed, n) end
   local raids = {
@@ -515,6 +517,8 @@ pcall(function()
     { "mc2y", "Molten Core", 6, { "Lucifron", "Magmadar", "Gehennas", "Garr", "Baron Geddon", "Shazzrah", "Sulfuron Harbinger", "Golemagg the Incinerator", "Majordomo Executus", "Ragnaros" } },
     { "bw3z", "Blackwing Lair", 9, { "Razorgore the Untamed", "Vaelastrasz the Corrupt", "Broodlord Lashlayer", "Firemaw", "Ebonroc", "Flamegor" } },
     { "zg4w", "Zul'Gurub", 13, { "High Priestess Jeklik", "High Priest Venoxis", "High Priestess Mar'li", "Bloodlord Mandokir", "High Priest Thekal", "Hakkar" } },
+    { "bw5o", "Blackwing Lair", 38, { "Razorgore the Untamed", "Vaelastrasz the Corrupt", "Broodlord Lashlayer" } },
+    { "mc6o", "Molten Core", 45, { "Lucifron", "Magmadar", "Gehennas", "Garr" } },
   }
   for _, rd in ipairs(raids) do
     local b = {}
@@ -530,10 +534,31 @@ pcall(function()
       table.sort(d, function(x, y) return x[2] > y[2] end)
       table.sort(h, function(x, y) return x[2] > y[2] end)
       local function str(t) local o = {} for _, e in ipairs(t) do table.insert(o, e[1] .. ":" .. e[2] .. ":" .. e[3]) end return table.concat(o, ",") end
-      table.insert(b, { n = boss, s = 60 + rnd(200), d = str(d), h = str(h) })
+      table.insert(b, { n = boss, s = 60 + rnd(200), d = str(d), h = str(h), x = (rnd(3) == 0) and ("4:1," .. (9 + rnd(5)) .. ":1") or "" })
     end
-    CH:Store({ id = rd[1], n = rd[2], t = time() - rd[3] * 86400, k = table.getn(b), site = "https://capy.chronicleclassic.com", pl = roster, b = b })
+    CH:Store({ id = rd[1], n = rd[2], t = time() - rd[3] * 86400, k = table.getn(b), site = "https://capy.chronicleclassic.com",
+      pl = roster, sp = specs, b = b, v = 2 })
   end
+  -- the newest raid's details: abilities and consumables (made up)
+  local ab = { "Sinister Strike~Auto Attack~Eviscerate~Blade Flurry~Thorium Grenade", "Bloodthirst~Auto Attack~Whirlwind~Heroic Strike~Execute~Deep Wound",
+    "Fireball~Scorch~Fire Blast~Ignite", "Shadow Bolt~Corruption~Curse of Agony~Siphon Life" }
+  local function detail(i)
+    local names, out, amt = {}, {}, 60000 - i * 2500
+    for n in string.gfind(ab[math.mod(i, 4) + 1], "[^~]+") do table.insert(names, n) end
+    for k, n in ipairs(names) do
+      local hits = 8 + rnd(40)
+      table.insert(out, n .. "~" .. math.floor(amt / (k * 1.4)) .. "~" .. hits .. "~" .. rnd(hits))
+    end
+    return i .. "~" .. table.concat(out, "^")
+  end
+  local dl = {}
+  for i = 1, table.getn(roster) do if not healer[i] then table.insert(dl, detail(i)) end end
+  local cons = { "Elixir of the Mongoose~2~1^Juju Power~2~0^Winterfall Firewater~2~1^Spirit of Zanza~1~1^Major Healthstone~1~0^Food (Well Fed)~1~1",
+    "Greater Arcane Elixir~2~1^Mana Potion~3~0^Flask of Supreme Power~1~1^Dark Rune~2~0", "Elixir of the Sages~1~1^Mana Potion~4~0^Mageblood Potion~2~2" }
+  local cl = {}
+  for i = 1, table.getn(roster) do table.insert(cl, i .. "~" .. cons[math.mod(i, 3) + 1]) end
+  CH:StoreDetails({ id = "bw1x", b = 0, s = 1500, d = table.concat(dl, ";"), h = "6~Greater Heal~90000~40~6^Renew~30000~60~0;7~Healing Touch~85000~30~5^Rejuvenation~40000~50~0",
+    c = table.concat(cl, ";") })
   sepgp_chronicle_db[(GetGuildInfo and GetGuildInfo("player")) or "?"].got = time() - 720
   UI:ShowTab("rankings")
   local rp = UI.pages.rankings
@@ -545,6 +570,23 @@ pcall(function()
   rp:Refresh() pcall(shot, "rankings-guild")
   rp.view, rp.metric = "you", "dps"
   rp:Refresh() pcall(shot, "rankings-you")
+  rp.view = "records"
+  rp:Refresh() pcall(shot, "rankings-records")
+  rp.view, rp.raidId, rp.cPlayer = "consumes", "bw1x", nil
+  rp:Refresh() pcall(shot, "rankings-consumes")
+  rp.cAll = true
+  rp:Refresh() pcall(shot, "rankings-consumes-all")
+  rp.cAll = false
+  -- the details card, beside a row (moved into the window for the picture)
+  rp.view, rp.metric, rp.boss = "raids", "dps", nil
+  rp:Refresh()
+  this = rp.rows[2] rp.rows[2].__scripts.OnEnter()
+  local tip = sepgp_rank2.tip
+  if tip then
+    pcall(shot, "rankings-details")
+    rp.rows[2].__scripts.OnLeave()
+  end
+  sepgp_rank2:ShowLink(rp) pcall(shot, "rankings-link") rp.popup:Hide()
   sepgp_chronicle_db = nil
   rp.view = "raids"
 end)

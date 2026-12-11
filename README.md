@@ -99,6 +99,25 @@ Everyone's **EP, GP and PR** at a glance, highest first, with a PR bar, attendan
 
 ---
 
+## 🏆 Rankings
+
+Every raid the guild logs on **Chronicle** shows up in the game a few minutes later. It comes through the guild's bot, WrynnPost, so nobody has to upload or press anything. Open **Rankings**: the page fetches the newest raids by itself, and **Refresh** asks again.
+
+- **Last raids:** a podium and every player's DPS or HPS, for the whole raid or one boss. **Hover a player** to see their abilities, like on Chronicle: DPS, share, hits and crits, plus their spec and deaths.
+- **Guild · 30 days:** each player's average DPS / HPS per boss kill, with an arrow showing whether they're up or down on the 30 days before. **Click a player** to open their best fight.
+- **You:** your average score, raid by raid, and your best fight on each boss (click one to open it). Beat your own best and a banner tells you.
+- **Records:** the guild's top damage and healing on every boss, the fastest kill and the kill times. Click any of them to open that fight.
+- **Consumes:** who used what in a raid (elixirs, flasks, juju, potions, food, runes, explosives), and how many were taken before the pull. Click a player, or press **Raid wide**.
+- **Link** gives you the raid's Chronicle address to copy. Officers get **Check EP**: who was in the log but got no raid EP that night, and the other way round.
+
+<p align="center"><img src="docs/images/raid-rankings.png" alt="Rankings: a raid, with a player's abilities" width="95%"></p>
+
+<p align="center"><img src="docs/images/raid-records.png" alt="Records on each boss" width="95%"></p>
+
+<p align="center"><img src="docs/images/raid-consumes.png" alt="Consumables used in a raid" width="95%"></p>
+
+---
+
 ## 📅 Raid calendar and sign-ups
 
 The guild's raids come straight from **Discord** (Raid-Helper, through our raid bot). You see who signed up, like on Discord: class groups, roles, specs and sign-up numbers.
