@@ -2,7 +2,7 @@
 
 ## 5.6.16
 
-- **Rankings: a longer glow at the tip of the top 3 bars.** It used to fade out just past the bar's end, so it looked cut off. It now stretches about twice as far along the bar, and is a little brighter, but stays clear of the numbers.
+- **Rankings: the hover highlight goes across the whole row.** It used to stop short of the card's edges. It now reaches from edge to edge, behind the place, name, bar, numbers and score, and is a touch brighter.
 
 ## 5.6.15
 

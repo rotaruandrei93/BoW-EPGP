@@ -538,7 +538,7 @@ pcall(function()
   UI:ShowTab("rankings")
   local rp = UI.pages.rankings
   rp.view, rp.metric, rp.boss = "raids", "dps", nil
-  rp:Refresh() pcall(shot, "rankings-raid")
+  rp:Refresh() this = rp.rows[4] rp.rows[4].__scripts.OnEnter() pcall(shot, "rankings-raid") rp.rows[4].__scripts.OnLeave()
   rp.boss, rp.metric = 1, "hps"
   rp:Refresh() pcall(shot, "rankings-boss-healing")
   rp.view, rp.boss = "guild", nil

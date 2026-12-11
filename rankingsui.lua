@@ -133,8 +133,10 @@ local function barList(parent, width, n, y)
     local r = CreateFrame("Button", nil, parent)
     r:SetHeight(ROW - 1) r:SetWidth(width - 20)
     r:SetPoint("TOPLEFT", parent, "TOPLEFT", 10, y - (i - 1) * ROW)
+    -- the hover band: across the whole card, edge to edge
     r.hl = tex(r, "BACKGROUND", 1, 1, 1, 0)
-    r.hl:SetAllPoints(r)
+    r.hl:SetPoint("TOPLEFT", r, "TOPLEFT", -8, 0)
+    r.hl:SetPoint("BOTTOMRIGHT", r, "BOTTOMRIGHT", 8, 0)
     r.place = text(r, "GameFontNormalSmall", 0.7, 0.7, 0.7, "RIGHT")
     r.place:SetPoint("LEFT", r, "LEFT", 0, 0) r.place:SetWidth(18)
     r.icon = iconBox(r, 14)
@@ -158,7 +160,7 @@ local function barList(parent, width, n, y)
     r.cap:SetWidth(2) r.cap:SetHeight(12)
     r.cap:SetPoint("RIGHT", r.fill, "RIGHT", 0, 0)
     -- the best bars: a soft glow at their tip, breathing
-    r.ember = soft(r, GLOW, 60, 26)
+    r.ember = soft(r, GLOW, 30, 30)
     r.ember:SetPoint("CENTER", r.fill, "RIGHT", 0, 0)
     r.ember:Hide()
     r.value = text(r, "GameFontHighlightSmall", 0.93, 0.93, 0.93, "RIGHT")
@@ -166,7 +168,7 @@ local function barList(parent, width, n, y)
     r.score = text(r, "GameFontNormalSmall", 1, 1, 1, "RIGHT")
     r.score:SetPoint("RIGHT", r, "RIGHT", 0, 0) r.score:SetWidth(32)
     r:SetScript("OnEnter", function()
-      this.hl:SetVertexColor(1, 1, 1, 0.06)
+      this.hl:SetVertexColor(1, 1, 1, 0.07)
       if this.item and this.item.r then
         local it = this.item
         this.fill:SetVertexColor(math.min(1, it.r * 1.25), math.min(1, it.g * 1.25), math.min(1, it.b * 1.25), 1)
@@ -317,7 +319,7 @@ local function sparkle(p, t)
     local it = r.item
     if it and it.r and r:IsShown() and r.fillW and r.fillW > 8 then
       r.ember:SetVertexColor(lighter(it.r, it.g, it.b, 0.3))
-      r.ember:SetAlpha(t and (0.6 + 0.3 * math.sin(t * 2.2 - k * 0.7)) or 0.65)
+      r.ember:SetAlpha(t and (0.45 + 0.3 * math.sin(t * 2.2 - k * 0.7)) or 0.5)
       r.ember:Show()
     else
       r.ember:Hide()
