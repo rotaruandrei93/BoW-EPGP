@@ -320,6 +320,12 @@ UI.tabs = TABS
 -- has its own side menu (its sections), so none from here.
 local ICONS = "Interface\\Icons\\"
 local NAV_W, NAV_GAP = 150, 12
+-- one size for every page: as wide as a page with its side menu. Settings
+-- (no side menu) is narrower by the preview's room, so the preview fits
+-- inside it and the window doesn't jump from size to size
+local FULL_W = W + NAV_W + NAV_GAP
+local PREVIEW_ROOM = 270
+UI.SETTINGS_W = FULL_W - 28 - PREVIEW_ROOM
 local GROUPS = {
   { key = "raid", label = "Raid", icon = "INV_Misc_Head_Dragon_01", entries = {
     { key = "standings", label = "Standings", icon = "INV_Misc_Book_09" },
@@ -536,6 +542,9 @@ local function title(s)
         if not (afterNumber and UNITS[word]) and (first or not SMALL[word]) then c = string.upper(c) end
       end
       if string.find(c, "%w") then first = false end
+      -- a new part of the label ("Records · The Guild's Best", "Note: The ..."):
+      -- its first word gets its capital too
+      if c == ":" or c == "\183" or c == "(" then first = true end
       start = AFTER[c] and true or false
       table.insert(out, c)
       i = i + 1
@@ -1264,6 +1273,16 @@ local function list(parent, columns, nrows, decorate)
   L.nrows, L.maxRows = nrows, nrows
   L.rowH = tonumber(A:Pref("listRowH")) or ROW_H
   UI.lists[L] = true
+  -- a panel behind it, like every card (Rankings, Settings): the same dark
+  -- background and border, so all tables look alike
+  local panel = CreateFrame("Frame", nil, L)
+  panel:SetPoint("TOPLEFT", L, "TOPLEFT", 0, 2)
+  panel:SetPoint("BOTTOMRIGHT", L, "BOTTOMRIGHT", 0, -4)
+  if panel.SetFrameLevel and L.GetFrameLevel then panel:SetFrameLevel(math.max(0, (L:GetFrameLevel() or 1) - 1)) end
+  flat(panel, 0.05, 0.05, 0.06, 0.9, 0.18, 0.18, 0.2)
+  cards[panel] = true
+  paintCard(panel)
+  L.panel = panel
   -- columns.indent: room before the first column (a place number, say)
   local x = 6 + (columns.indent or 0)
   L.headers = {}
@@ -1274,8 +1293,9 @@ local function list(parent, columns, nrows, decorate)
     hb:SetWidth(col.width) hb:SetHeight(16)
     local h = text(hb, "GameFontNormalSmall", 1, 0.72, 0.3, col.justify or "LEFT")
     h:SetAllPoints(hb)
-    h:SetText(string.upper(col.title or ""))
-    hb.text, hb.title, hb.index, hb.justify = h, string.upper(col.title or ""), i, col.justify
+    -- (headers in Title Case, like the cards' tables)
+    h:SetText(col.title or "")
+    hb.text, hb.title, hb.index, hb.justify = h, UI.Title(col.title or ""), i, col.justify
     hb:SetScript("OnClick", function() if L.onHeaderClick then L.onHeaderClick(this.index) end end)
     hb:SetScript("OnEnter", function() if L.onHeaderClick then this.text:SetTextColor(1, 0.9, 0.6) end end)
     hb:SetScript("OnLeave", function() this.text:SetTextColor(1, 0.72, 0.3) end)
@@ -1445,7 +1465,8 @@ function UI:Create()
   if self.frame then return self.frame end
   local f = CreateFrame("Frame", "BoWEPGPMainFrame", UIParent)
   if sepgp_scale then sepgp_scale(f, "ui") end
-  f:SetWidth(W) f:SetHeight(H)
+  f:SetWidth(FULL_W) f:SetHeight(H)
+  self.pendingH = tonumber(self:State().extraH)
   f:SetFrameStrata("HIGH")
   if f.SetClampedToScreen then f:SetClampedToScreen(true) end
   f:EnableMouse(true)
@@ -1588,6 +1609,8 @@ function UI:Create()
   self.navW = 0
   content:SetWidth(W - 28) content:SetHeight(H - 106)
   self.content = content
+  -- the height Settings last needed (a big text size), from the start
+  if self.pendingH then local e = self.pendingH self.pendingH = nil self:Grow(e) end
 
   local foot = text(f, "GameFontDisableSmall", 0.66, 0.66, 0.66)
   foot:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 14, 10)
@@ -1606,10 +1629,6 @@ function UI:Create()
   return f
 end
 
--- room on the right for the Settings preview (preview.lua): the window
--- grows by `extra`, eased, its left edge staying where it is
-local widenLater
--- done(): once it has its new width
 -- How tall a text is drawn: a label (no width of its own) is one line a
 -- row; a text that wraps is measured by the client, or else estimated
 function UI.TextHeight(fs)
@@ -1631,6 +1650,8 @@ function UI:Grow(extra)
   extra = math.max(0, math.floor((extra or 0) + 0.5))
   if not f or (self.extraH or 0) == extra then return end
   self.extraH = extra
+  -- (kept: the window opens at that height next time, without a jump)
+  self:State().extraH = extra > 0 and extra or nil
   if not A:Busy(f, "slide") then
     local l, t = f:GetLeft(), f:GetTop()
     if l and t then
@@ -1692,39 +1713,10 @@ function UI:Reflow(card)
   return total
 end
 
+-- (the window keeps one width now: the preview has its room in Settings)
 function UI:Widen(extra, done)
-  local f = self.frame
-  extra = extra or 0
-  if not f then return end
-  -- while the window slides in, its anchor belongs to the slide: after it
-  if A:Busy(f, "slide") then
-    if not widenLater then
-      widenLater = CreateFrame("Frame")
-      widenLater:SetScript("OnUpdate", function()
-        if not A:Busy(UI.frame, "slide") then this:Hide() UI:Widen(this.extra, this.done) end
-      end)
-    end
-    widenLater.extra, widenLater.done = extra, done
-    widenLater:Show()
-    return
-  end
-  if widenLater then widenLater:Hide() end
-  if (self.extraW or 0) == extra and not A:Busy(f, "widen") then
-    if done then done() end
-    return
-  end
-  local from = self.extraW or 0
-  self.extraW = extra
-  local l, t = f:GetLeft(), f:GetTop()
-  if l and t then
-    f:ClearAllPoints()
-    f:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", l, t)
-  end
-  local dur = f:IsVisible() and A:Dur("windows", 0.22) or 0
-  A:Tween(f, "widen", from, extra, dur, function(fr, v) fr:SetWidth(W + (UI.navW or 0) + v) end,
-    function() if done then done() end end, A.ease.inout)
+  if done then done() end
 end
-
 function UI:LayoutTabs()
   local x = 14
   local officer = admin()
@@ -1802,15 +1794,8 @@ function UI:LayoutNav()
   -- the pages keep their width; the window grows by the side menu
   self.content:ClearAllPoints()
   self.content:SetPoint("TOPLEFT", f, "TOPLEFT", 14 + navW, -76)
-  if self.navW ~= navW then
-    self.navW = navW
-    local l, t = f:GetLeft(), f:GetTop()
-    if l and t and not A:Busy(f, "slide") then
-      f:ClearAllPoints()
-      f:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", l, t)
-    end
-    if not A:Busy(f, "widen") then f:SetWidth(W + navW + (self.extraW or 0)) end
-  end
+  self.navW = navW
+  self.content:SetWidth(g.noNav and UI.SETTINGS_W or (W - 28))
 end
 
 -- the counts in the side menus and the figures under them
@@ -1939,7 +1924,6 @@ function UI:ShowTab(key, view)
   -- the Settings preview only goes with the Settings tab
   if key ~= "prefs" and sepgp_preview then sepgp_preview:Hide() end
   -- and so does the room a Settings section may need
-  if key ~= "prefs" then self:Grow(0) end
   local changed = self.shownEntry ~= e.key
   self:LayoutNav()
   self:PaintTabs(e.key)
@@ -4293,7 +4277,7 @@ local AUTO_HIDE = { { "never", "Never" }, { "bid", "5 s after you bid" }, { "clo
 function UI.builders.prefs(p)
   local SIDE = 150
   local PX = SIDE + 14                 -- where the sections start
-  local PW = W - 28 - PX               -- their width
+  local PW = UI.SETTINGS_W - PX       -- their width
   local COL2 = math.floor(PW / 2) + 6  -- a second column inside a card
   p.opts, p.sections, p.sectionButtons, p.cards = {}, {}, {}, {}
 
@@ -4347,14 +4331,16 @@ function UI.builders.prefs(p)
     end
   end
   p.ShowSection = function(_, key) showSection(key) end
-  -- lays the shown section out again and makes the window tall enough for
-  -- it and the buttons under it (back when Settings closes)
+  -- lays the sections out again and makes the window tall enough for the
+  -- tallest of them (at a big text size): one height for every section and
+  -- page, so the window doesn't jump from one size to the next
   function p:Fit()
-    local c = p.cards[p.section]
-    if not c then return end
-    UI:Reflow(c)
-    local s = p.sections[p.section]
-    local need = (s:GetHeight() or 0) + 40 - (H - 106)
+    local need = 0
+    for key, c in pairs(p.cards) do
+      UI:Reflow(c)
+      local s = p.sections[key]
+      if s then need = math.max(need, (s:GetHeight() or 0) + 40 - (H - 106)) end
+    end
     if p:IsVisible() then UI:Grow(need) end
   end
 
@@ -4388,7 +4374,6 @@ function UI.builders.prefs(p)
   end)
   p:SetScript("OnHide", function()
     if sepgp_preview then sepgp_preview:Hide() end
-    UI:Grow(0)
   end)
 
   -- an option: a checkbox for A:Pref(key); motion = greyed out while the
@@ -4815,7 +4800,10 @@ function UI.builders.prefs(p)
   p.fromPick, p.copyBtn, p.shareBox, p.shareInfo, p.exportBtn, p.importBtn = fromPick, copyBtn, box, shareInfo, exportBtn, importBtn
 
   -- previews, under the section
-  local pb = button(p, "Preview bid window", function()
+  -- (short names after "Preview:", so they fit beside Defaults)
+  local pLabel = text(p, "GameFontDisableSmall", 0.66, 0.66, 0.66, "LEFT")
+  pLabel:SetText("Preview:")
+  local pb = button(p, "Bid window", function()
     -- (bid_item alone isn't a bid: a looted item's price is kept there too)
     local pop = sepgp_bid_popup
     local live = sepgp._runningBid or sepgp._awaitingAward
@@ -4831,14 +4819,15 @@ function UI.builders.prefs(p)
     UI.previewEnds = GetTime() + 12.3
     previewTimer:Show()
   end)
-  pb:SetPoint("BOTTOMLEFT", p, "BOTTOMLEFT", PX, 0)
-  local pw = button(p, "Preview \"You won\"", function() sepgp_fx:Won(SAMPLE_ITEM, "MS  ·  50 GP") end)
+  pLabel:SetPoint("BOTTOMLEFT", p, "BOTTOMLEFT", PX, 6)
+  pb:SetPoint("BOTTOMLEFT", p, "BOTTOMLEFT", PX + 52, 0)
+  local pw = button(p, "\"You won\"", function() sepgp_fx:Won(SAMPLE_ITEM, "MS  ·  50 GP") end)
   pw:SetPoint("LEFT", pb, "RIGHT", 6, 0)
-  local pt = button(p, "Preview toast", function()
+  local pt = button(p, "Toast", function()
     sepgp_fx:Toast("This is a toast: BoW-EPGP's messages show here for a few seconds.", true)
   end)
   pt:SetPoint("LEFT", pw, "RIGHT", 6, 0)
-  local pl = button(p, "Preview loot window", function() sepgp_lootWin:Preview() end)
+  local pl = button(p, "Loot window", function() sepgp_lootWin:Preview() end)
   pl:SetPoint("LEFT", pt, "RIGHT", 6, 0)
   local reset = button(p, "Defaults", function()
     A:Reset()

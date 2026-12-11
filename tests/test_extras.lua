@@ -160,7 +160,7 @@ test("wishlist: search, add, the bid window and the master looter see it", funct
   wow.addon = {}
   sepgp:ShowBidPopup("|cffa335ee|Hitem:55092:0:0:0|h[Manahide Slippers]|h|r", "[Manahide Slippers]", "30", "Lootmaster")
   local f = sepgp:CreateBidPopup()
-  ok(string.find(f.itemSub:GetText(), "on Your Wishlist"), "Bid Window Says So")
+  ok(string.find(f.itemSub:GetText(), "[Oo]n Your Wishlist"), "Bid Window Says So")
   local told = 0
   for _, m in ipairs(wow.addon) do if m[2] == "BID;WANT;55092" then told = told + 1 end end
   eq(told, 1, "raid told once")
