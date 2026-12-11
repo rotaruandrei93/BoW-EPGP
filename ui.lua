@@ -4168,14 +4168,13 @@ local DOCK_STYLES = { { "compact", "Compact (fits a dock)" }, { "slim", "Slim ba
 local SECTIONS = {
   { "windows", "Windows" }, { "bid", "Bid window" }, { "dock", "Docking" }, { "colors", "Colours" },
   { "anim", "Animations" }, { "alerts", "Alerts" }, { "sounds", "Sounds" },
-  { "loot", "Loot", lootBoss = true }, { "calendar", "Calendar" }, { "share", "Share" },
+  { "loot", "Loot" }, { "calendar", "Calendar" }, { "share", "Share" },
   { "raidtools", "Raid tools", officer = true },
 }
--- a section this player gets: Raid tools for officers; Loot (the loot
--- window, giving items out) for whoever gives loot out (UI:LootBoss)
+-- a section this player gets: Raid tools for officers; the rest for all
+-- (Loot too: anyone can set it up before they loot a raid)
 local function sectionShown(sct)
   if sct.officer then return admin() end
-  if sct.lootBoss then return UI:LootBoss() end
   return true
 end
 local AUTO_HIDE = { { "never", "Never" }, { "bid", "5 s after you bid" }, { "closed", "5 s after bidding closes" } }
@@ -4633,7 +4632,7 @@ function UI.builders.prefs(p)
     if sepgp_lootWin and sepgp_lootWin.Refresh then sepgp_lootWin:Refresh() end
     if sepgp_rollsMod and sepgp_rollsMod.Refresh then sepgp_rollsMod:Refresh() end
   end
-  local loc = section("loot", "Loot", 318)
+  local loc = section("loot", "Loot: when you give items out (master looter)", 318)
   local AWARD_MODES = { { "give", "Give to... (pick who, from a menu)" }, { "award", "Award to the winner (one click)" } }
   p.awardMode = at(pick(loc, lbl(loc, "Giving out an item", 12, -38), 240, AWARD_MODES, "awardMode", nil, function()
     lootChanged()

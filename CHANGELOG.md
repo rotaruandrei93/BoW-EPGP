@@ -8,7 +8,7 @@
   - On their Soft-res page the sheet says "locked, but you can still pick".
   - You can turn the question off in Settings > Calendar and soft-reserves.
 - **Less clutter for raiders.**
-  - Settings > Loot (the loot window, giving items out, the Undo bar) only shows for officers, the raid leader and assistants, the master looter and a sheet's opener.
+  - Settings > Loot is titled "Loot: when you give items out (master looter)", so raiders know they can skip it. Everyone still sees it, so you can set it up before you loot a raid.
   - Settings > Calendar is now "Calendar and soft-reserves", split into your own options and options for sheets you open.
   - Standings: Export is for officers only, like Import.
   - Guild menu: the Requests count and the line under the menu count only your own requests (officers still see all). The Boards count now matches what the Boards page lists.

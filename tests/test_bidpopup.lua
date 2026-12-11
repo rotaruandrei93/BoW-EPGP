@@ -637,18 +637,12 @@ test("Settings: Loot, Calendar and Raid tools sections; Raid tools for officers 
     ok(p.sectionButtons[k] and p.sections[k], "section " .. k)
   end
   ok(not p.sectionButtons.raidtools:IsShown(), "raiders don't see Raid tools")
-  -- Loot: only for whoever gives loot out (officers, leader, master looter)
+  -- Loot: for everyone, to set up before they loot a raid
   local lm, rl = wow.lootMethod, wow.raidLeader
   wow.lootMethod, wow.raidLeader = "group", nil
   p:PaintSections()
-  ok(not p.sectionButtons.loot:IsShown(), "a raider: no Loot section")
-  local _, _, _, _, yCal = p.sectionButtons.calendar:GetPoint(1)
-  local _, _, _, _, ySounds = p.sectionButtons.sounds:GetPoint(1)
-  eq(ySounds - yCal, 30, "no gap where it was")
-  wow.lootMethod, wow.lootMasterPartyID = "master", 0
-  p:PaintSections()
-  ok(p.sectionButtons.loot:IsShown(), "the master looter: Loot")
-  wow.lootMethod, wow.lootMasterPartyID, wow.raidLeader = lm, nil, rl
+  ok(p.sectionButtons.loot:IsShown(), "a raider sees Loot too")
+  wow.lootMethod, wow.raidLeader = lm, rl
   local byKey = {}
   for _, c in ipairs(p.opts) do byKey[c.key] = c end
   for _, k in ipairs({ "lootWindow", "rollAttach", "mlRollHere", "lootRoles",
