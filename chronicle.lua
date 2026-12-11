@@ -39,7 +39,7 @@ CH.KEEP_DAYS = 60
 CH.ASK_GAP = 300        -- at most one ask every 5 minutes
 CH.BOARD_DAYS = 30
 CH.BOARD_MIN = 3        -- boss kills, to be on the guild board
-CH.FORMAT = 3           -- raids older than this are asked for again (3: tanks, wipes, deaths)
+CH.FORMAT = 4           -- raids older than this are asked for again (3: tanks, wipes, deaths; 4: the tank score)
 
 local function me() return UnitName("player") end
 local function say(msg) if sepgp and sepgp.defaultPrint then sepgp:defaultPrint(msg) end end
@@ -110,7 +110,9 @@ local function valid(t)
       table.insert(raid.b, { n = string.sub(b.n, 1, 60), s = tonumber(b.s) or 0,
         d = type(b.d) == "string" and b.d or "", h = type(b.h) == "string" and b.h or "",
         x = type(b.x) == "string" and b.x or "", w = tonumber(b.w) or 0,
-        dl = type(b.dl) == "string" and b.dl or nil, tk = type(b.tk) == "string" and b.tk or nil })
+        dl = type(b.dl) == "string" and b.dl or nil, tk = type(b.tk) == "string" and b.tk or nil,
+        -- (v4, for the tank score: aggro lost, cleaves into the raid, the others' top threat a second)
+        pu = tonumber(b.pu), cl = tonumber(b.cl), tp = tonumber(b.tp) })
     end
   end
   return raid
@@ -381,60 +383,158 @@ end
 -- { {name, class, i, swings, avoided, blocked, crits, dtps, avoid (0..1)} }
 function CH:Tanks(raid, boss)
   local out = {}
-  for i, n, a, bl, c, dt in string.gfind(boss and boss.tk or "", "(%d+):(%d+):(%d+):(%d+):(%d+):(%d+)") do
-    local name, class = who(raid, i)
-    n = tonumber(n)
+  for entry in string.gfind(boss and boss.tk or "", "[^,]+") do
+    local _, _, i, n, a, bl, c, dt, rest = string.find(entry, "^(%d+):(%d+):(%d+):(%d+):(%d+):(%d+):?(.*)$")
+    local name, class
+    if i then name, class = who(raid, i) end
+    n = tonumber(n or 0)
     if name and n > 0 then
+      -- (v4: estimated threat a second and the build)
+      local _, _, tps, style = string.find(rest or "", "^(%d*):?(%a*)")
       table.insert(out, { name = name, class = class, i = tonumber(i), swings = n, avoided = tonumber(a),
         blocked = tonumber(bl), crits = tonumber(c), dtps = tonumber(dt), avoid = tonumber(a) / n,
-        deaths = deathsOf(boss, i), spec = specOf(raid, i) })
+        deaths = deathsOf(boss, i), spec = specOf(raid, i), tps = tonumber(tps or ""),
+        style = CH.STYLES[style or ""] })
     end
   end
   return out
 end
 
-CH.TANK_MIN = 3   -- bosses tanked, to be on the tank board
+-- a tank's build, as the bot read it from the abilities they used
+CH.STYLES = { D = "Deep Prot", F = "Fury-Prot", A = "Arms-Prot", B = "Bear", P = "Paladin" }
 
--- the tank board: over the last 30 days, each tank's share of boss swings
--- avoided (miss, dodge, parry), best first; and blocks, crits taken, damage
--- taken a second, deaths. best: the fight they avoided most in.
-function CH:TankBoard(days)
+---------------------------------------------------------------------------
+-- The tank score (0-100): each time someone tanked a boss, compared with
+-- everyone who tanked that boss in the last 30 days. Each part is where
+-- they stand among them (0 = the worst, 1 = the best), weighted:
+--   threat 30 (estimated threat a second 18, its lead over the raid's top
+--   damage dealer 6, few boss swings on others 6), damage taken a second 30,
+--   few frontal hits (cleaves) into the raid 20, swings avoided or blocked
+--   7, few crits taken 3, no deaths 10.
+-- Without the v4 numbers (an older bot) a part counts as middling.
+---------------------------------------------------------------------------
+CH.TANK_WEIGHTS = { tps = 18, lead = 6, pulls = 6, dtps = 30, cleaves = 20, mitig = 7, crits = 3, deaths = 10 }
+
+-- where v stands in list (higher = better unless low): 0..1, ties share
+local function standing(list, v, low)
+  if v == nil then return 0.5 end
+  local n, below, same = 0, 0, 0
+  for _, x in ipairs(list) do
+    n = n + 1
+    if x == v then same = same + 1
+    elseif (low and x > v) or (not low and x < v) then below = below + 1 end
+  end
+  if n <= 1 then return 0.5 end
+  return (below + (same - 1) / 2) / (n - 1)
+end
+
+-- every tanking of the last `days`: { {raid, bi, boss, t (a CH:Tanks row), parts, score} }
+function CH:TankEntries(days)
   local cut = time() - (days or self.BOARD_DAYS) * 86400
-  local acc, order = {}, {}
+  -- (kept until a raid comes in or goes: CH:Touch)
+  if self.tankCache and self.tankCache.days == (days or 0) then return self.tankCache.list end
+  local list, byBoss = {}, {}
   for _, raid in ipairs(self:Raids()) do
     if (raid.t or 0) >= cut then
       for bi, b in ipairs(raid.b) do
         for _, t in ipairs(self:Tanks(raid, b)) do
-          local a = acc[t.name]
-          if not a then
-            a = { name = t.name, class = t.class, n = 0, swings = 0, avoided = 0, blocked = 0, crits = 0, dt = 0, deaths = 0, best = -1 }
-            acc[t.name] = a
-            table.insert(order, a)
-          end
-          a.n = a.n + 1
-          a.swings, a.avoided, a.blocked, a.crits = a.swings + t.swings, a.avoided + t.avoided, a.blocked + t.blocked, a.crits + t.crits
-          a.dt, a.deaths = a.dt + t.dtps, a.deaths + t.deaths
-          a.spec = a.spec or t.spec
-          if t.avoid > a.best then a.best, a.bestRaid, a.bestBoss = t.avoid, raid.id, bi end
+          local e = { raid = raid, bi = bi, boss = b, t = t }
+          e.v = {
+            tps = t.tps, lead = (t.tps and b.tp and b.tp > 0) and t.tps / b.tp or nil, pulls = b.pu,
+            dtps = t.dtps, cleaves = b.cl, mitig = (t.avoided + t.blocked) / math.max(1, t.swings),
+            crits = t.crits / math.max(1, t.swings), deaths = t.deaths,
+          }
+          table.insert(list, e)
+          byBoss[b.n] = byBoss[b.n] or {}
+          table.insert(byBoss[b.n], e)
         end
       end
     end
   end
+  local LOW = { pulls = true, dtps = true, cleaves = true, crits = true, deaths = true }
+  for _, group in pairs(byBoss) do
+    local cols = {}
+    for k in pairs(self.TANK_WEIGHTS) do
+      cols[k] = {}
+      for _, e in ipairs(group) do if e.v[k] ~= nil then table.insert(cols[k], e.v[k]) end end
+    end
+    for _, e in ipairs(group) do
+      local sum, parts = 0, {}
+      for k, w in pairs(self.TANK_WEIGHTS) do
+        local st = standing(cols[k], e.v[k], LOW[k])
+        parts[k] = st
+        sum = sum + st * w
+      end
+      e.parts, e.score = parts, math.floor(sum + 0.5)
+    end
+  end
+  self.tankCache = { days = days or 0, list = list }
+  return list
+end
+
+-- a tanking's score (from CH:TankEntries), or nil
+function CH:TankScore(raid, bi, name)
+  for _, e in ipairs(self:TankEntries()) do
+    if e.raid == raid and e.bi == bi and e.t.name == name then return e.score, e end
+  end
+end
+
+CH.TANK_MIN = 3   -- bosses tanked, to be on the tank board
+
+-- the tank board: over the last 30 days, each tank's average tank score
+-- (CH:TankEntries), best first; with the share of boss swings avoided,
+-- blocks, crits taken, damage and threat a second, deaths, their build and
+-- the average of each part of the score. best: their best-scored fight.
+function CH:TankBoard(days)
+  local acc, order = {}, {}
+  for _, e in ipairs(self:TankEntries(days)) do
+    local t = e.t
+    local a = acc[t.name]
+    if not a then
+      a = { name = t.name, class = t.class, n = 0, swings = 0, avoided = 0, blocked = 0, crits = 0, dt = 0, deaths = 0,
+        score = 0, tps = 0, tpsN = 0, parts = {}, styles = {}, best = -1 }
+      acc[t.name] = a
+      table.insert(order, a)
+    end
+    a.n = a.n + 1
+    a.swings, a.avoided, a.blocked, a.crits = a.swings + t.swings, a.avoided + t.avoided, a.blocked + t.blocked, a.crits + t.crits
+    a.dt, a.deaths, a.score = a.dt + t.dtps, a.deaths + t.deaths, a.score + (e.score or 0)
+    if t.tps then a.tps, a.tpsN = a.tps + t.tps, a.tpsN + 1 end
+    for k, v in pairs(e.parts or {}) do a.parts[k] = (a.parts[k] or 0) + v end
+    if t.style then a.styles[t.style] = (a.styles[t.style] or 0) + 1 end
+    a.spec = a.spec or t.spec
+    if (e.score or 0) > a.best then a.best, a.bestRaid, a.bestBoss = e.score or 0, e.raid.id, e.bi end
+  end
   local rows = {}
   for _, a in ipairs(order) do
     if a.n >= self.TANK_MIN then
+      local style, most = nil, 0
+      for st, c in pairs(a.styles) do if c > most then style, most = st, c end end
+      local parts = {}
+      for k, v in pairs(a.parts) do parts[k] = v / a.n end
+      local score = math.floor(a.score / a.n + 0.5)
       table.insert(rows, { name = a.name, class = a.class, n = a.n, swings = a.swings, avoided = a.avoided,
         blocked = a.blocked, crits = a.crits, avoid = a.avoided / math.max(1, a.swings),
-        value = math.floor(a.avoided / math.max(1, a.swings) * 100 + 0.5),
+        score = score, value = score, parts = parts, style = style,
+        tps = a.tpsN > 0 and math.floor(a.tps / a.tpsN + 0.5) or nil,
         dtps = math.floor(a.dt / a.n + 0.5), deaths = a.deaths, spec = a.spec,
-        bestRaid = a.bestRaid, bestBoss = a.bestBoss })
+        bestRaid = a.bestRaid, bestBoss = a.bestBoss, bestScore = a.best })
     end
   end
   table.sort(rows, function(x, y)
-    if x.avoid ~= y.avoid then return x.avoid > y.avoid end
+    if x.score ~= y.score then return x.score > y.score end
     if x.n ~= y.n then return x.n > y.n end
     return x.name < y.name
   end)
+  -- the place among tanks of the same build
+  local seen = {}
+  for _, r in ipairs(rows) do
+    if r.style then
+      seen[r.style] = (seen[r.style] or 0) + 1
+      r.stylePlace = seen[r.style]
+    end
+  end
+  for _, r in ipairs(rows) do if r.style then r.styleOf = seen[r.style] end end
   return rows
 end
 
@@ -822,7 +922,7 @@ CH.frame = f
 -- raid). Each answer is kept until a raid comes in or goes, or for an hour.
 ---------------------------------------------------------------------------
 local kept, keptDb, keptAt = {}, nil, 0
-function CH:Touch() kept = {} end
+function CH:Touch() kept = {} self.tankCache = nil end
 
 local function keyOf(v)
   if type(v) == "table" then return v.id or "?" end
