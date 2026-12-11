@@ -106,7 +106,14 @@ Every raid the guild logs on **Chronicle** shows up in the game a few minutes la
 - **Last raids:** a podium and every player's DPS or HPS, for the whole raid or one boss. **Hover a player** to see their abilities, like on Chronicle: DPS, share, hits and crits, plus their spec, when they died and to what, what hit them hardest, and the best of their class in that fight.
 - **Guild · 30 days:** each player's average DPS / HPS per boss kill, with an arrow showing whether they're up or down on the 30 days before. **Click a player** to open their best fight. Pick a class to see only that class.
 - **You:** your average score, raid by raid, and your best fight on each boss (click one to open it), next to the best of your class there. Beat your own best and a banner tells you.
-- **Tanks** (a button next to Damage and Healing, on Last Raids and Guild): the guild's tanks over 30 days, ranked by how many of the bosses' swings they avoided (miss, dodge, parry), with blocks, crits taken, damage taken per second and deaths. Pick a raid to see who tanked each boss.
+- **Tanks** (a button next to Damage and Healing): the guild's tanks over 30 days, ranked by a **tank score** (0-100), the best 3 on a podium. Each time someone tanks a boss, they are compared with everyone who tanked that boss in the last 30 days:
+  - **threat** (30): estimated threat a second, its lead over the raid's top damage dealer, and few boss swings landing on others (aggro lost);
+  - **damage taken** a second (30);
+  - **raid safety** (20): few frontal hits (Cleave, Flame Breath and the like) into the raid;
+  - **mitigation** (10): swings avoided or blocked, few crits taken;
+  - **deaths** (10).
+
+  Each tank's build (Deep Prot, Fury-Prot, Arms-Prot, Bear, Paladin) is read from the abilities they used, with their place among tanks of the same build. The threat is an estimate from the log (damage, each ability's bonus threat, stance, Salvation), the way threat meters work. Pick a raid to see each boss's tanks and their scores; on You, your own.
 - **Records:** the guild's top damage and healing on every boss, the fastest kill and the kill times, the wipes, the pull of the first kill and who died first most. Bosses not killed yet show their wipes. Click any of them to open that fight.
 - **Consumes:** who used what in a raid (elixirs, flasks, juju, potions, food, runes, explosives), how many were taken before the pull, and what they were worth at auction-house prices. Click a player, or press **Raid wide**. Officers get **Check**: tick what everyone should have used (flask, elixir, food, protection potion) to see who went without, and give EP to the rest.
 - After each new raid, WrynnPost posts a summary on Discord: every boss with its time, wipes, top 3 DPS, top healers and first death, the bosses not killed yet, the consumables used most and any records broken.

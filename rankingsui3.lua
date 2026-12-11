@@ -45,8 +45,8 @@ end
 -- Tanks
 ---------------------------------------------------------------------------
 local TK_ROWS = 14
-local TK_COLS = { { "Boss", 8, 140, "LEFT" }, { "Tank", 150, 96, "LEFT" }, { "Avoided", 248, 52, "RIGHT" },
-  { "Blocked", 302, 48, "RIGHT" }, { "Crits", 352, 34, "RIGHT" }, { "DTPS", 388, 44, "RIGHT" } }
+local TK_COLS = { { "Boss", 8, 128, "LEFT" }, { "Tank", 140, 92, "LEFT" }, { "Score", 234, 40, "RIGHT" },
+  { "Avoided", 278, 50, "RIGHT" }, { "TPS", 332, 44, "RIGHT" }, { "DTPS", 380, 50, "RIGHT" } }
 
 local function tipLines(b)
   if not b.tip then return end
@@ -147,15 +147,52 @@ local function tankCards(p)
   p.tRight = R
 end
 
--- the tip for a tank: on one boss (t, boss) or over 30 days (row)
-local function tankTip(name, t, extra)
-  local tip = { name,
-    string.format("Avoided %s of %d boss swings (miss, dodge, parry)", pct(t.avoid), t.swings),
-    string.format("Blocked: %d  ·  crits taken: %d", t.blocked, t.crits),
-    string.format("Damage taken: %d a second", t.dtps) }
+-- the score's parts, in its own groups: "threat 22/30 ..."
+local PART_GROUPS = { { "Threat", { "tps", "lead", "pulls" } }, { "Damage taken", { "dtps" } },
+  { "Raid safety", { "cleaves" } }, { "Mitigation", { "mitig", "crits" } }, { "Deaths", { "deaths" } } }
+local function partsLine(parts)
+  if not parts then return nil end
+  local out = {}
+  for _, g in ipairs(PART_GROUPS) do
+    local got, of = 0, 0
+    for _, k in ipairs(g[2]) do
+      local w = CH.TANK_WEIGHTS[k] or 0
+      got, of = got + (parts[k] or 0.5) * w, of + w
+    end
+    table.insert(out, g[1] .. " " .. math.floor(got + 0.5) .. "/" .. of)
+  end
+  return "|cff999999" .. table.concat(out, "  ·  ") .. "|r"
+end
+
+-- the tip for a tank: on one boss (t; e: its score entry) or over 30 days (row)
+local function tankTip(name, t, extra, e)
+  local score = e and e.score or t.score
+  local tip = { name }
+  if score then
+    table.insert(tip, "|cff" .. CH.hex(score) .. "Tank score " .. score .. "|r" .. (t.style and ("  ·  " .. t.style) or ""))
+    table.insert(tip, partsLine(e and e.parts or t.parts))
+  end
+  if t.tps then table.insert(tip, "Threat: about " .. t.tps .. " a second (an estimate from the log)") end
+  local m = e and e.live
+  if m then
+    table.insert(tip, "|cff66ccffLive threat (from the server): " .. m.tps .. " a second" ..
+      (m.lead and string.format(", %d%% of the top other's", math.floor(m.lead * 100 + 0.5)) or "") ..
+      "  ·  others took the boss " .. m.pulls .. "x|r")
+  end
+  table.insert(tip, string.format("Avoided %s of %d boss swings (miss, dodge, parry)", pct(t.avoid), t.swings))
+  table.insert(tip, string.format("Blocked: %d  ·  crits taken: %d", t.blocked, t.crits))
+  table.insert(tip, string.format("Damage taken: %d a second", t.dtps))
+  local b = e and e.boss
+  if b and m then
+    table.insert(tip, string.format("The raid: %d frontal hits on others (cleaves)", b.cl or 0))
+  elseif b and (b.pu or b.cl) then
+    table.insert(tip, string.format("The raid: %d boss swings on others (aggro lost)  ·  %d frontal hits (cleaves)", b.pu or 0, b.cl or 0))
+  end
   if (t.deaths or 0) > 0 then table.insert(tip, "|cffff6666Deaths: " .. t.deaths .. "|r") end
   for _, l in ipairs(extra or {}) do table.insert(tip, l) end
-  return tip
+  local out = {}
+  for _, l in ipairs(tip) do if l then table.insert(out, l) end end
+  return out
 end
 
 -- You: your own numbers from the 30-day board (rows: all of it, unfiltered)
@@ -173,19 +210,19 @@ function R3:PaintYou(p, rows)
     return
   end
   L.none:Hide()
-  Y.big:SetText(pct(mine.avoid))
-  Y.sub:SetText("of " .. mine.swings .. " boss swings avoided (miss, dodge, parry)  ·  " ..
-    RK.ord(place) .. " of " .. table.getn(rows) .. " tanks")
+  Y.big:SetText("|cff" .. CH.hex(mine.score) .. mine.score .. "|r")
+  Y.sub:SetText("Tank score  ·  " .. RK.ord(place) .. " of " .. table.getn(rows) .. " tanks" ..
+    (mine.style and ("  ·  " .. RK.ord(mine.stylePlace) .. " of " .. mine.styleOf .. " " .. mine.style) or ""))
   local lines = {
-    { "Boss kills tanked", mine.n },
-    { "Swings blocked", mine.blocked },
-    { "Crits taken", mine.crits },
+    { "Threat", mine.tps and ("about " .. mine.tps .. " a second") or "-" },
+    { "Avoided or blocked", pct((mine.avoided + mine.blocked) / math.max(1, mine.swings)) },
     { "Damage taken", mine.dtps .. " a second" },
+    { "Boss kills tanked", mine.n },
     { "Deaths", (mine.deaths or 0) > 0 and ("|cffff6666" .. mine.deaths .. "|r") or "0" },
   }
   local best = mine.bestRaid and CH:Raid(mine.bestRaid)
   local bb = best and best.b[mine.bestBoss]
-  if bb then table.insert(lines, { "Best fight", bb.n .. "  ·  " .. pct(mine.best) }) end
+  if bb then table.insert(lines, { "Best fight", bb.n .. "  ·  score " .. mine.bestScore }) end
   for i, l in ipairs(Y.lines) do
     local e = lines[i]
     l.k:SetText(e and e[1] or "") l.v:SetText(e and tostring(e[2]) or "")
@@ -207,23 +244,30 @@ function R3:PaintTanks(p, grow)
   -- the 30-day board
   local L = p.tLeft
   local rows = CH:TankBoard()
-  local most = rows[1] and rows[1].avoid or 1
+  local most = rows[1] and rows[1].score or 1
   local items = {}
   for _, r in ipairs(rows) do
-    table.insert(items, { name = r.name, class = r.class, row = r, share = r.avoid / math.max(0.01, most),
-      label = pct(r.avoid), noScore = true,
-      tip = tankTip(r.name, r, { r.n .. " boss kills tanked", "|cff999999Click: open the fight they avoided most in|r" }),
+    local place = r.style and (RK.ord(r.stylePlace) .. " of " .. r.styleOf .. " " .. r.style .. " tanks") or nil
+    table.insert(items, { name = r.name, class = r.class, row = r, share = r.score / math.max(1, most),
+      label = tostring(r.score), noScore = true,
+      tip = tankTip(r.name, r, { r.n .. " boss kills tanked" .. (place and ("  ·  " .. place) or ""),
+        "|cff999999Click: open their best fight|r" }),
       go = r.bestRaid and function() p:Go(r.bestRaid, r.bestBoss, "dps") end or nil })
   end
   self:Filter(p, items)
-  -- the podium: the share avoided, in %
+  -- the podium: their threat a second (or, from an older bot, the share
+  -- avoided), the score on its chip
   local top = {}
   for i = 1, 3 do
     local it = items[i]
-    if it then top[i] = { name = it.name, class = it.class, value = math.floor((it.row.avoid or 0) * 100 + 0.5) } end
+    if it then
+      local r = it.row
+      top[i] = { name = it.name, class = it.class, score = r.score,
+        value = r.tps or math.floor((r.avoid or 0) * 100 + 0.5) }
+    end
   end
   local mine = p.shown == "youtanks"
-  RK.paintPodium(p.tkPodium, mine and {} or top, "%", grow)
+  RK.paintPodium(p.tkPodium, mine and {} or top, (rows[1] and rows[1].tps) and "TPS" or "%", grow)
   p.tkItems = mine and {} or items
   p.tkRest = 0
   self:PaintRest(p, grow)
@@ -231,7 +275,7 @@ function R3:PaintTanks(p, grow)
     self:PaintYou(p, rows)
   else
     L.you:Hide()
-    L.title:SetText("Tanks  ·  " .. CH.BOARD_DAYS .. " Days  ·  Boss Swings Avoided")
+    L.title:SetText("Tanks  ·  " .. CH.BOARD_DAYS .. " Days  ·  Tank Score")
   end
   if mine then
     -- (PaintYou says when there's nothing)
@@ -285,12 +329,17 @@ function R3:PaintTanks(p, grow)
       local t = e.t
       r.cells[1]:SetText(e.boss)
       r.cells[2]:SetText(e.who or K.classText(t.name, t.class))
-      local cr, cg, cb = CH.color(math.min(100, t.avoid * 160))
-      r.cells[3]:SetText(pct(t.avoid)) r.cells[3]:SetTextColor(cr, cg, cb)
-      r.cells[4]:SetText(t.blocked)
-      r.cells[5]:SetText(t.crits)
+      local score, se = CH:TankScore(e.raid, e.bi, t.name)
+      if score then
+        local cr, cg, cb = CH.color(score)
+        r.cells[3]:SetText(score) r.cells[3]:SetTextColor(cr, cg, cb)
+      else
+        r.cells[3]:SetText("-") r.cells[3]:SetTextColor(0.5, 0.5, 0.5)
+      end
+      r.cells[4]:SetText(pct(t.avoid))
+      r.cells[5]:SetText(t.tps or "-")
       r.cells[6]:SetText(t.dtps)
-      r.tip = tankTip(t.name .. "  ·  " .. e.bossName, t, { "|cff999999Click: open the fight|r" })
+      r.tip = tankTip(t.name .. "  ·  " .. e.bossName, t, { "|cff999999Click: open the fight|r" }, se)
       local bi, rid = e.bi, e.raid.id
       r.go = function() p:Go(rid, bi, "dps") end
     end

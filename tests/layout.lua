@@ -537,13 +537,16 @@ pcall(function()
       -- tanks: the player and Grimlok (warriors), Kaelith (a bear) now and then
       local n1, n2 = 40 + rnd(60), 10 + rnd(20)
       local tk = "1:" .. n1 .. ":" .. math.floor(n1 * (25 + rnd(20)) / 100) .. ":" .. math.floor(rnd(80) / 10) .. ":" .. math.floor(rnd(30) / 10) .. ":" .. (180 + rnd(220)) ..
-        "," .. (rnd(3) == 0 and 7 or 10) .. ":" .. n2 .. ":" .. math.floor(n2 * (20 + rnd(20)) / 100) .. ":" .. rnd(4) .. ":" .. rnd(2) .. ":" .. (120 + rnd(200))
+        ":" .. (450 + rnd(300)) .. ":D"
+      local off = rnd(3) == 0 and 7 or 10
+      tk = tk .. "," .. off .. ":" .. n2 .. ":" .. math.floor(n2 * (20 + rnd(20)) / 100) .. ":" .. rnd(4) .. ":" .. rnd(2) .. ":" .. (120 + rnd(200)) ..
+        ":" .. (300 + rnd(300)) .. ":" .. (off == 7 and "B" or "F")
       local died = rnd(3) == 0
       table.insert(b, { n = boss, s = 60 + rnd(200), d = str(d), h = str(h), x = died and ("4:1," .. (9 + rnd(5)) .. ":1") or "",
-        w = rnd(4) == 0 and (1 + rnd(2)) or 0, tk = tk, dl = died and ("4:" .. (20 + rnd(60)) .. ":Shadow Flame," .. (9 + rnd(5)) .. ":" .. (90 + rnd(60)) .. ":Melee") or "" })
+        w = rnd(4) == 0 and (1 + rnd(2)) or 0, tk = tk, pu = rnd(12), cl = rnd(5), tp = 700 + rnd(300), dl = died and ("4:" .. (20 + rnd(60)) .. ":Shadow Flame," .. (9 + rnd(5)) .. ":" .. (90 + rnd(60)) .. ":Melee") or "" })
     end
     CH:Store({ id = rd[1], n = rd[2], t = time() - rd[3] * 86400, k = table.getn(b), site = "https://capy.chronicleclassic.com",
-      pl = roster, sp = specs, b = b, v = 3, wu = rd[1] == "bw3z" and "Chromaggus:3,Nefarian:2" or nil })
+      pl = roster, sp = specs, b = b, v = 4, wu = rd[1] == "bw3z" and "Chromaggus:3,Nefarian:2" or nil })
   end
   -- the newest raid's details: abilities and consumables (made up)
   local ab = { "Sinister Strike~Auto Attack~Eviscerate~Blade Flurry~Thorium Grenade", "Bloodthirst~Auto Attack~Whirlwind~Heroic Strike~Execute~Deep Wound",

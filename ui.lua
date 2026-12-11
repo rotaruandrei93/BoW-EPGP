@@ -4335,7 +4335,7 @@ local DOCK_STYLES = { { "compact", "Compact (fits a dock)" }, { "slim", "Slim ba
 local SECTIONS = {
   { "windows", "Windows" }, { "bid", "Bid window" }, { "dock", "Docking" }, { "colors", "Colours" },
   { "anim", "Animations" }, { "alerts", "Alerts" }, { "sounds", "Sounds" },
-  { "loot", "Loot" }, { "calendar", "Calendar" }, { "share", "Share" },
+  { "loot", "Loot" }, { "calendar", "Calendar" }, { "rankings", "Rankings" }, { "share", "Share" },
   { "raidtools", "Raid tools", officer = true },
 }
 -- a section this player gets: Raid tools for officers; the rest for all
@@ -4833,6 +4833,12 @@ function UI.builders.prefs(p)
   opt(cac, "Ask me to let a late joiner pick once it's locked", "srLateAsk", -246)
   grey(cac, "Only matters if you open a sheet (Soft-res page, New SR sheet).", 12, -278, PW - 24)
 
+  -- Rankings: live threat (livelog.lua)
+  local rkc = section("rankings", "Rankings", 100)
+  lbl(rkc, "|cffffd100Live threat|r", 12, -36)
+  local liveState = grey(rkc, "", 12, -56)
+  p.rankings = { liveState = liveState }
+
   -- Raid tools (officers): inviting the sign-ups
   local rtc = section("raidtools", "Raid tools", 126)
   opt(rtc, "Invite sign-ups: whisper Late and Maybe when there's room", "inviteWhisper", -36)
@@ -4934,6 +4940,15 @@ function UI.builders.prefs(p)
   function p:Refresh()
     p:Fit()
     local animOn = not sepgp_anim_off
+    -- Rankings: did the server answer
+    local LL, rk = sepgp_livelog, self.rankings
+    if LL and rk then
+      rk.liveState:SetText((LL.answered and "|cff66ff66The server shares threat:|r recorded in boss fights while you target the boss."
+        or LL.supported == false and "This server doesn't share threat, so the tank score uses WrynnPost's estimate."
+        or "Recorded in boss fights while you target the boss, if the server shares threat (as on Turtle WoW, "
+          .. "where TWThreat reads it). Otherwise the tank score uses WrynnPost's estimate.")
+        .. " Kills recorded go to the guild, and the tank score uses them for those bosses.")
+    end
     master:SetChecked(animOn)
     for _, c in ipairs(self.opts) do
       c:SetChecked(A:Pref(c.key) and true or false)

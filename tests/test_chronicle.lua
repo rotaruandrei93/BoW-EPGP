@@ -18,7 +18,7 @@ local function click(b)
 end
 -- a raid as the bot sends it (in 240-letter pieces)
 local function raidMsg(id, t, extra, v)
-  return 'CHRONR::{id="' .. id .. '",v=' .. (v or 3) .. ',n="Blackwing Lair",t=' .. t .. ',k=2,site="https://capy.chronicleclassic.com",' ..
+  return 'CHRONR::{id="' .. id .. '",v=' .. (v or 4) .. ',n="Blackwing Lair",t=' .. t .. ',k=2,site="https://capy.chronicleclassic.com",' ..
     'pl={"Officer:WARRIOR","Alice:PRIEST","Bob:ROGUE","Carl:MAGE"},' ..
     'b={{n="Razorgore the Untamed",s=120,d="1:900:96,3:850:80,4:700:40,2:100:",h="2:800:99,1:20:"},' ..
     '{n="Vaelastrasz the Corrupt",s=60,d="3:1200:99,1:1000:70,4:900:50",h="2:1500:90"}' .. (extra or "") .. '}}'
@@ -109,9 +109,9 @@ test("a raid from the old bot (numbers out of step) is asked for again, then rep
   ok(CH:Ask(true))
   ok(not sent("RaidCal", 'have.-oldv'), "not counted as had")
   local banners = table.getn(fired)
-  send('CHRONR::{id="oldv1234",v=3,n="Zul\'Gurub",t=' .. (time() - 3600) .. ',k=1,pl={"Donzill:SHAMAN","Farmr:HUNTER"},' ..
+  send('CHRONR::{id="oldv1234",v=4,n="Zul\'Gurub",t=' .. (time() - 3600) .. ',k=1,pl={"Donzill:SHAMAN","Farmr:HUNTER"},' ..
     'b={{n="Hakkar",s=75,d="2:500:50",h="1:600:92",tk="2:40:16:3:1:250"}}}')
-  eq(CH:Raid("oldv1234").v, 3)
+  eq(CH:Raid("oldv1234").v, 4)
   eq(CH:Rows(CH:Raid("oldv1234"), 1, "hps")[1].name, "Donzill", "the healer is the healer")
   eq(table.getn(fired), banners, "no new-raid banner for a replacement")
   wow.reset()
@@ -466,7 +466,8 @@ test("wipes, deaths in order, tanks: read; records count pulls; the tank board",
   local board = CH:TankBoard()
   eq(board[1].name, "Carl") eq(board[1].n, 6)
   eq(board[1].avoided, 10 + 9 + 12 + 9 + 20 + 9, "avoided swings add up")
-  eq(board[1].value, math.floor(69 / 210 * 100 + 0.5), "the share of all their swings")
+  eq(board[1].avoid, 69 / 210, "the share of all their swings")
+  ok(board[1].score >= 0 and board[1].score <= 100 and board[1].value == board[1].score, "ranked by the tank score")
   eq(board[2].name, "Officer") eq(board[2].n, 3)
   eq(board[1].bestRaid, "tank0001", "their best fight") eq(board[1].bestBoss, 1)
   -- records: wipes, the first kill's pull, who died first most, the boss not killed yet
@@ -482,6 +483,66 @@ test("wipes, deaths in order, tanks: read; records count pulls; the tank board",
   eq(best.name, "Officer") eq(best.value, 800)
 end)
 
+test("the tank score: threat, damage taken, cleaves, deaths against the others on the same boss; the build", function()
+  fresh()
+  -- the same boss twice: Carl (deep prot) with more threat, less damage taken and no cleaves, then Officer (fury-prot)
+  local function raid(id, t, tk, pu, cl)
+    return 'CHRONR::{id="' .. id .. '",v=4,n="Zul\'Gurub",t=' .. t .. ',k=1,pl={"Officer:WARRIOR","Alice:PRIEST","Bob:ROGUE","Carl:WARRIOR"},' ..
+      'b={{n="Hakkar",s=100,d="3:900:90,1:800:70,4:300:10",h="2:700:80",x="",w=0,dl="",tk="' .. tk .. '",pu=' .. pu .. ',cl=' .. cl .. ',tp=800}}}'
+  end
+  send(raid("score001", time() - 3600, "4:40:16:3:1:250:700:D", 2, 0))
+  send(raid("score002", time() - 2 * 3600, "1:40:12:1:3:420:480:F", 30, 9))
+  local carl = CH:TankScore(CH:Raid("score001"), 1, "Carl")
+  local officer, e = CH:TankScore(CH:Raid("score002"), 1, "Officer")
+  ok(carl and officer and carl > officer, "the better tanking scores higher: " .. tostring(carl) .. " / " .. tostring(officer))
+  eq(e.t.style, "Fury-Prot", "the build") eq(e.t.tps, 480)
+  eq(e.parts.cleaves, 0, "the most cleaves into the raid: the bottom of that part")
+  eq(CH:Tanks(CH:Raid("score001"), CH:Raid("score001").b[1])[1].style, "Deep Prot")
+end)
+
+test("live threat from the server: read, kept, shared, and used by the tank score", function()
+  fresh()
+  local L = sepgp_livelog
+  local t0 = time() - 3600
+  send('CHRONR::{id="live0001",v=4,n="Zul\'Gurub",t=' .. t0 .. ',k=1,pl={"Officer:WARRIOR","Alice:PRIEST","Bob:ROGUE","Carl:WARRIOR"},' ..
+    'b={{n="Hakkar",s=100,d="3:900:90,1:800:70,4:300:10",h="2:700:80",x="",w=0,dl="",tk="4:40:16:3:1:250:700:D",pu=5,cl=0,tp=800}}}')
+  -- the server's answers while Carl tanks Hakkar; Bob pulls it once
+  local target = L.Target
+  L.Target = function() return "Hakkar" end
+  L:Start("Hakkar")
+  L.fight.t = t0 + 600
+  L:Packet("TWTv4=Carl:1:1000:100:1;Bob:0:500:50:1")
+  L:Packet("TWTv4=Carl:1:2000:100:1;Bob:0:1500:75:1#TMTv1=x")
+  L:Packet("TWTv4=Carl:0:2100:80:1;Bob:1:2600:100:1")
+  L:Packet("TWTv4=Carl:0:600:20:1;Bob:1:2700:100:1")     -- a threat drop: Carl keeps what he built
+  L.Target = target
+  local f = L.fight
+  eq(f.p.Carl.th, 2100, "threat built only rises") eq(f.p.Bob.took, 1, "Bob took the boss once") eq(f.p.Carl.took, 0)
+  ok(L.answered, "the server answered")
+  L:Store({ key = f.key, t = f.t, s = 100, n = f.n, p = f.p })
+  L.fight = nil
+  local score, e = CH:TankScore(CH:Raid("live0001"), 1, "Carl")
+  ok(score and e.live, "the tank score uses it")
+  eq(e.live.tps, 21, "Carl's real threat a second") eq(e.live.pulls, 1, "aggro lost: Bob, once")
+  eq(e.v.pulls, 1, "in place of the log's 5")
+  -- the same kill from a guildie: one record, each player's highest
+  wow.fire("CHAT_MSG_ADDON", "BoWLive", "H;Dan123;Hakkar;100;" .. (t0 + 610) .. ";Hakkar", "GUILD", "Dan")
+  wow.fire("CHAT_MSG_ADDON", "BoWLive", "P;Dan123;Carl:2500:0,Bob:2000:2", "GUILD", "Dan")
+  wow.fire("CHAT_MSG_ADDON", "BoWLive", "E;Dan123", "GUILD", "Dan")
+  eq(table.getn(CH:DB().live), 1, "merged") eq(CH:DB().live[1].p.Carl.th, 2500) eq(CH:DB().live[1].p.Bob.took, 2)
+  -- a server that never answers: asked a few times, then left alone
+  L.answered, L.supported, L.asks = nil, nil, 0
+  L.Target = function() return "Hakkar" end
+  L:Start("Hakkar")
+  wow.addon = {}
+  for k = 1, 6 do L.askedAt = -100 L:Ask() end
+  L.Target = target L.fight = nil
+  local n = 0
+  for _, m in ipairs(wow.addon) do if m[1] == "TWT_UDTSv4" then n = n + 1 end end
+  eq(n, L.PROBES, "asked " .. L.PROBES .. " times") eq(L.supported, false)
+  L.supported = nil
+end)
+
 test("the Tanks view, the class filter, death and damage-taken notes, you against your class", function()
   fresh()
   for k = 1, 3 do send(tankRaid("tank000" .. k, time() - k * 86400)) end
@@ -494,7 +555,8 @@ test("the Tanks view, the class filter, death and damage-taken notes, you agains
   eq(p.tkPodium[1].value:GetText(), "36%", "their share avoided")
   eq(p.tRight.rows[1].cells[1]:GetText(), "Hakkar")
   ok(string.find(p.tRight.rows[1].cells[2]:GetText(), "Carl"))
-  eq(p.tRight.rows[1].cells[3]:GetText(), "40%")
+  eq(p.tRight.rows[1].cells[4]:GetText(), "40%", "avoided")
+  ok(tonumber(p.tRight.rows[1].cells[3]:GetText()), "the tank score")
   eq(p.tRight.rows[2].cells[1]:GetText(), "", "the off-tank under the same boss")
   this = p.tRight.rows[1] p.tRight.rows[1].__scripts.OnClick()
   eq(p.view, "raids", "a click opens the fight") eq(p.boss, 1)

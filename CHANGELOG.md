@@ -1,5 +1,22 @@
 # Changelog
 
+## 5.8.0
+
+**A tank score.** Tanks were ranked only by the share of boss swings they avoided, which mostly measures gear and class (a bear can't parry or block). They are now ranked by a tank score from 0 to 100. Each time someone tanks a boss, they are compared with everyone who tanked that boss in the last 30 days, so a hard boss doesn't count against anyone:
+
+- **Threat (30):** estimated threat a second (18), its lead over the raid's top damage dealer on that boss (6), and few boss swings landing on players who aren't its tanks, i.e. aggro lost (6). The log has no threat, so WrynnPost estimates it the way threat meters do: the damage done, each ability's bonus threat (Sunder Armor, Revenge, Shield Slam, Heroic Strike, Cleave...), the stance or form, Righteous Fury, and Blessing of Salvation on the others.
+- **Damage taken a second (30).**
+- **Raid safety (20):** few frontal attacks (Cleave, Flame Breath, Wing Buffet, Shadow Flame, Chromaggus's breaths...) hitting players who aren't its tanks: a sign the boss wasn't turned away from the raid. Some of those are the melee's own fault, so it counts for less than damage taken.
+- **Mitigation (10):** swings avoided or blocked (7), few crits taken (3).
+- **Deaths (10).**
+
+Also:
+
+- **Each tank's build:** Deep Prot, Fury-Prot, Arms-Prot, Bear or Paladin, read from the abilities they used. The board's tooltip gives their place among tanks of the same build, so a fury-prot tank, who trades damage taken for threat, can be compared with other fury-prot tanks.
+- **The Tanks page:** the podium shows each tank's threat a second with the score on its step. The raid's table has Score, Avoided, TPS (threat a second) and DTPS. Each tooltip breaks the score into its parts ("Threat 22/30 · Damage taken 18/30 · ...") and gives the boss's aggro lost and cleaves into the raid. On You: your score, your place overall and among your build, your threat, avoided or blocked, damage taken, kills tanked, deaths and your best fight.
+- **Live threat, where the server shares it.** Turtle WoW's server answers threat requests (TWThreat by Xerron/MarcelineVQ reads them this way). During a boss fight, while you target the boss, the addon asks too, or just listens when TWThreat is installed. If nothing answers after a few tries, it stops asking. Each kill it records goes to the guild, and for that boss the tank score uses the real lead over the others' threat and the real aggro lost.
+- **Needs WrynnPost 5.8.0.** Raids it sends are marked with the new format, and the addon asks again for older ones, so the raids you already have get the new numbers. With an older bot, the parts it doesn't send count as middling.
+
 ## 5.7.3
 
 - **Tanks: a podium.** The 30-day board shows its best 3 tanks on a podium, like Damage and Healing, with the share of swings they avoided. The rest are listed under it.
