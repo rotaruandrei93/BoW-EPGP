@@ -307,6 +307,7 @@ local TABS = {
   { key = "wishlist",  label = "Wishlist" },
   { key = "softres",   label = "Soft-res" },
   { key = "calendar",  label = "Calendar" },
+  { key = "rankings",  label = "Rankings" },
   { key = "gbank",     label = "Guild" },
   { key = "prefs",     label = "Settings" },
   { key = "settings",  label = "Guild config",    officer = true },
@@ -327,6 +328,7 @@ local GROUPS = {
     { key = "calendar", label = "Calendar", icon = "INV_Misc_PocketWatch_01", view = "raids" },
     { key = "softres", label = "Soft-res", icon = "Spell_Holy_SealOfMight", view = "reserve" },
     { key = "resets", tab = "calendar", label = "Resets", icon = "Spell_Holy_BorrowedTime", view = "resets" },
+    { key = "rankings", label = "Rankings", icon = "Ability_Warrior_BattleShout" },
   } },
   { key = "guild", label = "Guild", icon = "INV_Shirt_GuildTabard_01", entries = {
     { key = "gbank", label = "Bank alts", icon = "INV_Misc_Bag_08", view = "alts" },
@@ -4603,7 +4605,7 @@ function UI.builders.prefs(p)
 
   -- Alerts
   -- (the drop-downs in the card's right column, one row each, as elsewhere)
-  local lc = section("alerts", "Alerts", 316)
+  local lc = section("alerts", "Alerts", 342)
   local toasts = opt(lc, "Messages as toasts in this window, for", "toasts", -36)
   local toastS = at(pick(lc, toasts.labelText, 90, TOAST_S, "toastSeconds", "%d s"), lc, -38)
   local banner = opt(lc, "\"You won\" banner, shown for", "banner", -70)
@@ -4625,6 +4627,7 @@ function UI.builders.prefs(p)
   itemCol.sub = "bannerConfetti"
   opt(lc, "Minimap icon glows when something needs you", "glow", -240)
   opt(lc, "\"Your night\" when you leave the raid (EP, items, PR, place)", "nightSummary", -266)
+  opt(lc, "Banner when you make a boss's top 3 (Rankings, from Chronicle)", "chronBanner", -292)
 
   -- Sounds
   local sc = section("sounds", "Sounds", 210)

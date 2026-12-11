@@ -1,5 +1,14 @@
 # Changelog
 
+## 5.6.13
+
+- **Rankings (Raid > Rankings).** Your guild's raids from Chronicle (capy.chronicleclassic.com), inside the addon, with nothing to type or install. The guild's bot, WrynnPost, reads each new logged raid from Chronicle's public site and sends it to everyone's addon a few minutes after it's uploaded.
+  - **Last raids:** a gold, silver and bronze podium and a bar for every player, coloured by their Chronicle score (grey, green, blue, purple, orange, pink, gold). Pick a raid and one boss or the whole raid, and damage or healing. The top healer (or top damage) is shown under the podium.
+  - **Guild · 30 days:** the best average scores of the last 30 days, damage and healing side by side (3 ranked boss kills to be on it).
+  - **You:** your average score in big numbers, your place in the guild, your best fight, a column for every raid so you see if you're improving, and your best on each boss.
+  - **A banner when you make a boss's top 3** in a new raid ("Top damage on Nefarian", in gold, silver or bronze). Turn it off in Settings > Alerts.
+  - It needs the updated WrynnPost on the guild's side. **Ask the bot** fetches what you missed while offline; that also happens by itself at login.
+
 ## 5.6.12
 
 - **Hearing about updates.** When someone logs in on an older BoW-EPGP, one guildmate on a newer version answers, so they get the "New version available" line right away. Before, they only heard if someone newer logged in after them.

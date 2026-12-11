@@ -403,6 +403,11 @@ function RC:OnCommand(cmd, data, sender)
   end
   if not self:FromBot(sender) then return end
   self.botSeen = GetTime()
+  -- Chronicle raid rankings (chronicle.lua)
+  if string.sub(cmd, 1, 5) == "CHRON" then
+    if sepgp_chronicle then sepgp_chronicle:OnBot(cmd, data) end
+    return
+  end
   if cmd == "DID" then
     if mine then
       if data.success and data.userId and data.userId ~= "" then
