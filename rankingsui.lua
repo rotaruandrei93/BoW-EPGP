@@ -17,6 +17,10 @@ local W = K.W - 28            -- 752
 local LEFT_W = 300
 local RIGHT_W = W - LEFT_W - 8 -- 444
 local ROW = 19
+-- the cards were laid out for a 500-tall window: they grow with it, and
+-- their lists get the rows that fit (the footer keeps two lines under them)
+local GROW = math.max(0, (K.H or 500) - 500 - 14)
+local MORE = math.floor(GROW / ROW)
 local ICONS = "Interface\\Icons\\"
 local WHITE = "Interface\\Buttons\\WHITE8X8"
 local BIG_FONT = "Fonts\\FRIZQT__.TTF"
@@ -527,7 +531,7 @@ end
 local function raidCards(p)
   local L = card(p, "Podium")
   L:SetPoint("TOPLEFT", p, "TOPLEFT", 0, -58)
-  L:SetWidth(LEFT_W) L:SetHeight(310)
+  L:SetWidth(LEFT_W) L:SetHeight(310 + GROW)
   p.podium = podium(L)
   -- the best of the other kind, under the podium
   p.other = CreateFrame("Frame", nil, L)
@@ -546,9 +550,9 @@ local function raidCards(p)
 
   local R = card(p, "Damage")
   R:SetPoint("TOPLEFT", p, "TOPLEFT", LEFT_W + 8, -58)
-  R:SetWidth(RIGHT_W) R:SetHeight(310)
+  R:SetWidth(RIGHT_W) R:SetHeight(310 + GROW)
   -- (10 px kept free on the right for the scroll bar)
-  p.rows = barList(R, RIGHT_W - 10, 14, -34)
+  p.rows = barList(R, RIGHT_W - 10, 14 + MORE, -34)
   local function scrollTo(v)
     local most = math.max(0, table.getn(p.items or {}) - table.getn(p.rows))
     p.offset = math.max(0, math.min(most, v))
@@ -566,8 +570,8 @@ local function guildCards(p)
     local w = (W - 8) / 2
     local c = card(p, metric == "dps" and "Damage  ·  average DPS" or "Healing  ·  average HPS")
     c:SetPoint("TOPLEFT", p, "TOPLEFT", (i - 1) * (w + 8), -30)
-    c:SetWidth(w) c:SetHeight(338)
-    c.rows = barList(c, w, 15, -34)
+    c:SetWidth(w) c:SetHeight(338 + GROW)
+    c.rows = barList(c, w, 15 + MORE, -34)
     c.none = text(c, "GameFontDisableSmall", 0.6, 0.6, 0.6, "CENTER")
     c.none:SetPoint("CENTER", c, "CENTER", 0, 0)
     c.none:SetWidth(w - 30)
@@ -578,7 +582,7 @@ end
 local function youCards(p)
   local L = card(p, "Your average score")
   L:SetPoint("TOPLEFT", p, "TOPLEFT", 0, -30)
-  L:SetWidth(LEFT_W) L:SetHeight(338)
+  L:SetWidth(LEFT_W) L:SetHeight(338 + GROW)
   p.big = text(L, "GameFontNormalHuge", 1, 1, 1, "LEFT")
   p.big:SetFont(BIG_FONT, 44, "OUTLINE")
   p.big:SetPoint("TOPLEFT", L, "TOPLEFT", 14, -34)
@@ -623,8 +627,8 @@ local function youCards(p)
 
   local R = card(p, "Your best per boss")
   R:SetPoint("TOPLEFT", p, "TOPLEFT", LEFT_W + 8, -30)
-  R:SetWidth(RIGHT_W) R:SetHeight(338)
-  p.bossRows = barList(R, RIGHT_W, 15, -34)
+  R:SetWidth(RIGHT_W) R:SetHeight(338 + GROW)
+  p.bossRows = barList(R, RIGHT_W, 15 + MORE, -34)
   p.youRight = R
 end
 
@@ -648,7 +652,8 @@ end
 local function footer(p)
   p.foot = text(p, "GameFontDisableSmall", 0.6, 0.6, 0.6, "LEFT")
   p.foot:SetPoint("BOTTOMLEFT", p, "BOTTOMLEFT", 2, 4)
-  p.foot:SetWidth(W) p.foot:SetHeight(12) p.foot.sepgpTruncates = true
+  p.foot:SetWidth(W) p.foot:SetHeight(26)
+  p.foot:SetJustifyV("BOTTOM")
 end
 
 -- ask the bot for the newest raids: by hand (Refresh), or by itself when the
@@ -889,7 +894,7 @@ function UI.builders.rankings(p)
     self.foot:SetText("Data: Chronicle" .. (raid and raid.site and (" (" .. string.gsub(raid.site, "^https?://", "") .. ")") or "")
       .. ", through WrynnPost  ·  " .. table.getn(raids) .. " raid" .. (table.getn(raids) == 1 and "" or "s")
       .. (d.got and ("  ·  updated " .. K.ago(d.got)) or "")
-      .. (CH:BotNote() and ("  ·  |cffff8866" .. CH:BotNote() .. "|r") or ""))
+      .. (CH:BotNote() and ("\n|cffff8866" .. CH:BotNote() .. "|r") or ""))
     if not raid then
       showOnly(self, "empty")
       local asking = self.fetchAt and GetTime() - self.fetchAt < 10
@@ -938,7 +943,7 @@ end
 -- what rankingsui2.lua builds with
 sepgp_rankkit = { tex = tex, soft = soft, iconBox = iconBox, classIcon = classIcon, classRGB = classRGB,
   barList = barList, paintRows = paintRows, play = play, settle = settle, scoreText = scoreText,
-  raidLabel = raidLabel, ord = ord, METRIC = METRIC, W = W, LEFT_W = LEFT_W, RIGHT_W = RIGHT_W, ROW = ROW,
+  raidLabel = raidLabel, ord = ord, METRIC = METRIC, W = W, LEFT_W = LEFT_W, RIGHT_W = RIGHT_W, ROW = ROW, GROW = GROW, MORE = MORE,
   ICONS = ICONS, TEX = TEX, WHITE = WHITE, PLACE = PLACE, podium = podium, paintPodium = paintPodium,
   shortName = shortName, layoutRows = layoutRows }
 

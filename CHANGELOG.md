@@ -1,5 +1,12 @@
 # Changelog
 
+## 5.8.5
+
+- **Rankings uses the taller window.** Its cards kept the old height and left an empty band above the footer. They now reach the footer, and the lists show four or five more rows before they scroll: damage and healing, the tanks' table and the players under the tank podium, Records, Consumes, You.
+- **The footer's WrynnPost note is on its own line**, so it's no longer cut off with "...".
+- **More room between the tanks' DTPS column and the scroll bar.**
+- **Settings sections get their grey card background back.** In the game each section's card could end up a small square in its corner, so the section showed the game through it. Each section is now its own card, with its own size.
+
 ## 5.8.4
 
 - **Every tank is found, boss copies and guards included.** WrynnPost picked a boss's tanks from the boss's melee pooled together, so tanks on its copies or adds were missed: on Skeram only one tank of four showed, and Sartura showed none. WrynnPost 5.8.4 looks at each enemy separately. Whoever held one of the boss's copies, Sartura's guards, any of the bugs, or Majordomo's, Lucifron's or Gehennas' adds counts as one of its tanks. Adds that hit whoever is near, like Ouro's scarabs, don't. Logs often miss melee out of the logger's range, so someone who clearly tanked elsewhere in the raid counts even with only a few hits logged on a boss.

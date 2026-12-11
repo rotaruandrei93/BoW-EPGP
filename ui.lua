@@ -2146,7 +2146,7 @@ UI.builders = {}
 -- the helpers, for tabs built in their own files (calendarui.lua)
 UI.kit = { text = text, flat = flat, button = button, closeButton = closeButton, editbox = editbox,
   checkbox = checkbox, dropdown = dropdown, card = card, list = list, labelled = labelled,
-  classText = classText, uname = uname, ago = ago, W = W, ROW_H = ROW_H }
+  classText = classText, uname = uname, ago = ago, W = W, H = H, ROW_H = ROW_H }
 
 ---------------------------------------------------------------------------
 -- Standings
@@ -4362,15 +4362,15 @@ function UI.builders.prefs(p)
   local COL2 = math.floor(PW / 2) + 6  -- a second column inside a card
   p.opts, p.sections, p.sectionButtons, p.cards = {}, {}, {}, {}
 
+  -- a section is its card: its own size and place (not stretched over a
+  -- holder frame, which could leave the card a dot in the game)
   local function section(key, title, height)
-    local s = CreateFrame("Frame", nil, p)
-    s:SetPoint("TOPLEFT", p, "TOPLEFT", PX, -TOP)
-    s:SetWidth(PW) s:SetHeight(height)
-    local c = card(s, title)
-    c:SetAllPoints(s)
-    c.flowSection = s
-    s:Hide()
-    p.sections[key] = s
+    local c = card(p, title)
+    c:SetPoint("TOPLEFT", p, "TOPLEFT", PX, -TOP)
+    c:SetWidth(PW) c:SetHeight(height)
+    c.flowSection = c
+    c:Hide()
+    p.sections[key] = c
     p.cards[key] = c
     return c
   end

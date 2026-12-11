@@ -44,9 +44,10 @@ end
 ---------------------------------------------------------------------------
 -- Tanks
 ---------------------------------------------------------------------------
-local TK_ROWS = 14
-local TK_COLS = { { "Boss", 8, 128, "LEFT" }, { "Tank", 140, 92, "LEFT" }, { "Score", 234, 40, "RIGHT" },
-  { "Avoided", 278, 50, "RIGHT" }, { "TPS", 332, 44, "RIGHT" }, { "DTPS", 380, 50, "RIGHT" } }
+local TK_ROWS = 14 + math.floor(RK.GROW / 18)
+-- (the last column ends 20 short of the card's edge: room for the scroll bar)
+local TK_COLS = { { "Boss", 8, 124, "LEFT" }, { "Tank", 136, 90, "LEFT" }, { "Score", 228, 40, "RIGHT" },
+  { "Avoided", 272, 48, "RIGHT" }, { "TPS", 322, 44, "RIGHT" }, { "DTPS", 370, 46, "RIGHT" } }
 
 local function tipLines(b)
   if not b.tip then return end
@@ -60,10 +61,10 @@ end
 local function tankCards(p)
   local L = card(p, "Tanks  ·  30 days  ·  boss swings avoided")
   L:SetPoint("TOPLEFT", p, "TOPLEFT", 0, -58)
-  L:SetWidth(RK.LEFT_W) L:SetHeight(310)
+  L:SetWidth(RK.LEFT_W) L:SetHeight(310 + RK.GROW)
   -- the best 3 on a podium, like Damage and Healing; the rest under it
   p.tkPodium = RK.podium(L)
-  L.rows = RK.barList(L, RK.LEFT_W - 10, 3, -250)
+  L.rows = RK.barList(L, RK.LEFT_W - 10, 3 + RK.MORE, -250)
   local function restTo(v)
     local most = math.max(0, table.getn(p.tkItems or {}) - 3 - table.getn(L.rows))
     p.tkRest = math.max(0, math.min(most, v))
@@ -100,7 +101,7 @@ local function tankCards(p)
   p.tLeft = L
   local R = card(p, "Tanks")
   R:SetPoint("TOPLEFT", p, "TOPLEFT", RK.LEFT_W + 8, -58)
-  R:SetWidth(RK.RIGHT_W) R:SetHeight(310)
+  R:SetWidth(RK.RIGHT_W) R:SetHeight(310 + RK.GROW)
   R.heads = {}
   for k, c in ipairs(TK_COLS) do
     local t = text(R, "GameFontNormalSmall", 1, 0.72, 0.3, c[4])
