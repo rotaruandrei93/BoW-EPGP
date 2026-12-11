@@ -588,7 +588,12 @@ pcall(function()
   -- the details card, beside a row (moved into the window for the picture)
   rp.view, rp.metric, rp.boss = "raids", "dps", nil
   rp:Refresh()
+  -- the mouse on the row's bar, as in the game
+  local oldCursor = GetCursorPosition
+  local okc, cx, cy = pcall(function() local l = rp.rows[2]:GetLeft() local _, y = rp.rows[2]:GetCenter() return l + 60, y end)
+  if okc and cx then GetCursorPosition = function() return cx, cy end end
   this = rp.rows[2] rp.rows[2].__scripts.OnEnter()
+  GetCursorPosition = oldCursor
   local tip = sepgp_rank2.tip
   if tip then
     pcall(shot, "rankings-details")

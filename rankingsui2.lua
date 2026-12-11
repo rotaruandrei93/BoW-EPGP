@@ -190,15 +190,32 @@ function R2:Tip(owner, raid, b, metric, row)
   f.note:SetText(table.concat(notes, "\n"))
   local noteH = table.getn(notes) * 14
   f:SetHeight(-y + 10 + noteH)
-  -- beside the row, on the side with room
-  f:ClearAllPoints()
-  local cx = owner.GetCenter and owner:GetCenter()
-  if cx and cx > (UIParent:GetWidth() or 1024) / 2 then
-    f:SetPoint("TOPRIGHT", owner, "TOPLEFT", -10, 10)
-  else
-    f:SetPoint("TOPLEFT", owner, "TOPRIGHT", 10, 10)
+  -- by the mouse, on its right (on its left only when there's no room
+  -- there), and it follows the mouse along the row
+  R2.PlaceTip(f)
+  if not f.follows then
+    f.follows = true
+    if f.SetClampedToScreen then f:SetClampedToScreen(true) end
+    f:SetScript("OnUpdate", function() R2.PlaceTip(this) end)
   end
   f:Show()
+end
+
+-- the card's top left just right of and below the mouse pointer
+function R2.PlaceTip(f)
+  local x, y = GetCursorPosition()
+  local sc = (f.GetEffectiveScale and f:GetEffectiveScale()) or 1
+  x, y = (x or 0) / sc, (y or 0) / sc
+  if x == f.atX and y == f.atY then return end
+  f.atX, f.atY = x, y
+  local w = f:GetWidth() or 300
+  local screenW = (UIParent:GetWidth() or 1024) * ((UIParent.GetEffectiveScale and UIParent:GetEffectiveScale()) or 1) / sc
+  f:ClearAllPoints()
+  if x + 22 + w > screenW then
+    f:SetPoint("TOPRIGHT", UIParent, "BOTTOMLEFT", x - 12, y + 12)
+  else
+    f:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", x + 22, y + 12)
+  end
 end
 
 function R2:HideTip()

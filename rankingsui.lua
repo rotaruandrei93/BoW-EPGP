@@ -503,7 +503,7 @@ local function pickers(p)
     return out
   end, function(v) p.raidId = v p.boss = nil p.offset = 0 p.grow = true p:Refresh() end)
   p.raidDrop:SetPoint("TOPLEFT", p, "TOPLEFT", 0, -30)
-  p.bossDrop = dropdown(p, 220, function()
+  p.bossDrop = dropdown(p, 176, function()
     local out = { { text = "Whole raid", value = 0 } }
     local r = CH:Raid(p.raidId)
     if r then for i, b in ipairs(r.b) do table.insert(out, { text = b.n, value = i }) end end
