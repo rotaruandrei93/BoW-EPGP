@@ -326,7 +326,6 @@ local GROUPS = {
     { key = "wishlist", label = "Wishlist", icon = "INV_Scroll_03" },
     { key = "calendar", label = "Calendar", icon = "INV_Misc_PocketWatch_01", view = "raids" },
     { key = "softres", label = "Soft-res", icon = "Spell_Holy_SealOfMight", view = "reserve" },
-    { key = "srsetup", tab = "softres", label = "SR loot setup", icon = "INV_Misc_Dice_01", view = "setup" },
     { key = "resets", tab = "calendar", label = "Resets", icon = "Spell_Holy_BorrowedTime", view = "resets" },
   } },
   { key = "guild", label = "Guild", icon = "INV_Shirt_GuildTabard_01", entries = {
@@ -1831,7 +1830,6 @@ function UI:ShowTab(key, view)
   if not view and not ENTRY[key] then
     local p = self.pages[e.tab]
     local cur = (p and p.view) or (e.tab == "gbank" and self:State().gbankView) or (e.tab == "calendar" and self:State().calView)
-      or (e.tab == "softres" and (self:State().srView or "reserve"))
     local ev = cur and self:EntryFor(e.tab, cur)
     if ev and (not ev.officer or admin()) then e = ev end
   end
@@ -3878,6 +3876,10 @@ local function buildSetup(p)
   announce:SetPoint("LEFT", secs, "RIGHT", 8, 0)
   local win = button(p, "Roll window", function() R:ShowWindow(GetNumLootItems() > 0 and R:LootItems() or nil) end)
   win:SetPoint("TOPRIGHT", p, "TOPRIGHT", 0, 0)
+  -- back to the sheets (this is the Soft-res page's loot master side)
+  local back = button(p, "Back to soft-reserves", function() UI:ShowTab("softres", "reserve") end)
+  back:SetPoint("RIGHT", win, "LEFT", -6, 0)
+  p.back = back
 
   -- RollFor's automation (autoloot.lua) and the raiders' roll popup
   local autoLoot = checkbox(p, "Auto-loot trash to me", function(_, v) sepgp_autoloot = v end)
@@ -4058,10 +4060,37 @@ local function buildSetup(p)
   end
 end
 
--- The Soft-res tab: two views (the side menu).
---  reserve: everyone picks their soft-reserves here (the Calendar tab's
---           sheet panel, with only the sheets: calendarui.lua)
---  setup:   the loot master's side: loot mode, imports, the sheet in use
+-- The Soft-res tab, the one place for soft-reserves:
+--  reserve: the sheets; everyone picks their items here (calendarui.lua's
+--           sheet panel, the sheets only)
+--  setup:   the loot master's side (its Loot master tools button): loot
+--           mode, the raidres import, the sheet in use, name matching
+
+-- who gets the loot master's side: officers, the raid's leader, assistants
+-- and master looter, and a sheet's opener
+function UI:LootBoss()
+  if admin() or (IsRaidLeader and IsRaidLeader()) or (IsRaidOfficer and IsRaidOfficer()) then return true end
+  if sepgp.lootMaster and sepgp:lootMaster() then return true end
+  local SS = sepgp_srsheet
+  for _, s in ipairs(SS and SS:List() or {}) do
+    if SS:CanManage(s) then return true end
+  end
+  return false
+end
+
+-- the Soft-res page on a sheet ("s:<id>"), picking its items; or on a new
+-- one ("new"), for a Calendar raid
+function UI:GoSoftRes(sel, event)
+  self:ShowTab("softres", "reserve")
+  local rv = self.pages.softres.reserve
+  rv.sel, rv.viewing = sel, false
+  rv.newEvent = sel == "new" and event or nil
+  rv.newRaid = nil
+  local s = sel ~= "new" and sepgp_srsheet:Get(string.sub(sel or "", 3))
+  rv.picking = s and not sepgp_srsheet:IsLocked(s) and true or false
+  rv:Refresh()
+end
+
 function UI.builders.softres(p)
   local S = CreateFrame("Frame", nil, p)
   S:SetAllPoints(p)
@@ -4079,6 +4108,7 @@ function UI.builders.softres(p)
   p.view = st.srView == "setup" and "setup" or "reserve"
   function p:ShowView(v) p.view = v st.srView = v end
   function p:Refresh()
+    if p.view == "setup" and not UI:LootBoss() then p.view = "reserve" end
     S:Refresh()
     if p.view == "setup" then Rv:Hide() S:Show()
     else S:Hide() Rv:Show() Rv:Refresh() end
@@ -4581,7 +4611,7 @@ function UI.builders.prefs(p)
   opt(loc, "Raid leader: whisper raiders with an older BoW-EPGP to update (once each)", "versionNudge", -206)
   opt(loc, "After giving an item: an Undo / Move to bar for 2 minutes", "undoBar", -232)
   grey(loc, "D/E and Bank are only given to while they are in the group. Right-click a player to set them.", 12, -264, PW - 24)
-  grey(loc, "Roll length, announces and auto loot: the Soft-res tab.", 12, -286)
+  grey(loc, "Roll length, announces and auto loot: Soft-res page, Loot master tools.", 12, -286)
 
   -- Calendar: soft-reserve sheets
   local cac = section("calendar", "Calendar", 226)

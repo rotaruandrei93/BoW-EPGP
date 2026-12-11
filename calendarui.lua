@@ -612,8 +612,19 @@ function UI.builders.calendar(p)
   refresh:SetPoint("TOPRIGHT", p, "TOPRIGHT", 0, 0)
   local unlink = button(p, "Unlink Discord", function() RC:Unlink() p:Refresh() end, true)
   unlink:SetPoint("RIGHT", refresh, "LEFT", -6, 0)
-  local newSheet = button(p, "New SR sheet", function() p.sel = "new" p.picking = false p:Refresh() end)
+  local newSheet = button(p, "New SR sheet", function() p.sel = "new" p.picking = false p.newEvent = nil p:Refresh() end)
   newSheet:SetPoint("RIGHT", unlink, "LEFT", -6, 0)
+  if srOnly then
+    newSheet:ClearAllPoints()
+    newSheet:SetPoint("RIGHT", refresh, "LEFT", -6, 0)
+    -- the loot master's side of it (ui.lua): officers, the raid's leader
+    -- and master looter, a sheet's opener
+    p.lootTools = button(p, "Loot master tools", function()
+      local page = sepgp_ui.pages.softres
+      page:ShowView("setup") page:Refresh()
+    end)
+    p.lootTools:SetPoint("RIGHT", newSheet, "LEFT", -6, 0)
+  end
 
   -- left: the raids
   local L = list(p, { { title = "When", width = 80 }, { title = "Raid", width = 112 }, { title = "You", width = 30 } }, 18)
@@ -621,7 +632,7 @@ function UI.builders.calendar(p)
   L:SetPoint("BOTTOMLEFT", p, "BOTTOMLEFT", 0, 0)
   L:SetWidth(LEFT_W)
   L.onClick = function(row, item)
-    if p.sel ~= item.key then p.newRaid = nil p.role = nil end
+    if p.sel ~= item.key then p.newRaid = nil p.role = nil p.newEvent = nil end
     p.sel = item.key
     p.picking = false
     if item.eventId then RC:RequestEvent(item.eventId) RC:CheckAccess(item.eventId) end
@@ -814,6 +825,12 @@ function UI.builders.calendar(p)
     p:Refresh()
   end, true)
   del:SetPoint("LEFT", lock, "RIGHT", 6, 0)
+  -- the Calendar only shows the sheet: reserving is on the Soft-res page,
+  -- the one place for it
+  local go = button(R, "Soft-reserve", function()
+    sepgp_ui:GoSoftRes(p.sheet and ("s:" .. p.sheet.id) or "new", p.event)
+  end)
+  p.go = go
 
   -- officers open a sheet: raid, picks each, SR+ step
   p.newRaid, p.newPer, p.newPlus = nil, 1, 10
@@ -835,7 +852,7 @@ function UI.builders.calendar(p)
   end, function(v) p.newPlus = v p:Refresh() end)
   plusDrop:SetPoint("LEFT", perDrop, "RIGHT", 6, 0)
   local open = button(R, "Open", function()
-    local e = p.event
+    local e = p.event or p.newEvent
     local s, why = SS:New(p.newRaid, { per = p.newPer, plus = p.newPlus,
       raidAt = e and e.startTime or time(), lockAt = e and tonumber(e.startTime) or nil,
       eventId = e and e.id or nil, title = e and e.title or nil })
@@ -982,7 +999,7 @@ function UI.builders.calendar(p)
 
   local signParts = { mine, role, sign, linkL, linkName, link, signHead }
   for _, b in pairs(statusBtns) do table.insert(signParts, b) end
-  local srParts = { srHead, rules, choose, apply, lock, del, raidDrop, perDrop, plusDrop, open }
+  local srParts = { srHead, rules, choose, apply, lock, del, raidDrop, perDrop, plusDrop, open, go }
   for _, fs in ipairs(picks) do
     table.insert(srParts, fs) table.insert(srParts, fs.iconBorder) table.insert(srParts, fs.icon)
   end
@@ -1000,9 +1017,20 @@ function UI.builders.calendar(p)
     srHead:Show()
     rules:Show()
     for _, fs in ipairs(picks) do fs:SetText("") fs:Show() fs.icon:Hide() fs.iconBorder:Hide() end
-    choose:Hide() apply:Hide() lock:Hide() del:Hide() p.announce:Hide()
+    choose:Hide() apply:Hide() lock:Hide() del:Hide() p.announce:Hide() go:Hide()
     raidDrop:Hide() perDrop:Hide() plusDrop:Hide() open:Hide()
+    if not s and not srOnly then
+      rules:SetText("No soft-reserve sheet for this raid yet.")
+      if IsInGuild and IsInGuild() then
+        go:SetLabel("Open a soft-reserve sheet")
+        go:ClearAllPoints()
+        go:SetPoint("TOPLEFT", rules, "BOTTOMLEFT", 0, -8)
+        go:Show()
+      end
+      return
+    end
     if not s then
+      if not p.newRaid and p.newEvent then p.newRaid = guessRaid(p.newEvent.title) end
       if IsInGuild and IsInGuild() then
         rules:SetText("No soft-reserve sheet for this raid yet. Open one:")
         if not p.newRaid then p.newRaid = guessRaid(e and e.title) end
@@ -1049,6 +1077,13 @@ function UI.builders.calendar(p)
       end
     end
     local below = picks[math.max(1, math.min(3, s.per or 1))]
+    if not srOnly then
+      go:SetLabel(locked and "See the soft-reserves" or "Soft-reserve")
+      go:ClearAllPoints()
+      go:SetPoint("TOPLEFT", below, "BOTTOMLEFT", -24, -10)
+      go:Show()
+      return
+    end
     choose:ClearAllPoints()
     choose:SetPoint("TOPLEFT", below, "BOTTOMLEFT", -24, -10)
     choose:Show()
@@ -1410,7 +1445,7 @@ function UI.builders.calendar(p)
     local bot = d.bot
     local s
     if srOnly then
-      s = "Pick a raid on the left, then Choose items. Sign-ups: the Calendar tab."
+      s = "Pick a raid on the left, then Choose items."
     elseif not bot then
       s = "|cffff8a6aNo Discord bot answering.|r Sign-ups need RaidCalendarBot running in the guild."
     elseif not d.discordId then
@@ -1421,7 +1456,8 @@ function UI.builders.calendar(p)
     if d.lastUpdated and not srOnly then s = s .. " · updated " .. K.ago(d.lastUpdated) end
     status:SetText(s)
     if d.discordId and not srOnly then unlink:Show() else unlink:Hide() end
-    sepgp_ui.ShowIf(newSheet, IsInGuild and IsInGuild() and true or false)
+    sepgp_ui.ShowIf(newSheet, srOnly and IsInGuild and IsInGuild() and true or false)
+    if p.lootTools then sepgp_ui.ShowIf(p.lootTools, sepgp_ui:LootBoss()) end
 
     -- the list: Discord raids, then sheets of no raid
     local rows = {}
@@ -1431,8 +1467,8 @@ function UI.builders.calendar(p)
     end
     local now = time()
     for _, sh in ipairs(SS:List()) do
-      local linked = not srOnly and sh.eventId and d.events[tostring(sh.eventId)]
-      if not linked and (sh.raidAt or 0) > now - 2 * 86400 then
+      -- (the Calendar: the raids only; their sheets are on the Soft-res page)
+      if srOnly and (sh.raidAt or 0) > now - 2 * 86400 then
         table.insert(rows, { key = "s:" .. sh.id, sheetId = sh.id, t = sh.raidAt or 0, when = sh.raidAt,
           cells = { "", (srOnly and "" or "|cffc08cffSR|r ") .. (sh.title or sh.zone or "?"),
             srOnly and table.getn(SS:PicksOf(sh, UnitName("player"))) > 0 and "|cff40ff40SR|r" or "" } })
@@ -1523,9 +1559,10 @@ function UI.builders.calendar(p)
     if p.sel == "new" then
       if not (IsInGuild and IsInGuild()) then p.sel = nil return end
       title:SetText("New soft-reserve sheet")
-      sub:SetText("For a raid that isn't on Discord. Raiders pick their items in the Soft-res tab.")
+      sub:SetText(p.newEvent and ("For " .. (p.newEvent.title or "?") .. ", " .. date("%A %b %d %H:%M", tonumber(p.newEvent.startTime) or 0) .. ".")
+        or "Pick the raid, how many items each, and SR+. Raiders then pick their items here.")
       title:Show() sub:Show()
-      paintSheet(sub, nil, nil)
+      paintSheet(sub, nil, p.newEvent)
       return
     end
 
@@ -1550,6 +1587,8 @@ function UI.builders.calendar(p)
       paintSheet((d.discordId and role) or p.linkName, sh, e)
       self:FitRoster()
     else
+      -- (its Discord raid, if any: the specs people signed up with)
+      p.whoEvent = sh.eventId and d.events[tostring(sh.eventId)] or nil
       title:SetText((sh.title or sh.zone or "?"))
       sub:SetText(string.format("%s · opened by %s", date("%A %b %d %H:%M", sh.raidAt or 0), sh.by or "?"))
       title:Show() sub:Show()
@@ -1650,7 +1689,7 @@ function UI.builders.calendar(p)
         local who = {}
         for _, r in ipairs(list) do
           if not people[r.name] then people[r.name] = true n = n + 1 end
-          local class, spec, role = self:WhoIs(r.name, e, classOf)
+          local class, spec, role = self:WhoIs(r.name, e or self.whoEvent, classOf)
           local cr, cg, cb = classColor(class)
           table.insert(who, { name = r.name, plus = r.plus, rolls = r.rolls,
             hex = cr and string.format("|cff%02x%02x%02x", cr * 255, cg * 255, cb * 255) or "|cffffffff",

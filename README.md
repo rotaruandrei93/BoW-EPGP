@@ -105,7 +105,7 @@ The guild's raids come straight from **Discord** (Raid-Helper, through our raid 
 
 - **Link Discord** once, then pick your role and press **Sign up**, or **Late**, **Maybe**, **Bench** or **Absent**.
 - Your last choice is remembered for next time.
-- Each raid can have a **soft-reserve sheet**: choose your items right there, or in the **Soft-res** page, no website needed.
+- Each raid can have a **soft-reserve sheet**: press **Soft-reserve** and choose your items on the **Soft-res** page, no website needed.
 
 <p align="center"><img src="docs/images/raid-calendar.png" alt="The raid calendar with Discord sign-ups" width="95%"></p>
 
