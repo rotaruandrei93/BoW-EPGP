@@ -148,7 +148,7 @@ local function tankCards(p)
 end
 
 -- the score's parts, in its own groups: "threat 22/30 ..."
-local PART_GROUPS = { { "Threat", { "tps", "lead", "pulls" } }, { "Damage taken", { "dtps" } },
+local PART_GROUPS = { { "Threat", { "tps", "lead", "pulls" } }, { "Damage per hit", { "hit" } },
   { "Raid safety", { "cleaves" } }, { "Mitigation", { "mitig", "crits" } }, { "Deaths", { "deaths" } } }
 local function partsLine(parts)
   if not parts then return nil end
@@ -181,7 +181,13 @@ local function tankTip(name, t, extra, e)
   end
   table.insert(tip, string.format("Avoided %s of %d boss swings (miss, dodge, parry)", pct(t.avoid), t.swings))
   table.insert(tip, string.format("Blocked: %d  ·  crits taken: %d", t.blocked, t.crits))
-  table.insert(tip, string.format("Damage taken: %d a second", t.dtps))
+  local hit = e and e.v and e.v.hit or t.hit
+  table.insert(tip, string.format("Damage taken: %d a second", t.dtps) ..
+    (hit and ("  ·  " .. hit .. " per hit that landed") or ""))
+  if not e and t.avg and t.avg ~= t.score then
+    table.insert(tip, string.format("|cff999999Average %d over %d fight%s (few fights lean toward 50)|r",
+      t.avg, t.n, t.n == 1 and "" or "s"))
+  end
   local b = e and e.boss
   if b and m then
     table.insert(tip, string.format("The raid: %d frontal hits on others (cleaves)", b.cl or 0))
@@ -216,7 +222,7 @@ function R3:PaintYou(p, rows)
   local lines = {
     { "Threat", mine.tps and ("about " .. mine.tps .. " a second") or "-" },
     { "Avoided or blocked", pct((mine.avoided + mine.blocked) / math.max(1, mine.swings)) },
-    { "Damage taken", mine.dtps .. " a second" },
+    { "Damage taken", mine.dtps .. " a second" .. (mine.hit and ("  ·  " .. mine.hit .. " a hit") or "") },
     { "Boss kills tanked", mine.n },
     { "Deaths", (mine.deaths or 0) > 0 and ("|cffff6666" .. mine.deaths .. "|r") or "0" },
   }

@@ -420,13 +420,15 @@ CH.STYLES = { D = "Deep Prot", F = "Fury-Prot", A = "Arms-Prot", B = "Bear", P =
 -- The tank score (0-100): each time someone tanked a boss, compared with
 -- everyone who tanked that boss in the last 30 days. Each part is where
 -- they stand among them (0 = the worst, 1 = the best), weighted:
---   threat 30 (estimated threat a second 18, its lead over the raid's top
---   damage dealer 6, few boss swings on others 6), damage taken a second 30,
---   few frontal hits (cleaves) into the raid 20, swings avoided or blocked
---   7, few crits taken 3, no deaths 10.
+--   threat 35 (estimated threat a second 21, its lead over the raid's top
+--   damage dealer 7, few boss swings on others 7), little damage per boss
+--   hit that landed 25 (armour, blocks, cooldowns: unlike damage a second it
+--   doesn't punish the tank who held the hardest-hitting mob), few frontal
+--   hits (cleaves) into the raid 20, swings avoided or blocked 7, few crits
+--   taken 3, no deaths 10.
 -- Without the v4 numbers (an older bot) a part counts as middling.
 ---------------------------------------------------------------------------
-CH.TANK_WEIGHTS = { tps = 18, lead = 6, pulls = 6, dtps = 30, cleaves = 20, mitig = 7, crits = 3, deaths = 10 }
+CH.TANK_WEIGHTS = { tps = 21, lead = 7, pulls = 7, hit = 25, cleaves = 20, mitig = 7, crits = 3, deaths = 10 }
 
 -- where v stands in list (higher = better unless low): 0..1, ties share
 local function standing(list, v, low)
@@ -439,6 +441,13 @@ local function standing(list, v, low)
   end
   if n <= 1 then return 0.5 end
   return (below + (same - 1) / 2) / (n - 1)
+end
+
+-- a tank's damage taken per boss hit that landed (not avoided), or nil
+function CH.PerHit(t, b)
+  local landed = (t.swings or 0) - (t.avoided or 0)
+  if not (t.dtps and b and (b.s or 0) > 0 and landed > 0) then return nil end
+  return math.floor(t.dtps * b.s / landed + 0.5)
 end
 
 -- the live threat kept for a boss of a raid (livelog.lua), or nil: the
@@ -486,7 +495,7 @@ function CH:TankEntries(days)
           local e = { raid = raid, bi = bi, boss = b, t = t }
           e.v = {
             tps = t.tps, lead = (t.tps and b.tp and b.tp > 0) and t.tps / b.tp or nil, pulls = b.pu,
-            dtps = t.dtps, cleaves = b.cl, mitig = (t.avoided + t.blocked) / math.max(1, t.swings),
+            hit = CH.PerHit(t, b), cleaves = b.cl, mitig = (t.avoided + t.blocked) / math.max(1, t.swings),
             crits = t.crits / math.max(1, t.swings), deaths = t.deaths,
           }
           -- the server's own threat, when someone recorded it: the lead and
@@ -505,7 +514,7 @@ function CH:TankEntries(days)
       end
     end
   end
-  local LOW = { pulls = true, dtps = true, cleaves = true, crits = true, deaths = true }
+  local LOW = { pulls = true, hit = true, cleaves = true, crits = true, deaths = true }
   for _, group in pairs(byBoss) do
     local cols = {}
     for k in pairs(self.TANK_WEIGHTS) do
@@ -535,6 +544,7 @@ function CH:TankScore(raid, bi, name)
 end
 
 CH.TANK_MIN = 3   -- bosses tanked, to be on the tank board
+CH.TANK_SURE = 2  -- a board's average is pulled toward 50 as if by this many middling fights
 
 -- the days of tanking a raid's scores come from: the last 30, or all kept
 -- for a raid older than that
@@ -557,6 +567,7 @@ function CH:TankBoard(days, raid)
     local a = acc[t.name]
     if not a then
       a = { name = t.name, class = t.class, n = 0, swings = 0, avoided = 0, blocked = 0, crits = 0, dt = 0, deaths = 0,
+        hit = 0, hitN = 0,
         score = 0, tps = 0, tpsN = 0, parts = {}, styles = {}, best = -1 }
       acc[t.name] = a
       table.insert(order, a)
@@ -565,6 +576,7 @@ function CH:TankBoard(days, raid)
     a.swings, a.avoided, a.blocked, a.crits = a.swings + t.swings, a.avoided + t.avoided, a.blocked + t.blocked, a.crits + t.crits
     a.dt, a.deaths, a.score = a.dt + t.dtps, a.deaths + t.deaths, a.score + (e.score or 0)
     if t.tps then a.tps, a.tpsN = a.tps + t.tps, a.tpsN + 1 end
+    if e.v and e.v.hit then a.hit, a.hitN = a.hit + e.v.hit, a.hitN + 1 end
     for k, v in pairs(e.parts or {}) do a.parts[k] = (a.parts[k] or 0) + v end
     if t.style then a.styles[t.style] = (a.styles[t.style] or 0) + 1 end
     a.spec = a.spec or t.spec
@@ -578,10 +590,14 @@ function CH:TankBoard(days, raid)
       for st, c in pairs(a.styles) do if c > most then style, most = st, c end end
       local parts = {}
       for k, v in pairs(a.parts) do parts[k] = v / a.n end
-      local score = math.floor(a.score / a.n + 0.5)
+      -- few fights say little: the average leans toward a middling 50
+      local k = self.TANK_SURE
+      local avg = math.floor(a.score / a.n + 0.5)
+      local score = math.floor((a.score + 50 * k) / (a.n + k) + 0.5)
       table.insert(rows, { name = a.name, class = a.class, n = a.n, swings = a.swings, avoided = a.avoided,
         blocked = a.blocked, crits = a.crits, avoid = a.avoided / math.max(1, a.swings),
-        score = score, value = score, parts = parts, style = style,
+        score = score, value = score, avg = avg, parts = parts, style = style,
+        hit = a.hitN > 0 and math.floor(a.hit / a.hitN + 0.5) or nil,
         tps = a.tpsN > 0 and math.floor(a.tps / a.tpsN + 0.5) or nil,
         dtps = math.floor(a.dt / a.n + 0.5), deaths = a.deaths, spec = a.spec,
         bestRaid = a.bestRaid, bestBoss = a.bestBoss, bestScore = a.best })
@@ -909,6 +925,10 @@ function CH:BotNote()
   if t and time() - t >= 20 and (self.okAt or 0) < t and (self:DB().got or 0) < t then
     return "WrynnPost didn't answer: is it online?"
   end
+  -- it answered, with no raids: it hasn't read Chronicle (yet)
+  if t and (self.okAt or 0) >= t and self.botRaids == 0 then
+    return "WrynnPost has no raids yet: it may still be reading Chronicle (Refresh again in a few minutes)"
+  end
 end
 CH.BOT_VERSION = "5.8.0"
 
@@ -920,7 +940,7 @@ function CH:OnBot(cmd, data)
   end
   if cmd == "CHRONOK" then
     -- the bot heard our ask (WrynnPost 5.8.0 and later)
-    self.okAt, self.botFormat = time(), tonumber(data and data.f)
+    self.okAt, self.botFormat, self.botRaids = time(), tonumber(data and data.f), tonumber(data and data.n)
     if sepgp_ui and sepgp_ui.IsShown and sepgp_ui:IsShown("rankings") then sepgp_ui:RefreshSoon() end
     return
   end
