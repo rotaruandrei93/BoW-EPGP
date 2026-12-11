@@ -24,7 +24,7 @@
 
 **WrynnPost** now also reads Chronicle's public raid event streams: damage, healing, buffs, mana gains and deaths. From these it works out each player's abilities, consumables, damage taken, deaths with their killing blow, and the tanks' numbers. It also counts the wipes on each boss from the log. After each new raid it posts a summary on Discord: each boss with its time, wipes, top DPS, top healers and first death, the bosses not killed yet, the consumables used most and any records broken. The summary goes to the Discord channel that guild chat is bridged to (#guild-chat in the bot's config), or to the channel named in `chronicle.discord_channel`; set `chronicle.discord_summary = false` to turn it off.
 
-- **Consumables in gold.** WrynnPost looks up each consumable's price the same way its `#pc#` price check does: the auction house's 30-day average, from wowauctions.net. Consumes then shows what each player's consumables were worth, each item's price and total, and the raid's total under **Raid wide**. The Discord summary gives the raid's total too. Items with no auction price (food buffs, healthstones, Turtle concoctions) are left out of the totals.
+- **Consumables in gold.** WrynnPost looks up each consumable's price the same way its `?pc` price check does: the auction house's 30-day average, from wowauctions.net. Consumes then shows what each player's consumables were worth, each item's price and total, and the raid's total under **Raid wide**. The Discord summary gives the raid's total too. Items with no auction price (food buffs, healthstones, Turtle concoctions) are left out of the totals.
 
 ## 5.6.16
 
