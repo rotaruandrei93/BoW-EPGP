@@ -5,11 +5,16 @@
 -- over the guild addon channel (prefix "RaidCal"):
 --
 --   CHRONR::{id=<log slug>, n=<raid>, t=<start, unix>, k=<boss kills>,
---            site=<Chronicle address>, pl={"Name:CLASS", ...},
+--            v=<format>, site=<Chronicle address>, pl={"Name:CLASS", ...},
 --            b={{n=<boss>, s=<seconds>, d="i:dps:score,...", h="i:hps:score,..."}, ...}}
 --
 --   d / h: every player's DPS / HPS on that boss, best first; i = place in
 --   pl; score = Chronicle's 0-100 parse ("" when none).
+--
+-- v: 2 or more from WrynnPost with the numbering fix. Before it, a player's
+-- numbers could sit under someone else's name (a pug hunter shown as the top
+-- healer); such raids still show, but we ask for them again until the bot
+-- sends them right.
 --
 -- We ask with RCHRON::{have="<first 4 letters of the raids we have>"}; the
 -- bot sends the ones we're missing, and everyone in the guild hears them.
@@ -24,7 +29,8 @@ CH.KEEP_RAIDS = 40
 CH.KEEP_DAYS = 60
 CH.ASK_GAP = 300        -- at most one ask every 5 minutes
 CH.BOARD_DAYS = 30
-CH.BOARD_MIN = 3        -- boss kills with a score, to be on the guild board
+CH.BOARD_MIN = 3        -- boss kills, to be on the guild board
+CH.FORMAT = 2           -- raids older than this are asked for again
 
 local function me() return UnitName("player") end
 local function say(msg) if sepgp and sepgp.defaultPrint then sepgp:defaultPrint(msg) end end
@@ -80,7 +86,7 @@ end
 local function valid(t)
   if type(t) ~= "table" or type(t.id) ~= "string" or t.id == "" or type(t.n) ~= "string" then return end
   if not tonumber(t.t) or type(t.pl) ~= "table" or type(t.b) ~= "table" then return end
-  local raid = { id = string.sub(t.id, 1, 40), n = string.sub(t.n, 1, 60), t = tonumber(t.t), k = tonumber(t.k) or 0,
+  local raid = { id = string.sub(t.id, 1, 40), n = string.sub(t.n, 1, 60), t = tonumber(t.t), k = tonumber(t.k) or 0, v = tonumber(t.v) or 1,
     site = type(t.site) == "string" and string.sub(t.site, 1, 80) or nil, pl = {}, b = {} }
   for i, p in ipairs(t.pl) do
     if type(p) ~= "string" then return end
@@ -202,6 +208,8 @@ end
 
 -- the guild board: each player's average score over the boss kills of the
 -- last days (at least BOARD_MIN of them), best first
+-- the guild board: average DPS / HPS per boss kill over the last 30 days,
+-- best first (the average score beside it)
 function CH:Board(metric, days)
   local cut = time() - (days or self.BOARD_DAYS) * 86400
   local acc, order = {}, {}
@@ -209,16 +217,15 @@ function CH:Board(metric, days)
     if (raid.t or 0) >= cut then
       for i in ipairs(raid.b) do
         for _, r in ipairs(self:Rows(raid, i, metric)) do
-          if r.score then
-            local a = acc[r.name]
-            if not a then
-              a = { name = r.name, class = r.class, scores = 0, n = 0, best = 0 }
-              acc[r.name] = a
-              table.insert(order, a)
-            end
-            a.scores, a.n = a.scores + r.score, a.n + 1
-            a.best = math.max(a.best, r.value)
+          local a = acc[r.name]
+          if not a then
+            a = { name = r.name, class = r.class, sum = 0, n = 0, scores = 0, sn = 0, best = 0 }
+            acc[r.name] = a
+            table.insert(order, a)
           end
+          a.sum, a.n = a.sum + (r.value or 0), a.n + 1
+          if r.score then a.scores, a.sn = a.scores + r.score, a.sn + 1 end
+          a.best = math.max(a.best, r.value or 0)
         end
       end
     end
@@ -226,11 +233,12 @@ function CH:Board(metric, days)
   local rows = {}
   for _, a in ipairs(order) do
     if a.n >= self.BOARD_MIN then
-      table.insert(rows, { name = a.name, class = a.class, score = math.floor(a.scores / a.n + 0.5), n = a.n, best = a.best })
+      table.insert(rows, { name = a.name, class = a.class, value = math.floor(a.sum / a.n + 0.5), n = a.n,
+        score = a.sn > 0 and math.floor(a.scores / a.sn + 0.5) or nil, best = a.best })
     end
   end
   table.sort(rows, function(x, y)
-    if x.score ~= y.score then return x.score > y.score end
+    if x.value ~= y.value then return x.value > y.value end
     if x.n ~= y.n then return x.n > y.n end
     return x.name < y.name
   end)
@@ -295,7 +303,8 @@ function CH:Ask(force)
   local have = {}
   local cut = time() - 30 * 86400
   for _, r in ipairs(self:Raids()) do
-    if (r.t or 0) >= cut and table.getn(have) < 30 then table.insert(have, string.sub(r.id, 1, 4)) end
+    -- an old-format raid isn't "had": the bot sends it again, numbered right
+    if (r.t or 0) >= cut and (r.v or 1) >= self.FORMAT and table.getn(have) < 30 then table.insert(have, string.sub(r.id, 1, 4)) end
   end
   return RC:Send("RCHRON", { have = table.concat(have, ",") })
 end
@@ -350,7 +359,7 @@ end)
 f:SetScript("OnUpdate", function()
   if CH.askAt and GetTime() >= CH.askAt then
     CH.askAt = nil
-    if not CH:Ask(true) then CH.askAt = GetTime() + 60 end -- bot not known yet
+    if not CH:Ask(true) then CH.askAt = GetTime() + 15 end -- bot not known yet
     if not CH.askAt then this:Hide() end
   end
 end)

@@ -3,7 +3,7 @@
 -- (chronicle.lua, brought in by the guild's bot).
 --   Last raids: a podium (gold, silver, bronze) and every player's bar for
 --               a raid, or one boss of it; damage or healing
---   Guild:      the best average scores of the last 30 days
+--   Guild:      the best average DPS / HPS of the last 30 days
 --   You:        your average score, its trend raid by raid, your best fights
 -- WoW 1.12 / Lua 5.0 compatible.
 
@@ -54,6 +54,28 @@ local function tex(parent, layer, r, g, b, a)
   t:SetTexture(WHITE)
   t:SetVertexColor(r or 1, g or 1, b or 1, a or 1)
   return t
+end
+
+-- the addon's own soft shapes (Textures\, made by tests/make_textures.py),
+-- drawn as added light
+local TEX = "Interface\\AddOns\\BoW-EPGP\\Textures\\"
+local GLOW, RAYS, STAR, SHINE = TEX .. "glow", TEX .. "rays", TEX .. "star", TEX .. "shine"
+local function soft(parent, file, w, h, layer)
+  local t = parent:CreateTexture(nil, layer or "OVERLAY")
+  t:SetTexture(file)
+  if t.SetBlendMode then t:SetBlendMode("ADD") end
+  t:SetWidth(w) t:SetHeight(h)
+  return t
+end
+-- turns texture t by a radians about its middle (as fx.lua's rays)
+local function rotate(t, a)
+  local c, sn = math.cos(a), math.sin(a)
+  local function pt(x, y) return 0.5 + x * c - y * sn, 0.5 + x * sn + y * c end
+  local ulx, uly = pt(-0.5, -0.5)
+  local llx, lly = pt(-0.5, 0.5)
+  local urx, ury = pt(0.5, -0.5)
+  local lrx, lry = pt(0.5, 0.5)
+  pcall(t.SetTexCoord, t, ulx, uly, llx, lly, urx, ury, lrx, lry)
 end
 
 -- an icon in a thin dark frame
@@ -135,11 +157,10 @@ local function barList(parent, width, n, y)
     r.cap = tex(r, "OVERLAY", 1, 1, 1, 0.75)
     r.cap:SetWidth(2) r.cap:SetHeight(12)
     r.cap:SetPoint("RIGHT", r.fill, "RIGHT", 0, 0)
-    -- the shine that sweeps over the best bars now and then
-    r.sheen = tex(r, "OVERLAY", 1, 1, 1, 0.35)
-    r.sheen:SetWidth(28) r.sheen:SetHeight(12)
-    if r.sheen.SetGradientAlpha then r.sheen:SetGradientAlpha("HORIZONTAL", 1, 1, 1, 0, 1, 1, 1, 0.45) end
-    r.sheen:Hide()
+    -- the best bars: a soft glow at their tip, breathing
+    r.ember = soft(r, GLOW, 30, 30)
+    r.ember:SetPoint("CENTER", r.fill, "RIGHT", 0, 0)
+    r.ember:Hide()
     r.value = text(r, "GameFontHighlightSmall", 0.93, 0.93, 0.93, "RIGHT")
     r.value:SetPoint("RIGHT", r, "RIGHT", -38, 0) r.value:SetWidth(52)
     r.score = text(r, "GameFontNormalSmall", 1, 1, 1, "RIGHT")
@@ -213,29 +234,100 @@ local function paintRows(rows, items, offset, grow)
   end
 end
 
--- the shine: every few seconds it sweeps over the top 3 bars, one after
--- another; the winner's glow on the podium breathes
-local function sparkle(p, t)
-  for _, r in ipairs(p.sheenRows or {}) do r.sheen:Hide() end
-  local glow = p.podium and p.podium[1].glow
-  if not t then
-    if glow then glow:SetAlpha(0.7) end
-    return
+-- the living part, every frame while the page is open: the best bars'
+-- tips breathe; on the podium the light turns behind the winner, the glows
+-- breathe, sparks drift up off the steps, a shine glides over each step
+-- and the winner floats. t = nil: animations off, all still.
+local function lighter(r, g, b, k) return r + (1 - r) * k, g + (1 - g) * k, b + (1 - b) * k end
+
+local function sparks(p, P, t, dt)
+  local pool = P.sparks
+  for _, sp in ipairs(pool) do
+    if sp.born then
+      local q = (t - sp.born) / sp.life
+      if q >= 1 or not P[sp.place].row then
+        sp.born = nil sp.tex:Hide()
+      else
+        sp.tex:ClearAllPoints()
+        sp.tex:SetPoint("CENTER", P[sp.place].step, "TOPLEFT", sp.x + sp.drift * q, -4 + sp.rise * q)
+        sp.tex:SetAlpha(math.sin(q * 3.14159) * sp.a)
+        sp.tex:Show()
+      end
+    end
   end
-  if glow then glow:SetAlpha(0.45 + 0.4 * math.sin(t * 3)) end
-  local cycle = math.mod(t, 4)
-  for k, r in ipairs(p.sheenRows or {}) do
-    local q = (cycle - 1 - (k - 1) * 0.15) / 0.8
-    if r.item and r:IsShown() and q > 0 and q < 1 and r.fillW and r.fillW > 30 then
-      r.sheen:ClearAllPoints()
-      r.sheen:SetPoint("LEFT", r.fill, "LEFT", (r.fillW - 28) * q, 0)
-      r.sheen:SetAlpha(math.sin(q * 3.14159))
-      r.sheen:Show()
+  -- new ones: more off the gold step
+  P.spawn = (P.spawn or 0) + dt
+  if P.spawn < 0.16 then return end
+  P.spawn = 0
+  local roll = math.random(1, 6)
+  local place = (roll <= 3 and 1) or (roll <= 5 and 2) or 3
+  if not P[place].row then return end
+  for _, sp in ipairs(pool) do
+    if not sp.born then
+      local c = PLACE[place]
+      local size = math.random(5, 10)
+      sp.born, sp.life, sp.place = t, 1.4 + math.random() * 1.2, place
+      sp.x, sp.drift, sp.rise = math.random(8, 78), math.random(-10, 10), 26 + math.random(0, 34)
+      sp.a = 0.55 + math.random() * 0.4
+      sp.tex:SetWidth(size) sp.tex:SetHeight(size)
+      sp.tex:SetVertexColor(lighter(c[1], c[2], c[3], 0.35))
+      return
     end
   end
 end
 
+local function podiumLife(p, t, dt)
+  local P = p.podium
+  if not (P and p.left and p.left:IsVisible()) then return end
+  for place = 1, 3 do
+    local s = P[place]
+    local d = s.d or 1
+    if s.row then
+      local k = (place == 1) and 1 or 0.6
+      s.halo:SetAlpha(d * k * (t and (0.55 + 0.25 * math.sin(t * 2 + place)) or 0.6))
+      if s.rays then
+        if t then rotate(s.rays, t * 0.25) end
+        s.rays:SetAlpha(d * (t and (0.45 + 0.15 * math.sin(t * 1.3)) or 0.45))
+      end
+      -- the winner floats
+      if place == 1 and t and d >= 1 then
+        s.icon.frame:ClearAllPoints()
+        s.icon.frame:SetPoint("BOTTOM", s.step, "TOP", 0, 36 + 2.5 * math.sin(t * 1.8))
+      end
+      -- a shine glides over the step every few seconds, one step after another
+      local cycle = t and math.mod(t + (3 - place) * 0.5, 5.5)
+      if cycle and cycle < 1.4 and d >= 1 then
+        local q = cycle / 1.4
+        local u0 = 1 - 2 * q
+        s.gleam:SetTexCoord(u0, u0 + 1, 0, 1)
+        s.gleam:SetAlpha(math.sin(q * 3.14159) * 0.55)
+        s.gleam:Show()
+      else
+        s.gleam:Hide()
+      end
+    end
+  end
+  if t then sparks(p, P, t, dt) else for _, sp in ipairs(P.sparks) do sp.born = nil sp.tex:Hide() end end
+end
+
+local function sparkle(p, t)
+  local dt = (t and p.lastT) and math.max(0, t - p.lastT) or 0
+  p.lastT = t
+  for k, r in ipairs(p.sheenRows or {}) do
+    local it = r.item
+    if it and it.r and r:IsShown() and r.fillW and r.fillW > 8 then
+      r.ember:SetVertexColor(lighter(it.r, it.g, it.b, 0.3))
+      r.ember:SetAlpha(t and (0.45 + 0.3 * math.sin(t * 2.2 - k * 0.7)) or 0.5)
+      r.ember:Show()
+    else
+      r.ember:Hide()
+    end
+  end
+  podiumLife(p, t, dt)
+end
+
 local function startSparkle(p, rows)
+  for _, r in ipairs(p.sheenRows or {}) do r.ember:Hide() end
   p.sheenRows = {}
   for _, list in ipairs(rows) do
     for i = 1, 3 do if list[i] then table.insert(p.sheenRows, list[i]) end end
@@ -251,6 +343,7 @@ end
 -- The podium: 2nd, 1st, 3rd on their steps
 ---------------------------------------------------------------------------
 local STEP = { 96, 70, 52 }
+local function lighterC(c, k) return c[1] + (1 - c[1]) * k, c[2] + (1 - c[2]) * k, c[3] + (1 - c[3]) * k end
 local STEP_X = { 0, -92, 92 }
 local function podium(parent)
   local P = {}
@@ -282,21 +375,35 @@ local function podium(parent)
     s.ring = tex(parent, "BACKGROUND", c[1], c[2], c[3], place == 1 and 0.9 or 0.6)
     s.ring:SetWidth((place == 1 and 36 or 30) + 6) s.ring:SetHeight((place == 1 and 36 or 30) + 6)
     s.ring:SetPoint("CENTER", s.icon, "CENTER", 0, 0)
-    -- the winner's glow (the game's action button border, added light)
+    -- light behind them: a glow in their place's colour; behind the
+    -- winner also rays, turning
     if place == 1 then
-      s.glow = parent:CreateTexture(nil, "OVERLAY")
-      s.glow:SetTexture("Interface\\Buttons\\UI-ActionButton-Border")
-      if s.glow.SetBlendMode then s.glow:SetBlendMode("ADD") end
-      s.glow:SetVertexColor(1, 0.8, 0.25, 1)
-      s.glow:SetWidth(78) s.glow:SetHeight(78)
-      s.glow:SetPoint("CENTER", s.icon, "CENTER", 0, 0)
+      s.rays = soft(parent, RAYS, 150, 150, "BACKGROUND")
+      s.rays:SetVertexColor(1, 0.78, 0.3)
+      s.rays:SetPoint("CENTER", s.icon, "CENTER", 0, 0)
     end
+    s.halo = soft(parent, GLOW, place == 1 and 96 or 70, place == 1 and 96 or 70, "BACKGROUND")
+    s.halo:SetVertexColor(c[1], c[2], c[3])
+    s.halo:SetPoint("CENTER", s.icon, "CENTER", 0, 0)
+    -- a shine that glides over the step's face
+    s.gleam = soft(parent, SHINE, 86, STEP[place], "ARTWORK")
+    s.gleam:SetVertexColor(lighterC(c, 0.5))
+    s.gleam:SetPoint("TOPLEFT", s.step, "TOPLEFT", 0, 0)
+    s.gleam:SetPoint("BOTTOMRIGHT", s.step, "BOTTOMRIGHT", 0, 0)
+    s.gleam:Hide()
     s.name = text(parent, "GameFontHighlightSmall", 1, 1, 1, "CENTER")
     s.name:SetPoint("BOTTOM", s.step, "TOP", 0, 20) s.name:SetWidth(90) s.name:SetHeight(14)
     s.name.sepgpTruncates = true
     s.value = text(parent, "GameFontNormalSmall", 0.93, 0.93, 0.93, "CENTER")
     s.value:SetPoint("BOTTOM", s.step, "TOP", 0, 6)
     P[place] = s
+  end
+  -- sparks drifting up off the steps
+  P.sparks = {}
+  for i = 1, 14 do
+    local t = soft(parent, STAR, 8, 8, "OVERLAY")
+    t:Hide()
+    P.sparks[i] = { tex = t }
   end
   return P
 end
@@ -311,7 +418,9 @@ local function placeAt(s, q)
   s.icon.frame:ClearAllPoints()
   s.icon.frame:SetPoint("BOTTOM", s.step, "TOP", 0, 36 + 40 * (1 - d))
   for _, o in ipairs({ s.icon, s.icon.frame, s.ring, s.name, s.value }) do o:SetAlpha(d) end
-  if s.glow then s.glow:SetAlpha(d * 0.8) end
+  s.d = d
+  s.halo:SetAlpha(d * 0.6)
+  if s.rays then s.rays:SetAlpha(d * 0.45) end
   s.value:SetText(math.floor(r.value * d + 0.5) .. " " .. s.unit)
   if r.score then s.score:SetText("|cff" .. CH.hex(r.score) .. math.floor(r.score * d + 0.5) .. "|r") end
 end
@@ -321,7 +430,9 @@ local function paintPodium(P, rows, metric, grow)
     local s, r = P[place], rows[place]
     s.row, s.h, s.unit = r, STEP[place], METRIC[metric]
     local parts = { s.step, s.shine, s.num, s.chip, s.score, s.icon, s.icon.frame, s.ring, s.name, s.value }
-    if s.glow then table.insert(parts, s.glow) end
+    table.insert(parts, s.halo)
+    if s.rays then table.insert(parts, s.rays) end
+    if not r then s.gleam:Hide() end
     for _, o in ipairs(parts) do if r then o:Show() else o:Hide() end end
     if r then
       s.icon:SetTexture(classIcon(r.class))
@@ -348,9 +459,21 @@ local function viewTabs(p)
     p.views[key] = b
     prev = b
   end
+  -- Refresh, top right: a turning arrow while the bot is asked
+  local rb = button(p, "Refresh", function() p:Fetch(true) end)
+  rb:SetWidth(84)
+  rb.label:ClearAllPoints()
+  rb.label:SetPoint("CENTER", rb, "CENTER", 8, 0)
+  rb.icon = rb:CreateTexture(nil, "OVERLAY")
+  rb.icon:SetTexture(TEX .. "refresh")
+  rb.icon:SetWidth(14) rb.icon:SetHeight(14)
+  rb.icon:SetPoint("RIGHT", rb.label, "LEFT", -5, 0)
+  rb.icon:SetVertexColor(1, 0.82, 0)
+  rb:SetPoint("TOPRIGHT", p, "TOPRIGHT", 0, 0)
+  p.refresh = rb
   p.metrics = {}
   local hps = button(p, "Healing", function() p.metric = "hps" UI:State().rankMetric = "hps" p.grow = true p:Refresh() end)
-  hps:SetPoint("TOPRIGHT", p, "TOPRIGHT", 0, 0)
+  hps:SetPoint("RIGHT", rb, "LEFT", -12, 0)
   local dps = button(p, "Damage", function() p.metric = "dps" UI:State().rankMetric = "dps" p.grow = true p:Refresh() end)
   dps:SetPoint("RIGHT", hps, "LEFT", -4, 0)
   p.metrics.dps, p.metrics.hps = dps, hps
@@ -411,7 +534,7 @@ local function guildCards(p)
   p.board = {}
   for i, metric in ipairs({ "dps", "hps" }) do
     local w = (W - 8) / 2
-    local c = card(p, metric == "dps" and "Damage  ·  average score" or "Healing  ·  average score")
+    local c = card(p, metric == "dps" and "Damage  ·  average DPS" or "Healing  ·  average HPS")
     c:SetPoint("TOPLEFT", p, "TOPLEFT", (i - 1) * (w + 8), -30)
     c:SetWidth(w) c:SetHeight(338)
     c.rows = barList(c, w, 15, -34)
@@ -495,12 +618,37 @@ end
 local function footer(p)
   p.foot = text(p, "GameFontDisableSmall", 0.6, 0.6, 0.6, "LEFT")
   p.foot:SetPoint("BOTTOMLEFT", p, "BOTTOMLEFT", 2, 4)
-  p.foot:SetWidth(W - 120) p.foot:SetHeight(12) p.foot.sepgpTruncates = true
-  p.ask = button(p, "Ask the bot", function()
-    if CH:Ask(true) then p.foot:SetText("Asked WrynnPost for the newest raids...")
-    else p.foot:SetText("The guild's bot isn't known yet: it shows up once it's online.") end
-  end)
-  p.ask:SetPoint("BOTTOMRIGHT", p, "BOTTOMRIGHT", 0, 0)
+  p.foot:SetWidth(W) p.foot:SetHeight(12) p.foot.sepgpTruncates = true
+end
+
+-- ask the bot for the newest raids: by hand (Refresh), or by itself when the
+-- page opens (at once when there's nothing yet, else at most every 5 minutes)
+local function fetch(p, byHand)
+  local empty = table.getn(CH:Raids()) == 0
+  if not byHand and not empty and CH.askedAt and GetTime() - CH.askedAt < CH.ASK_GAP then return end
+  if not byHand and CH.askedAt and GetTime() - CH.askedAt < 20 then return end
+  p.fetchAt = GetTime()
+  local since = CH:DB().got or 0
+  if not CH:Ask(true) then
+    -- the bot isn't known yet: find it, and ask as soon as it answers
+    local RC = sepgp_raidcal
+    if RC and RC.AskBot and not (RC.askedBot and GetTime() - RC.askedBot < 10) then RC:AskBot() end
+    CH.askAt = GetTime() + 3
+    if CH.frame then CH.frame:Show() end
+  end
+  -- the arrow turns until the raids come in (at least a moment, at most 10 s)
+  local icon = p.refresh.icon
+  if A and A.Loop then
+    A:Loop(icon, "spin", function(o, t)
+      if not t then rotate(o, 0) return end
+      local done = GetTime() - p.fetchAt
+      if done > 10 or (done > 1 and (CH:DB().got or 0) > since) then
+        A:Stop(o, "spin") rotate(o, 0) return
+      end
+      rotate(o, -done * 5)
+    end)
+  end
+  p:Refresh()
 end
 
 ---------------------------------------------------------------------------
@@ -547,12 +695,13 @@ end
 local function paintGuild(p, grow)
   for metric, c in pairs(p.board) do
     local rows = CH:Board(metric)
+    local most = rows[1] and rows[1].value or 1
     local items = {}
     for _, r in ipairs(rows) do
-      table.insert(items, { name = r.name, class = r.class, score = r.score, share = r.score / 100,
-        num = r.n, unit = "kills", unit1 = "kill",
-        tip = { r.name, "Average score " .. r.score .. " over " .. r.n .. " boss kills",
-          "Best: " .. r.best .. " " .. METRIC[metric] } })
+      table.insert(items, { name = r.name, class = r.class, score = r.score, share = r.value / math.max(1, most),
+        num = r.value, unit = METRIC[metric],
+        tip = { r.name, "Average " .. r.value .. " " .. METRIC[metric] .. " over " .. r.n .. " boss kills",
+          "Average score: " .. (r.score or "none"), "Best: " .. r.best .. " " .. METRIC[metric] } })
     end
     paintRows(c.rows, items, 0, grow)
     if grow then
@@ -560,7 +709,7 @@ local function paintGuild(p, grow)
       play(c.none, "in", 0, 0.4, function(o, q) o:SetAlpha(q) end)
     end
     if table.getn(items) == 0 then
-      c.none:SetText("Nobody yet: " .. CH.BOARD_MIN .. " ranked boss kills in the last " .. CH.BOARD_DAYS .. " days put you here.")
+      c.none:SetText("Nobody yet: " .. CH.BOARD_MIN .. " boss kills in the last " .. CH.BOARD_DAYS .. " days put you here.")
       c.none:Show()
     else
       c.none:Hide()
@@ -661,6 +810,7 @@ function UI.builders.rankings(p)
   youCards(p)
   emptyState(p)
   footer(p)
+  function p:Fetch(byHand) fetch(self, byHand) end
 
   function p:Refresh()
     local grow = self.grow
@@ -676,8 +826,10 @@ function UI.builders.rankings(p)
       .. (d.got and ("  ·  updated " .. K.ago(d.got)) or ""))
     if not raid then
       showOnly(self, "empty")
-      self.empty.sub:SetText(CH:Bot() and "They come from Chronicle through the guild's bot, WrynnPost, a few minutes after a raid is logged. Ask the bot for them below."
-        or "They come from Chronicle through the guild's bot, WrynnPost. It isn't known yet: it shows up once it's online in the guild.")
+      local asking = self.fetchAt and GetTime() - self.fetchAt < 10
+      self.empty.sub:SetText(asking and "Getting the newest raids from the guild's bot, WrynnPost..."
+        or CH:Bot() and "They come from Chronicle through the guild's bot, WrynnPost, a few minutes after a raid is logged. Press Refresh to look again."
+        or "They come from Chronicle through the guild's bot, WrynnPost. It isn't online right now: press Refresh once it is.")
       return
     end
     showOnly(self, self.view)
@@ -686,9 +838,12 @@ function UI.builders.rankings(p)
     else paintRaid(self, grow) end
   end
   -- a fresh look each time the page is opened
-  p:SetScript("OnShow", function() this.grow = true end)
+  -- and the newest raids asked for (at once the first time, when it's empty)
+  p:SetScript("OnShow", function() this.grow = true this:Fetch(false) end)
   -- the shine stops when the page is closed
-  p:SetScript("OnHide", function() if A and A.Stop then A:Stop(this, "sparkle") end end)
+  p:SetScript("OnHide", function()
+    if A and A.Stop then A:Stop(this, "sparkle") A:Stop(this.refresh.icon, "spin") rotate(this.refresh.icon, 0) end
+  end)
 end
 
 -- GLOBALS: sepgp_ui, sepgp_anim, sepgp_chronicle, GameTooltip, AceLibrary
