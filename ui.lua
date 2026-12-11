@@ -1195,8 +1195,17 @@ end
 
 paintCard = function(f)
   local r, g, b = UI:ThemeColor("bg")
-  f:SetBackdropColor(math.min(1, r + 0.02), math.min(1, g + 0.02), math.min(1, b + 0.02), 0.9)
-  f.flatBg = { math.min(1, r + 0.02), math.min(1, g + 0.02), math.min(1, b + 0.02), 0.9 }
+  r, g, b = math.min(1, r + 0.02), math.min(1, g + 0.02), math.min(1, b + 0.02)
+  f.flatBg = { r, g, b, 0.9 }
+  if f.fill then
+    -- its own fill (a texture over the whole card) in place of the
+    -- backdrop's: the backdrop's centre didn't follow the card's size in
+    -- the game and stayed a small square in its corner
+    f.fill:SetTexture(r, g, b, 0.9)
+    f:SetBackdropColor(r, g, b, 0)
+  else
+    f:SetBackdropColor(r, g, b, 0.9)
+  end
 end
 UI.paintCard = paintCard
 local function card(parent, title)
@@ -4368,6 +4377,11 @@ function UI.builders.prefs(p)
     local c = card(p, title)
     c:SetPoint("TOPLEFT", p, "TOPLEFT", PX, -TOP)
     c:SetWidth(PW) c:SetHeight(height)
+    -- the grey card colour as a texture over the whole section (Raid
+    -- Night's look): the backdrop alone showed only its border here
+    c.fill = c:CreateTexture(nil, "BACKGROUND")
+    c.fill:SetAllPoints(c)
+    paintCard(c)
     c.flowSection = c
     c:Hide()
     p.sections[key] = c

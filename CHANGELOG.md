@@ -7,7 +7,14 @@
 - **Buru shows who tanked his hatchlings, not who he chased.** Buru fixes on a random player, so whoever he chased showed as his tank (Morywa). His own melee no longer makes a tank; holding his Hive'Zara Hatchlings does.
 - **A druid who fought a boss in cat form isn't its tank**, even when the boss hit them during a swap (Azoran on Kurinnaxx). A druid counts on a boss when they used Maul, Swipe, Growl or another bear ability there, or no cat abilities.
 - A tank the log has no boss hits on can't be shown: on the 10 Dec AQ20 log Kurinnaxx hit only Rimorol (and a cat), none of his swings on Ironshield are in it. Logs often miss what happens out of the logger's range.
-- The addon asks WrynnPost for the raids it already has again, to get the corrected tanks. Start WrynnPost 5.8.6 first; until then the footer says WrynnPost is an older version.
+- **Every raid's meters checked against its log.** All 29 of the guild's raids since 20 Nov were read event by event and compared with the numbers on the meters:
+  - **Damage and healing on the meters match the logs, and healing is effective healing** (overheal left out, shields counted, as Chronicle shows it). Nothing to change there.
+  - **The ability breakdown in the tooltip now adds up to the meter.** WrynnPost built it from the log itself, and it counted heals that landed on enemies: on Ebonroc, Shadow of Ebonroc made a tank "heal" the boss for 400,000; Blood Siphon on Hakkar and heals on Andorov counted too. Only heals on the raid and its pets count now, as on Chronicle. On bosses where Chronicle counts only the damage on the boss itself (Razorgore, Broodlord, Incindis), the breakdown counts the same, so it no longer shows two or three times the meter's damage. Damage on the raid's own pets no longer counts, and a priest's shields show as an "Absorbed" line (the healing on the meter counts them). Where the log still reads a little differently from Chronicle on one boss, the card shows each ability's share of the meter's number.
+  - **A tank's damage stays off the guild's damage board on a boss they tanked.** Chronicle reads a fury-prot tank as Fury, so their tanking counted as damage dealing on the 30-day board. A player's spec is now read boss by boss, so a tank who goes arms or fury for a fight counts there and only there.
+  - **A healer with little healing is still a healer.** Healers below 30 healing a second (one who died early) were dropped from the healing list and showed on the damage list with 1 DPS.
+  - **One raid uploaded by two people is counted once.** WrynnPost already picked one copy, but could pick the other later, and the addon kept both: the boards counted that raid twice. The addon keeps one copy of a raid, and WrynnPost matches copies by start time more reliably.
+- **Settings sections have their grey background**, like Raid Night's. The section showed only its border on a black background, and a small square in its corner.
+- The addon asks WrynnPost for the raids it already has again, to get the corrected tanks and meters. Start WrynnPost 5.8.6 first; until then the footer says WrynnPost is an older version.
 
 ## 5.8.5
 
