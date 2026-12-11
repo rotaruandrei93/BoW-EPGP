@@ -878,6 +878,7 @@ function UI.builders.rankings(p)
         or "They come from Chronicle through the guild's bot, WrynnPost. It isn't online right now: press Refresh once it is.")
       return
     end
+    self.shown = view
     showOnly(self, view)
     if view == "guild" then paintGuild(self, grow)
     elseif view == "you" then paintYou(self, grow)

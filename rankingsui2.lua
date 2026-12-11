@@ -274,7 +274,7 @@ local function trendArrow(r)
 end
 
 function R2:After(p)
-  local view = p.view
+  local view = p.shown or p.view
   -- the card follows new details in
   if self.tipArgs and self.tip and self.tip:IsShown() then
     local a = self.tipArgs
