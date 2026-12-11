@@ -152,7 +152,7 @@ test("Points: EP to the raid with a reason", function()
   UI:Open("points")
   local p = UI.pages.points
   type_(p.amount, "5")
-  eq(p.award.label:GetText(), "Award 5 EP to 3 raiders", "button says what it does")
+  eq(p.award.label:GetText(), "Award 5 EP to 3 Raiders", "button says what it does")
   click(p.award)
   eq(note("Alice"), "{105:50}")
   local l = sepgp_historyMod:store()

@@ -491,8 +491,83 @@ end
 function UI:ResetTexts(win)
   if win then resetTree(win, 0) end
 end
+-- Title Case for labels, buttons, tabs, headings and menus: each word
+-- starts with a capital ("Raid Wide", "Boss Swings Avoided"); the small
+-- joining words stay small inside ("Temple of Ahn'Qiraj", "Flask of the
+-- Titans"). Colour codes, links and textures are left as they are, and so
+-- is a word that starts with a digit ("2h ago" keeps its h).
+local SMALL = { a = 1, an = 1, ["and"] = 1, ["or"] = 1, of = 1, the = 1, to = 1, ["in"] = 1, on = 1, at = 1,
+  by = 1, ["for"] = 1, per = 1, vs = 1, from = 1, with = 1, as = 1 }
+-- (units after a number stay small: "2 h ago", "8 s", "18 px")
+local UNITS = { h = 1, m = 1, s = 1, d = 1, g = 1, px = 1, min = 1, ms = 1 }
+local AFTER = { [" "] = 1, ["("] = 1, ["-"] = 1, ["+"] = 1, ["["] = 1, ['"'] = 1 }
+-- a sentence (a hint, a message) stays as it is written
+local function sentence(s)
+  if string.find(s, "\n") or string.find(s, "%. ") or string.find(s, "[%.%?!]%s*$") or string.find(s, "[%.%?!]|r%s*$") then return true end
+  local plain = string.gsub(string.gsub(s, "|c%x%x%x%x%x%x%x%x", ""), "|r", "")
+  return string.len(plain) > 64
+end
+local titled, nTitled = {}, 0
+local function title(s)
+  -- quick way out: no word starts small
+  if not (string.find(s, "^%l") or string.find(s, "[ %(%-%+%[\"]%l") or string.find(s, "|c%x%x%x%x%x%x%x%x%l")) then return s end
+  if sentence(s) then return s end
+  local out, i, n, start, first = {}, 1, string.len(s), true, true
+  while i <= n do
+    local c = string.sub(s, i, i)
+    if c == "|" then
+      local nx = string.sub(s, i + 1, i + 1)
+      local j
+      if nx == "c" then j = i + 9
+      elseif nx == "H" then
+        -- a link: |H...|h[text]|h, all of it as it is
+        local _, e1 = string.find(s, "|h", i + 2, true)
+        local e2
+        if e1 then _, e2 = string.find(s, "|h", e1 + 1, true) end
+        j = e2 or n
+      elseif nx == "T" then local _, e = string.find(s, "|t", i + 2, true) j = e or n
+      else j = i + 1 end
+      table.insert(out, string.sub(s, i, j))
+      i = j + 1
+    else
+      if start and string.find(c, "%l") then
+        local _, _, word = string.find(s, "^(%a+)", i)
+        local afterNumber = i > 2 and string.find(string.sub(s, i - 2, i - 2), "%d")
+        if not (afterNumber and UNITS[word]) and (first or not SMALL[word]) then c = string.upper(c) end
+      end
+      if string.find(c, "%w") then first = false end
+      start = AFTER[c] and true or false
+      table.insert(out, c)
+      i = i + 1
+    end
+  end
+  return table.concat(out)
+end
+-- the same texts come back each paint: each worked out once (a few
+-- thousand kept, then started again)
+function UI.Title(s)
+  if type(s) ~= "string" or s == "" then return s end
+  local v = titled[s]
+  if v then return v end
+  v = title(s)
+  if nTitled > 4000 then titled, nTitled = {}, 0 end
+  titled[s], nTitled = v, nTitled + 1
+  return v
+end
+local titleCase = UI.Title
+-- a font string whose text is always put in Title Case
+function UI.TitleText(fs)
+  if fs.sepgpTitled then return fs end
+  fs.sepgpTitled = true
+  local set = fs.SetText
+  fs.SetText = function(self, t) return set(self, titleCase(t)) end
+  if fs.GetText and fs:GetText() then set(fs, titleCase(fs:GetText())) end
+  return fs
+end
+
 local function text(parent, font, r, g, b, justify)
   local fs = parent:CreateFontString(nil, "OVERLAY", font or "GameFontHighlightSmall")
+  UI.TitleText(fs)
   fs.fontObject = font or "GameFontHighlightSmall"
   texts[fs] = true
   sizeText(fs)
@@ -582,7 +657,7 @@ local function button(parent, label, onClick, danger)
   local b = CreateFrame("Button", nil, parent)
   b:SetHeight(22)
   -- the resting colour (a tab changes it when selected); hover lightens it
-  local fs = text(b, "GameFontNormalSmall")
+  local fs = UI.TitleText(text(b, "GameFontNormalSmall"))
   b.label = fs
   if danger then
     b.bgColor = { 0.16, 0.07, 0.07 }
@@ -772,7 +847,7 @@ local function checkbox(parent, label, onClick)
   c:SetPushedTexture("Interface\\Buttons\\UI-CheckBox-Down")
   c:SetHighlightTexture("Interface\\Buttons\\UI-CheckBox-Highlight")
   c:SetCheckedTexture("Interface\\Buttons\\UI-CheckBox-Check")
-  local t = text(c, "GameFontHighlightSmall")
+  local t = UI.TitleText(text(c, "GameFontHighlightSmall"))
   t:SetPoint("LEFT", c, "RIGHT", 2, 0)
   t:SetText(label)
   c.labelText = t
@@ -848,7 +923,7 @@ function UI:OpenMenu(owner, items, width, atCursor, onClose)
       check:SetPoint("LEFT", r, "LEFT", 4, 0)
       check:SetTexture("Interface\\Buttons\\UI-CheckBox-Check")
       r.check = check
-      r.label = text(r, "GameFontHighlightSmall", 0.93, 0.93, 0.93, "LEFT")
+      r.label = UI.TitleText(text(r, "GameFontHighlightSmall", 0.93, 0.93, 0.93, "LEFT"))
       r.label:SetPoint("LEFT", r, "LEFT", 22, 0)
       r:SetScript("OnEnter", function()
         if this.isTitle then return end
@@ -1119,7 +1194,7 @@ local function card(parent, title)
   cards[f] = true
   paintCard(f)
   if title then
-    local t = text(f, "GameFontNormal")
+    local t = UI.TitleText(text(f, "GameFontNormal"))
     t:SetPoint("TOPLEFT", f, "TOPLEFT", 12, -10)
     t:SetText(title)
     f.title = t
@@ -1132,7 +1207,7 @@ end
 
 -- label above a control, at (x, y) inside parent
 local function labelled(parent, label, control, x, y)
-  local l = text(parent, "GameFontDisableSmall", 0.66, 0.66, 0.66)
+  local l = UI.TitleText(text(parent, "GameFontDisableSmall", 0.66, 0.66, 0.66))
   l:SetPoint("TOPLEFT", parent, "TOPLEFT", x, y)
   l:SetText(label)
   control:SetPoint("TOPLEFT", parent, "TOPLEFT", x, y - 14)

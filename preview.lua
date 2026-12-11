@@ -62,6 +62,7 @@ end
 -- a small text, `size` px at the chosen text size
 local function mini(parent, size, r, g, b, justify)
   local fs = parent:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+  if sepgp_ui and sepgp_ui.TitleText then sepgp_ui.TitleText(fs) end
   fs.miniSize = size or 9
   if r then fs:SetTextColor(r, g, b) end
   if justify then fs:SetJustifyH(justify) end

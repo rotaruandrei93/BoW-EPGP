@@ -157,8 +157,8 @@ test("officers' settings: who has the same settings as you", function()
   addonMsg("SETSTATE;T3:0.25:0.85:0:false:1;50", "Carla")
   addonMsg("SETSTATE;T1:0.5:0.5:0:false:1;0", "Bob")
   local text = p.officers:GetText()
-  ok(string.find(text, "Alice: same"), text)
-  ok(string.find(text, "Carla: decay differ %(theirs is newer%)"), text)
+  ok(string.find(text, "Alice: Same"), text)
+  ok(string.find(text, "Carla: Decay Differ %(Theirs Is Newer%)"), text)
   ok(not string.find(text, "Bob"), "only officers")
   -- we answer an officer's question
   wow.reset()
@@ -269,14 +269,14 @@ test("bid window: the item's past, what you wear, below minimum EP", function()
   wow.equipped[1] = "|cff0070dd|Hitem:1:0:0:0|h[Old Hat]|h|r"
   sepgp:ShowBidPopup(ITEM, "[Halo of Transcendence]", 50, "Officer")
   local f = SepgpBidPopup
-  eq(f.historyText:GetText(), h.text)
+  eq(f.historyText:GetText(), sepgp_ui.Title(h.text))
   ok(string.find(f.equipped.text:GetText(), "Old Hat"), f.equipped.text:GetText())
   -- below minimum EP: Eve has 8 EP
   bids({ { "Alice", "Warrior", 100, 50, 2 }, { "Eve", "Warrior", 8, 20, 0.4 } })
   sepgp:UpdateBidPopupList()
   local tags = {}
   for _, row in ipairs(f.listRows) do if row.tag and row.tag:GetText() then table.insert(tags, row.tag:GetText()) end end
-  ok(string.find(table.concat(tags, "|"), "below min EP"), table.concat(tags, " / "))
+  ok(string.find(table.concat(tags, "|"), "Below Min EP"), table.concat(tags, " / "))
   -- an item never handed out
   local new = "|cffa335ee|Hitem:99:0:0:0|h[New]|h|r"
   eq(I:ItemHistory(new), nil)

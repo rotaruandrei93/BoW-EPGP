@@ -221,7 +221,7 @@ test("problem report: everything to fix a problem, in one text, without names", 
   gcinfo = gci
   local f = UI.errorsFrame
   ok(f:IsShown(), "shown")
-  eq(f.title:GetText(), "Problem report")
+  eq(f.title:GetText(), "Problem Report")
   local r = f.box:GetText()
   for _, want in ipairs({ "What: +crash on right%-click", "Version:", "Client:", "Screen: +UI scale", "2048 KB Lua memory", "You: +officer",
       "Addons: +2 others loaded", "Bagshui, pfUI", "Settings: +BoWEPGP%-SET1;.-accent=s:blue",
@@ -236,7 +236,7 @@ test("problem report: everything to fix a problem, in one text, without names", 
   ok(string.find(f.box:GetText(), "What: +froze"), "typed note")
   -- back to the errors view
   f:Refresh()
-  eq(f.title:GetText(), "Errors and self-check")
+  eq(f.title:GetText(), "Errors and Self-Check")
   GetNumAddOns, GetAddOnInfo, IsAddOnLoaded = gna, gai, ial
   SEPGP_DEBUG_LOG = nil
   f:Hide()

@@ -422,7 +422,7 @@ test("the details card on hover; consumables view; the link; the EP check", func
   ok(string.find(p.cRight.rows[1].name:GetText(), "Mana Potion"), "the first player's")
   this = p.cLeft.rows[2] p.cLeft.rows[2].__scripts.OnClick()
   ok(string.find(p.cRight.rows[1].name:GetText(), "Mongoose"), "Officer's")
-  eq(p.cRight.rows[1].score:GetText(), "|cff9999991 pre|r", "before the pull")
+  eq(p.cRight.rows[1].score:GetText(), "|cff9999991 Pre|r", "before the pull")
   -- gold, from the bot's prices
   ok(not string.find(p.cRight.title:GetText(), "~"), "no prices, no gold")
   send('CHROND::{id="card0001",b=0,s=100,d="",h="",c="1~Elixir of the Mongoose~2~1^Juju Power~1~0;2~Mana Potion~3~0^Flask of Distilled Wisdom~1~1",' ..
@@ -432,7 +432,7 @@ test("the details card on hover; consumables view; the link; the EP check", func
   ok(string.find(table.concat(p.cRight.rows[1].item.tip, "|"), "About 2g 50s each, 5g in all"))
   eq(CH.gold(13650), "1g 36s") eq(CH.gold(4550), "45s")
   click(p.cRight.all)
-  ok(string.find(p.cRight.title:GetText(), "Raid wide"))
+  ok(string.find(p.cRight.title:GetText(), "Raid Wide"))
   ok(string.find(p.cRight.title:GetText(), "~6g 36s"), "the raid's: 5g + 3 mana potions: " .. p.cRight.title:GetText())
   eq(table.getn(p.cRight.rows) >= 4 and p.cRight.rows[4]:IsShown(), true, "every item used in the raid")
 end)
@@ -541,10 +541,10 @@ test("the Tanks view, the class filter, death and damage-taken notes, you agains
     if r:IsShown() and string.find(r.boss:GetText(), "^Hakkar") then hak = r end
     if r:IsShown() and string.find(r.boss:GetText(), "Jin'do") then jin = r end
   end
-  ok(string.find(hak.boss:GetText(), "3 wipes"), hak.boss:GetText())
+  ok(string.find(hak.boss:GetText(), "3 Wipes"), hak.boss:GetText())
   ok(string.find(table.concat(hak.fast.tip, "|"), "First kill on pull 2"))
   ok(string.find(table.concat(hak.fast.tip, "|"), "First to die most"))
-  ok(string.find(jin.fast.t:GetText(), "not yet"), "not killed yet")
+  ok(string.find(jin.fast.t:GetText(), "Not Yet"), "Not Killed Yet")
 end)
 
 test("the consumes check: who went without, EP for the rest (officers, two clicks)", function()
