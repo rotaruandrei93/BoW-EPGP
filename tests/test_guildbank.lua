@@ -472,4 +472,56 @@ test("catch-up: on a login an officer sends what it knows; others only if no off
   ok(GB:DB().banks.Banky, "until the alt itself sends again")
 end)
 
+test("a raider cancels their own request; ones nobody answered go after 60 days", function()
+  fresh()
+  local rid = GB:Request(2589, 0, 5, "Banky", "")
+  GB:Flush()
+  wow.reset()
+  ok(GB:Cancel(rid), "cancelled")
+  GB:Flush()
+  ok(sent("^C;" .. string.gsub(rid, "%-", "%%-") .. "$"), "the guild hears")
+  eq(GB:DB().requests[rid].status, "cancelled")
+  ok(not GB:Answer(rid, "approved"), "an officer can't answer it now")
+  -- someone else's: only they can cancel it
+  gb("K;Alice-1-1;7076:0;2;Banky;please", "Alice")
+  ok(not GB:Cancel("Alice-1-1"), "not mine")
+  gb("C;Alice-1-1", "Bob")
+  eq(GB:DB().requests["Alice-1-1"].status, "pending", "Bob can't cancel Alice's")
+  gb("C;Alice-1-1", "Alice")
+  eq(GB:DB().requests["Alice-1-1"].status, "cancelled", "Alice can")
+  -- passed on later: the cancel stays, and only counts if the requester made it
+  gb("W;Alice-2-2;7076:0;2;Banky;Alice;" .. time() .. ";cancelled;Bob;" .. time() .. ";", "Bob")
+  eq(GB:DB().requests["Alice-2-2"].status, "pending", "Bob's cancel of Alice's request doesn't count")
+  gb("W;Alice-2-2;7076:0;2;Banky;Alice;" .. time() .. ";cancelled;Alice;" .. time() .. ";", "Bob")
+  eq(GB:DB().requests["Alice-2-2"].status, "cancelled", "Alice's does")
+  -- 60 days without an answer: gone, and I'm told about mine
+  local old = time() - 61 * 86400
+  GB:DB().requests["Officer-9-9"] = { id = "Officer-9-9", item = "2589:0", qty = 1, alt = "Banky", by = "Officer",
+    status = "pending", at = old, guild = GB:GuildKey() }
+  wow.reset()
+  GB:Requests()
+  ok(not GB:DB().requests["Officer-9-9"], "taken off")
+  local told
+  for _, c in ipairs(wow.chat) do if string.find(c[2] or "", "no officer answered it in 60 days") then told = true end end
+  ok(told, "the requester is told")
+  gb("W;Officer-9-9;2589:0;1;Banky;Officer;" .. old .. ";pending;;0;", "Alice")
+  ok(not GB:DB().requests["Officer-9-9"], "an old copy doesn't bring it back")
+end)
+
+test("Requests page: Cancel for your own pending request", function()
+  fresh()
+  wow.canEditOfficerNote = nil
+  local rid = GB:Request(2589, 0, 1, "Banky", "")
+  UI:OpenGuild("requests")
+  local p = UI.pages.gbank
+  ok(p.cancel:IsShown(), "raiders see it")
+  ok(not p.cancel:IsEnabled() or p.cancel.disabled, "nothing picked: off")
+  p.sel = rid
+  p:Refresh()
+  this, arg1 = p.cancel, "LeftButton"
+  p.cancel.__scripts.OnClick()
+  eq(GB:DB().requests[rid].status, "cancelled", "cancelled from the page")
+  wow.canEditOfficerNote = 1
+end)
+
 runTests()

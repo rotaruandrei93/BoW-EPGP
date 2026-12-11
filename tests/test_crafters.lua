@@ -316,4 +316,19 @@ test("the Guild tab: a side menu with icons, counts and the bank's gold", functi
   UI.frame:Hide()
 end)
 
+test("a character an officer removed isn't brought back by an older copy", function()
+  fresh()
+  cr("D;Zed;100;1;1;Tailoring=i:14152", "Zed")
+  ok(CR:DB().chars.Zed, "known")
+  CR:Forget("Zed")
+  cr("D;Zed;100;1;1;Tailoring=i:14152", "Alice")
+  ok(not CR:DB().chars.Zed, "Alice's old copy doesn't bring it back")
+  cr("D;Zed;" .. (time() + 10) .. ";1;1;Tailoring=i:14152", "Zed")
+  ok(CR:DB().chars.Zed, "a list read after the removal does")
+  -- the same when another officer removed it
+  cr("R;Zed", "Gm")
+  cr("D;Zed;100;1;1;Tailoring=i:14152", "Alice")
+  ok(not CR:DB().chars.Zed, "removed by Gm: stays removed")
+end)
+
 runTests()
