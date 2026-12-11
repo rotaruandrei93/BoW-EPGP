@@ -489,8 +489,18 @@ test("pugs: the raid's sheet goes over the raid too; Announce; it locks at the f
   SS:OnPull()
   ok(SS:IsLocked(s), "locked")
   ok(wow.chat[1] and wow.chat[1][1] == "RAID" and string.find(wow.chat[1][2], "locked"), "the raid hears it")
-  -- off in Settings
+  -- locked: a whisper doesn't change it
+  local before = table.getn(SS:PicksOf(s, "Latey"))
+  wow.chat = {}
+  wow.fire("CHAT_MSG_WHISPER", "!sr " .. SS:ItemName(a), "Latey")
+  eq(table.getn(SS:PicksOf(s, "Latey")), before, "not reserved while locked")
+  ok(wow.chat[1] and string.find(wow.chat[1][2], "locked"), "told it's locked: " .. tostring(wow.chat[1] and wow.chat[1][2]))
+  -- unlocked by hand for a late joiner: the next boss doesn't lock it again
   SS:Edit(s, { locked = false })
+  SS:OnPull()
+  ok(not SS:IsLocked(s), "stays unlocked after the next pull")
+  sepgp_srsheets.pullLocked = nil
+  -- off in Settings
   sepgp_anim:SetPref("srAutoLock", false)
   SS:OnPull()
   ok(not SS:IsLocked(s), "not locked")

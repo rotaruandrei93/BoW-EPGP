@@ -1,5 +1,11 @@
 # Changelog
 
+## 5.6.7
+
+- **Late joiners and locked soft-reserves.**
+  - A sheet unlocked by hand (the **Unlock** button on the Soft-res page) stays unlocked. Before, the next boss pull locked it again.
+  - Someone who whispers `!sr` while the sheet is locked is now told it's locked and who to ask. Before, they got no answer.
+
 ## 5.6.6
 
 - **Version check with a nudge.** When people join the raid, the raid leader's addon (or the master looter's, if the leader has none) checks everyone's BoW-EPGP version quietly. Anyone on an old version gets one whisper with the new version number and the download link. If a soft-reserve sheet is open, people without the addon are whispered how to reserve with `!sr`. Turn it off in Settings > Loot.
