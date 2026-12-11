@@ -56,6 +56,28 @@ local function tex(parent, layer, r, g, b, a)
   return t
 end
 
+-- the addon's own soft shapes (Textures\, made by tests/make_textures.py),
+-- drawn as added light
+local TEX = "Interface\\AddOns\\BoW-EPGP\\Textures\\"
+local GLOW, RAYS, STAR, SHINE = TEX .. "glow", TEX .. "rays", TEX .. "star", TEX .. "shine"
+local function soft(parent, file, w, h, layer)
+  local t = parent:CreateTexture(nil, layer or "OVERLAY")
+  t:SetTexture(file)
+  if t.SetBlendMode then t:SetBlendMode("ADD") end
+  t:SetWidth(w) t:SetHeight(h)
+  return t
+end
+-- turns texture t by a radians about its middle (as fx.lua's rays)
+local function rotate(t, a)
+  local c, sn = math.cos(a), math.sin(a)
+  local function pt(x, y) return 0.5 + x * c - y * sn, 0.5 + x * sn + y * c end
+  local ulx, uly = pt(-0.5, -0.5)
+  local llx, lly = pt(-0.5, 0.5)
+  local urx, ury = pt(0.5, -0.5)
+  local lrx, lry = pt(0.5, 0.5)
+  pcall(t.SetTexCoord, t, ulx, uly, llx, lly, urx, ury, lrx, lry)
+end
+
 -- an icon in a thin dark frame
 local function iconBox(parent, size)
   local fr = parent:CreateTexture(nil, "BORDER")
@@ -135,11 +157,10 @@ local function barList(parent, width, n, y)
     r.cap = tex(r, "OVERLAY", 1, 1, 1, 0.75)
     r.cap:SetWidth(2) r.cap:SetHeight(12)
     r.cap:SetPoint("RIGHT", r.fill, "RIGHT", 0, 0)
-    -- the shine that sweeps over the best bars now and then
-    r.sheen = tex(r, "OVERLAY", 1, 1, 1, 0.35)
-    r.sheen:SetWidth(28) r.sheen:SetHeight(12)
-    if r.sheen.SetGradientAlpha then r.sheen:SetGradientAlpha("HORIZONTAL", 1, 1, 1, 0, 1, 1, 1, 0.45) end
-    r.sheen:Hide()
+    -- the best bars: a soft glow at their tip, breathing
+    r.ember = soft(r, GLOW, 30, 30)
+    r.ember:SetPoint("CENTER", r.fill, "RIGHT", 0, 0)
+    r.ember:Hide()
     r.value = text(r, "GameFontHighlightSmall", 0.93, 0.93, 0.93, "RIGHT")
     r.value:SetPoint("RIGHT", r, "RIGHT", -38, 0) r.value:SetWidth(52)
     r.score = text(r, "GameFontNormalSmall", 1, 1, 1, "RIGHT")
@@ -213,29 +234,100 @@ local function paintRows(rows, items, offset, grow)
   end
 end
 
--- the shine: every few seconds it sweeps over the top 3 bars, one after
--- another; the winner's glow on the podium breathes
-local function sparkle(p, t)
-  for _, r in ipairs(p.sheenRows or {}) do r.sheen:Hide() end
-  local glow = p.podium and p.podium[1].glow
-  if not t then
-    if glow then glow:SetAlpha(0.7) end
-    return
+-- the living part, every frame while the page is open: the best bars'
+-- tips breathe; on the podium the light turns behind the winner, the glows
+-- breathe, sparks drift up off the steps, a shine glides over each step
+-- and the winner floats. t = nil: animations off, all still.
+local function lighter(r, g, b, k) return r + (1 - r) * k, g + (1 - g) * k, b + (1 - b) * k end
+
+local function sparks(p, P, t, dt)
+  local pool = P.sparks
+  for _, sp in ipairs(pool) do
+    if sp.born then
+      local q = (t - sp.born) / sp.life
+      if q >= 1 or not P[sp.place].row then
+        sp.born = nil sp.tex:Hide()
+      else
+        sp.tex:ClearAllPoints()
+        sp.tex:SetPoint("CENTER", P[sp.place].step, "TOPLEFT", sp.x + sp.drift * q, -4 + sp.rise * q)
+        sp.tex:SetAlpha(math.sin(q * 3.14159) * sp.a)
+        sp.tex:Show()
+      end
+    end
   end
-  if glow then glow:SetAlpha(0.45 + 0.4 * math.sin(t * 3)) end
-  local cycle = math.mod(t, 4)
-  for k, r in ipairs(p.sheenRows or {}) do
-    local q = (cycle - 1 - (k - 1) * 0.15) / 0.8
-    if r.item and r:IsShown() and q > 0 and q < 1 and r.fillW and r.fillW > 30 then
-      r.sheen:ClearAllPoints()
-      r.sheen:SetPoint("LEFT", r.fill, "LEFT", (r.fillW - 28) * q, 0)
-      r.sheen:SetAlpha(math.sin(q * 3.14159))
-      r.sheen:Show()
+  -- new ones: more off the gold step
+  P.spawn = (P.spawn or 0) + dt
+  if P.spawn < 0.16 then return end
+  P.spawn = 0
+  local roll = math.random(1, 6)
+  local place = (roll <= 3 and 1) or (roll <= 5 and 2) or 3
+  if not P[place].row then return end
+  for _, sp in ipairs(pool) do
+    if not sp.born then
+      local c = PLACE[place]
+      local size = math.random(5, 10)
+      sp.born, sp.life, sp.place = t, 1.4 + math.random() * 1.2, place
+      sp.x, sp.drift, sp.rise = math.random(8, 78), math.random(-10, 10), 26 + math.random(0, 34)
+      sp.a = 0.55 + math.random() * 0.4
+      sp.tex:SetWidth(size) sp.tex:SetHeight(size)
+      sp.tex:SetVertexColor(lighter(c[1], c[2], c[3], 0.35))
+      return
     end
   end
 end
 
+local function podiumLife(p, t, dt)
+  local P = p.podium
+  if not (P and p.left and p.left:IsVisible()) then return end
+  for place = 1, 3 do
+    local s = P[place]
+    local d = s.d or 1
+    if s.row then
+      local k = (place == 1) and 1 or 0.6
+      s.halo:SetAlpha(d * k * (t and (0.55 + 0.25 * math.sin(t * 2 + place)) or 0.6))
+      if s.rays then
+        if t then rotate(s.rays, t * 0.25) end
+        s.rays:SetAlpha(d * (t and (0.45 + 0.15 * math.sin(t * 1.3)) or 0.45))
+      end
+      -- the winner floats
+      if place == 1 and t and d >= 1 then
+        s.icon.frame:ClearAllPoints()
+        s.icon.frame:SetPoint("BOTTOM", s.step, "TOP", 0, 36 + 2.5 * math.sin(t * 1.8))
+      end
+      -- a shine glides over the step every few seconds, one step after another
+      local cycle = t and math.mod(t + (3 - place) * 0.5, 5.5)
+      if cycle and cycle < 1.4 and d >= 1 then
+        local q = cycle / 1.4
+        local u0 = 1 - 2 * q
+        s.gleam:SetTexCoord(u0, u0 + 1, 0, 1)
+        s.gleam:SetAlpha(math.sin(q * 3.14159) * 0.55)
+        s.gleam:Show()
+      else
+        s.gleam:Hide()
+      end
+    end
+  end
+  if t then sparks(p, P, t, dt) else for _, sp in ipairs(P.sparks) do sp.born = nil sp.tex:Hide() end end
+end
+
+local function sparkle(p, t)
+  local dt = (t and p.lastT) and math.max(0, t - p.lastT) or 0
+  p.lastT = t
+  for k, r in ipairs(p.sheenRows or {}) do
+    local it = r.item
+    if it and it.r and r:IsShown() and r.fillW and r.fillW > 8 then
+      r.ember:SetVertexColor(lighter(it.r, it.g, it.b, 0.3))
+      r.ember:SetAlpha(t and (0.45 + 0.3 * math.sin(t * 2.2 - k * 0.7)) or 0.5)
+      r.ember:Show()
+    else
+      r.ember:Hide()
+    end
+  end
+  podiumLife(p, t, dt)
+end
+
 local function startSparkle(p, rows)
+  for _, r in ipairs(p.sheenRows or {}) do r.ember:Hide() end
   p.sheenRows = {}
   for _, list in ipairs(rows) do
     for i = 1, 3 do if list[i] then table.insert(p.sheenRows, list[i]) end end
@@ -251,6 +343,7 @@ end
 -- The podium: 2nd, 1st, 3rd on their steps
 ---------------------------------------------------------------------------
 local STEP = { 96, 70, 52 }
+local function lighterC(c, k) return c[1] + (1 - c[1]) * k, c[2] + (1 - c[2]) * k, c[3] + (1 - c[3]) * k end
 local STEP_X = { 0, -92, 92 }
 local function podium(parent)
   local P = {}
@@ -282,21 +375,35 @@ local function podium(parent)
     s.ring = tex(parent, "BACKGROUND", c[1], c[2], c[3], place == 1 and 0.9 or 0.6)
     s.ring:SetWidth((place == 1 and 36 or 30) + 6) s.ring:SetHeight((place == 1 and 36 or 30) + 6)
     s.ring:SetPoint("CENTER", s.icon, "CENTER", 0, 0)
-    -- the winner's glow (the game's action button border, added light)
+    -- light behind them: a glow in their place's colour; behind the
+    -- winner also rays, turning
     if place == 1 then
-      s.glow = parent:CreateTexture(nil, "OVERLAY")
-      s.glow:SetTexture("Interface\\Buttons\\UI-ActionButton-Border")
-      if s.glow.SetBlendMode then s.glow:SetBlendMode("ADD") end
-      s.glow:SetVertexColor(1, 0.8, 0.25, 1)
-      s.glow:SetWidth(78) s.glow:SetHeight(78)
-      s.glow:SetPoint("CENTER", s.icon, "CENTER", 0, 0)
+      s.rays = soft(parent, RAYS, 150, 150, "BACKGROUND")
+      s.rays:SetVertexColor(1, 0.78, 0.3)
+      s.rays:SetPoint("CENTER", s.icon, "CENTER", 0, 0)
     end
+    s.halo = soft(parent, GLOW, place == 1 and 96 or 70, place == 1 and 96 or 70, "BACKGROUND")
+    s.halo:SetVertexColor(c[1], c[2], c[3])
+    s.halo:SetPoint("CENTER", s.icon, "CENTER", 0, 0)
+    -- a shine that glides over the step's face
+    s.gleam = soft(parent, SHINE, 86, STEP[place], "ARTWORK")
+    s.gleam:SetVertexColor(lighterC(c, 0.5))
+    s.gleam:SetPoint("TOPLEFT", s.step, "TOPLEFT", 0, 0)
+    s.gleam:SetPoint("BOTTOMRIGHT", s.step, "BOTTOMRIGHT", 0, 0)
+    s.gleam:Hide()
     s.name = text(parent, "GameFontHighlightSmall", 1, 1, 1, "CENTER")
     s.name:SetPoint("BOTTOM", s.step, "TOP", 0, 20) s.name:SetWidth(90) s.name:SetHeight(14)
     s.name.sepgpTruncates = true
     s.value = text(parent, "GameFontNormalSmall", 0.93, 0.93, 0.93, "CENTER")
     s.value:SetPoint("BOTTOM", s.step, "TOP", 0, 6)
     P[place] = s
+  end
+  -- sparks drifting up off the steps
+  P.sparks = {}
+  for i = 1, 14 do
+    local t = soft(parent, STAR, 8, 8, "OVERLAY")
+    t:Hide()
+    P.sparks[i] = { tex = t }
   end
   return P
 end
@@ -311,7 +418,9 @@ local function placeAt(s, q)
   s.icon.frame:ClearAllPoints()
   s.icon.frame:SetPoint("BOTTOM", s.step, "TOP", 0, 36 + 40 * (1 - d))
   for _, o in ipairs({ s.icon, s.icon.frame, s.ring, s.name, s.value }) do o:SetAlpha(d) end
-  if s.glow then s.glow:SetAlpha(d * 0.8) end
+  s.d = d
+  s.halo:SetAlpha(d * 0.6)
+  if s.rays then s.rays:SetAlpha(d * 0.45) end
   s.value:SetText(math.floor(r.value * d + 0.5) .. " " .. s.unit)
   if r.score then s.score:SetText("|cff" .. CH.hex(r.score) .. math.floor(r.score * d + 0.5) .. "|r") end
 end
@@ -321,7 +430,9 @@ local function paintPodium(P, rows, metric, grow)
     local s, r = P[place], rows[place]
     s.row, s.h, s.unit = r, STEP[place], METRIC[metric]
     local parts = { s.step, s.shine, s.num, s.chip, s.score, s.icon, s.icon.frame, s.ring, s.name, s.value }
-    if s.glow then table.insert(parts, s.glow) end
+    table.insert(parts, s.halo)
+    if s.rays then table.insert(parts, s.rays) end
+    if not r then s.gleam:Hide() end
     for _, o in ipairs(parts) do if r then o:Show() else o:Hide() end end
     if r then
       s.icon:SetTexture(classIcon(r.class))

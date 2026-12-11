@@ -3,6 +3,10 @@
 ## 5.6.15
 
 - **Soft-res: the reserved list shows as many cards as fit again.** In 5.6.14 it showed only one card at a time. The list now fills the card down to its bottom edge.
+- **Rankings: a livelier podium, calmer bars.**
+  - The white streak that ran along the bars is gone. The top 3 bars now have a soft glow at their tip, in the player's class colour, that slowly breathes.
+  - The podium keeps moving once it's built: gold light rays turn slowly behind the winner, and each player has a soft glow in their place's colour. Sparks drift up off the steps (more off the gold one), a metallic shine glides across each step now and then, and the winner's icon gently floats.
+  - All of it follows Settings > Animations and stops when the window is closed.
 
 ## 5.6.14
 

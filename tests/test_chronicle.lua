@@ -170,6 +170,18 @@ test("with animations on: everything rises, counts up and ends on the real numbe
   ok(p.rows[1].fill.__vcolor[1] ~= p.rows[2].fill.__vcolor[1] or p.rows[1].fill.__vcolor[3] ~= p.rows[2].fill.__vcolor[3],
     "bars in their classes' colours (a rogue and a warrior)")
   ok(A:Busy(p, "sparkle"), "the shine runs")
+  -- the podium keeps moving: sparks drift up, the rays turn, a shine
+  -- glides over a step, the winner's tip glows on the bars
+  local sparks, gleamed, tc = 0, false, p.podium[1].rays.__tc
+  for _ = 1, 400 do
+    A:Step(0.02)
+    for _, sp in ipairs(p.podium.sparks) do if sp.tex:IsShown() then sparks = sparks + 1 end end
+    for k = 1, 3 do if p.podium[k].gleam:IsShown() then gleamed = true end end
+  end
+  ok(sparks > 0, "sparks")
+  ok(gleamed, "a shine over a step")
+  ok(p.podium[1].rays.__tc and p.podium[1].rays.__tc ~= tc, "the rays turn")
+  ok(p.rows[1].ember:IsShown() and not p.rows[4].ember:IsShown(), "the top 3 bars glow at their tips")
   run("guild", "dps")
   ok(string.find(p.board.dps.rows[1].value:GetText(), "4 kills"))
   run("you", "dps")
