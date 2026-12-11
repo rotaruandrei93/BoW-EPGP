@@ -1,5 +1,31 @@
 # Changelog
 
+## 5.7.0
+
+**Rankings, a lot more of it.** The new parts need the updated WrynnPost (see the bot zip). The rest works as before without it.
+
+- **Hover a player for their abilities.** On Last raids, hovering a player shows a card like Chronicle's: each ability's DPS (or HPS), its share, hits and crit %, and the total. It works for one boss or the whole raid. The card also gives their spec ("Fury Warrior"), how often they died, and whether that fight was their personal best. The details are fetched from the bot while you look at the raid, so hovering is quick.
+- **Consumes, a new tab.** For each raid: every player with how many consumables they used. Click one to see theirs: elixirs, flasks, juju, Zanza, food, potions, healthstones, runes, sappers and grenades. Each item shows how many times it was used and how many of those were before a pull. **Raid wide** adds up the whole raid, with who used each item.
+- **Records, a new tab.** For each boss, the guild's most damage and most healing, the fastest kill and the last 8 kill times, with the fastest in gold. Click any of them to open that fight.
+- **Click through to the fight.** Clicking a player on the Guild · 30 days board opens their best fight there. Clicking a boss under "Your best per boss" opens that fight too.
+- **Trend arrows** on the 30-day board: up (green) or down (red) against the 30 days before. The tooltip gives the old number and their deaths.
+- **Tanks are off the damage board.** Players Chronicle reads as Protection don't count there any more.
+- **Personal bests.** Each player's best on each boss is kept, even after the raid itself is dropped. If you beat yours without making the top 3, you get a "Personal best" banner showing the old number.
+- **Link:** a box with the raid's Chronicle address, ready to copy (Ctrl+C).
+- **Check EP (officers):** who was in the raid's log without getting raid EP that night, and who got raid EP without being in the log. Standby and late joiners show there too, and only guild members count.
+- **Tanks, a new tab.** A 30-day board of the guild's tanks, ranked by the share of the bosses' melee swings they avoided (miss, dodge or parry). Each tank also shows blocks, crits taken, damage taken per second and deaths. Pick a raid to see who tanked each boss, off-tanks included; click one to open the fight. A tank is whoever took at least a quarter of a boss's swings. That comes from the log, not the spec, so bears and off-tanks count too.
+- **Deaths in detail.** The hover card says when a player died and what killed them ("Died at 0:40 to Shadow Shock"), and whether they were the first to die.
+- **Damage taken.** The hover card lists the three abilities that hit the player hardest.
+- **You against your class.** The card shows the best player of your class in that fight and the gap. Under "Your best per boss" (You), each boss shows the best of your class over 30 days.
+- **Wipes and progression in Records.** Each boss shows its wipes, and the tooltip gives the pull of the first kill and who died first most often. Bosses wiped on but not killed yet show at the bottom as "not yet".
+- **Class filter** on the Guild · 30 days and Tanks boards.
+- **Consumes check (officers).** In Consumes, **Check** lists who went without what you ask for: a flask, an elixir (juju, Zanza and the like count), food, a protection potion. Tick what's needed for the night. Guild members who had all of it can get EP from there; it takes two clicks and goes to the EP log.
+- **README:** a Rankings section with screenshots.
+
+**WrynnPost** now also reads Chronicle's public raid event streams: damage, healing, buffs, mana gains and deaths. From these it works out each player's abilities, consumables, damage taken, deaths with their killing blow, and the tanks' numbers. It also counts the wipes on each boss from the log. After each new raid it posts a summary on Discord: each boss with its time, wipes, top DPS, top healers and first death, the bosses not killed yet, the consumables used most and any records broken. The summary goes to the Discord channel that guild chat is bridged to (#guild-chat in the bot's config), or to the channel named in `chronicle.discord_channel`; set `chronicle.discord_summary = false` to turn it off.
+
+- **Consumables in gold.** WrynnPost looks up each consumable's price the same way its `?pc` price check does: the auction house's 30-day average, from wowauctions.net. Consumes then shows what each player's consumables were worth, each item's price and total, and the raid's total under **Raid wide**. The Discord summary gives the raid's total too. Items with no auction price (food buffs, healthstones, Turtle concoctions) are left out of the totals.
+
 ## 5.6.16
 
 - **Rankings: the hover highlight goes across the whole row.** It used to stop short of the card's edges. It now reaches from edge to edge, behind the place, name, bar, numbers and score, and is a touch brighter.

@@ -11,6 +11,15 @@
 --   d / h: every player's DPS / HPS on that boss, best first; i = place in
 --   pl; score = Chronicle's 0-100 parse ("" when none).
 --
+--   sp = each player's spec (Chronicle's reading), in pl's order; b[].x =
+--   "i:deaths,..." for whoever died on that boss.
+--
+-- Details, asked when they're looked at: RCHROND::{id=<slug>, b=<boss, 0 =
+-- whole raid>} -> CHROND::{id, b, s=<seconds>, d="<damage>", h="<healing>"
+-- [, c="<consumables>" with b=0]}:
+--   d / h: "i~ability~amount~hits~crits^...;..." (players best first)
+--   c:     "i~item~uses~before the pull^...;..."
+--
 -- v: 2 or more from WrynnPost with the numbering fix. Before it, a player's
 -- numbers could sit under someone else's name (a pug hunter shown as the top
 -- healer); such raids still show, but we ask for them again until the bot
@@ -87,15 +96,21 @@ local function valid(t)
   if type(t) ~= "table" or type(t.id) ~= "string" or t.id == "" or type(t.n) ~= "string" then return end
   if not tonumber(t.t) or type(t.pl) ~= "table" or type(t.b) ~= "table" then return end
   local raid = { id = string.sub(t.id, 1, 40), n = string.sub(t.n, 1, 60), t = tonumber(t.t), k = tonumber(t.k) or 0, v = tonumber(t.v) or 1,
-    site = type(t.site) == "string" and string.sub(t.site, 1, 80) or nil, pl = {}, b = {} }
+    site = type(t.site) == "string" and string.sub(t.site, 1, 80) or nil, pl = {}, sp = {}, b = {},
+    wu = type(t.wu) == "string" and string.sub(t.wu, 1, 400) or nil }
   for i, p in ipairs(t.pl) do
     if type(p) ~= "string" then return end
     raid.pl[i] = string.sub(p, 1, 40)
   end
+  if type(t.sp) == "table" then
+    for i, p in ipairs(t.sp) do raid.sp[i] = type(p) == "string" and string.sub(p, 1, 24) or "" end
+  end
   for _, b in ipairs(t.b) do
     if type(b) == "table" and type(b.n) == "string" then
       table.insert(raid.b, { n = string.sub(b.n, 1, 60), s = tonumber(b.s) or 0,
-        d = type(b.d) == "string" and b.d or "", h = type(b.h) == "string" and b.h or "" })
+        d = type(b.d) == "string" and b.d or "", h = type(b.h) == "string" and b.h or "",
+        x = type(b.x) == "string" and b.x or "", w = tonumber(b.w) or 0,
+        dl = type(b.dl) == "string" and b.dl or nil, tk = type(b.tk) == "string" and b.tk or nil })
     end
   end
   return raid
@@ -109,7 +124,8 @@ function CH:Store(t)
   d.raids[raid.id] = raid
   d.got = time()
   self:Prune()
-  return raid, new
+  local pbs = self:Bests(raid)
+  return raid, new, pbs
 end
 
 function CH:Prune()
@@ -130,6 +146,22 @@ end
 
 function CH:Raid(id) return id and self:DB().raids[id] end
 
+-- a player's spec on a raid ("Restoration"), or nil
+local function specOf(raid, i)
+  local s = raid.sp and raid.sp[tonumber(i) or 0]
+  if s and s ~= "" then return s end
+end
+CH.spec = specOf
+
+-- how often player i died on a boss
+local function deathsOf(boss, i)
+  for j, n in string.gfind(boss.x or "", "(%d+):(%d+)") do
+    if tonumber(j) == tonumber(i) then return tonumber(n) end
+  end
+  return 0
+end
+CH.deaths = deathsOf
+
 -- "Name:CLASS" -> name, class ("Warrior")
 local function who(raid, i)
   local p = raid.pl[tonumber(i) or 0]
@@ -147,7 +179,10 @@ function CH:Entries(raid, boss, metric)
   local s = (metric == "hps") and boss.h or boss.d
   for i, v, sc in string.gfind(s or "", "(%d+):(%d+):(%d*)") do
     local name, class = who(raid, i)
-    if name then table.insert(out, { name = name, class = class, value = tonumber(v), score = tonumber(sc) }) end
+    if name then
+      table.insert(out, { name = name, class = class, value = tonumber(v), score = tonumber(sc), i = tonumber(i),
+        spec = specOf(raid, i), deaths = deathsOf(boss, i) })
+    end
   end
   return out
 end
@@ -183,12 +218,13 @@ function CH:Rows(raid, bossIndex, metric)
         if (metric == "hps") == (isHealer and true or false) then
           local a = acc[e.name]
           if not a then
-            a = { name = e.name, class = e.class, sum = 0, secs = 0, scores = 0, n = 0 }
+            a = { name = e.name, class = e.class, sum = 0, secs = 0, scores = 0, n = 0, i = e.i, spec = e.spec, deaths = 0 }
             acc[e.name] = a
             table.insert(order, a)
           end
           local w = math.max(1, b.s or 1)
           a.sum, a.secs = a.sum + e.value * w, a.secs + w
+          a.deaths = a.deaths + (e.deaths or 0)
           if e.score then a.scores, a.n = a.scores + e.score, a.n + 1 end
         end
       end
@@ -197,7 +233,7 @@ function CH:Rows(raid, bossIndex, metric)
   local rows = {}
   for _, a in ipairs(order) do
     table.insert(rows, { name = a.name, class = a.class, value = math.floor(a.sum / a.secs + 0.5),
-      score = a.n > 0 and math.floor(a.scores / a.n + 0.5) or nil })
+      score = a.n > 0 and math.floor(a.scores / a.n + 0.5) or nil, i = a.i, spec = a.spec, deaths = a.deaths })
   end
   table.sort(rows, function(x, y)
     if x.value ~= y.value then return x.value > y.value end
@@ -206,26 +242,31 @@ function CH:Rows(raid, bossIndex, metric)
   return rows
 end
 
--- the guild board: each player's average score over the boss kills of the
--- last days (at least BOARD_MIN of them), best first
--- the guild board: average DPS / HPS per boss kill over the last 30 days,
--- best first (the average score beside it)
-function CH:Board(metric, days)
-  local cut = time() - (days or self.BOARD_DAYS) * 86400
+-- the guild board: average DPS / HPS per boss kill over the last 30 days
+-- (or, with from, the 30 days before that: for the trend), best first, the
+-- average score beside it. Tanks (Protection) aren't on the damage board.
+-- best: the fight it was best in (raid id, boss), to open it from the board.
+function CH:Board(metric, days, from)
+  local now = time() - (from or 0) * 86400
+  local cut = now - (days or self.BOARD_DAYS) * 86400
   local acc, order = {}, {}
   for _, raid in ipairs(self:Raids()) do
-    if (raid.t or 0) >= cut then
+    if (raid.t or 0) >= cut and (raid.t or 0) < now then
       for i in ipairs(raid.b) do
         for _, r in ipairs(self:Rows(raid, i, metric)) do
-          local a = acc[r.name]
-          if not a then
-            a = { name = r.name, class = r.class, sum = 0, n = 0, scores = 0, sn = 0, best = 0 }
-            acc[r.name] = a
-            table.insert(order, a)
+          if not (metric == "dps" and r.spec == "Protection") then
+            local a = acc[r.name]
+            if not a then
+              a = { name = r.name, class = r.class, sum = 0, n = 0, scores = 0, sn = 0, best = 0, deaths = 0 }
+              acc[r.name] = a
+              table.insert(order, a)
+            end
+            a.sum, a.n = a.sum + (r.value or 0), a.n + 1
+            a.deaths = a.deaths + (r.deaths or 0)
+            a.spec = a.spec or r.spec
+            if r.score then a.scores, a.sn = a.scores + r.score, a.sn + 1 end
+            if (r.value or 0) > a.best then a.best, a.bestRaid, a.bestBoss = r.value, raid.id, i end
           end
-          a.sum, a.n = a.sum + (r.value or 0), a.n + 1
-          if r.score then a.scores, a.sn = a.scores + r.score, a.sn + 1 end
-          a.best = math.max(a.best, r.value or 0)
         end
       end
     end
@@ -234,7 +275,8 @@ function CH:Board(metric, days)
   for _, a in ipairs(order) do
     if a.n >= self.BOARD_MIN then
       table.insert(rows, { name = a.name, class = a.class, value = math.floor(a.sum / a.n + 0.5), n = a.n,
-        score = a.sn > 0 and math.floor(a.scores / a.sn + 0.5) or nil, best = a.best })
+        score = a.sn > 0 and math.floor(a.scores / a.sn + 0.5) or nil, best = a.best,
+        bestRaid = a.bestRaid, bestBoss = a.bestBoss, deaths = a.deaths, spec = a.spec })
     end
   end
   table.sort(rows, function(x, y)
@@ -243,6 +285,364 @@ function CH:Board(metric, days)
     return x.name < y.name
   end)
   return rows
+end
+
+-- name -> its average on the board of the 30 days before these: the trend
+function CH:Before(metric)
+  local out = {}
+  for _, r in ipairs(self:Board(metric, self.BOARD_DAYS, self.BOARD_DAYS)) do out[r.name] = r.value end
+  return out
+end
+
+---------------------------------------------------------------------------
+-- Records: the guild's best on each boss, and its kill times
+---------------------------------------------------------------------------
+-- { {boss, dps = {name, class, value, raid, b}, hps = ..., fastest = {s, raid, b},
+--    kills = { {t, s, raid, b} } oldest first, wipes, pull (the first kill's
+--    pull: wipes before it + 1), first = {name, class, n} (first to die most)} }
+-- in the order first killed; then bosses wiped on and never killed (no kills)
+function CH:Records()
+  local byBoss, order, firsts = {}, {}, {}
+  local raids = self:Raids()
+  local function recOf(name)
+    local rec = byBoss[name]
+    if not rec then
+      rec = { boss = name, kills = {}, wipes = 0 }
+      byBoss[name] = rec
+    end
+    return rec
+  end
+  for k = table.getn(raids), 1, -1 do
+    local raid = raids[k]
+    for name, n in string.gfind(raid.wu or "", "([^:,]+):(%d+)") do
+      local rec = recOf(name)
+      rec.wipes = rec.wipes + tonumber(n)
+    end
+    for i, b in ipairs(raid.b) do
+      local rec = recOf(b.n)
+      if table.getn(rec.kills) == 0 then
+        table.insert(order, rec)
+        rec.pull = rec.wipes + (b.w or 0) + 1
+      end
+      rec.wipes = rec.wipes + (b.w or 0)
+      -- who died first
+      local _, _, fi = string.find(b.dl or "", "^(%d+):")
+      local fname, fclass = fi and who(raid, fi)
+      if fname then
+        firsts[b.n] = firsts[b.n] or {}
+        local f = firsts[b.n][fname] or { name = fname, class = fclass, n = 0 }
+        f.n = f.n + 1
+        firsts[b.n][fname] = f
+      end
+      table.insert(rec.kills, { t = raid.t, s = b.s, raid = raid.id, b = i })
+      if (b.s or 0) > 0 and (not rec.fastest or b.s < rec.fastest.s) then rec.fastest = { s = b.s, raid = raid.id, b = i } end
+      for _, metric in ipairs({ "dps", "hps" }) do
+        local top = self:Rows(raid, i, metric)[1]
+        if top and (not rec[metric] or top.value > rec[metric].value) then
+          rec[metric] = { name = top.name, class = top.class, value = top.value, raid = raid.id, b = i, t = raid.t }
+        end
+      end
+    end
+  end
+  for _, rec in ipairs(order) do
+    for _, f in pairs(firsts[rec.boss] or {}) do
+      if not rec.first or f.n > rec.first.n or (f.n == rec.first.n and f.name < rec.first.name) then rec.first = f end
+    end
+  end
+  -- not killed yet
+  local open = {}
+  for _, rec in pairs(byBoss) do if table.getn(rec.kills) == 0 then table.insert(open, rec) end end
+  table.sort(open, function(x, y) return x.boss < y.boss end)
+  for _, rec in ipairs(open) do table.insert(order, rec) end
+  return order
+end
+
+---------------------------------------------------------------------------
+-- Deaths and tanks (from the bot's b.dl and b.tk)
+---------------------------------------------------------------------------
+-- who died on a boss, in order: { {name, class, i, sec, by} }
+function CH:DeathList(raid, boss)
+  local out = {}
+  for i, sec, by in string.gfind(boss and boss.dl or "", "(%d+):(%d+):([^,]*)") do
+    local name, class = who(raid, i)
+    if name then table.insert(out, { name = name, class = class, i = tonumber(i), sec = tonumber(sec), by = by }) end
+  end
+  return out
+end
+
+-- a boss's tanks (whoever took a quarter or more of its melee):
+-- { {name, class, i, swings, avoided, blocked, crits, dtps, avoid (0..1)} }
+function CH:Tanks(raid, boss)
+  local out = {}
+  for i, n, a, bl, c, dt in string.gfind(boss and boss.tk or "", "(%d+):(%d+):(%d+):(%d+):(%d+):(%d+)") do
+    local name, class = who(raid, i)
+    n = tonumber(n)
+    if name and n > 0 then
+      table.insert(out, { name = name, class = class, i = tonumber(i), swings = n, avoided = tonumber(a),
+        blocked = tonumber(bl), crits = tonumber(c), dtps = tonumber(dt), avoid = tonumber(a) / n,
+        deaths = deathsOf(boss, i), spec = specOf(raid, i) })
+    end
+  end
+  return out
+end
+
+CH.TANK_MIN = 3   -- bosses tanked, to be on the tank board
+
+-- the tank board: over the last 30 days, each tank's share of boss swings
+-- avoided (miss, dodge, parry), best first; and blocks, crits taken, damage
+-- taken a second, deaths. best: the fight they avoided most in.
+function CH:TankBoard(days)
+  local cut = time() - (days or self.BOARD_DAYS) * 86400
+  local acc, order = {}, {}
+  for _, raid in ipairs(self:Raids()) do
+    if (raid.t or 0) >= cut then
+      for bi, b in ipairs(raid.b) do
+        for _, t in ipairs(self:Tanks(raid, b)) do
+          local a = acc[t.name]
+          if not a then
+            a = { name = t.name, class = t.class, n = 0, swings = 0, avoided = 0, blocked = 0, crits = 0, dt = 0, deaths = 0, best = -1 }
+            acc[t.name] = a
+            table.insert(order, a)
+          end
+          a.n = a.n + 1
+          a.swings, a.avoided, a.blocked, a.crits = a.swings + t.swings, a.avoided + t.avoided, a.blocked + t.blocked, a.crits + t.crits
+          a.dt, a.deaths = a.dt + t.dtps, a.deaths + t.deaths
+          a.spec = a.spec or t.spec
+          if t.avoid > a.best then a.best, a.bestRaid, a.bestBoss = t.avoid, raid.id, bi end
+        end
+      end
+    end
+  end
+  local rows = {}
+  for _, a in ipairs(order) do
+    if a.n >= self.TANK_MIN then
+      table.insert(rows, { name = a.name, class = a.class, n = a.n, swings = a.swings, avoided = a.avoided,
+        blocked = a.blocked, crits = a.crits, avoid = a.avoided / math.max(1, a.swings),
+        value = math.floor(a.avoided / math.max(1, a.swings) * 100 + 0.5),
+        dtps = math.floor(a.dt / a.n + 0.5), deaths = a.deaths, spec = a.spec,
+        bestRaid = a.bestRaid, bestBoss = a.bestBoss })
+    end
+  end
+  table.sort(rows, function(x, y)
+    if x.avoid ~= y.avoid then return x.avoid > y.avoid end
+    if x.n ~= y.n then return x.n > y.n end
+    return x.name < y.name
+  end)
+  return rows
+end
+
+-- the best of a class on a boss over the last 30 days: {name, value, raid, b}
+function CH:ClassBest(bossName, metric, class, days)
+  local cut = time() - (days or self.BOARD_DAYS) * 86400
+  local best
+  for _, raid in ipairs(self:Raids()) do
+    if (raid.t or 0) >= cut then
+      for bi, b in ipairs(raid.b) do
+        if b.n == bossName then
+          for _, r in ipairs(self:Rows(raid, bi, metric)) do
+            if r.class == class and (not best or r.value > best.value) then
+              best = { name = r.name, class = r.class, value = r.value, raid = raid.id, b = bi }
+            end
+          end
+        end
+      end
+    end
+  end
+  return best
+end
+
+---------------------------------------------------------------------------
+-- The consumes check (officers): who went without
+---------------------------------------------------------------------------
+-- groups an officer can ask for; an item counts for a group when its name
+-- matches one of the patterns
+CH.CONSUME_GROUPS = {
+  { key = "flask", label = "Flask", match = { "^Flask of" } },
+  { key = "elixir", label = "Elixir", match = { "Elixir", "Concoction", "^Juju Power", "^Juju Might", "Firewater",
+    "Mageblood", "^R%.O%.I%.D%.S", "Scorpok", "Cerebral Cortex", "Lung Juice" } },
+  { key = "food", label = "Food", match = { "^Food", "Sunfruit" } },
+  { key = "prot", label = "Protection potion", match = { "Protection Potion" } },
+}
+
+-- everyone in the raid's log: { {name, class, missing = {labels}, has = {labels}} }
+-- want: key -> true. nil when the consumables aren't here yet.
+function CH:ConsumeCheck(raid, want)
+  local list = self:Consumes(raid)
+  if not list then return end
+  local byName = {}
+  for _, p in ipairs(list) do byName[p.name] = p end
+  local out = {}
+  for i in ipairs(raid.pl) do
+    local name, class = who(raid, i)
+    if name then
+      local p = byName[name]
+      local row = { name = name, class = class, missing = {}, has = {} }
+      for _, g in ipairs(self.CONSUME_GROUPS) do
+        if want[g.key] then
+          local ok
+          for _, it in ipairs(p and p.items or {}) do
+            for _, m in ipairs(g.match) do if string.find(it.name, m) then ok = true end end
+          end
+          table.insert(ok and row.has or row.missing, g.label)
+        end
+      end
+      table.insert(out, row)
+    end
+  end
+  table.sort(out, function(x, y)
+    local a, b = table.getn(x.missing), table.getn(y.missing)
+    if a ~= b then return a > b end
+    return x.name < y.name
+  end)
+  return out
+end
+
+---------------------------------------------------------------------------
+-- Personal bests: each player's best on each boss, kept past the raids
+---------------------------------------------------------------------------
+function CH:PB(name, boss, metric)
+  local pb = self:DB().pb
+  return pb and pb[name] and pb[name][boss] and pb[name][boss][metric]
+end
+
+-- a raid's numbers against everyone's bests; the ones beaten (an earlier
+-- best there, and this one higher) are returned: { {name, boss, metric, value, was} }
+function CH:Bests(raid)
+  local d = self:DB()
+  d.pb = d.pb or {}
+  local beaten = {}
+  for i, b in ipairs(raid.b) do
+    for _, metric in ipairs({ "dps", "hps" }) do
+      for _, r in ipairs(self:Rows(raid, i, metric)) do
+        local p = d.pb[r.name] or {}
+        d.pb[r.name] = p
+        p[b.n] = p[b.n] or {}
+        local cur = p[b.n][metric]
+        if not cur or r.value > cur.v then
+          if cur and cur.id ~= raid.id then
+            table.insert(beaten, { name = r.name, boss = b.n, metric = metric, value = r.value, was = cur.v })
+          end
+          p[b.n][metric] = { v = r.value, id = raid.id, t = raid.t, b = i }
+        end
+      end
+    end
+  end
+  return beaten
+end
+
+---------------------------------------------------------------------------
+-- Details: abilities and consumables, asked for when looked at
+---------------------------------------------------------------------------
+CH.DETAIL_RAIDS = 8     -- details kept for the newest raids
+CH.DETAIL_GAP = 30      -- seconds between asks for the same thing
+
+function CH:Details(raid, b)
+  local det = raid and self:DB().det
+  return det and det[raid.id] and det[raid.id][b or 0]
+end
+
+-- ask the bot (once in a while); false when we have it or can't ask
+function CH:AskDetails(raid, b)
+  b = b or 0
+  if not raid or self:Details(raid, b) then return false end
+  local RC = sepgp_raidcal
+  if not (RC and self:Bot()) then return false end
+  self.detAsked = self.detAsked or {}
+  local k = raid.id .. "#" .. b
+  if self.detAsked[k] and GetTime() - self.detAsked[k] < self.DETAIL_GAP then return false end
+  self.detAsked[k] = GetTime()
+  return RC:Send("RCHROND", { id = raid.id, b = b })
+end
+
+function CH:StoreDetails(t)
+  if type(t) ~= "table" or type(t.id) ~= "string" then return end
+  local raid = self:Raid(t.id)
+  local b = tonumber(t.b)
+  if not raid or not b or b < 0 or b > table.getn(raid.b) then return end
+  local d = self:DB()
+  d.det = d.det or {}
+  d.det[raid.id] = d.det[raid.id] or {}
+  d.det[raid.id][b] = { s = tonumber(t.s) or 0, d = type(t.d) == "string" and t.d or "", h = type(t.h) == "string" and t.h or "",
+    t = type(t.t) == "string" and t.t or nil }
+  if b == 0 and type(t.c) == "string" then d.det[raid.id].c = t.c end
+  if b == 0 and type(t.g) == "string" then d.det[raid.id].g = t.g end
+  -- only the newest raids' details are kept
+  local keep = {}
+  for k, r in ipairs(self:Raids()) do if k <= self.DETAIL_RAIDS then keep[r.id] = true end end
+  for id in pairs(d.det) do if not keep[id] then d.det[id] = nil end end
+  return raid, b
+end
+
+-- one player's abilities on a boss (b, 0 = whole raid): { {name, amount, hits,
+-- crits, share} } best first, and the fight's seconds; nil when not here yet
+function CH:Abilities(raid, b, metric, i)
+  local det = self:Details(raid, b)
+  if not det then return end
+  local s = (metric == "hps") and det.h or (metric == "taken") and det.t or det.d
+  if metric == "taken" and not s then return end
+  local want = tostring(i)
+  for entry in string.gfind(s or "", "[^;]+") do
+    local _, _, who, rest = string.find(entry, "^(%d+)~(.*)$")
+    if who == want then
+      local out, total = {}, 0
+      for name, amt, hits, crits in string.gfind(rest, "([^~%^]+)~(%d+)~(%d+)~(%d+)") do
+        local a = { name = name, amount = tonumber(amt), hits = tonumber(hits), crits = tonumber(crits) }
+        total = total + a.amount
+        table.insert(out, a)
+      end
+      for _, a in ipairs(out) do a.share = total > 0 and a.amount / total or 0 end
+      return out, det.s, total
+    end
+  end
+  return {}, det.s, 0
+end
+
+-- gold: copper as "12g 30s"
+function CH.gold(c)
+  c = math.floor((c or 0) + 0.5)
+  if c >= 10000 then
+    local s = math.floor(math.mod(c, 10000) / 100)
+    return math.floor(c / 10000) .. "g" .. (s > 0 and (" " .. s .. "s") or "")
+  end
+  return math.floor(c / 100) .. "s"
+end
+
+-- the raid's consumables: { {name, class, i, total, pre, gold, items = { {name, uses, pre, price, gold} }} }
+-- most used first; nil when not here yet. price / gold: copper, at the
+-- auction house's 30-day average (from the bot; nil for what has none)
+function CH:Consumes(raid)
+  local det = raid and self:DB().det
+  det = det and det[raid.id]
+  if not det or not det.c then return end
+  local price = {}
+  for item, c in string.gfind(det.g or "", "([^~%^]+)~(%d+)") do price[item] = tonumber(c) end
+  local out = {}
+  for entry in string.gfind(det.c, "[^;]+") do
+    local _, _, i, rest = string.find(entry, "^(%d+)~(.*)$")
+    local name, class = who(raid, i)
+    if name then
+      local p = { name = name, class = class, i = tonumber(i), total = 0, pre = 0, items = {} }
+      for item, uses, pre in string.gfind(rest, "([^~%^]+)~(%d+)~(%d+)") do
+        local it = { name = item, uses = tonumber(uses), pre = tonumber(pre), price = price[item] }
+        it.gold = it.price and it.price * it.uses
+        table.insert(p.items, it)
+        p.total, p.pre = p.total + tonumber(uses), p.pre + tonumber(pre)
+        if it.gold then p.gold = (p.gold or 0) + it.gold end
+      end
+      table.insert(out, p)
+    end
+  end
+  table.sort(out, function(x, y)
+    if x.total ~= y.total then return x.total > y.total end
+    return x.name < y.name
+  end)
+  return out
+end
+
+-- the raid's address on Chronicle
+function CH:Link(raid)
+  if not raid then return end
+  return (raid.site or "https://capy.chronicleclassic.com") .. "/instances/" .. raid.id
 end
 
 -- one player: per raid their average score (newest first), their best per
@@ -261,7 +661,7 @@ function CH:Player(name, metric, days)
             local key = b.n
             local cur = best[key]
             if not cur or (r.score or -1) > (cur.score or -1) or ((r.score or -1) == (cur.score or -1) and r.value > cur.value) then
-              best[key] = { boss = b.n, value = r.value, score = r.score, raid = raid.n, t = raid.t }
+              best[key] = { boss = b.n, value = r.value, score = r.score, raid = raid.n, t = raid.t, id = raid.id, b = i }
             end
           end
         end
@@ -311,10 +711,14 @@ end
 
 -- a message from the bot (raidcal.lua checked it is the bot)
 function CH:OnBot(cmd, data)
+  if cmd == "CHROND" then
+    if self:StoreDetails(data) and sepgp_ui and sepgp_ui.IsShown and sepgp_ui:IsShown("rankings") then sepgp_ui:RefreshSoon() end
+    return
+  end
   if cmd ~= "CHRONR" then return end
-  local raid, new = self:Store(data)
+  local raid, new, pbs = self:Store(data)
   if not raid then return end
-  if new then self:Placed(raid) end
+  if new and not self:Placed(raid) then self:NewBest(raid, pbs) end
   if sepgp_ui and sepgp_ui.IsShown and sepgp_ui:IsShown("rankings") then sepgp_ui:RefreshSoon() end
 end
 
@@ -345,6 +749,21 @@ function CH:Placed(raid)
   return best
 end
 
+-- no top 3, but a personal best of mine: a banner for that
+function CH:NewBest(raid, pbs)
+  if not pref("chronBanner") or (raid.t or 0) < time() - 2 * 86400 then return end
+  local mine, best = me()
+  for _, p in ipairs(pbs or {}) do
+    if p.name == mine and (not best or (p.value - p.was) / math.max(1, p.was) > (best.value - best.was) / math.max(1, best.was)) then best = p end
+  end
+  if not best then return end
+  self.lastBest = best
+  local unit = (best.metric == "hps") and "HPS" or "DPS"
+  local detail = string.format("%s  ·  %d %s  (was %d)", raid.n, best.value, unit, best.was)
+  if sepgp_fx and sepgp_fx.Ranked then sepgp_fx:Ranked("Personal best", best.boss, detail, 1) end
+  return best
+end
+
 -- at login, once the bot is known: ask (a little later, not all at once)
 local f = CreateFrame("Frame")
 f:Hide()
@@ -353,6 +772,13 @@ f:SetScript("OnEvent", function()
   if CH.started then return end
   CH.started = true
   CH:Prune()
+  -- personal bests from the raids kept before they were tracked (oldest first)
+  local d = CH:DB()
+  if not d.pbBuilt then
+    local raids = CH:Raids()
+    for k = table.getn(raids), 1, -1 do CH:Bests(raids[k]) end
+    d.pbBuilt = true
+  end
   CH.askAt = GetTime() + 20 + math.random(0, 40)
   this:Show()
 end)

@@ -167,6 +167,7 @@ local function barList(parent, width, n, y)
     r.value:SetPoint("RIGHT", r, "RIGHT", -38, 0) r.value:SetWidth(52)
     r.score = text(r, "GameFontNormalSmall", 1, 1, 1, "RIGHT")
     r.score:SetPoint("RIGHT", r, "RIGHT", 0, 0) r.score:SetWidth(32)
+    r:SetScript("OnClick", function() if this.item and this.item.go then this.item.go() end end)
     r:SetScript("OnEnter", function()
       this.hl:SetVertexColor(1, 1, 1, 0.07)
       if this.item and this.item.r then
@@ -175,6 +176,8 @@ local function barList(parent, width, n, y)
         if this.fill.SetGradientAlpha then this.fill:SetGradientAlpha("HORIZONTAL", it.r * 0.6, it.g * 0.6, it.b * 0.6, 1,
           math.min(1, it.r * 1.25), math.min(1, it.g * 1.25), math.min(1, it.b * 1.25), 1) end
       end
+      -- a richer card (rankingsui2.lua), or the plain lines
+      if this.item and this.item.onTip then this.item.onTip(this) return end
       if not this.tipLines then return end
       GameTooltip:SetOwner(this, "ANCHOR_CURSOR")
       for k, l in ipairs(this.tipLines) do
@@ -186,6 +189,7 @@ local function barList(parent, width, n, y)
       this.hl:SetVertexColor(1, 1, 1, 0)
       local it = this.item
       if it and it.r then paintFill(this.fill, it.r, it.g, it.b) end
+      if it and it.offTip then it.offTip(this) end
       GameTooltip:Hide()
     end)
     rows[i] = r
@@ -206,7 +210,9 @@ local function rowAt(r, q)
   r:SetAlpha(math.min(1, 0.1 + q * 1.6))
   r.fill:SetWidth(math.max(1, r.fillW * q))
   r.value:SetText(valueText(it, q >= 1 and it.num or math.floor((it.num or 0) * q + 0.5)))
-  if it.score then
+  if it.noScore then
+    r.score:SetText(it.scoreLabel or "")
+  elseif it.score then
     local sc = q >= 1 and it.score or math.floor(it.score * q + 0.5)
     r.score:SetText("|cff" .. CH.hex(it.score) .. sc .. "|r")
   else
@@ -225,7 +231,8 @@ local function paintRows(rows, items, offset, grow)
       local pc = PLACE[place]
       r.place:SetText(place)
       if pc then r.place:SetTextColor(pc[1], pc[2], pc[3]) else r.place:SetTextColor(0.6, 0.6, 0.6) end
-      if it.icon then r.icon:SetTexture(ICONS .. it.icon) else r.icon:SetTexture(classIcon(it.class or it.barClass)) end
+      if it.iconPath then r.icon:SetTexture(it.iconPath)
+      elseif it.icon then r.icon:SetTexture(ICONS .. it.icon) else r.icon:SetTexture(classIcon(it.class or it.barClass)) end
       r.name:SetText(it.class and K.classText(it.name, it.class) or it.name)
       it.r, it.g, it.b = classRGB(it.barClass or it.class)
       paintFill(r.fill, it.r, it.g, it.b)
@@ -451,7 +458,8 @@ end
 -- The page
 ---------------------------------------------------------------------------
 local function viewTabs(p)
-  local views = { { "raids", "Last raids" }, { "guild", "Guild  ·  30 days" }, { "you", "You" } }
+  local views = { { "raids", "Last raids" }, { "guild", "Guild  ·  30 days" }, { "you", "You" },
+    { "tanks", "Tanks" }, { "records", "Records" }, { "consumes", "Consumes" } }
   p.views = {}
   local prev
   for _, v in ipairs(views) do
@@ -673,10 +681,11 @@ local function paintRaid(p, grow)
   local items = {}
   for i, r in ipairs(rows) do
     table.insert(items, { name = r.name, class = r.class, score = r.score, share = r.value / math.max(1, most),
-      num = r.value, unit = METRIC[metric],
+      num = r.value, unit = METRIC[metric], row = r,
       tip = { r.name, string.format("%d %s%s", r.value, METRIC[metric], boss and "" or " (whole raid, by fight length)"),
         r.score and ("Score " .. r.score .. (boss and "" or " (average of the bosses)")) or "No score" } })
   end
+  if p.ext then p.ext:RaidItems(p, raid, items, metric) end
   p.items = items
   paintRows(p.rows, items, p.offset, grow)
   startSparkle(p, { p.rows })
@@ -703,8 +712,9 @@ local function paintGuild(p, grow)
       table.insert(items, { name = r.name, class = r.class, score = r.score, share = r.value / math.max(1, most),
         num = r.value, unit = METRIC[metric],
         tip = { r.name, "Average " .. r.value .. " " .. METRIC[metric] .. " over " .. r.n .. " boss kills",
-          "Average score: " .. (r.score or "none"), "Best: " .. r.best .. " " .. METRIC[metric] } })
+          "Average score: " .. (r.score or "none"), "Best: " .. r.best .. " " .. METRIC[metric] } , row = r })
     end
+    if p.ext then p.ext:BoardItems(p, c, items, metric) end
     paintRows(c.rows, items, 0, grow)
     if grow then
       -- the board fades in, the healing side a moment later
@@ -783,20 +793,24 @@ local function paintYou(p, grow)
   for _, b in ipairs(P.bosses) do
     table.insert(items, { name = b.boss, icon = not myClass and "Ability_Warrior_BattleShout" or nil, score = b.score, share = (b.score or 0) / 100,
       num = b.value, unit = METRIC[metric], barClass = myClass,
-      tip = { b.boss, b.raid .. ", " .. date("%a %d %b", b.t), b.value .. " " .. METRIC[metric] .. ", score " .. (b.score or "-") } })
+      tip = { b.boss, b.raid .. ", " .. date("%a %d %b", b.t), b.value .. " " .. METRIC[metric] .. ", score " .. (b.score or "-") },
+      row = b })
   end
+  if p.ext then p.ext:YouItems(p, items, metric) end
   paintRows(p.bossRows, items, 0, grow)
   startSparkle(p, { p.bossRows })
 end
 
 local function showOnly(p, view)
   local function vis(o, on) if on then o:Show() else o:Hide() end end
-  vis(p.raidDrop, view == "raids") vis(p.bossDrop, view == "raids") vis(p.length, view == "raids")
+  vis(p.raidDrop, view == "raids" or view == "consumes" or view == "tanks") vis(p.bossDrop, view == "raids") vis(p.length, view == "raids")
   vis(p.left, view == "raids") vis(p.right, view == "raids")
   for _, c in pairs(p.board) do vis(c, view == "guild") end
   vis(p.youLeft, view == "you") vis(p.youRight, view == "you")
-  vis(p.metrics.dps, view ~= "guild") vis(p.metrics.hps, view ~= "guild")
+  local metrics = view == "raids" or view == "you"
+  vis(p.metrics.dps, metrics) vis(p.metrics.hps, metrics)
   vis(p.empty, view == "empty")
+  if p.ext then p.ext:ShowOnly(p, view) end
 end
 
 function UI.builders.rankings(p)
@@ -813,6 +827,17 @@ function UI.builders.rankings(p)
   emptyState(p)
   footer(p)
   function p:Fetch(byHand) fetch(self, byHand) end
+  -- open a raid on a boss (from the boards, records, your bests)
+  function p:Go(raidId, boss, metric)
+    if not CH:Raid(raidId) then return end
+    self.view, self.raidId, self.boss, self.offset = "raids", raidId, boss, 0
+    if metric then self.metric = metric UI:State().rankMetric = metric end
+    UI:State().rankView = "raids"
+    self.grow = true
+    self:Refresh()
+  end
+  -- the second half: records, consumables, the details (rankingsui2.lua)
+  if sepgp_rank2 then p.ext = sepgp_rank2 p.ext:Build(p) end
 
   function p:Refresh()
     local grow = self.grow
@@ -837,7 +862,9 @@ function UI.builders.rankings(p)
     showOnly(self, self.view)
     if self.view == "guild" then paintGuild(self, grow)
     elseif self.view == "you" then paintYou(self, grow)
+    elseif self.ext and self.ext:Paints(self.view) then self.ext:Paint(self, self.view, grow)
     else paintRaid(self, grow) end
+    if self.ext then self.ext:After(self) end
   end
   -- a fresh look each time the page is opened
   -- and the newest raids asked for (at once the first time, when it's empty)
@@ -848,4 +875,10 @@ function UI.builders.rankings(p)
   end)
 end
 
--- GLOBALS: sepgp_ui, sepgp_anim, sepgp_chronicle, GameTooltip, AceLibrary
+-- what rankingsui2.lua builds with
+sepgp_rankkit = { tex = tex, soft = soft, iconBox = iconBox, classIcon = classIcon, classRGB = classRGB,
+  barList = barList, paintRows = paintRows, play = play, settle = settle, scoreText = scoreText,
+  raidLabel = raidLabel, ord = ord, METRIC = METRIC, W = W, LEFT_W = LEFT_W, RIGHT_W = RIGHT_W, ROW = ROW,
+  ICONS = ICONS, TEX = TEX, WHITE = WHITE, PLACE = PLACE }
+
+-- GLOBALS: sepgp_ui, sepgp_anim, sepgp_chronicle, sepgp_rank2, sepgp_rankkit, GameTooltip, AceLibrary

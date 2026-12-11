@@ -1,0 +1,353 @@
+-- rankingsui3.lua
+-- The Rankings page's third part (rankingsui2.lua hands over to it):
+--   * Tanks: a 30-day board of the guild's tanks, by the share of the
+--     bosses' swings they avoided (miss, dodge, parry), with blocks, crits
+--     taken, damage taken a second and deaths; and the tanks of one raid,
+--     boss by boss
+--   * a class filter on the 30-day boards
+--   * the consumes check (officers): who went without the consumables asked
+--     for, and EP for those who had them all
+-- Tanks are found in Chronicle's log by the guild's bot: whoever took a
+-- quarter or more of a boss's melee swings (chronicle.lua: CH:Tanks).
+-- WoW 1.12 / Lua 5.0 compatible.
+
+local UI = sepgp_ui
+local K = UI.kit
+local CH = sepgp_chronicle
+local RK = sepgp_rankkit
+local text, button, card = K.text, K.button, K.card
+
+local R3 = {}
+sepgp_rank3 = R3
+
+local W = RK.W
+
+local function vis(o, on) if on then o:Show() else o:Hide() end end
+local function pct(x) return math.floor((x or 0) * 100 + 0.5) .. "%" end
+
+local CLASSES = { "Druid", "Hunter", "Mage", "Paladin", "Priest", "Rogue", "Shaman", "Warlock", "Warrior" }
+
+---------------------------------------------------------------------------
+-- The class filter (the 30-day boards)
+---------------------------------------------------------------------------
+-- items whose row isn't of the class picked are taken out (in place)
+function R3:Filter(p, items)
+  local want = p.classFilter
+  if not want then return items end
+  for k = table.getn(items), 1, -1 do
+    local it = items[k]
+    if (it.row and it.row.class or it.class) ~= want then table.remove(items, k) end
+  end
+  return items
+end
+
+---------------------------------------------------------------------------
+-- Tanks
+---------------------------------------------------------------------------
+local TK_ROWS = 14
+local TK_COLS = { { "Boss", 8, 140, "LEFT" }, { "Tank", 150, 96, "LEFT" }, { "Avoided", 248, 52, "RIGHT" },
+  { "Blocked", 302, 48, "RIGHT" }, { "Crits", 352, 34, "RIGHT" }, { "DTPS", 388, 44, "RIGHT" } }
+
+local function tipLines(b)
+  if not b.tip then return end
+  GameTooltip:SetOwner(b, "ANCHOR_CURSOR")
+  for k, l in ipairs(b.tip) do
+    if k == 1 then GameTooltip:AddLine(l, 1, 0.82, 0) else GameTooltip:AddLine(l, 0.85, 0.85, 0.85, 1) end
+  end
+  GameTooltip:Show()
+end
+
+local function tankCards(p)
+  local L = card(p, "Tanks  ·  30 days  ·  boss swings avoided")
+  L:SetPoint("TOPLEFT", p, "TOPLEFT", 0, -58)
+  L:SetWidth(RK.LEFT_W) L:SetHeight(310)
+  L.rows = RK.barList(L, RK.LEFT_W, 14, -34)
+  L.none = text(L, "GameFontDisableSmall", 0.6, 0.6, 0.6, "CENTER")
+  L.none:SetPoint("CENTER", L, "CENTER", 0, 0)
+  L.none:SetWidth(RK.LEFT_W - 30)
+  p.tLeft = L
+  local R = card(p, "Tanks")
+  R:SetPoint("TOPLEFT", p, "TOPLEFT", RK.LEFT_W + 8, -58)
+  R:SetWidth(RK.RIGHT_W) R:SetHeight(310)
+  for _, c in ipairs(TK_COLS) do
+    local t = text(R, "GameFontNormalSmall", 1, 0.72, 0.3, c[4])
+    t:SetPoint("TOPLEFT", R, "TOPLEFT", c[2], -34)
+    t:SetWidth(c[3]) t:SetHeight(14)
+    t:SetText(c[1])
+  end
+  R.rows = {}
+  for i = 1, TK_ROWS do
+    local r = CreateFrame("Button", nil, R)
+    r:SetPoint("TOPLEFT", R, "TOPLEFT", 0, -52 - (i - 1) * 18)
+    r:SetWidth(RK.RIGHT_W) r:SetHeight(17)
+    r.hl = RK.tex(r, "BACKGROUND", 1, 1, 1, math.mod(i, 2) == 0 and 0.025 or 0)
+    r.hl:SetAllPoints(r)
+    r.cells = {}
+    for k, c in ipairs(TK_COLS) do
+      local t = text(r, "GameFontHighlightSmall", k == 1 and 1 or 0.93, k == 1 and 0.86 or 0.93, k == 1 and 0.5 or 0.93, c[4])
+      t:SetPoint("LEFT", r, "LEFT", c[2], 0)
+      t:SetWidth(c[3]) t:SetHeight(14)
+      t.sepgpTruncates = true
+      r.cells[k] = t
+    end
+    r:SetScript("OnClick", function() if this.go then this.go() end end)
+    r:SetScript("OnEnter", function() this.hl:SetVertexColor(1, 1, 1, 0.07) tipLines(this) end)
+    r:SetScript("OnLeave", function()
+      this.hl:SetVertexColor(1, 1, 1, math.mod(this.n or 1, 2) == 0 and 0.025 or 0)
+      GameTooltip:Hide()
+    end)
+    r.n = i
+    R.rows[i] = r
+  end
+  R.none = text(R, "GameFontDisableSmall", 0.6, 0.6, 0.6, "CENTER")
+  R.none:SetPoint("CENTER", R, "CENTER", 0, -10)
+  R.none:SetWidth(RK.RIGHT_W - 40)
+  R:EnableMouseWheel(true)
+  R:SetScript("OnMouseWheel", function()
+    local most = math.max(0, (p.tkCount or 0) - TK_ROWS)
+    p.tkOffset = math.max(0, math.min(most, (p.tkOffset or 0) - arg1 * 3))
+    R3:PaintTanks(p)
+  end)
+  p.tRight = R
+end
+
+-- the tip for a tank: on one boss (t, boss) or over 30 days (row)
+local function tankTip(name, t, extra)
+  local tip = { name,
+    string.format("Avoided %s of %d boss swings (miss, dodge, parry)", pct(t.avoid), t.swings),
+    string.format("Blocked: %d  ·  crits taken: %d", t.blocked, t.crits),
+    string.format("Damage taken: %d a second", t.dtps) }
+  if (t.deaths or 0) > 0 then table.insert(tip, "|cffff6666Deaths: " .. t.deaths .. "|r") end
+  for _, l in ipairs(extra or {}) do table.insert(tip, l) end
+  return tip
+end
+
+function R3:PaintTanks(p, grow)
+  local raid = CH:Raid(p.raidId)
+  p.raidDrop:SetLabel(RK.raidLabel(raid))
+  -- the 30-day board
+  local L = p.tLeft
+  local rows = CH:TankBoard()
+  local most = rows[1] and rows[1].avoid or 1
+  local items = {}
+  for _, r in ipairs(rows) do
+    table.insert(items, { name = r.name, class = r.class, row = r, share = r.avoid / math.max(0.01, most),
+      label = pct(r.avoid), noScore = true,
+      tip = tankTip(r.name, r, { r.n .. " boss kills tanked", "|cff999999Click: open the fight they avoided most in|r" }),
+      go = r.bestRaid and function() p:Go(r.bestRaid, r.bestBoss, "dps") end or nil })
+  end
+  self:Filter(p, items)
+  RK.paintRows(L.rows, items, 0, grow)
+  if table.getn(items) == 0 then
+    L.none:SetText(p.classFilter and ("No " .. p.classFilter .. " tanks on the board.")
+      or ("Nobody yet: tanking " .. CH.TANK_MIN .. " boss kills in the last " .. CH.BOARD_DAYS .. " days puts you here."))
+    L.none:Show()
+  else
+    L.none:Hide()
+  end
+  -- the raid's tanks, boss by boss
+  local R = p.tRight
+  R.title:SetText("Tanks  ·  " .. (raid and raid.n or ""))
+  local list, any = {}, false
+  for bi, b in ipairs(raid and raid.b or {}) do
+    if b.tk then any = true end
+    local tanks = CH:Tanks(raid, b)
+    for k, t in ipairs(tanks) do
+      table.insert(list, { boss = k == 1 and b.n or "", t = t, bi = bi, bossName = b.n })
+    end
+  end
+  p.tkCount = table.getn(list)
+  local off = p.tkOffset or 0
+  for i, r in ipairs(R.rows) do
+    local e = list[i + off]
+    if not e then r:Hide() else
+      r:Show()
+      local t = e.t
+      r.cells[1]:SetText(e.boss)
+      r.cells[2]:SetText(K.classText(t.name, t.class))
+      local cr, cg, cb = CH.color(math.min(100, t.avoid * 160))
+      r.cells[3]:SetText(pct(t.avoid)) r.cells[3]:SetTextColor(cr, cg, cb)
+      r.cells[4]:SetText(t.blocked)
+      r.cells[5]:SetText(t.crits)
+      r.cells[6]:SetText(t.dtps)
+      r.tip = tankTip(t.name .. "  ·  " .. e.bossName, t, { "|cff999999Click: open the fight|r" })
+      local bi = e.bi
+      r.go = function() p:Go(raid.id, bi, "dps") end
+    end
+  end
+  if p.tkCount == 0 then
+    R.none:SetText(any and "No tanks found in this raid." or
+      "The tanks come from the guild's bot, WrynnPost: this raid came before it read them.")
+    R.none:Show()
+  else
+    R.none:Hide()
+  end
+end
+
+---------------------------------------------------------------------------
+-- The consumes check (officers)
+---------------------------------------------------------------------------
+local function need()
+  local d = CH:DB()
+  d.need = d.need or { elixir = true, food = true }
+  return d.need
+end
+
+local function guildSet()
+  local out = {}
+  for i = 1, (GetNumGuildMembers and GetNumGuildMembers(true)) or 0 do
+    local n = GetGuildRosterInfo(i)
+    if n then out[n] = true end
+  end
+  return out
+end
+
+local function checkPopup(p)
+  if p.cpop then return p.cpop end
+  local f = CreateFrame("Frame", nil, p)
+  f:SetFrameStrata("DIALOG")
+  f:SetWidth(520) f:SetHeight(260)
+  f:SetPoint("CENTER", p, "CENTER", 0, 20)
+  K.flat(f, 0.06, 0.055, 0.05, 0.98, 0.45, 0.37, 0.2)
+  f:EnableMouse(true)
+  f.title = text(f, "GameFontNormal", 1, 0.82, 0, "LEFT")
+  f.title:SetPoint("TOPLEFT", f, "TOPLEFT", 12, -10)
+  f.close = K.closeButton and K.closeButton(f, function() f:Hide() end)
+  if f.close then f.close:SetPoint("TOPRIGHT", f, "TOPRIGHT", -6, -6) end
+  f.ask = text(f, "GameFontNormalSmall", 1, 0.72, 0.3, "LEFT")
+  f.ask:SetPoint("TOPLEFT", f, "TOPLEFT", 12, -34)
+  f.ask:SetText("Needed:")
+  f.checks = {}
+  local x = 70
+  for _, g in ipairs(CH.CONSUME_GROUPS) do
+    local key = g.key
+    local c = K.checkbox(f, g.label, function(_, on)
+      need()[key] = on or nil
+      f.armed = nil
+      R3:ShowConsumeCheck(p)
+    end)
+    c:SetPoint("TOPLEFT", f, "TOPLEFT", x, -29)
+    f.checks[key] = c
+    x = x + 34 + string.len(g.label) * 6
+  end
+  f.body = text(f, "GameFontHighlightSmall", 0.85, 0.85, 0.85, "LEFT")
+  f.body:SetPoint("TOPLEFT", f, "TOPLEFT", 12, -58)
+  f.body:SetWidth(496)
+  f.epLabel = text(f, "GameFontNormalSmall", 1, 0.72, 0.3, "LEFT")
+  f.epLabel:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 12, 16)
+  f.epLabel:SetText("EP for those with all of it:")
+  f.ep = K.editbox(f, 50, function() f.armed = nil R3:PaintGive(f) end)
+  f.ep:SetPoint("LEFT", f.epLabel, "RIGHT", 8, 0)
+  f.give = button(f, "Give EP", function() R3:Give(p) end)
+  f.give:SetPoint("LEFT", f.ep, "RIGHT", 8, 0)
+  f:Hide()
+  p.cpop = f
+  return f
+end
+
+function R3:PaintGive(f)
+  local n = table.getn(f.passed or {})
+  local ep = tonumber(f.ep:GetText() or "")
+  if f.armed then f.give:SetLabel("Confirm: " .. (ep or 0) .. " EP to " .. n)
+  else f.give:SetLabel("Give EP") end
+end
+
+-- the popup: the groups asked for, who went without, EP for the rest
+function R3:ShowConsumeCheck(p)
+  local raid = CH:Raid(p.raidId)
+  if not raid then return end
+  local f = checkPopup(p)
+  local want = need()
+  for key, c in pairs(f.checks) do c:SetChecked(want[key] and true or false) end
+  f.title:SetText("Consumes check  ·  " .. RK.raidLabel(raid))
+  local rows = CH:ConsumeCheck(raid, want)
+  local guild = guildSet()
+  local lines, passed, short = {}, {}, {}
+  if not rows then
+    CH:AskDetails(raid, 0)
+    table.insert(lines, "The consumables aren't here yet: they come from the guild's bot, WrynnPost.")
+  else
+    for _, r in ipairs(rows) do
+      if table.getn(r.missing) > 0 then
+        table.insert(short, K.classText(r.name, r.class) .. " |cff999999(no " .. string.lower(table.concat(r.missing, ", ")) .. ")|r")
+      elseif guild[r.name] then
+        table.insert(passed, r.name)
+      end
+    end
+    if not next(want) then
+      table.insert(lines, "Tick what everyone should have used.")
+    else
+      table.insert(lines, "|cffffd100Went without (" .. table.getn(short) .. "):|r " ..
+        (table.getn(short) > 0 and table.concat(short, ", ") or "|cff66dd66nobody|r"))
+      table.insert(lines, "")
+      table.insert(lines, "|cffffd100Had it all (" .. table.getn(passed) .. "):|r " ..
+        (table.getn(passed) > 0 and table.concat(passed, ", ") or "|cff999999nobody|r"))
+    end
+    table.insert(lines, "|cff999999From Chronicle's log: buffs up at a pull count. EP goes to guild members only.|r")
+  end
+  f.passed = (rows and next(want)) and passed or {}
+  f.body:SetText(table.concat(lines, "\n"))
+  local h = f.body.GetHeight and f.body:GetHeight() or 80
+  f:SetHeight(math.max(160, 58 + h + 50))
+  vis(f.give, table.getn(f.passed) > 0) vis(f.ep, table.getn(f.passed) > 0) vis(f.epLabel, table.getn(f.passed) > 0)
+  self:PaintGive(f)
+  f:Show()
+  return rows, passed, short
+end
+
+-- two clicks: the first arms it, the second gives
+function R3:Give(p)
+  local f = p.cpop
+  if not f then return end
+  local ep = tonumber(f.ep:GetText() or "")
+  if not ep or ep <= 0 or table.getn(f.passed or {}) == 0 then return end
+  if not (sepgp and sepgp._isAdmin and sepgp._isAdmin()) then return end
+  if not f.armed then f.armed = true self:PaintGive(f) return end
+  f.armed = nil
+  local raid = CH:Raid(p.raidId)
+  local reason = "Consumes" .. (raid and (" (" .. raid.n .. ")") or "")
+  if sepgp.historyBegin then sepgp:historyBegin("EP", reason) end
+  for _, name in ipairs(f.passed) do sepgp:givename_ep(name, ep, reason) end
+  if sepgp.historyEnd then sepgp:historyEnd() end
+  if sepgp.adminSay then
+    sepgp:adminSay(string.format("[EPGP-AUDIT] %s gave %d EP for consumes to %d: %s", UnitName("player"), ep,
+      table.getn(f.passed), string.sub(table.concat(f.passed, ", "), 1, 160)))
+  end
+  if sepgp.refreshPRTablets then sepgp:refreshPRTablets() end
+  f.give:SetLabel("Given")
+  self.given = { ep = ep, names = f.passed }
+  return true
+end
+
+---------------------------------------------------------------------------
+-- Hooks (from rankingsui2.lua)
+---------------------------------------------------------------------------
+function R3:Paints(view) return view == "tanks" end
+
+function R3:Paint(p, view, grow) if view == "tanks" then self:PaintTanks(p, grow) end end
+
+function R3:ShowOnly(p, view)
+  vis(p.tLeft, view == "tanks") vis(p.tRight, view == "tanks")
+  vis(p.classDrop, view == "guild" or view == "tanks")
+  vis(p.cCheckBtn, view == "consumes" and sepgp and sepgp._isAdmin and sepgp._isAdmin() and true or false)
+  if p.cpop and view ~= "consumes" then p.cpop:Hide() end
+end
+
+function R3:After(p)
+  if p.classDrop then p.classDrop:SetLabel(p.classFilter or "All classes") end
+end
+
+function R3:Build(p)
+  tankCards(p)
+  p.classDrop = K.dropdown(p, 120, function()
+    local out = { { text = "All classes", value = "" } }
+    for _, c in ipairs(CLASSES) do table.insert(out, { text = K.classText(c, c), value = c }) end
+    return out
+  end, function(v) p.classFilter = (v ~= "" and v) or nil p.grow = true p:Refresh() end)
+  p.classDrop:SetPoint("RIGHT", p.refresh, "LEFT", -12, 0)
+  p.cCheckBtn = button(p, "Check", function() R3:ShowConsumeCheck(p) end)
+  p.cCheckBtn:SetPoint("LEFT", p.linkBtn, "RIGHT", 6, 0)
+  p.tLeft:Hide() p.tRight:Hide() p.classDrop:Hide() p.cCheckBtn:Hide()
+end
+
+-- GLOBALS: sepgp_ui, sepgp_chronicle, sepgp_rankkit, sepgp_rank3, sepgp, GameTooltip

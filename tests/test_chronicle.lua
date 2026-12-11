@@ -254,4 +254,323 @@ test("Rankings: opening the page asks the bot by itself; Refresh asks again", fu
   ok(sent("RaidCal", '^RCHRON::'), "asked once it answered")
 end)
 
+-- a raid with specs and deaths (the new bot), and its details
+local function specRaid(id, t, vals)
+  vals = vals or {}
+  return 'CHRONR::{id="' .. id .. '",v=2,n="Zul\'Gurub",t=' .. t .. ',k=2,site="https://capy.chronicleclassic.com",' ..
+    'pl={"Officer:WARRIOR","Alice:PRIEST","Bob:ROGUE","Carl:WARRIOR"},sp={"Fury","Holy","Combat","Protection"},' ..
+    'b={{n="Hakkar",s=100,d="3:' .. (vals.bob or 900) .. ':90,1:' .. (vals.off or 800) .. ':70,4:300:10",h="2:700:80",x="1:2,3:1"},' ..
+    '{n="Jin\'do the Hexxer",s=50,d="1:' .. (vals.off2 or 1000) .. ':80,3:950:85,4:280:9",h="2:650:75",x=""}}}'
+end
+local function details(id, b)
+  return 'CHROND::{id="' .. id .. '",b=' .. b .. ',s=100,' ..
+    'd="3~Sinister Strike~50000~40~10^Auto Attack~40000~80~20;1~Bloodthirst~45000~20~8^Whirlwind~35000~15~5",' ..
+    'h="2~Greater Heal~70000~20~4"' ..
+    (b == 0 and ',c="1~Elixir of the Mongoose~2~1^Juju Power~1~0;2~Mana Potion~3~0^Flask of Distilled Wisdom~1~1"' or '') .. '}'
+end
+
+test("specs and deaths: shown per player; tanks stay off the damage board", function()
+  fresh()
+  send(specRaid("spec0001", time() - 3600))
+  local raid = CH:Raid("spec0001")
+  eq(raid.sp[2], "Holy")
+  local rows = CH:Rows(raid, 1, "dps")
+  eq(rows[1].name, "Bob") eq(rows[1].spec, "Combat") eq(rows[1].deaths, 1)
+  eq(rows[2].deaths, 2, "Officer died twice")
+  eq(CH:Rows(raid, nil, "dps")[2].deaths, 2, "the whole raid adds them up")
+  send(specRaid("spec0002", time() - 7200))
+  for _, r in ipairs(CH:Board("dps")) do ok(r.name ~= "Carl", "Protection isn't on the damage board") end
+  eq(CH:Board("dps")[1].bestRaid ~= nil, true, "the board knows the best fight")
+end)
+
+test("details: asked from the bot, kept, read ability by ability; consumables", function()
+  fresh()
+  send(specRaid("det00001", time() - 3600))
+  local raid = CH:Raid("det00001")
+  wow.reset()
+  ok(CH:AskDetails(raid, 1), "asked")
+  ok(sent("RaidCal", '^RCHROND::'), "RCHROND sent")
+  ok(sent("RaidCal", 'det00001'), "for this raid")
+  wow.reset()
+  ok(not CH:AskDetails(raid, 1), "not again so soon")
+  send(details("det00001", 1))
+  ok(CH:Details(raid, 1), "kept")
+  ok(not CH:AskDetails(raid, 1), "no need to ask now")
+  local list, secs, total = CH:Abilities(raid, 1, "dps", 3)
+  eq(list[1].name, "Sinister Strike") eq(list[1].hits, 40) eq(list[1].crits, 10)
+  eq(secs, 100) eq(total, 90000)
+  eq(math.floor(list[1].share * 100 + 0.5), 56)
+  eq(table.getn(CH:Abilities(raid, 1, "dps", 2)), 0, "nothing for someone without damage")
+  eq(CH:Consumes(raid), nil, "consumables come with the whole raid")
+  send(details("det00001", 0))
+  local c = CH:Consumes(raid)
+  eq(c[1].name, "Alice", "most used first") eq(c[1].total, 4)
+  eq(c[2].name, "Officer") eq(c[2].items[1].name, "Elixir of the Mongoose") eq(c[2].items[1].pre, 1)
+  ok(not CH:StoreDetails({ id = "nope", b = 0 }), "not for a raid we don't have")
+  ok(not CH:StoreDetails({ id = "det00001", b = 9 }), "nor a boss it hasn't")
+end)
+
+test("personal bests: kept per boss; beating one gives a banner when not in the top 3", function()
+  fresh()
+  send(specRaid("pb000001", time() - 8 * 86400, { off = 500, off2 = 500 }))
+  eq(table.getn(fired), 0, "first time: nothing to beat")
+  eq(CH:PB("Officer", "Hakkar", "dps").v, 500)
+  -- Officer 4th on Hakkar? no: 2nd -> the top-3 banner wins
+  send(specRaid("pb000002", time() - 3600, { off = 600, off2 = 400, bob = 1200 }))
+  eq(table.getn(fired), 1)
+  ok(string.find(fired[1][1], "2nd"), "the top-3 banner")
+  eq(CH:PB("Officer", "Hakkar", "dps").v, 600, "the new best kept")
+  -- beaten, but not top 3 anywhere (others are better)
+  fired = {}
+  local msg = 'CHRONR::{id="pb000003",v=2,n="Zul\'Gurub",t=' .. (time() - 1800) .. ',k=1,pl={"Officer:WARRIOR","Alice:PRIEST","Bob:ROGUE","Carl:WARRIOR","Dan:MAGE"},' ..
+    'b={{n="Hakkar",s=100,d="3:1300:90,4:1200:80,5:1100:80,1:700:70",h="2:700:80",x=""}}}'
+  send(msg)
+  eq(table.getn(fired), 1, "a banner")
+  eq(fired[1][1], "Personal best")
+  ok(string.find(fired[1][3], "700 DPS") and string.find(fired[1][3], "was 600"), "with the old best")
+end)
+
+test("trend, records and clicking through to a fight", function()
+  fresh()
+  send(specRaid("now00001", time() - 3600, { bob = 1000 }))
+  send(specRaid("now00002", time() - 2 * 86400, { bob = 1000 }))
+  send(specRaid("old00001", time() - 40 * 86400, { bob = 800 }))
+  send(specRaid("old00002", time() - 41 * 86400, { bob = 800 }))
+  eq(CH:Before("dps").Bob, math.floor((800 + 950) / 2 + 0.5), "the 30 days before")
+  local recs = CH:Records()
+  eq(recs[1].boss, "Hakkar")
+  eq(recs[1].dps.name, "Bob") eq(recs[1].dps.value, 1000)
+  eq(recs[1].fastest.s, 100) eq(table.getn(recs[1].kills), 4)
+  UI:Open("rankings")
+  local p = UI.pages.rankings
+  click(p.views.guild)
+  local row = p.board.dps.rows[1]
+  ok(row.trendTex and row.trendTex:IsShown(), "a trend arrow")
+  this = row row.__scripts.OnClick()
+  eq(p.view, "raids", "the click opens the raid view")
+  ok(p.raidId == "now00001" or p.raidId == "now00002", "the raid of their best fight")
+  ok(p.boss, "on the boss")
+  click(p.views.records)
+  ok(p.records:IsShown(), "the records view")
+  ok(string.find(p.records.rows[1].boss:GetText(), "Hakkar"))
+  ok(string.find(p.records.rows[1].dps.t:GetText(), "1000 DPS"))
+  local fast = p.records.rows[1].fast
+  this = fast fast.__scripts.OnClick()
+  eq(p.view, "raids") eq(p.boss, 1)
+  click(p.views.you)
+  this = p.bossRows[1] p.bossRows[1].__scripts.OnClick()
+  eq(p.view, "raids", "your best per boss opens the fight")
+end)
+
+test("the details card on hover; consumables view; the link; the EP check", function()
+  fresh()
+  send(specRaid("card0001", time() - 3600))
+  UI:Open("rankings")
+  local p = UI.pages.rankings
+  click(p.views.raids)
+  p.raidId, p.boss = "card0001", 1
+  wow.reset()
+  p:Refresh()
+  ok(sent("RaidCal", '^RCHROND::'), "the details asked ahead")
+  local row = p.rows[1]
+  this = row row.__scripts.OnEnter()
+  local tip = sepgp_rank2.tip
+  ok(tip and tip:IsShown(), "the card shows")
+  ok(string.find(tip.name:GetText(), "Bob"))
+  ok(string.find(tip.spec:GetText(), "COMBAT ROGUE"), "spec and class")
+  ok(string.find(tip.note:GetText(), "Getting the abilities"), "waiting for the bot")
+  ok(string.find(tip.note:GetText(), "Died 1 time"), "deaths")
+  send(details("card0001", 1))
+  p:Refresh()
+  ok(tip.rows[1]:IsShown(), "the abilities came in")
+  eq(tip.rows[1].cells[1]:GetText(), "Sinister Strike")
+  eq(tip.rows[1].cells[2]:GetText(), "500.0", "per second")
+  eq(tip.rows[1].cells[5]:GetText(), "25%", "crits")
+  eq(tip.foots[2]:GetText(), "900.0", "the total")
+  this = row row.__scripts.OnLeave()
+  ok(not tip:IsShown(), "gone on leave")
+  -- the link
+  click(p.linkBtn)
+  ok(p.popup:IsShown())
+  eq(p.popup.edit:GetText(), "https://capy.chronicleclassic.com/instances/card0001")
+  p.popup:Hide()
+  -- the EP check: Alice got raid EP that night, the others didn't
+  sepgp_historyMod:insert({ id = "h1", t = time() - 3000, by = "Officer", kind = "EP", reason = "Raid EP",
+    rows = { { "Alice", 10 }, { "Zed", 10 } } })
+  wow.member("Zed", 3, "{0:0}")
+  wow.member("Officer", 1, "{0:10}")
+  ok(p.checkBtn:IsShown(), "officers see Check EP")
+  local missing, extra = sepgp_rank2:ShowCheck(p)
+  local m = table.concat(missing, ",")
+  ok(string.find(m, "Bob") and string.find(m, "Officer") and not string.find(m, "Alice"), "in the log without EP: " .. m)
+  eq(table.concat(extra, ","), "Zed", "EP without being in the log")
+  ok(string.find(p.popup.body:GetText(), "Zed"))
+  p.popup:Hide()
+  -- consumables
+  click(p.views.consumes)
+  ok(p.cLeft:IsShown() and p.cRight:IsShown(), "the consumables view")
+  ok(string.find(p.cRight.none:GetText(), "Getting the consumables"), "asked")
+  send(details("card0001", 0))
+  p:Refresh()
+  ok(string.find(p.cLeft.rows[1].name:GetText(), "Alice"), "most used first")
+  ok(string.find(p.cRight.rows[1].name:GetText(), "Mana Potion"), "the first player's")
+  this = p.cLeft.rows[2] p.cLeft.rows[2].__scripts.OnClick()
+  ok(string.find(p.cRight.rows[1].name:GetText(), "Mongoose"), "Officer's")
+  eq(p.cRight.rows[1].score:GetText(), "|cff9999991 pre|r", "before the pull")
+  -- gold, from the bot's prices
+  ok(not string.find(p.cRight.title:GetText(), "~"), "no prices, no gold")
+  send('CHROND::{id="card0001",b=0,s=100,d="",h="",c="1~Elixir of the Mongoose~2~1^Juju Power~1~0;2~Mana Potion~3~0^Flask of Distilled Wisdom~1~1",' ..
+    'g="Elixir of the Mongoose~25000^Mana Potion~4550"}')
+  p:Refresh()
+  ok(string.find(p.cRight.title:GetText(), "~5g"), "Officer: 2 mongoose at 2g 50s: " .. p.cRight.title:GetText())
+  ok(string.find(table.concat(p.cRight.rows[1].item.tip, "|"), "About 2g 50s each, 5g in all"))
+  eq(CH.gold(13650), "1g 36s") eq(CH.gold(4550), "45s")
+  click(p.cRight.all)
+  ok(string.find(p.cRight.title:GetText(), "Raid wide"))
+  ok(string.find(p.cRight.title:GetText(), "~6g 36s"), "the raid's: 5g + 3 mana potions: " .. p.cRight.title:GetText())
+  eq(table.getn(p.cRight.rows) >= 4 and p.cRight.rows[4]:IsShown(), true, "every item used in the raid")
+end)
+
+-- a raid with wipes, deaths in order and tanks (Carl tanks; Officer off-tanks Hakkar)
+local function tankRaid(id, t, avoid)
+  return 'CHRONR::{id="' .. id .. '",v=2,n="Zul\'Gurub",t=' .. t .. ',k=2,site="https://capy.chronicleclassic.com",' ..
+    'pl={"Officer:WARRIOR","Alice:PRIEST","Bob:ROGUE","Carl:WARRIOR"},sp={"Fury","Holy","Combat","Protection"},wu="Jin\'do the Hexxer:2",' ..
+    'b={{n="Hakkar",s=100,d="3:900:90,1:800:70,4:300:10",h="2:700:80",x="1:1,3:1",w=1,dl="3:12:Corrupted Blood,1:40:Melee",' ..
+    'tk="4:40:' .. (avoid or 16) .. ':3:1:250,1:12:2:0:2:400"},' ..
+    '{n="Bloodlord Mandokir",s=60,d="1:1000:80,3:950:85,4:280:9",h="2:650:75",x="",w=0,dl="",tk="4:30:9:2:0:300"}}}'
+end
+
+test("wipes, deaths in order, tanks: read; records count pulls; the tank board", function()
+  fresh()
+  send(tankRaid("tank0003", time() - 3 * 86400, 10))
+  send(tankRaid("tank0002", time() - 2 * 86400, 12))
+  send(tankRaid("tank0001", time() - 3600, 20))
+  local raid = CH:Raid("tank0001")
+  eq(raid.b[1].w, 1) eq(raid.wu, "Jin'do the Hexxer:2")
+  local dl = CH:DeathList(raid, raid.b[1])
+  eq(dl[1].name, "Bob") eq(dl[1].sec, 12) eq(dl[1].by, "Corrupted Blood")
+  eq(dl[2].name, "Officer") eq(dl[2].by, "Melee")
+  local tk = CH:Tanks(raid, raid.b[1])
+  eq(tk[1].name, "Carl") eq(tk[1].swings, 40) eq(tk[1].avoided, 20) eq(tk[1].avoid, 0.5) eq(tk[1].dtps, 250)
+  eq(tk[2].name, "Officer") eq(tk[2].crits, 2) eq(tk[2].deaths, 1)
+  -- the board: Carl tanked 6 kills, Officer 3
+  local board = CH:TankBoard()
+  eq(board[1].name, "Carl") eq(board[1].n, 6)
+  eq(board[1].avoided, 10 + 9 + 12 + 9 + 20 + 9, "avoided swings add up")
+  eq(board[1].value, math.floor(69 / 210 * 100 + 0.5), "the share of all their swings")
+  eq(board[2].name, "Officer") eq(board[2].n, 3)
+  eq(board[1].bestRaid, "tank0001", "their best fight") eq(board[1].bestBoss, 1)
+  -- records: wipes, the first kill's pull, who died first most, the boss not killed yet
+  local recs = CH:Records()
+  local hak, jin
+  for _, r in ipairs(recs) do if r.boss == "Hakkar" then hak = r elseif r.boss == "Jin'do the Hexxer" then jin = r end end
+  eq(hak.wipes, 3) eq(hak.pull, 2, "killed on the second pull the first time")
+  eq(hak.first.name, "Bob") eq(hak.first.n, 3)
+  eq(table.getn(jin.kills), 0) eq(jin.wipes, 6, "not killed: its wipes")
+  eq(recs[table.getn(recs)].boss, "Jin'do the Hexxer", "bosses not killed come last")
+  -- the best of a class on a boss
+  local best = CH:ClassBest("Hakkar", "dps", "Warrior")
+  eq(best.name, "Officer") eq(best.value, 800)
+end)
+
+test("the Tanks view, the class filter, death and damage-taken notes, you against your class", function()
+  fresh()
+  for k = 1, 3 do send(tankRaid("tank000" .. k, time() - k * 86400)) end
+  UI:Open("rankings")
+  local p = UI.pages.rankings
+  click(p.views.tanks)
+  ok(p.tLeft:IsShown() and p.tRight:IsShown(), "the tanks view")
+  ok(p.raidDrop:IsShown() and not p.metrics.dps:IsShown(), "the raid picker, no damage/healing switch")
+  ok(string.find(p.tLeft.rows[1].name:GetText(), "Carl"), "best tank first")
+  eq(p.tLeft.rows[1].value:GetText(), "36%", "their share avoided")
+  eq(p.tRight.rows[1].cells[1]:GetText(), "Hakkar")
+  ok(string.find(p.tRight.rows[1].cells[2]:GetText(), "Carl"))
+  eq(p.tRight.rows[1].cells[3]:GetText(), "40%")
+  eq(p.tRight.rows[2].cells[1]:GetText(), "", "the off-tank under the same boss")
+  this = p.tRight.rows[1] p.tRight.rows[1].__scripts.OnClick()
+  eq(p.view, "raids", "a click opens the fight") eq(p.boss, 1)
+  -- the class filter on the 30-day boards
+  click(p.views.guild)
+  ok(p.classDrop:IsShown(), "a class filter on the boards")
+  p.classFilter = "Warrior" p:Refresh()
+  for _, r in ipairs(p.board.dps.rows) do
+    if r:IsShown() then ok(r.item.row.class == "Warrior", "warriors only: " .. r.item.name) end
+  end
+  ok(not p.board.hps.rows[1]:IsShown(), "no warrior healers")
+  p.classFilter = nil p:Refresh()
+  ok(p.board.hps.rows[1]:IsShown(), "everyone again")
+  -- the card: when they died, what hit them, the best of their class
+  click(p.views.raids)
+  p.raidId, p.boss = "tank0001", 1
+  p:Refresh()
+  send('CHROND::{id="tank0001",b=1,s=100,d="1~Bloodthirst~45000~20~8",h="",t="1~Melee~20000~30~2^Corrupted Blood~9000~10~0"}')
+  p:Refresh()
+  local row
+  for _, r in ipairs(p.rows) do if r.item and r.item.name == "Carl" then row = r end end
+  this = row row.__scripts.OnEnter()
+  local note = sepgp_rank2.tip.note:GetText()
+  ok(string.find(note, "Top Warrior here: Officer 800"), "the best of their class: " .. note)
+  this = row row.__scripts.OnLeave()
+  for _, r in ipairs(p.rows) do if r.item and r.item.name == "Officer" then row = r end end
+  this = row row.__scripts.OnEnter()
+  note = sepgp_rank2.tip.note:GetText()
+  ok(string.find(note, "Died at 0:40 to Melee"), "when and to what: " .. note)
+  ok(string.find(note, "Took most from: Melee 20.0K, Corrupted Blood 9000"), "damage taken")
+  this = row row.__scripts.OnLeave()
+  -- you: the best of your class on each boss
+  local items = { { tip = {}, row = { boss = "Hakkar", value = 700, id = "tank0001", b = 1 } } }
+  sepgp_rank2:YouItems(p, items, "dps")
+  ok(string.find(table.concat(items[1].tip, "|"), "The best Warrior here"), "I'm (Officer) the best warrior on Hakkar")
+  items = { { tip = {}, row = { boss = "Bloodlord Mandokir", value = 700, id = "tank0001", b = 2 } } }
+  local mine = CH.ClassBest
+  CH.ClassBest = function() return { name = "Zed", value = 1000 } end
+  sepgp_rank2:YouItems(p, items, "dps")
+  CH.ClassBest = mine
+  ok(string.find(table.concat(items[1].tip, "|"), "Best Warrior %(30 days%): Zed 1000 DPS %(you %-300%)"), table.concat(items[1].tip, "|"))
+  -- records: wipes by the boss, pulls in the tip, a boss not killed yet
+  click(p.views.records)
+  local c = p.records
+  local hak, jin
+  for _, r in ipairs(c.rows) do
+    if r:IsShown() and string.find(r.boss:GetText(), "^Hakkar") then hak = r end
+    if r:IsShown() and string.find(r.boss:GetText(), "Jin'do") then jin = r end
+  end
+  ok(string.find(hak.boss:GetText(), "3 wipes"), hak.boss:GetText())
+  ok(string.find(table.concat(hak.fast.tip, "|"), "First kill on pull 2"))
+  ok(string.find(table.concat(hak.fast.tip, "|"), "First to die most"))
+  ok(string.find(jin.fast.t:GetText(), "not yet"), "not killed yet")
+end)
+
+test("the consumes check: who went without, EP for the rest (officers, two clicks)", function()
+  fresh()
+  send(tankRaid("cons0001", time() - 3600))
+  send('CHROND::{id="cons0001",b=0,s=160,d="",h="",c="1~Elixir of the Mongoose~1~1^Food (Well Fed)~1~1;' ..
+    '2~Mana Potion~3~0;3~Juju Power~1~0^Food (Well Fed)~1~1;4~Food (Well Fed)~1~1"}')
+  wow.member("Officer", 1, "{0:10}")
+  UI:Open("rankings")
+  local p = UI.pages.rankings
+  p.raidId = "cons0001"
+  click(p.views.consumes)
+  ok(p.cCheckBtn:IsShown(), "officers see Check")
+  local rows, passed, short = sepgp_rank3:ShowConsumeCheck(p)
+  ok(p.cpop:IsShown())
+  eq(table.concat(passed, ","), "Bob,Officer", "elixir and food (guild members)")
+  eq(table.getn(short), 2, "Alice and Carl went without")
+  ok(string.find(p.cpop.body:GetText(), "no elixir, food"), "what Alice lacked")
+  -- ask for a flask too: nobody had one
+  p.cpop.checks.flask:SetChecked(true) click(p.cpop.checks.flask)
+  ok(not p.cpop.give:IsShown(), "nobody to give to")
+  p.cpop.checks.flask:SetChecked(nil) click(p.cpop.checks.flask)
+  ok(p.cpop.give:IsShown())
+  p.cpop.ep:SetText("5")
+  local before = sepgp:get_ep_v3("Bob") or 0
+  click(p.cpop.give)
+  eq(sepgp:get_ep_v3("Bob") or 0, before, "the first click only arms it")
+  ok(string.find(p.cpop.give.label:GetText(), "Confirm: 5 EP to 2"))
+  click(p.cpop.give)
+  eq(sepgp:get_ep_v3("Bob"), before + 5, "given")
+  click(p.views.raids)
+  ok(not p.cpop:IsShown() and not p.cCheckBtn:IsShown(), "only in the consumes view")
+end)
+
 runTests()
