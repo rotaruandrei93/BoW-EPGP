@@ -22,6 +22,10 @@
 --   A;<id>;<status>             request approved / denied / done (officers)
 --   M;<kind>;<id>;<item>;<qty>;<price>  a board entry (officers)
 --   X;<id>                      a board entry taken down (its poster)
+-- Catch-up after a Q (so what changed while someone was offline reaches them):
+--   W;<id>;<item>;<qty>;<alt>;<by>;<at>;<status>;<by2>;<at2>;<note>  a request as I know it
+--   N;<by>;<kind>;<id>;<item>;<qty>;<price>;<at>  a board entry (poster = by, an officer)
+--   Y;<by>;<id>;<at>            a board entry its poster took down (officers send these)
 -- Stock is "<time>~<gold>~<id>:<suffix>:<count>;..." (Turtle items carry a
 -- random-suffix id in the link's third field: kept apart).
 -- WoW 1.12 / Lua 5.0 compatible.
@@ -46,6 +50,8 @@ function GB:DB()
   d.requests = d.requests or {}
   d.board = d.board or {}
   d.templates = d.templates or {}
+  d.gone = d.gone or {}       -- [board entry id] = when it was taken down
+  d.forgot = d.forgot or {}   -- [bank alt] = when it was forgotten
   return d
 end
 
@@ -313,6 +319,7 @@ end
 function GB:Forget(alt)
   if alt ~= me() and not admin() then return nil, "Only officers can forget another bank alt." end
   self:DB().banks[alt] = nil
+  self:DB().forgot[alt] = time()
   self:Send("F;" .. alt)
   self:Changed()
   return true
@@ -431,6 +438,7 @@ function GB:TakeDown(eid)
   if not e then return end
   if e.by ~= me() then return nil, "Only " .. e.by .. " can take that down." end
   self:DB().board[eid] = nil
+  self:DB().gone[eid] = time()
   self:Send("X;" .. eid)
   self:Changed()
   return true
@@ -811,6 +819,9 @@ function GB:OnMessage(msg, sender)
     if not all then return end
     local t, gold, items = GB.unpack(all)
     if not t then return end
+    -- forgotten: an old copy passed on doesn't bring it back (the alt itself can)
+    if cmd == "R" and d.forgot[alt] and t <= d.forgot[alt] then return end
+    if cmd == "S" then d.forgot[alt] = nil end
     self.answered = self.answered or {}
     self.answered[alt] = GetTime()
     local old = d.banks[alt]
@@ -831,6 +842,7 @@ function GB:OnMessage(msg, sender)
   elseif cmd == "F" then
     if rest == sender or officer(sender) then
       d.banks[rest] = nil
+      d.forgot[rest] = time()
       self:Changed()
     end
   elseif cmd == "Q" then
@@ -848,15 +860,16 @@ function GB:OnMessage(msg, sender)
         table.insert(self.relays, { alt = alt, at = t0 + RELAY_WAIT + math.random(0, RELAY_JITTER * 10) / 10, asked = t0 })
       end
     end
-    -- officers send the vault and the boards
+    -- officers send the vault
     if admin() and now - (self.lastBoards or 0) >= COOLDOWN then
       self.lastBoards = now
       if d.vault and d.vault.guild == g then self:SendParts("V", GB.pack(d.vault.items, 0, d.vault.at)) end
-      for _, e in pairs(d.board) do
-        if e.by == me() and e.guild == g then
-          self:Send(string.format("M;%s;%s;%s;%d;%d", e.kind, e.id, e.item, e.qty, e.price))
-        end
-      end
+    end
+    -- requests and the boards as I know them: officers a moment later, anyone
+    -- else a while later, and then only if no officer did
+    if now - (self.lastSync or 0) >= COOLDOWN and not self.syncAt then
+      self.syncAt = GetTime() + (admin() and (1 + math.random(0, 30) / 10) or (6 + math.random(0, 50) / 10))
+      self.syncSeen, self.syncGot = nil, {}
     end
     self.frame:Show()
   elseif cmd == "K" then
@@ -880,14 +893,125 @@ function GB:OnMessage(msg, sender)
   elseif cmd == "M" then
     if not officer(sender) then return end
     local _, _, kind, eid, item, qty, price = string.find(rest, "^(%a+);([^;]+);(%d+:%-?%d+);(%d+);(%d+)$")
-    if not kind or (kind ~= "sell" and kind ~= "want") then return end
+    if not kind or (kind ~= "sell" and kind ~= "want") or d.gone[eid] then return end
     d.board[eid] = { id = eid, kind = kind, item = item, qty = tonumber(qty), price = tonumber(price), by = sender,
       at = d.board[eid] and d.board[eid].at or time(), guild = g }
     self:Changed()
   elseif cmd == "X" then
     local e = d.board[rest]
-    if e and e.by == sender then d.board[rest] = nil self:Changed() end
+    if e and e.by == sender then d.board[rest] = nil d.gone[rest] = time() self:Changed() end
+  elseif cmd == "W" or cmd == "N" or cmd == "Y" then
+    self:Merge(cmd, rest, sender)
   end
+end
+
+---------------------------------------------------------------------------
+-- Catch-up: requests answered, board entries posted or taken down while
+-- someone was offline reach them when they (or the officer) log in
+---------------------------------------------------------------------------
+local REQ_DAYS, GONE_DAYS, SYNC_MAX = 30, 60, 80
+
+function GB.wireRequest(r)
+  return string.format("W;%s;%s;%d;%s;%s;%d;%s;%s;%d;%s", r.id, r.item, r.qty or 1, r.alt or "?", r.by or "?",
+    r.at or 0, r.status or "pending", r.by2 or "", r.at2 or 0, r.note or "")
+end
+
+function GB:Merge(cmd, rest, sender)
+  local d, g = self:DB(), self:GuildKey()
+  local key
+  if cmd == "W" then
+    local _, _, rid, item, qty, alt, by, at, status, by2, at2, note =
+      string.find(rest, "^([^;]+);(%d+:%-?%d+);(%d+);([^;]+);([^;]+);(%d+);(%a+);([^;]*);(%d+);(.*)$")
+    if not rid then return end
+    key = "W" .. rid
+    at, at2 = tonumber(at), tonumber(at2)
+    if status ~= "pending" and status ~= "approved" and status ~= "denied" and status ~= "done" then return end
+    -- an answer counts only if an officer gave it
+    if status ~= "pending" and not officer(by2) then status, by2, at2 = "pending", "", 0 end
+    local r = d.requests[rid]
+    if not r then
+      if status ~= "pending" and at < time() - REQ_DAYS * 86400 then return end
+      d.requests[rid] = { id = rid, item = item, qty = tonumber(qty), alt = alt, by = by, status = status,
+        at = at, note = string.sub(note or "", 1, 60), guild = g,
+        by2 = (by2 ~= "") and by2 or nil, at2 = (at2 > 0) and at2 or nil }
+      self:Changed()
+    elseif status ~= "pending" and (r.status == "pending" or (r.at2 or 0) < at2) then
+      local was = r.status
+      r.status, r.by2, r.at2 = status, by2, at2
+      if r.by == me() and was == "pending" and status ~= "done" then
+        local id, suffix = GB.unkey(r.item)
+        say(string.format("Your guild bank request for %dx %s was %s by %s.", r.qty or 1, GB.nameOf(id, suffix), status, by2))
+      end
+      self:Changed()
+    end
+  elseif cmd == "N" then
+    local _, _, by, kind, eid, item, qty, price, at =
+      string.find(rest, "^([^;]+);(%a+);([^;]+);(%d+:%-?%d+);(%d+);(%d+);(%d+)$")
+    if not by or (kind ~= "sell" and kind ~= "want") then return end
+    key = "N" .. eid
+    if d.gone[eid] or not officer(by) then return end
+    local e = d.board[eid]
+    if not e then
+      d.board[eid] = { id = eid, kind = kind, item = item, qty = tonumber(qty), price = tonumber(price), by = by,
+        at = tonumber(at), guild = g }
+      self:Changed()
+    end
+  elseif cmd == "Y" then
+    local _, _, by, eid, at = string.find(rest, "^([^;]+);([^;]+);(%d+)$")
+    if not by then return end
+    key = "Y" .. eid
+    if not (sender == by or officer(sender)) then return end
+    if not d.gone[eid] then d.gone[eid] = tonumber(at) end
+    local e = d.board[eid]
+    if e and e.by == by then d.board[eid] = nil self:Changed() end
+  end
+  -- someone answered the last Q: what they sent, I needn't
+  if key and self.syncGot then self.syncGot[key] = true self.syncSeen = true end
+end
+
+-- what to send: everything I know (mine = only what's mine to tell)
+function GB:SyncMessages(mine)
+  local d, g, out = self:DB(), self:GuildKey(), {}
+  local got = self.syncGot or {}
+  local cut = time() - REQ_DAYS * 86400
+  local reqs = {}
+  for _, r in pairs(d.requests) do
+    if (not r.guild or r.guild == g) and (r.status == "pending" or (r.at or 0) >= cut)
+        and (not mine or r.by == me() or r.by2 == me()) and not got["W" .. r.id] then
+      table.insert(reqs, r)
+    end
+  end
+  table.sort(reqs, function(a, b) return (a.at or 0) > (b.at or 0) end)
+  for i = 1, math.min(table.getn(reqs), SYNC_MAX) do table.insert(out, GB.wireRequest(reqs[i])) end
+  for _, e in pairs(d.board) do
+    if (not e.guild or e.guild == g) and (not mine or e.by == me()) and not got["N" .. e.id] then
+      table.insert(out, string.format("N;%s;%s;%s;%s;%d;%d;%d", e.by, e.kind, e.id, e.item, e.qty, e.price, e.at or 0))
+    end
+  end
+  if admin() then
+    local gcut = time() - GONE_DAYS * 86400
+    for eid, t in pairs(d.gone) do
+      if t < gcut then d.gone[eid] = nil
+      elseif not got["Y" .. eid] then
+        local _, _, by = string.find(eid, "^(.-)%-%d+%-%d+$")
+        if by and (not mine or by == me()) then table.insert(out, string.format("Y;%s;%s;%d", by, eid, t)) end
+      end
+    end
+  end
+  for alt, t in pairs(d.forgot) do
+    if t < time() - GONE_DAYS * 86400 then d.forgot[alt] = nil
+    elseif mine and not d.banks[alt] and (admin() or alt == me()) then table.insert(out, "F;" .. alt) end
+  end
+  return out
+end
+
+-- my Q's answer is due: everything, or (someone answered first) what they left out
+function GB:SyncNow()
+  self.syncAt = nil
+  self.lastSync = time()
+  local mine = self.syncSeen and not admin()
+  for _, m in ipairs(self:SyncMessages(mine)) do self:Send(m) end
+  self.syncSeen, self.syncGot = nil, nil
 end
 
 -- relays that came due: pass on an alt's stock nobody else answered for
@@ -1013,7 +1137,14 @@ f:SetScript("OnEvent", function()
 end)
 f:SetScript("OnUpdate", function()
   local now = GetTime()
-  if GB.askAt and now >= GB.askAt then GB.askAt = nil GB:Send("Q") end
+  if GB.askAt and now >= GB.askAt then
+    GB.askAt = nil
+    GB:Send("Q")
+    -- and what's mine to tell, for whoever missed it while I was away
+    GB.syncGot = nil
+    for _, m in ipairs(GB:SyncMessages(true)) do GB:Send(m) end
+  end
+  if GB.syncAt and now >= GB.syncAt then GB:SyncNow() end
   if GB.scanAt and now >= GB.scanAt then GB.scanAt = nil GB:Scan() end
   GB:Relays()
   if GB.restock then GB:RestockStep() end
@@ -1031,7 +1162,7 @@ f:SetScript("OnUpdate", function()
       f.t = 0.25
     end
   end
-  if table.getn(queue) == 0 and not GB.askAt and not GB.scanAt and not GB.restock
+  if table.getn(queue) == 0 and not GB.askAt and not GB.scanAt and not GB.restock and not GB.syncAt
     and not (GB.relays and table.getn(GB.relays) > 0) and not GB:VaultOpen() then
     f:Hide()
   end

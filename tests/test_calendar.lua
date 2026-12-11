@@ -789,4 +789,24 @@ test("picks made while the opener was offline reach them when they log in (in th
   eq(mineS.zone, "Zul'Gurub", "the sheet itself unchanged")
 end)
 
+test("a sheet deleted while someone was offline goes from their list too", function()
+  fresh()
+  local s = SS:New("ZG", { per = 1, raidAt = time() + 3600 })
+  SS:Delete(s)
+  wow.reset()
+  -- Bob was away: he still has it and says so when he logs in
+  sr("Q;" .. s.id .. ":1", "Bob")
+  wow.advance(3)
+  ok(sent("BoWSR", "^D;" .. s.id .. "$"), "told it's deleted")
+  -- a raider who isn't its opener doesn't say so
+  wow.canEditOfficerNote = nil
+  local id2 = time() .. "Gm"
+  SS:DB().gone[id2] = time()
+  wow.reset()
+  sr("Q;" .. id2 .. ":1", "Bob")
+  wow.advance(3)
+  ok(not sent("BoWSR", "^D;"), "not mine to tell")
+  wow.canEditOfficerNote = 1
+end)
+
 runTests()

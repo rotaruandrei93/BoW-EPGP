@@ -24,6 +24,7 @@ local function fresh()
   wow.canEditOfficerNote = 1
   sepgp_gbank_db, sepgp_gbank_char = nil, nil
   GB.lastSig, GB.restock, GB.relays, GB.answered, GB.relayed = nil, nil, nil, nil, nil
+  GB.syncAt, GB.lastSync, GB.syncSeen, GB.syncGot, GB.lastBoards = nil, nil, nil, nil, nil
   bags = {}
   wow.items[2589] = { "Linen Cloth", nil, 1 }
 end
@@ -396,6 +397,79 @@ test("names and icons are kept for the next session", function()
   eq(name, "Black Diamond") eq(tex, "Interface\\Icons\\INV_Misc_Gem_Diamond_01") ok(cached, "from our cache")
   ok(string.find(GB.linkOf(11370), "%[Black Diamond%]"), "named at once")
   wow.advance(10)
+end)
+
+test("catch-up: answers, board entries and take-downs made while someone was offline reach them", function()
+  fresh()
+  local now = time()
+  -- a raider's request, answered by Gm while I (an officer) was away
+  wow.reset()
+  gb("W;Alice-1-1;7076:0;2;Banky;Alice;" .. now .. ";approved;Gm;" .. (now + 5) .. ";x", "Alice")
+  local r = GB:DB().requests["Alice-1-1"]
+  ok(r and r.status == "approved" and r.by2 == "Gm", "a request I never saw, with its answer")
+  -- an answer from someone who isn't an officer doesn't count
+  gb("W;Alice-1-2;7076:0;1;Banky;Alice;" .. now .. ";denied;Alice;" .. now .. ";", "Alice")
+  eq(GB:DB().requests["Alice-1-2"].status, "pending", "Alice can't answer her own")
+  -- my own request, answered while I was offline: I'm told
+  GB:DB().requests["Officer-1-1"] = { id = "Officer-1-1", item = "2589:0", qty = 3, alt = "Banky", by = "Officer",
+    status = "pending", at = now, guild = GB:GuildKey() }
+  wow.reset()
+  gb("W;Officer-1-1;2589:0;3;Banky;Officer;" .. now .. ";approved;Gm;" .. (now + 9) .. ";", "Alice")
+  eq(GB:DB().requests["Officer-1-1"].status, "approved", "the answer reached me")
+  -- a newer answer wins, an older doesn't
+  gb("W;Officer-1-1;2589:0;3;Banky;Officer;" .. now .. ";denied;Gm;" .. (now + 1) .. ";", "Alice")
+  eq(GB:DB().requests["Officer-1-1"].status, "approved", "older answer ignored")
+  gb("W;Officer-1-1;2589:0;3;Banky;Officer;" .. now .. ";done;Gm;" .. (now + 20) .. ";", "Alice")
+  eq(GB:DB().requests["Officer-1-1"].status, "done", "newer answer taken")
+  -- board: an entry posted while I was away, passed on by a raider
+  gb("N;Gm;sell;Gm-5-100;2589:0;20;50;" .. now, "Alice")
+  ok(GB:DB().board["Gm-5-100"], "the entry arrives")
+  gb("N;Alice;sell;Alice-5-100;2589:0;20;50;" .. now, "Alice")
+  ok(not GB:DB().board["Alice-5-100"], "only officers' entries")
+  -- taken down while I was away: only its poster or an officer can say so
+  gb("Y;Gm;Gm-5-100;" .. now, "Alice")
+  ok(GB:DB().board["Gm-5-100"], "a raider can't take it down")
+  gb("Y;Gm;Gm-5-100;" .. now, "Gm")
+  ok(not GB:DB().board["Gm-5-100"], "taken down")
+  gb("N;Gm;sell;Gm-5-100;2589:0;20;50;" .. now, "Alice")
+  gb("M;sell;Gm-5-100;2589:0;20;50", "Gm")
+  ok(not GB:DB().board["Gm-5-100"], "an old copy doesn't bring it back")
+end)
+
+test("catch-up: on a login an officer sends what it knows; others only if no officer did", function()
+  fresh()
+  local now = time()
+  GB:DB().requests["Alice-1-1"] = { id = "Alice-1-1", item = "7076:0", qty = 2, alt = "Banky", by = "Alice",
+    status = "denied", by2 = "Officer", at2 = now, at = now, guild = GB:GuildKey() }
+  GB:Post("want", 2589, 0, 10, 5)
+  local eid = GB:Post("sell", 7076, 0, 1, 9)
+  GB:TakeDown(eid)
+  GB:Flush()
+  wow.reset()
+  gb("Q", "Alice")
+  wow.advance(5)
+  ok(sent("^W;Alice%-1%-1;.*;denied;Officer;"), "the request and its answer")
+  ok(sent("^N;Officer;want;"), "the board entry")
+  ok(sent("^Y;Officer;" .. string.gsub(eid, "%-", "%%-") .. ";"), "the take-down")
+  -- a raider waits, and sends only its own once an officer answered
+  wow.canEditOfficerNote = nil
+  GB.lastSync = nil
+  GB:DB().requests["Officer-2-2"] = { id = "Officer-2-2", item = "2589:0", qty = 1, alt = "Banky", by = "Officer",
+    status = "pending", at = now, guild = GB:GuildKey() }
+  wow.reset()
+  gb("Q", "Banky")
+  wow.advance(2)
+  gb("W;Alice-1-1;7076:0;2;Banky;Alice;" .. now .. ";denied;Gm;" .. now .. ";", "Gm")
+  wow.advance(12)
+  ok(sent("^W;Officer%-2%-2;"), "my own request goes")
+  ok(not sent("^W;Alice%-1%-1;"), "what the officer sent doesn't")
+  -- a forgotten bank alt isn't brought back by an old copy
+  gb("S;Banky;1;1;1000~0~2589:0:40", "Banky")
+  gb("F;Banky", "Gm")
+  gb("R;Banky;1;1;1000~0~2589:0:40", "Alice")
+  ok(not GB:DB().banks.Banky, "still forgotten")
+  gb("S;Banky;1;1;2000~0~2589:0:40", "Banky")
+  ok(GB:DB().banks.Banky, "until the alt itself sends again")
 end)
 
 runTests()

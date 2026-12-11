@@ -731,6 +731,11 @@ function SS:OnMessage(msg, sender)
     for sid, rev in string.gfind(rest, "([^:,]+):(%d+)") do theirs[sid] = tonumber(rev) end
     -- the asker runs a sheet we hold whispered reserves for: pass them on
     self:ResendTo(sender)
+    -- the asker still has a sheet that was deleted while they were away: an
+    -- officer or its opener tells them (once each)
+    for sid in pairs(theirs) do
+      if d.gone[sid] and (admin() or string.gsub(sid, "^%d+", "") == me()) then self:Send("D;" .. sid) end
+    end
     local n = 0
     for _, s in ipairs(self:List()) do
       if n >= 5 then break end

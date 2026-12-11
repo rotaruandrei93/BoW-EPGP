@@ -1,5 +1,16 @@
 # Changelog
 
+## 5.6.10
+
+Shared data that changed while someone was offline now reaches them when they log in. It all happens in the background.
+
+- **Guild bank requests.** A request made while no officer was online now reaches the officers when they log in. An answer (approved, denied, done) given while the requester or another officer was offline reaches them too. Before, those requests stayed "pending" for them forever. If one of your own requests was answered while you were away, you get one chat line saying so.
+- **Guild bank boards.** A board entry posted while you were offline shows up even if its poster isn't online. An entry taken down while you were offline goes away. Before, it stayed on your board for good.
+- **Bank alts.** A bank alt an officer forgot no longer comes back from a guildmate's old copy. It comes back only when the alt itself sends its bank again.
+- **EP/GP history.** At login, the addon now also asks for entries it missed that are older than its newest one. Before, it only asked for newer ones, so an entry made while you were away could be skipped for good once a later one reached you.
+- **Soft-reserve sheets.** A sheet deleted while you were offline now leaves your list when you log in, if an officer or its opener is online.
+- Checked and already fine: EP/GP (it lives in the officer notes), attunements, crafters, the raid calendar, lockouts and world bosses, and on-time EP.
+
 ## 5.6.9
 
 - **Soft-reserves work while the sheet's opener is offline.** Before, picks made while the opener was offline never reached their copy of the sheet, which is the one the rolls use. Now, when the opener (or an officer) logs in, one guildmate's addon sends them its copy of the picks, and the newest pick for each player wins. It all happens in the background; nobody sees anything.
