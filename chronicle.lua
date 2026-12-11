@@ -895,8 +895,22 @@ function CH:Ask(force)
       table.insert(have, string.sub(r.id, 1, 4))
     end
   end
+  self.askT = time()
   return RC:Send("RCHRON", { have = table.concat(have, ",") })
 end
+
+-- what to say about the bot after an ask: it didn't answer, or it's older
+-- than this addon (its raids come in an older format), or nothing
+function CH:BotNote()
+  if self.oldBot or (self.botFormat and self.botFormat < self.FORMAT) then
+    return "WrynnPost is an older version: start WrynnPost " .. self.BOT_VERSION .. " for threat and builds"
+  end
+  local t = self.askT
+  if t and time() - t >= 20 and (self.okAt or 0) < t and (self:DB().got or 0) < t then
+    return "WrynnPost didn't answer: is it online?"
+  end
+end
+CH.BOT_VERSION = "5.8.0"
 
 -- a message from the bot (raidcal.lua checked it is the bot)
 function CH:OnBot(cmd, data)
@@ -904,9 +918,17 @@ function CH:OnBot(cmd, data)
     if self:StoreDetails(data) and sepgp_ui and sepgp_ui.IsShown and sepgp_ui:IsShown("rankings") then sepgp_ui:RefreshSoon() end
     return
   end
+  if cmd == "CHRONOK" then
+    -- the bot heard our ask (WrynnPost 5.8.0 and later)
+    self.okAt, self.botFormat = time(), tonumber(data and data.f)
+    if sepgp_ui and sepgp_ui.IsShown and sepgp_ui:IsShown("rankings") then sepgp_ui:RefreshSoon() end
+    return
+  end
   if cmd ~= "CHRONR" then return end
   local raid, new, pbs = self:Store(data)
   if not raid then return end
+  -- (a raid in an older format: the bot is older than this addon)
+  self.oldBot = (raid.v or 1) < self.FORMAT or nil
   if new and not self:Placed(raid) then self:NewBest(raid, pbs) end
   if sepgp_ui and sepgp_ui.IsShown and sepgp_ui:IsShown("rankings") then sepgp_ui:RefreshSoon() end
 end

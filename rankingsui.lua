@@ -672,9 +672,10 @@ local function fetch(p, byHand)
     A:Loop(icon, "spin", function(o, t)
       if not t then rotate(o, 0) return end
       local done = GetTime() - p.fetchAt
-      if done > 10 or (done > 1 and (CH:DB().got or 0) > since) then
-        A:Stop(o, "spin") rotate(o, 0) return
-      end
+      -- (after 21 s the footer says whether WrynnPost answered)
+      if done > 21 then A:Stop(o, "spin") rotate(o, 0) p:Refresh() return end
+      local heard = (CH:DB().got or 0) > since or (CH.okAt and CH.askT and CH.okAt >= CH.askT)
+      if done > 10 or (done > 1 and heard) then rotate(o, 0) return end
       rotate(o, -done * 5)
     end)
   end
@@ -823,7 +824,7 @@ end
 
 local function showOnly(p, view)
   local function vis(o, on) if on then o:Show() else o:Hide() end end
-  vis(p.raidDrop, view == "raids" or (view == "consumes" and p.cScope == "raid") or view == "tanks") vis(p.bossDrop, view == "raids") vis(p.length, view == "raids")
+  vis(p.raidDrop, view == "raids" or (view == "consumes" and p.cScope == "raid") or (view == "tanks" and p.view ~= "guild")) vis(p.bossDrop, view == "raids") vis(p.length, view == "raids")
   vis(p.left, view == "raids") vis(p.right, view == "raids")
   for _, c in pairs(p.board) do vis(c, view == "guild") end
   vis(p.youLeft, view == "you") vis(p.youRight, view == "you")
@@ -887,7 +888,8 @@ function UI.builders.rankings(p)
     local raid = CH:Raid(self.raidId)
     self.foot:SetText("Data: Chronicle" .. (raid and raid.site and (" (" .. string.gsub(raid.site, "^https?://", "") .. ")") or "")
       .. ", through WrynnPost  ·  " .. table.getn(raids) .. " raid" .. (table.getn(raids) == 1 and "" or "s")
-      .. (d.got and ("  ·  updated " .. K.ago(d.got)) or ""))
+      .. (d.got and ("  ·  updated " .. K.ago(d.got)) or "")
+      .. (CH:BotNote() and ("  ·  |cffff8866" .. CH:BotNote() .. "|r") or ""))
     if not raid then
       showOnly(self, "empty")
       local asking = self.fetchAt and GetTime() - self.fetchAt < 10

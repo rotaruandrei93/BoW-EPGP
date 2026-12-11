@@ -450,7 +450,8 @@ function R2:PaintRecords(p)
   c.heads[4]:SetText(mine and "Your Best Damage" or "Most Damage")
   c.heads[5]:SetText(mine and "Your Best Healing" or "Most Healing")
   p.recCount = table.getn(recs)
-  local off = p.recOffset or 0
+  local off = math.max(0, math.min(p.recOffset or 0, p.recCount - REC_ROWS))
+  p.recOffset = off
   if c.bar then c.bar:Update(off, p.recCount, table.getn(c.rows)) end
   for i, r in ipairs(c.rows) do
     local rec = recs[i + off]
@@ -745,7 +746,8 @@ function R2:PaintConsumes(p, grow)
       p.cItems = items
       -- (raids by their short names, with room for them: no score column)
       RK.layoutRows(L.rows, 120, true)
-      RK.paintRows(L.rows, items, p.cOffset or 0, grow)
+      p.cOffset = math.max(0, math.min(p.cOffset or 0, table.getn(items) - table.getn(L.rows)))
+      RK.paintRows(L.rows, items, p.cOffset, grow)
       L.title:SetText("Your Raids  ·  " .. ofRaids)
       if not mine then
         p.cYouRaid = nil
@@ -784,7 +786,8 @@ function R2:PaintConsumes(p, grow)
   end
   sel = sel or list[1]
   p.cItems = items
-  RK.paintRows(L.rows, items, p.cOffset or 0, grow)
+  p.cOffset = math.max(0, math.min(p.cOffset or 0, table.getn(items) - table.getn(L.rows)))
+      RK.paintRows(L.rows, items, p.cOffset, grow)
   -- theirs, or everyone's
   if p.cAll then
     local order, spent = raidWide(list)

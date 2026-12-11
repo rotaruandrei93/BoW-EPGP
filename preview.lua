@@ -178,30 +178,12 @@ function P:Panel()
   return f
 end
 
--- inside the main window, right of the page (UI:Widen makes the room)
--- beside the main window, at the page's top: on its right, or on its left
--- when the screen has no room on the right (the window keeps its size, and
--- the settings use all of it)
+-- inside the main window, right of the page (UI.PREVIEW_ROOM is kept for it)
 function P:Place()
   local f = self.frame
-  local main = UI.frame
   f:ClearAllPoints()
-  local right = main.GetRight and main:GetRight()
-  local sc = (main.GetEffectiveScale and main:GetEffectiveScale()) or 1
-  local screen = (UIParent:GetWidth() or 1024) * ((UIParent.GetEffectiveScale and UIParent:GetEffectiveScale()) or 1)
-  local left = right and screen > 200 and (right + 6 + PW) * sc > screen
-  -- (by the page, so its top is the page's: past the window's edge)
-  local c = UI.content
-  local okE, cl, cr, ml = pcall(function() return c:GetLeft(), c:GetRight(), main:GetLeft() end)
-  local edgeR = (okE and cr and right) and (right - cr) or 14
-  local edgeL = (okE and cl and ml) and (cl - ml) or 14
-  if left then
-    f:SetPoint("TOPRIGHT", c, "TOPLEFT", -edgeL - 6, 0)
-    self.side = "left"
-  else
-    f:SetPoint("TOPLEFT", c, "TOPRIGHT", edgeR + 6, 0)
-    self.side = "right"
-  end
+  f:SetPoint("TOPLEFT", UI.content, "TOPRIGHT", 10, 0)
+  self.side = "inside"
   f:SetHeight(PH)
 end
 

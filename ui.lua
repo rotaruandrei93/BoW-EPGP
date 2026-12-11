@@ -292,7 +292,7 @@ function UI:PickColor(which, key, customKey, prev, done)
   CPF:SetFrameStrata("FULLSCREEN_DIALOG")
 end
 
-local W, H = 780, 500
+local W, H = 1040, 500
 local ROW_H = 18
 local FLAT = { bgFile = "Interface\\Buttons\\WHITE8X8", edgeFile = "Interface\\Buttons\\WHITE8X8",
   tile = false, edgeSize = 1, insets = { left = 0, right = 0, top = 0, bottom = 0 } }
@@ -324,8 +324,10 @@ local NAV_W, NAV_GAP = 150, 12
 -- (no side menu) is narrower by the preview's room, so the preview fits
 -- inside it and the window doesn't jump from size to size
 local FULL_W = W + NAV_W + NAV_GAP
--- Settings uses the whole page: its preview hangs beside the window
-UI.SETTINGS_W = FULL_W - 28
+-- Settings: the page less the preview's room (the preview sits on its right,
+-- inside the window, so the window is the same size on every page)
+UI.PREVIEW_ROOM = 270
+UI.SETTINGS_W = FULL_W - 28 - UI.PREVIEW_ROOM
 local GROUPS = {
   { key = "raid", label = "Raid", icon = "INV_Misc_Head_Dragon_01", entries = {
     { key = "standings", label = "Standings", icon = "INV_Misc_Book_09" },
@@ -1788,6 +1790,7 @@ function UI:Reflow(card)
 end
 
 -- (the window keeps one width now: the preview has its room in Settings)
+-- (the preview's room is part of the window: nothing to widen)
 function UI:Widen(extra, done)
   if done then done() end
 end
