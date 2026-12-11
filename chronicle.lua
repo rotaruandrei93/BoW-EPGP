@@ -5,11 +5,16 @@
 -- over the guild addon channel (prefix "RaidCal"):
 --
 --   CHRONR::{id=<log slug>, n=<raid>, t=<start, unix>, k=<boss kills>,
---            site=<Chronicle address>, pl={"Name:CLASS", ...},
+--            v=<format>, site=<Chronicle address>, pl={"Name:CLASS", ...},
 --            b={{n=<boss>, s=<seconds>, d="i:dps:score,...", h="i:hps:score,..."}, ...}}
 --
 --   d / h: every player's DPS / HPS on that boss, best first; i = place in
 --   pl; score = Chronicle's 0-100 parse ("" when none).
+--
+-- v: 2 or more from WrynnPost with the numbering fix. Before it, a player's
+-- numbers could sit under someone else's name (a pug hunter shown as the top
+-- healer); such raids still show, but we ask for them again until the bot
+-- sends them right.
 --
 -- We ask with RCHRON::{have="<first 4 letters of the raids we have>"}; the
 -- bot sends the ones we're missing, and everyone in the guild hears them.
@@ -25,6 +30,7 @@ CH.KEEP_DAYS = 60
 CH.ASK_GAP = 300        -- at most one ask every 5 minutes
 CH.BOARD_DAYS = 30
 CH.BOARD_MIN = 3        -- boss kills with a score, to be on the guild board
+CH.FORMAT = 2           -- raids older than this are asked for again
 
 local function me() return UnitName("player") end
 local function say(msg) if sepgp and sepgp.defaultPrint then sepgp:defaultPrint(msg) end end
@@ -80,7 +86,7 @@ end
 local function valid(t)
   if type(t) ~= "table" or type(t.id) ~= "string" or t.id == "" or type(t.n) ~= "string" then return end
   if not tonumber(t.t) or type(t.pl) ~= "table" or type(t.b) ~= "table" then return end
-  local raid = { id = string.sub(t.id, 1, 40), n = string.sub(t.n, 1, 60), t = tonumber(t.t), k = tonumber(t.k) or 0,
+  local raid = { id = string.sub(t.id, 1, 40), n = string.sub(t.n, 1, 60), t = tonumber(t.t), k = tonumber(t.k) or 0, v = tonumber(t.v) or 1,
     site = type(t.site) == "string" and string.sub(t.site, 1, 80) or nil, pl = {}, b = {} }
   for i, p in ipairs(t.pl) do
     if type(p) ~= "string" then return end
@@ -295,7 +301,8 @@ function CH:Ask(force)
   local have = {}
   local cut = time() - 30 * 86400
   for _, r in ipairs(self:Raids()) do
-    if (r.t or 0) >= cut and table.getn(have) < 30 then table.insert(have, string.sub(r.id, 1, 4)) end
+    -- an old-format raid isn't "had": the bot sends it again, numbered right
+    if (r.t or 0) >= cut and (r.v or 1) >= self.FORMAT and table.getn(have) < 30 then table.insert(have, string.sub(r.id, 1, 4)) end
   end
   return RC:Send("RCHRON", { have = table.concat(have, ",") })
 end

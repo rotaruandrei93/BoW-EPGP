@@ -17,8 +17,8 @@ local function click(b)
   b.__scripts.OnClick()
 end
 -- a raid as the bot sends it (in 240-letter pieces)
-local function raidMsg(id, t, extra)
-  return 'CHRONR::{id="' .. id .. '",n="Blackwing Lair",t=' .. t .. ',k=2,site="https://capy.chronicleclassic.com",' ..
+local function raidMsg(id, t, extra, v)
+  return 'CHRONR::{id="' .. id .. '",v=' .. (v or 2) .. ',n="Blackwing Lair",t=' .. t .. ',k=2,site="https://capy.chronicleclassic.com",' ..
     'pl={"Officer:WARRIOR","Alice:PRIEST","Bob:ROGUE","Carl:MAGE"},' ..
     'b={{n="Razorgore the Untamed",s=120,d="1:900:96,3:850:80,4:700:40,2:100:",h="2:800:99,1:20:"},' ..
     '{n="Vaelastrasz the Corrupt",s=60,d="3:1200:99,1:1000:70,4:900:50",h="2:1500:90"}' .. (extra or "") .. '}}'
@@ -92,6 +92,26 @@ test("asking the bot names the raids we have", function()
   ok(not CH:Ask(), "not again so soon")
   ok(CH:Ask(true))
   ok(sent("RaidCal", 'have.-"abcd"'), "the first letters of what we have")
+end)
+
+test("a raid from the old bot (numbers out of step) is asked for again, then replaced", function()
+  fresh()
+  send('CHRONR::{id="oldv1234",n="Zul\'Gurub",t=' .. (time() - 3600) .. ',k=1,pl={"Donzill:SHAMAN","Farmr:HUNTER"},' ..
+    'b={{n="Hakkar",s=75,d="1:500:50",h="2:600:92"}}}')
+  ok(CH:Raid("oldv1234"), "still shown meanwhile")
+  eq(CH:Raid("oldv1234").v, 1)
+  wow.reset()
+  ok(CH:Ask(true))
+  ok(not sent("RaidCal", 'have.-oldv'), "not counted as had")
+  local banners = table.getn(fired)
+  send('CHRONR::{id="oldv1234",v=2,n="Zul\'Gurub",t=' .. (time() - 3600) .. ',k=1,pl={"Donzill:SHAMAN","Farmr:HUNTER"},' ..
+    'b={{n="Hakkar",s=75,d="2:500:50",h="1:600:92"}}}')
+  eq(CH:Raid("oldv1234").v, 2)
+  eq(CH:Rows(CH:Raid("oldv1234"), 1, "hps")[1].name, "Donzill", "the healer is the healer")
+  eq(table.getn(fired), banners, "no new-raid banner for a replacement")
+  wow.reset()
+  ok(CH:Ask(true))
+  ok(sent("RaidCal", 'have.-oldv'), "had now")
 end)
 
 test("placing on a boss in a new raid: a banner, once", function()
