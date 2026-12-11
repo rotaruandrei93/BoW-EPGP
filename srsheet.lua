@@ -475,7 +475,7 @@ function SS:Announce(s)
   if s.lockAt and not s.locked then lockText = " Locks " .. date("%H:%M", s.lockAt) .. "." end
   local chan = ((GetNumRaidMembers() or 0) > 0 and "RAID") or ((GetNumPartyMembers and GetNumPartyMembers() or 0) > 0 and "PARTY") or "GUILD"
   local whisper = (sepgp_anim and sepgp_anim.Pref and sepgp_anim:Pref("calWhisper") == false) and ""
-    or string.format(" No addon? Whisper %s or any guildie: !sr <item link or name>.", me())
+    or string.format(" No addon? Whisper %s: !sr <item link or name>.", me())
   local text = string.format("[SR] %s soft-reserves%s: %d each%s.%s BoW-EPGP: Soft-res tab.%s",
     s.title or s.zone or "?", self:IsLocked(s) and " (locked)" or " open",
     s.per or 1, (s.plus or 0) > 0 and (", SR+ " .. s.plus .. " a week") or "", lockText, whisper)
@@ -562,6 +562,39 @@ function SS:Merge(t, sender)
   self:Changed()
 end
 
+-- picks from a guildmate's copy of a sheet I run: the newer of each raider's
+function SS:MergePicks(s, t)
+  local changed
+  s.picks = s.picks or {}
+  for name, p in pairs(type(t.picks) == "table" and t.picks or {}) do
+    if type(name) == "string" and type(p) == "table" and type(p.ids) == "table" and tonumber(p.t) then
+      local ids = {}
+      for _, id in ipairs(p.ids) do if tonumber(id) then table.insert(ids, tonumber(id)) end end
+      local _, set = self:Items(s.raid)
+      local okIds = table.getn(ids) <= (s.per or 1)
+      for _, id in ipairs(ids) do if not set[id] or (s.hr and s.hr[id]) then okIds = false end end
+      local mine = s.picks[name]
+      if okIds and (not mine or tonumber(p.t) > (mine.t or 0)) then
+        s.picks[name] = { ids = ids, t = tonumber(p.t), by = clean(p.by), via = clean(p.via) }
+        changed = true
+      end
+    end
+  end
+  if changed then
+    -- (and everyone gets the sheet as I now have it)
+    s.rev = (s.rev or 1) + 1
+    self:Broadcast(s)
+    self:Changed()
+  end
+end
+
+function SS:InGuild(name)
+  for i = 1, (GetNumGuildMembers and GetNumGuildMembers(true)) or 0 do
+    if GetGuildRosterInfo(i) == name then return true end
+  end
+  return false
+end
+
 function SS:FromOfficer(sender)
   return sepgp and sepgp.isOfficerSender and sepgp:isOfficerSender(sender) and true or false
 end
@@ -626,8 +659,15 @@ function SS:OnMessage(msg, sender)
     for j = 1, n do if not p.got[j] then return end end
     parts[key] = nil
     local t = sepgp_raidcal.parse(table.concat(p.got))
-    if type(t) == "table" and t.id == sid and self:MaySend(t, sender) then
-      self:Merge(t, sender)
+    if type(t) == "table" and t.id == sid then
+      if self:MaySend(t, sender) then
+        self:Merge(t, sender)
+      elseif d.sheets[sid] and self:CanManage(d.sheets[sid]) and self:InGuild(sender) then
+        -- a guildmate's copy of my sheet: only its picks (made while I
+        -- was offline), the newest of each raider's
+        self:MergePicks(d.sheets[sid], t)
+      end
+      -- (someone answered: no need for ours)
       self:Answered(sid, tonumber(rev))
     end
   elseif cmd == "K" then
@@ -697,6 +737,12 @@ function SS:OnMessage(msg, sender)
       if not theirs[s.id] or theirs[s.id] < (s.rev or 1) then
         n = n + 1
         if self:CanManage(s) then self:Broadcast(s) else self:Later(s) end
+      elseif (s.by == sender or self:FromOfficer(sender)) and not self:CanManage(s)
+          and (s.raidAt or 0) >= time() - 86400 and next(s.picks or {}) then
+        -- its opener (or an officer) just came online: our copy goes to
+        -- them, for the picks made while they were away (one of us sends)
+        n = n + 1
+        self:Later(s)
       end
     end
   elseif cmd == "D" then

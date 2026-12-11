@@ -2,14 +2,8 @@
 
 ## 5.6.9
 
-- **`!sr` by whisper to anyone in the guild.** Players without BoW-EPGP, pugs included, no longer need the sheet's opener online. They can whisper `!sr <item>` to any guildmate who has the addon.
-  - That guildmate's addon checks the item against the guild's next open sheet and answers: "Got it… Passed to Hulkie, who runs the sheet and will confirm." If the opener is offline, the answer says it goes on when they log in.
-  - Every guildmate's addon keeps the request and passes it to the opener when they come online. The opener's addon puts it on the sheet and whispers the player "On the ZG sheet: … (asked through Benji)".
-  - On the sheet's card, hovering a name shows "By whisper, through Benji", so the opener can see a reserve came through a guildmate. They can right-click to take it off if it looks wrong.
-  - `!sr` (what you have), `!sr clear` and locked sheets work the same as before.
-  - The raid-chat Announce line now says "Whisper me or any guildie".
-- **Those whispers are hidden.** The guildmate doesn't see the `!sr` whispers their addon takes or its `[SR]` answers, and gets no whisper sound for them. The player who whispered still sees their own lines and the answer. Whisper addons that read whispers themselves, such as WIM, may still show them.
-- Both can be turned off in Settings > Calendar and soft-reserves.
+- **Soft-reserves work while the sheet's opener is offline.** Before, picks made while the opener was offline never reached their copy of the sheet, which is the one the rolls use. Now, when the opener (or an officer) logs in, one guildmate's addon sends them its copy of the picks, and the newest pick for each player wins. It all happens in the background; nobody sees anything.
+- Players without BoW-EPGP who whisper `!sr` to a guildmate are passed on to the opener the same way, kept until the opener is online. The guildmate never sees these whispers.
 
 ## 5.6.8
 

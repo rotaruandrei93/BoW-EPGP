@@ -750,4 +750,42 @@ test("!sr whispered to any guildmate: passed on, kept until the opener logs in, 
   wow.canEditOfficerNote = 1
 end)
 
+test("picks made while the opener was offline reach them when they log in (in the background)", function()
+  fresh()
+  wow.canEditOfficerNote = nil            -- a raider, not running the sheet
+  local sh = { id = "8Gm", raid = "ZG", zone = "Zul'Gurub", title = "ZG", by = "Gm", raidAt = time() + 3600,
+    per = 1, plus = 0, rev = 3, picks = {} }
+  sr("P;8Gm;3;1;1;" .. RC.flatten(sh), "Gm")
+  local s = SS:Get("8Gm")
+  local a, b = SS:Items("ZG")[1].id, SS:Items("ZG")[2].id
+  -- Alice picks while Gm is offline: I hear it, Gm doesn't
+  sr("K;8Gm;" .. time() .. ";" .. a, "Alice")
+  eq(SS:PicksOf(s, "Alice")[1], a, "I have Alice's pick")
+  -- Gm logs in and asks (their copy is the same version, without the pick)
+  for _ = 1, 30 do wow.advance(1) end
+  wow.addon = {}
+  sr("Q;8Gm:3,", "Gm")
+  for _ = 1, 10 do wow.advance(1) end
+  ok(sent("BoWSR", "^P;8Gm;3;"), "my copy goes to Gm")
+  -- someone else answered first: mine isn't sent again
+  wow.addon = {}
+  sr("Q;8Gm:3,", "Gm")
+  sr("P;8Gm;3;1;1;" .. RC.flatten(sh), "Bob")
+  for _ = 1, 10 do wow.advance(1) end
+  ok(not sent("BoWSR", "^P;8Gm;3;"), "not twice")
+  -- the opener's side (an officer here): a guildmate's copy brings the picks
+  wow.canEditOfficerNote = 1
+  local mineS = SS:Get("8Gm")
+  mineS.picks = { Bob = { ids = { b }, t = time() - 50 } }
+  local theirs = { id = "8Gm", raid = "ZG", zone = "Zul'Gurub", title = "ZG", by = "Gm", raidAt = time() + 3600,
+    per = 1, plus = 0, rev = 3, picks = { Alice = { ids = { a }, t = time() - 10 }, Bob = { ids = { a }, t = time() - 100 } } }
+  sr("P;8Gm;3;1;1;" .. RC.flatten(theirs), "Stranger")
+  ok(SS:PicksOf(mineS, "Alice")[1] == nil, "not from outside the guild")
+  sr("P;8Gm;3;1;1;" .. RC.flatten(theirs), "Alice")
+  eq(SS:PicksOf(mineS, "Alice")[1], a, "Alice's pick taken")
+  eq(SS:PicksOf(mineS, "Bob")[1], b, "Bob's newer one kept")
+  ok((mineS.rev or 0) > 3, "the sheet goes round again")
+  eq(mineS.zone, "Zul'Gurub", "the sheet itself unchanged")
+end)
+
 runTests()
