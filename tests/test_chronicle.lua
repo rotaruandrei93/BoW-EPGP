@@ -453,9 +453,9 @@ end)
 local function tankRaid(id, t, avoid)
   return 'CHRONR::{id="' .. id .. '",v=2,n="Zul\'Gurub",t=' .. t .. ',k=2,site="https://capy.chronicleclassic.com",' ..
     'pl={"Officer:WARRIOR","Alice:PRIEST","Bob:ROGUE","Carl:WARRIOR"},sp={"Fury","Holy","Combat","Protection"},wu="Jin\'do the Hexxer:2",' ..
-    'b={{n="Hakkar",s=100,d="3:900:90,1:800:70,4:300:10",h="2:700:80",x="1:1,3:1",w=1,dl="3:12:Corrupted Blood,1:40:Melee",' ..
+    'b={{n="Hakkar",s=100,d="3:900:90,1:800:70,4:300:85",h="2:700:80",x="1:1,3:1",w=1,dl="3:12:Corrupted Blood,1:40:Melee",' ..
     'tk="4:40:' .. (avoid or 16) .. ':3:1:250,1:12:2:0:2:400"},' ..
-    '{n="Bloodlord Mandokir",s=60,d="1:1000:80,3:950:85,4:280:9",h="2:650:75",x="",w=0,dl="",tk="4:30:9:2:0:300"}}}'
+    '{n="Bloodlord Mandokir",s=60,d="1:1000:80,3:950:85,4:280:88",h="2:650:75",x="",w=0,dl="",tk="4:30:9:2:0:300"}}}'
 end
 
 test("wipes, deaths in order, tanks: read; records count pulls; the tank board", function()
@@ -526,8 +526,10 @@ test("the tank score: damage per landed hit, not a second; few fights lean towar
   local _, carl = CH:TankScore(CH:Raid("hit00001"), 1, "Carl")
   local _, off = CH:TankScore(CH:Raid("hit00001"), 1, "Officer")
   eq(carl.v.hit, 1000) eq(off.v.hit, 1250)
-  eq(carl.parts.hit, 1, "less a hit: the top of that part, though more a second")
-  eq(CH.TANK_WEIGHTS.tps + CH.TANK_WEIGHTS.lead + CH.TANK_WEIGHTS.pulls, 35, "threat weighs 35")
+  -- by the size of the gap: a fifth less a hit is a little above level, not the top
+  eq(carl.parts.hit, 0.6, "less a hit: above level, though more a second")
+  ok(math.abs(off.parts.hit - 0.4) < 1e-9, "more a hit: as far below level")
+  eq(CH.TANK_WEIGHTS.rank + CH.TANK_WEIGHTS.lead + CH.TANK_WEIGHTS.pulls, 45, "threat weighs 45")
   local sum = 0
   for _, w in pairs(CH.TANK_WEIGHTS) do sum = sum + w end
   eq(sum, 100)
@@ -537,6 +539,26 @@ test("the tank score: damage per landed hit, not a second; few fights lean towar
   eq(row.avg, carl.score)
   eq(row.score, math.floor((carl.score + 100) / 3 + 0.5), "one fight counts as a third")
   eq(row.hit, 1000)
+end)
+
+test("the tank score: Chronicle's rank for the threat; alone on a boss, compared with every tanking", function()
+  fresh()
+  -- Hakkar: Carl alone (rank 96); Mandokir: Carl and Officer
+  local function raid(id, t, d, tk, b, x)
+    send('CHRONR::{id="' .. id .. '",v=5,n="Zul\'Gurub",t=' .. t .. ',k=1,pl={"Officer:WARRIOR","Alice:PRIEST","Bob:ROGUE","Carl:WARRIOR"},' ..
+      'b={{n="' .. b .. '",s=120,d="' .. d .. '",h="2:700:80",x="' .. (x or "") .. '",w=0,dl="",tk="' .. tk .. '",pu=0,cl=0,tp=800}}}')
+  end
+  raid("solo0001", time() - 3600, "3:900:90,4:300:96", "4:60:30:6:1:250:700:D", "Hakkar")
+  raid("solo0002", time() - 7200, "3:900:90,4:300:50,1:320:60", "4:40:12:2:3:300:500:D,1:40:20:4:1:250:560:F", "Bloodlord Mandokir", "1:1")
+  local score, e = CH:TankScore(CH:Raid("solo0001"), 1, "Carl")
+  eq(e.v.rank, 96, "Chronicle's rank, from the damage rows")
+  eq(e.parts.rank, 0.96, "taken as it is")
+  ok(e.parts.mitig > 0.5, "alone on the boss: avoided or blocked compared with every tanking, not middling")
+  eq(e.parts.hit, 0.5, "damage per hit: only against the same boss (alone: level)")
+  eq(e.parts.deaths, 1, "no deaths: the whole part")
+  ok(score > 60, "a strong solo tanking scores well: " .. score)
+  local _, o = CH:TankScore(CH:Raid("solo0002"), 1, "Officer")
+  ok(math.abs(o.parts.deaths - 1 / 3) < 1e-9, "a death: a third of the part")
 end)
 
 test("live threat from the server: read, kept, shared, and used by the tank score", function()
@@ -563,7 +585,7 @@ test("live threat from the server: read, kept, shared, and used by the tank scor
   local score, e = CH:TankScore(CH:Raid("live0001"), 1, "Carl")
   ok(score and e.live, "the tank score uses it")
   eq(e.live.tps, 21, "Carl's real threat a second") eq(e.live.pulls, 1, "aggro lost: Bob, once")
-  eq(e.v.pulls, 1, "in place of the log's 5")
+  eq(e.v.pulls, 0.6, "in place of the log's 5 (a minute: 1 in 100 s)")
   -- the same kill from a guildie: one record, each player's highest
   wow.fire("CHAT_MSG_ADDON", "BoWLive", "H;Dan123;Hakkar;100;" .. (t0 + 610) .. ";Hakkar", "GUILD", "Dan")
   wow.fire("CHAT_MSG_ADDON", "BoWLive", "P;Dan123;Carl:2500:0,Bob:2000:2", "GUILD", "Dan")

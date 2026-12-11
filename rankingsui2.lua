@@ -350,7 +350,7 @@ end
 ---------------------------------------------------------------------------
 -- Records
 ---------------------------------------------------------------------------
-local REC_ROWS = 14
+local REC_ROWS = 14 + math.floor(RK.GROW / 20)
 local REC_COLS = { boss = 12, fast = 196, spark = 262, dps = 400, hps = 590 }
 
 local function recordRow(parent, i)
@@ -399,7 +399,7 @@ end
 local function recordCard(p)
   local c = card(p, "Records  ·  the guild's best on each boss")
   c:SetPoint("TOPLEFT", p, "TOPLEFT", 0, -30)
-  c:SetWidth(W) c:SetHeight(338)
+  c:SetWidth(W) c:SetHeight(338 + RK.GROW)
   local heads = { { "Boss", REC_COLS.boss }, { "Fastest", REC_COLS.fast }, { "Kill times", REC_COLS.spark },
     { "Most damage", REC_COLS.dps }, { "Most healing", REC_COLS.hps } }
   c.heads = {}
@@ -559,8 +559,8 @@ R2.itemIcon = itemIcon
 local function consumeCards(p)
   local L = card(p, "Players")
   L:SetPoint("TOPLEFT", p, "TOPLEFT", 0, -58)
-  L:SetWidth(RK.LEFT_W) L:SetHeight(310)
-  L.rows = RK.barList(L, RK.LEFT_W - 10, 14, -34)
+  L:SetWidth(RK.LEFT_W) L:SetHeight(310 + RK.GROW)
+  L.rows = RK.barList(L, RK.LEFT_W - 10, 14 + RK.MORE, -34)
   local function leftTo(v)
     local most = math.max(0, table.getn(p.cItems or {}) - table.getn(L.rows))
     p.cOffset = math.max(0, math.min(most, v))
@@ -572,9 +572,9 @@ local function consumeCards(p)
   p.cLeft = L
   local R = card(p, "Consumables")
   R:SetPoint("TOPLEFT", p, "TOPLEFT", RK.LEFT_W + 8, -58)
-  R:SetWidth(RK.RIGHT_W) R:SetHeight(310)
+  R:SetWidth(RK.RIGHT_W) R:SetHeight(310 + RK.GROW)
   -- (item names are long: a wider name, a shorter bar)
-  R.rows = RK.barList(R, RK.RIGHT_W - 10, 14, -34, 176)
+  R.rows = RK.barList(R, RK.RIGHT_W - 10, 14 + RK.MORE, -34, 176)
   local function rightTo(v)
     local most = math.max(0, table.getn(p.cRItems or {}) - table.getn(R.rows))
     p.cROffset = math.max(0, math.min(most, v))

@@ -1,5 +1,18 @@
 # Changelog
 
+## 5.8.5
+
+- **The tank score follows Chronicle.** A tank Chronicle ranked first on most bosses could score badly here, for two reasons. Tanking a boss alone gave exactly 50, since there was no one to compare with: a 96 on Chronicle scored 50. With two tanks on a boss, whoever was behind got the bottom of each part however close it was: 20 against 80 on a fight where the "worse" tank did more damage. Now:
+  - **Chronicle's rank is most of the threat part** (35 of 100): the same number as the badge on Chronicle, their damage against everyone of their spec on the server who killed that boss. Lead over the raid and aggro lost make up the other 10.
+  - **The rest is scored by the size of the gap**, so a little worse is a little lower, not the bottom.
+  - **Alone on a boss, a tank is compared with every tanking of the 30 days** for what doesn't depend on the boss: swings avoided or blocked, crits taken, cleaves and aggro lost a minute. Damage per hit is only compared on the same boss.
+  - **Deaths count for themselves:** none is the whole 10, one is a third of it.
+  - The tooltip gives Chronicle's rank. New weights: threat 45, damage per hit 20, raid safety 10, mitigation 15, deaths 10.
+- **Rankings uses the taller window.** Its cards kept the old height and left an empty band above the footer. They now reach the footer, and the lists show four or five more rows before they scroll: damage and healing, the tanks' table and the players under the tank podium, Records, Consumes, You.
+- **The footer's WrynnPost note is on its own line**, so it's no longer cut off with "...".
+- **More room between the tanks' DTPS column and the scroll bar.**
+- **Settings sections get their grey card background back.** In the game each section's card could end up a small square in its corner, so the section showed the game through it. Each section is now its own card, with its own size.
+
 ## 5.8.4
 
 - **Every tank is found, boss copies and guards included.** WrynnPost picked a boss's tanks from the boss's melee pooled together, so tanks on its copies or adds were missed: on Skeram only one tank of four showed, and Sartura showed none. WrynnPost 5.8.4 looks at each enemy separately. Whoever held one of the boss's copies, Sartura's guards, any of the bugs, or Majordomo's, Lucifron's or Gehennas' adds counts as one of its tanks. Adds that hit whoever is near, like Ouro's scarabs, don't. Logs often miss melee out of the logger's range, so someone who clearly tanked elsewhere in the raid counts even with only a few hits logged on a boss.
