@@ -344,7 +344,7 @@ function R3:Build(p)
     for _, c in ipairs(CLASSES) do table.insert(out, { text = K.classText(c, c), value = c }) end
     return out
   end, function(v) p.classFilter = (v ~= "" and v) or nil p.grow = true p:Refresh() end)
-  p.classDrop:SetPoint("RIGHT", p.refresh, "LEFT", -12, 0)
+  p.classDrop:SetPoint("RIGHT", p.metrics.dps, "LEFT", -12, 0)
   p.cCheckBtn = button(p, "Check", function() R3:ShowConsumeCheck(p) end)
   p.cCheckBtn:SetPoint("LEFT", p.linkBtn, "RIGHT", 6, 0)
   p.tLeft:Hide() p.tRight:Hide() p.classDrop:Hide() p.cCheckBtn:Hide()

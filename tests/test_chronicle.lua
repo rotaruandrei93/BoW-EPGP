@@ -484,9 +484,9 @@ test("the Tanks view, the class filter, death and damage-taken notes, you agains
   for k = 1, 3 do send(tankRaid("tank000" .. k, time() - k * 86400)) end
   UI:Open("rankings")
   local p = UI.pages.rankings
-  click(p.views.tanks)
+  click(p.views.raids) click(p.metrics.tanks)
   ok(p.tLeft:IsShown() and p.tRight:IsShown(), "the tanks view")
-  ok(p.raidDrop:IsShown() and not p.metrics.dps:IsShown(), "the raid picker, no damage/healing switch")
+  ok(p.raidDrop:IsShown() and p.metrics.dps:IsShown() and p.metrics.tanks:IsShown(), "the raid picker and the damage/healing/tanks switch")
   ok(string.find(p.tLeft.rows[1].name:GetText(), "Carl"), "best tank first")
   eq(p.tLeft.rows[1].value:GetText(), "36%", "their share avoided")
   eq(p.tRight.rows[1].cells[1]:GetText(), "Hakkar")

@@ -596,7 +596,7 @@ pcall(function()
   end
   sepgp_rank2:ShowLink(rp) pcall(shot, "rankings-link") rp.popup:Hide()
   -- tanks, the class filter, the consumes check
-  rp.view, rp.raidId = "tanks", "bw1x"
+  rp.view, rp.metric, rp.raidId = "raids", "tanks", "bw1x"
   rp:Refresh() pcall(shot, "rankings-tanks")
   rp.view, rp.classFilter = "guild", "Warrior"
   rp:Refresh() pcall(shot, "rankings-guild-class")
