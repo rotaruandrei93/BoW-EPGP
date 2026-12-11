@@ -151,7 +151,7 @@ test("master looter: award box, a ranked board with the winner lit, Give to", fu
   ok(string.find(sec.rows[1]:GetText(), "Top bid:.-Brannoc.-pays.-50 GP"), sec.rows[1]:GetText())
   ok(not f.listRows[1]:IsShown(), "the bid list steps aside for the board")
   ok(not f.buttonBar:IsShown(), "no bid buttons for the master looter now")
-  eq(sec.award.label:GetText(), "Give to...")
+  eq(sec.award.label:GetText(), "Give to")
   eq(sec.reopen.label:GetText(), "Reopen")
   eq(sec.cancel.label:GetText(), "Cancel")
   ok(sec.hint:IsShown(), "the click-another-row hint")
@@ -171,7 +171,7 @@ test("master looter: award box, a ranked board with the winner lit, Give to", fu
   eq(plan.winner.gpCost, 50)
   -- and back to the top bid
   click(sec.board[1])
-  eq(sec.award.label:GetText(), "Give to...")
+  eq(sec.award.label:GetText(), "Give to")
   eq(sepgp:analyzeLootResolution(sepgp._awardInfo.data).winner.name, "Brannoc")
   click(b2)
   click(sec.cancel)

@@ -140,12 +140,13 @@ local function makeReserved(parent, width)
   local A, flat = sepgp_anim, K.flat
   local V = CreateFrame("Frame", nil, parent)
   V:SetWidth(width) V:SetHeight(40)
-  local sf = CreateFrame("ScrollFrame", nil, V)
-  sf:SetPoint("TOPLEFT", V, "TOPLEFT", 0, 0)
-  sf:SetPoint("BOTTOMRIGHT", V, "BOTTOMRIGHT", -8, 0)
-  local C = CreateFrame("Frame", nil, sf)
+  -- (not the game's ScrollFrame: it left the rows above the view drawn over
+  -- the buttons and its range ran past the list. The list moves itself and
+  -- shows only the cards that fit in the view.)
+  local C = CreateFrame("Frame", nil, V)
   C:SetWidth(width - 8) C:SetHeight(40)
-  sf:SetScrollChild(C)
+  C:SetPoint("TOPLEFT", V, "TOPLEFT", 0, 0)
+  V.scroll = 0
   -- a slim thumb on the right: where you are in the list
   local track = V:CreateTexture(nil, "ARTWORK")
   track:SetTexture(1, 1, 1, 0.05)
@@ -156,26 +157,65 @@ local function makeReserved(parent, width)
   thumb:SetTexture(1, 0.78, 0.35, 0.55)
   thumb:SetWidth(3)
   V.track, V.thumb = track, thumb
+  -- the furthest it scrolls: to the first card from which the rest fits
+  function V:MaxScroll()
+    local h, ch = self:GetHeight() or 0, self.contentH or 0
+    if ch <= h + 1 then return 0 end
+    for _, c in ipairs(self.cards) do
+      if c.used and ch - c.y <= h + 1 then return c.y end
+    end
+    return math.max(0, ch - h)
+  end
   function V:PaintThumb(at)
-    local h, ch = self:GetHeight() or 0, C:GetHeight() or 0
+    local h, ch = self:GetHeight() or 0, self.contentH or 0
     if ch <= h + 1 or h <= 0 then track:Hide() thumb:Hide() return end
+    local max = self:MaxScroll()
     local th = math.max(16, h * h / ch)
-    local v = at or sf:GetVerticalScroll() or 0
+    local v = math.max(0, math.min(max, at or self.scroll or 0))
     thumb:SetHeight(th)
     thumb:ClearAllPoints()
-    thumb:SetPoint("TOPRIGHT", V, "TOPRIGHT", -1, -(h - th) * v / (ch - h))
+    thumb:SetPoint("TOPRIGHT", V, "TOPRIGHT", -1, -(h - th) * (max > 0 and v / max or 0))
     track:Show() thumb:Show()
   end
-  sf:EnableMouseWheel(true)
-  sf:SetScript("OnMouseWheel", function()
-    local max = math.max(0, (C:GetHeight() or 0) - (V:GetHeight() or 0))
-    local to = math.max(0, math.min(max, (V.scrollTo or this:GetVerticalScroll() or 0) - (arg1 or 0) * 44))
-    V.scrollTo = to
-    A:Tween(this, "scroll", this:GetVerticalScroll() or 0, to, A:Dur("scroll", 0.16), function(f, v)
-      f:SetVerticalScroll(v) V:PaintThumb(v)
-    end, function() V.scrollTo = nil end)
+  -- move the list to v (px from its top): only whole cards in the view show
+  function V:Place(v)
+    v = v or self.scroll or 0
+    local h = self:GetHeight() or 0
+    C:ClearAllPoints()
+    C:SetPoint("TOPLEFT", V, "TOPLEFT", 0, v)
+    -- (its height unknown yet, before it's laid out: all of them, for now)
+    local known = h > 20
+    for _, c in ipairs(self.cards) do
+      if c.used and (not known or (c.y >= v - 1 and c.y + (c.h or 0) <= v + h + 1)) then c:Show() else c:Hide() end
+    end
+    self:PaintThumb(v)
+  end
+  -- once more on the next frame, when the game has laid it out
+  local later = CreateFrame("Frame", nil, V)
+  later:Hide()
+  later:SetScript("OnUpdate", function() this:Hide() V:ScrollTo(V.scroll or 0) end)
+  V.later = later
+  function V:ScrollTo(to, animate)
+    to = math.max(0, math.min(self:MaxScroll(), to))
+    self.scroll = to
+    A:Tween(C, "scroll", self.shownAt or to, to, animate and A:Dur("scroll", 0.16) or 0, function(_, v)
+      V.shownAt = v
+      V:Place(v)
+    end)
+  end
+  -- the wheel moves a card at a time
+  V:EnableMouseWheel(true)
+  V:SetScript("OnMouseWheel", function()
+    local cur, to = this.scroll or 0
+    if (arg1 or 0) < 0 then
+      for _, c in ipairs(this.cards) do if c.used and c.y > cur + 1 then to = c.y break end end
+    else
+      to = 0
+      for _, c in ipairs(this.cards) do if c.used and c.y < cur - 1 then to = c.y end end
+    end
+    if to then this:ScrollTo(to, true) end
   end)
-  V.sf, V.content, V.cards = sf, C, {}
+  V.content, V.cards = C, {}
 
   local CARD_BG, CARD_HI = { 0.075, 0.075, 0.08 }, { 0.13, 0.12, 0.09 }
   local NAME_X, NAME_W, CHIP_H, GAP = 42, 168, 18, 4
@@ -318,7 +358,7 @@ local function makeReserved(parent, width)
       card:SetHeight(h)
       card:ClearAllPoints()
       card:SetPoint("TOPLEFT", C, "TOPLEFT", 0, -y)
-      card.y = y
+      card.y, card.h, card.used = y, h, true
       card:Show()
       if animate then
         -- in one after another: fade up and slide in from the right
@@ -342,14 +382,16 @@ local function makeReserved(parent, width)
       end
       y = y + h + 5
     end
-    for i = table.getn(items) + 1, table.getn(self.cards) do self.cards[i]:Hide() end
+    for i = table.getn(items) + 1, table.getn(self.cards) do self.cards[i].used = nil self.cards[i]:Hide() end
     C:SetHeight(math.max(1, y - 5))
-    if animate then sf:SetVerticalScroll(0) self.scrollTo = nil end
-    local max = math.max(0, (C:GetHeight() or 0) - (self:GetHeight() or 0))
-    if (sf:GetVerticalScroll() or 0) > max then sf:SetVerticalScroll(max) end
-    self:PaintThumb()
+    self.contentH = math.max(0, y - 5)
+    if animate then self.scroll = 0 end
+    self:ScrollTo(self.scroll or 0)
+    later:Show()
   end
-  V:SetScript("OnSizeChanged", function() this:PaintThumb() end)
+  -- (its size is known only once it's laid out: place the cards again then)
+  V:SetScript("OnSizeChanged", function() this:ScrollTo(this.scroll or 0) end)
+  V:SetScript("OnShow", function() this:ScrollTo(this.scroll or 0) end)
   return V
 end
 
@@ -1747,7 +1789,17 @@ function UI.builders.calendar(p)
     if table.getn(unknown) > 0 and not SL.waiting then SL:Ask(unknown) end
   end
 
-  function p:FitRoster()
+  -- the game lays new rows out only when it draws them: what FitRoster
+  -- measured right after painting can be the old layout, so it measures
+  -- once more on the next frame (and the button under the list stays in)
+  local refit = CreateFrame("Frame", nil, p)
+  refit:Hide()
+  refit:SetScript("OnUpdate", function()
+    this:Hide()
+    if p.card and p.card:IsVisible() and p.roster:IsShown() then p:FitRoster(true) end
+  end)
+  function p:FitRoster(again)
+    if not again then refit:Show() end
     local V, C = self.roster, self.card
     local ok, top, bottom, under = pcall(function()
       local vTop, vBottom = V:GetTop(), V:GetBottom()

@@ -9,6 +9,11 @@
   - Every few seconds a shine sweeps across the top 3 bars.
   - On **You**, your big average score counts up through the score colours and the raid-by-raid columns rise left to right.
   - It all follows Settings > Animations (the shine follows "Timer bars pulse and shine"), and stops when the window is closed.
+- **Preview loot window** (Settings, next to the other previews): BoW-EPGP's master loot window with sample boss loot, as you'd see it running a raid. Its buttons hand nothing out, and real loot takes its place if you open a corpse.
+- **Soft-res: the reserved list scrolls properly.** It starts at the top, moves a card at a time, stops at the last card, and cards no longer show over the buttons above it while scrolling. Its scroll bar matches the list's real length.
+- **Calendar:** with a long sign-up list, the "Open a soft-reserve sheet" button no longer falls out of the card at the bottom: the sign-ups shorten to "+N more · Show all" instead.
+- **Guild > Vault** says "Blades of Wrynn's guild bank" (your guild's name), not "Turtle WoW's guild bank".
+- **Give to** (no "...") on the loot buttons and in Settings > Loot.
 
 ## 5.6.13
 

@@ -4661,7 +4661,7 @@ function UI.builders.prefs(p)
     if sepgp_rollsMod and sepgp_rollsMod.Refresh then sepgp_rollsMod:Refresh() end
   end
   local loc = section("loot", "Loot: when you give items out (master looter)", 318)
-  local AWARD_MODES = { { "give", "Give to... (pick who, from a menu)" }, { "award", "Award to the winner (one click)" } }
+  local AWARD_MODES = { { "give", "Give to (pick who from a menu)" }, { "award", "Award to the winner (one click)" } }
   p.awardMode = at(pick(loc, lbl(loc, "Giving out an item", 12, -38), 240, AWARD_MODES, "awardMode", nil, function()
     lootChanged()
     if sepgp._awardInfo and sepgp.LayoutAwardSection then sepgp:LayoutAwardSection() end
@@ -4756,6 +4756,8 @@ function UI.builders.prefs(p)
     sepgp_fx:Toast("This is a toast: BoW-EPGP's messages show here for a few seconds.", true)
   end)
   pt:SetPoint("LEFT", pw, "RIGHT", 6, 0)
+  local pl = button(p, "Preview loot window", function() sepgp_lootWin:Preview() end)
+  pl:SetPoint("LEFT", pt, "RIGHT", 6, 0)
   local reset = button(p, "Defaults", function()
     A:Reset()
     UI:ApplyLook()
@@ -4765,7 +4767,7 @@ function UI.builders.prefs(p)
   end)
   reset:SetPoint("BOTTOMRIGHT", p, "BOTTOMRIGHT", 0, 0)
   p.master, p.speed, p.fps, p.toastS, p.bannerS, p.soundPick, p.play = master, speed, fps, toastS, bannerS, soundPick, play
-  p.previews = { bid = pb, won = pw, toast = pt, reset = reset }
+  p.previews = { bid = pb, won = pw, toast = pt, loot = pl, reset = reset }
   p.uiScale, p.popScale, p.style, p.dock, p.styleText, p.dockText = uiScale, popScale, style, dock, styleText, dockText
   p.winAlpha, p.popAlpha, p.pfNote = winAlpha, popAlpha, pfNote
   p.bidSoundPick, p.playBid, p.urgentPick = bidSoundPick, playBid, urgentPick

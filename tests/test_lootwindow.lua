@@ -343,7 +343,7 @@ test("soft-reserve: after a roll the row has Give, its menu has the winner and t
   ok(string.find(row(1).state:GetText(), "won by.-Bob"), row(1).state:GetText())
   ok(row(1).give:IsShown() and not row(1).act:IsShown(), "Give on the row")
   eq(table.getn(wow.given), 0, "nothing given on its own")
-  eq(R.frame.award.label:GetText(), "Give to...", "and Give to in the roll part")
+  eq(R.frame.award.label:GetText(), "Give to", "and Give to in the roll part")
   local items
   local was = sepgp_ui.OpenMenu
   sepgp_ui.OpenMenu = function(_, _, list) items = list end
@@ -390,6 +390,36 @@ test("a disenchanter or banker who isn't in the raid is not used, and the footer
   sepgp_de_roster, sepgp_de_primary = { Arameoss = true }, "Arameoss"
   eq(sepgp:GetNoBidRecipient(), nil, "nobody to send it to")
   sepgp_de_roster, sepgp_de_primary, sepgp_banker = {}, nil, nil
+  done()
+end)
+
+test("Settings: Preview loot window: sample loot, buttons that hand nothing out", function()
+  setup({ { "Alice", 3, "{100:50}" } })
+  wow.reset()
+  done()
+  LW:Preview()
+  local f = LW.frame
+  ok(f:IsShown() and LW.preview, "shown, as a preview")
+  ok(string.find(f.count:GetText(), "4 items"), f.count:GetText())
+  ok(string.find(row(1).name:GetText(), "Choker of the Firelord"), "sample items")
+  ok(row(1).act:IsShown() and row(1).give:IsShown(), "laid out as for a master looter")
+  ok(string.find(row(4).state:GetText() or "", "given to"), "one already given")
+  click(row(1).act)
+  click(row(1).give)
+  eq(table.getn(wow.given), 0, "nothing given")
+  ok(not sepgp.bid_item or not sepgp._runningBid, "no bids called")
+  f:Hide()
+  this = f f.__scripts.OnHide()
+  ok(not wow.lootClosed, "closing it doesn't close any loot")
+  ok(not LW.preview, "the preview is over")
+  -- real loot takes its place
+  masterRaid()
+  LW:Preview()
+  local real = open({ ASHKANDI, HALO })
+  ok(not LW.preview and real:IsShown(), "real loot ends the preview")
+  ok(string.find(row(1).name:GetText(), "Ashkandi"), "the real items")
+  LW:Preview()
+  ok(not LW.preview, "no preview over real loot")
   done()
 end)
 

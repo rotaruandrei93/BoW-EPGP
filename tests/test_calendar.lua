@@ -809,4 +809,40 @@ test("a sheet deleted while someone was offline goes from their list too", funct
   wow.canEditOfficerNote = 1
 end)
 
+test("the reserved list scrolls by itself: whole cards only, a card per wheel step, no further than its end", function()
+  fresh()
+  botKnown()
+  local s = SS:New("MC", { per = 2, plus = 10, raidAt = time() + 3600 })
+  UI:Open("softres")
+  local p = UI.pages.softres.reserve
+  p.sel = "s:" .. s.id
+  p:Refresh()
+  local SL = p.resList
+  SL.GetHeight = function() return 130 end
+  local who = { { name = "Alice", hex = "|cffffffff", cc = { 1, 1, 1 }, icon = "Interface\\Icons\\INV_Sword_27", spec = "Warrior" } }
+  local data = {}
+  for i = 1, 6 do
+    table.insert(data, { id = 1000 + i, boss = "Boss " .. i, icon = "Interface\\Icons\\INV_Helmet_01", qc = { 1, 1, 1 },
+      name = "Item " .. i, who = who })
+  end
+  SL:SetData(data, true)
+  local function shown()
+    local out = {}
+    for i, c in ipairs(SL.cards) do if c:IsShown() then table.insert(out, i) end end
+    return table.concat(out, ",")
+  end
+  eq(shown(), "1,2,3", "the cards that fit, from the top")
+  ok(SL.thumb:IsShown(), "a thumb: there's more")
+  local function wheel(d) this, arg1 = SL, d SL.__scripts.OnMouseWheel() end
+  wheel(-1)
+  eq(shown(), "2,3,4", "one card down")
+  wheel(-1) wheel(-1) wheel(-1) wheel(-1)
+  eq(shown(), "4,5,6", "stops with the last card at the bottom")
+  wheel(1) wheel(1) wheel(1) wheel(1)
+  eq(shown(), "1,2,3", "and back to the top")
+  local _, _, _, _, y = SL.content:GetPoint(1)
+  eq(y, 0, "the list at its top")
+  SL.GetHeight = nil
+end)
+
 runTests()

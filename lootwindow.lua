@@ -53,7 +53,7 @@ function LW:Wanted()
   return method == "master"
 end
 function LW:Active() return self.frame and self.frame:IsShown() and true or false end
-local function isML() return sepgp:lootMaster() and true or false end
+local function isML() return (LW.preview or sepgp:lootMaster()) and true or false end
 local function softRes() return sepgp.IsSoftResMode and sepgp:IsSoftResMode() end
 
 ---------------------------------------------------------------------------
@@ -89,6 +89,7 @@ end
 
 -- still in its slot?
 local function present(e)
+  if LW.preview then return not e.gone end
   if e.coin then return LootSlotIsCoin and LootSlotIsCoin(e.slot) end
   local l = GetLootSlotLink(e.slot)
   return l and sameItem(l, e.link) and LootSlotIsItem(e.slot)
@@ -444,6 +445,7 @@ function LW:Frame()
   f:SetScript("OnHide", function()
     sepgp_ui:CloseMenu()
     LW.queue, LW.queueOn = nil, nil
+    if LW.preview then LW.preview = nil return end
     if not LW.closing then CloseLoot() end
     -- a roll still running: its window stands on its own again
     local R = sepgp_rollsMod
@@ -904,6 +906,8 @@ function LW:Place(f)
 end
 
 function LW:OnOpened()
+  -- real loot ends a preview
+  if self.preview then self.closing = true self.frame:Hide() self.closing = nil self.preview = nil end
   if not self:Wanted() then return end
   -- the game's window may still be shown later (Take all, or by hand): its
   -- page must be set, or its buttons and tooltips throw (LootFrame.lua:166, :210)
@@ -943,6 +947,56 @@ function LW:OnLootMsg(msg)
   if who and id then self.receivedBy[id] = who end
 end
 
+---------------------------------------------------------------------------
+-- Preview (Settings: Preview loot window): sample items, laid out as in a
+-- raid you master-loot; its buttons do nothing
+---------------------------------------------------------------------------
+local SAMPLES = {
+  { 18814, "Choker of the Firelord", 4, "INV_Jewelry_Necklace_17" },
+  { 16922, "Leggings of Transcendence", 4, "INV_Pants_08" },
+  { 17076, "Bonereaver's Edge", 4, "INV_Sword_12" },
+  { 18823, "Aged Core Leather Gloves", 4, "INV_Gauntlets_26", given = true },
+  { 17011, "Lava Core", 3, "INV_Misc_Gem_Opal_01", small = true },
+  { 7068, "Elemental Fire", 1, "INV_Elemental_Primal_Fire", small = true, qty = 2 },
+}
+local QHEX = { [1] = "ffffffff", [2] = "ff1eff00", [3] = "ff0070dd", [4] = "ffa335ee", [5] = "ffff8000" }
+function LW:Preview()
+  if self:Active() and not self.preview then
+    if sepgp and sepgp.defaultPrint then sepgp:defaultPrint("The loot window is open: no preview now.") end
+    return
+  end
+  local f = self:Frame()
+  self.preview = true
+  local items, small = {}, {}
+  for i, it in ipairs(SAMPLES) do
+    local link = "|c" .. QHEX[it[3]] .. "|Hitem:" .. it[1] .. ":0:0:0|h[" .. it[2] .. "]|h|r"
+    local _, _, _, _, _, _, _, _, tex = GetItemInfo(it[1])
+    local e = { slot = i, link = link, tex = tex or ("Interface\\Icons\\" .. it[4]), qty = it.qty or 1, quality = it[3], gone = it.given }
+    if it.small then table.insert(small, e) else table.insert(items, e) end
+  end
+  table.insert(small, { slot = 99, text = "12 Gold, 40 Silver", coin = true })
+  self.items, self.small = items, small
+  self.givenTo, self.called, self.receivedBy = { [4] = me() }, {}, {}
+  self.queue, self.queueOn, self.gameWindow, self.takeCheck = nil, nil, nil, nil
+  self.source = "Ragnaros"
+  self:Place(f)
+  f:Show()
+  self:Refresh()
+  if sepgp_fx and sepgp_fx.Toast then sepgp_fx:Toast("Loot window preview: its buttons do nothing. Escape closes it.", true) end
+end
+
+-- in a preview, the actions only say so
+for _, name in ipairs({ "CallBids", "Give", "Roll", "GiveMenu", "Start", "CallAll", "TakeAll", "TakeAllNow", "Rest", "BankRest" }) do
+  local real = LW[name]
+  LW[name] = function(self, a1, a2, a3)
+    if self.preview then
+      if sepgp_fx and sepgp_fx.Toast then sepgp_fx:Toast("Preview: nothing is handed out.", true) end
+      return
+    end
+    return real(self, a1, a2, a3)
+  end
+end
+
 local ev = CreateFrame("Frame")
 ev:RegisterEvent("LOOT_OPENED")
 ev:RegisterEvent("LOOT_CLOSED")
@@ -967,5 +1021,5 @@ ev:SetScript("OnUpdate", function()
   end
 end)
 
--- GLOBALS: sepgp, sepgp_lootWin, sepgp_ui, sepgp_anim, sepgp_rollsMod, sepgp_softresMod, sepgp_wishMod
+-- GLOBALS: sepgp_fx, sepgp, sepgp_lootWin, sepgp_ui, sepgp_anim, sepgp_rollsMod, sepgp_softresMod, sepgp_wishMod
 -- GLOBALS: sepgp_prices, sepgp_progress, sepgp_discount, sepgp_scale, sepgp_textHeight

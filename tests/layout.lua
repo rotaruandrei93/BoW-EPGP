@@ -277,7 +277,8 @@ pcall(function()
   local sus = table.concat({ su(12, "Ironshield", "Tank", "Protection"), su(5, "Hulkie", "Warrior", "Fury"), su(1, "Morywa", "Druid", "Feral"),
     su(9, "Luka (Azoran)", "Druid", "Restoration"), su(6, "Zeno", "Paladin", "Holy1"), su(8, "Arameoss", "Paladin", "Retribution"),
     su(2, "Knewal", "Rogue", "Combat"), su(4, "KatyBree", "Rogue", "Combat"), su(11, "Solon", "Mage", "Frost"),
-    su(10, "Donzill/Dvinit", "Shaman", "Restoration"), su(3, "Turururu", "Absence"), su(7, "Shydosin", "Absence") }, ",")
+    su(10, "Donzill/Dvinit", "Shaman", "Restoration"), su(3, "Turururu", "Absence"), su(7, "Shydosin", "Mage", "Frost"),
+    su(14, "Storm", "Mage", "Frost"), su(13, "Hoptu", "Tentative"), su(15, "Benji/Touren", "Absence"), su(16, "Epicnamedude", "Absence") }, ",")
   local ev = string.format('{["i"]="111",["tl"]="Blackwing Lair",["s"]=%d,["et"]=%d,["le"]="Ironshield",["su"]=12,["ci"]="555",["t"]="7",["li"]=40,' ..
     cls .. ',["si"]={' .. sus .. '}}', start, start + 3 * 3600)
   fromBot('DAUTH::{["success"]=true,["player"]="Ironshield",["userId"]="912"}')
@@ -546,6 +547,15 @@ pcall(function()
   rp:Refresh() pcall(shot, "rankings-you")
   sepgp_chronicle_db = nil
   rp.view = "raids"
+end)
+-- the loot window's preview (Settings: Preview loot window)
+pcall(function()
+  local LW = sepgp_lootWin
+  if LW.frame then LW.closing = true LW.frame:Hide() LW.closing = nil end
+  LW:Preview()
+  local okD, errD = pcall(dump, LW.frame, "loot-preview")
+  if okD then table.insert(screens, "loot-preview") else print("dump loot-preview: " .. tostring(errD)) end
+  LW.frame:Hide()
 end)
 -- the tour, a few of its steps
 pcall(function()
