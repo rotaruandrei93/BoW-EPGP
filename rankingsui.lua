@@ -494,6 +494,10 @@ local function viewTabs(p)
     p.metrics[key] = b
     prev = b
   end
+  -- all five the same width, so they read as one row of equal buttons
+  local w = 0
+  for _, b in pairs(p.metrics) do w = math.max(w, (b.label:GetStringWidth() or 50) + 24) end
+  for _, b in pairs(p.metrics) do b:SetWidth(math.max(72, math.floor(w + 0.5))) end
 end
 
 local function pickers(p)

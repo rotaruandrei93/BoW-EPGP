@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.7.3
+
+- **Rankings: the scroll bar reaches the bottom.** At the end of a list (Records, say) the thumb stopped short of the bottom of its track. The game gave the bar's height a little short, so the bar now measures it from its edges on the screen.
+- **Rankings: Damage, Healing, Tanks, Consumes and Records are the same width**, so the row of buttons looks even. Before, each button was as wide as its own label.
+
 ## 5.7.2
 
 - **Rankings: three tabs and five buttons.** The tabs are Last Raids, Guild · 30 Days and You. Damage, Healing, Tanks, Consumes and Records are buttons on the top right, and they work on every tab:

@@ -1289,7 +1289,15 @@ function UI.ScrollBar(parent, onScroll, top, bottom)
   th:SetScript("OnEnter", function() tt:SetTexture(1, 0.82, 0.4, 0.95) end)
   th:SetScript("OnLeave", function() if not this.drag then tt:SetTexture(1, 0.78, 0.35, 0.6) end end)
   b.thumb, b.offset, b.total, b.shown = th, 0, 0, 0
-  local function span() return math.max(1, (b:GetHeight() or 0) - (th:GetHeight() or 0)) end
+  -- its height from its edges on screen: GetHeight() of a frame held by
+  -- two anchors can come back short in the game, which stopped the thumb
+  -- above the bottom
+  local function height()
+    local t, bt = b:GetTop(), b:GetBottom()
+    if t and bt and t > bt then return t - bt end
+    return b:GetHeight() or 0
+  end
+  local function span() return math.max(1, height() - (th:GetHeight() or 0)) end
   local function most() return math.max(0, b.total - b.shown) end
   local function cursorY()
     local _, y = GetCursorPosition()
@@ -1299,7 +1307,7 @@ function UI.ScrollBar(parent, onScroll, top, bottom)
     self.offset, self.total, self.shown = offset or 0, total or 0, shown or 0
     if self.total <= self.shown then self:Hide() return end
     self:Show()
-    local h = self:GetHeight() or 0
+    local h = height()
     th:SetHeight(math.max(16, h * self.shown / self.total))
     th:ClearAllPoints()
     th:SetPoint("TOP", self, "TOP", 0, -span() * self.offset / most())
