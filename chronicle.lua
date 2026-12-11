@@ -909,6 +909,10 @@ function CH:BotNote()
   if t and time() - t >= 20 and (self.okAt or 0) < t and (self:DB().got or 0) < t then
     return "WrynnPost didn't answer: is it online?"
   end
+  -- it answered, with no raids: it hasn't read Chronicle (yet)
+  if t and (self.okAt or 0) >= t and self.botRaids == 0 then
+    return "WrynnPost has no raids yet: it may still be reading Chronicle (Refresh again in a few minutes)"
+  end
 end
 CH.BOT_VERSION = "5.8.0"
 
@@ -920,7 +924,7 @@ function CH:OnBot(cmd, data)
   end
   if cmd == "CHRONOK" then
     -- the bot heard our ask (WrynnPost 5.8.0 and later)
-    self.okAt, self.botFormat = time(), tonumber(data and data.f)
+    self.okAt, self.botFormat, self.botRaids = time(), tonumber(data and data.f), tonumber(data and data.n)
     if sepgp_ui and sepgp_ui.IsShown and sepgp_ui:IsShown("rankings") then sepgp_ui:RefreshSoon() end
     return
   end
