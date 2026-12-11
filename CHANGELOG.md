@@ -1,5 +1,9 @@
 # Changelog
 
+## 5.6.15
+
+- **Soft-res: the reserved list shows as many cards as fit again.** In 5.6.14 it showed only one card at a time. The list now fills the card down to its bottom edge.
+
 ## 5.6.14
 
 - **Rankings look livelier.**

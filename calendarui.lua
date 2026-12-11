@@ -157,9 +157,24 @@ local function makeReserved(parent, width)
   thumb:SetTexture(1, 0.78, 0.35, 0.55)
   thumb:SetWidth(3)
   V.track, V.thumb = track, thumb
+  -- its height: from its top down to the frame it ends above (bottomTo,
+  -- bottomPad under it), measured; the game kept a frame anchored at both
+  -- ends at the height it was made with
+  function V:ViewH()
+    local to = self.bottomTo
+    if to then
+      local t, b = self:GetTop(), to:GetBottom()
+      if t and b and t - b - (self.bottomPad or 0) > 20 then
+        local h = math.floor(t - b - (self.bottomPad or 0))
+        if math.abs((self:GetHeight() or 0) - h) > 0.5 then self:SetHeight(h) end
+        return h
+      end
+    end
+    return self:GetHeight() or 0
+  end
   -- the furthest it scrolls: to the first card from which the rest fits
   function V:MaxScroll()
-    local h, ch = self:GetHeight() or 0, self.contentH or 0
+    local h, ch = self:ViewH(), self.contentH or 0
     if ch <= h + 1 then return 0 end
     for _, c in ipairs(self.cards) do
       if c.used and ch - c.y <= h + 1 then return c.y end
@@ -167,7 +182,7 @@ local function makeReserved(parent, width)
     return math.max(0, ch - h)
   end
   function V:PaintThumb(at)
-    local h, ch = self:GetHeight() or 0, self.contentH or 0
+    local h, ch = self:ViewH(), self.contentH or 0
     if ch <= h + 1 or h <= 0 then track:Hide() thumb:Hide() return end
     local max = self:MaxScroll()
     local th = math.max(16, h * h / ch)
@@ -180,7 +195,7 @@ local function makeReserved(parent, width)
   -- move the list to v (px from its top): only whole cards in the view show
   function V:Place(v)
     v = v or self.scroll or 0
-    local h = self:GetHeight() or 0
+    local h = self:ViewH()
     C:ClearAllPoints()
     C:SetPoint("TOPLEFT", V, "TOPLEFT", 0, v)
     -- (its height unknown yet, before it's laid out: all of them, for now)
@@ -1772,7 +1787,8 @@ function UI.builders.calendar(p)
       head:Show()
       SL:SetPoint("TOPLEFT", head, "BOTTOMLEFT", -4, -6)
     end
-    SL:SetPoint("BOTTOMRIGHT", self.card, "BOTTOMRIGHT", -8, 8)
+    -- (down to the card's bottom: measured, see ViewH)
+    SL.bottomTo, SL.bottomPad = self.card, 8
     -- in one after another when it is first shown (or another sheet's)
     local key = (s.id or "") .. (full and ":full" or "")
     local animate = not SL.wasShown or SL.key ~= key
