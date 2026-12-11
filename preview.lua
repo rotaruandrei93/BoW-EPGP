@@ -178,8 +178,7 @@ function P:Panel()
   return f
 end
 
--- inside the main window, right of the page: the window grows by the
--- panel's width while it shows (UI:Widen), so the settings keep all theirs
+-- inside the main window, right of the page (UI.PREVIEW_ROOM is kept for it)
 function P:Place()
   local f = self.frame
   f:ClearAllPoints()

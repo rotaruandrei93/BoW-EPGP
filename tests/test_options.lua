@@ -520,7 +520,7 @@ test("Colours: a wheel and presets for background, border or accent; over pfUI t
   UI.frame:Hide()
 end)
 
-test("the Settings preview sits inside the window, which grows by its width while it shows", function()
+test("one window size for every page; the Settings preview sits inside it", function()
   setup({})
   UI:State().previewHidden = nil
   UI:Open("standings")
@@ -530,15 +530,14 @@ test("the Settings preview sits inside the window, which grows by its width whil
   f.SetWidth = function(self, v) table.insert(widths, v) set(self, v) end
   UI:ShowTab("prefs")
   UI.pages.prefs:ShowSection("bid")
-  ok(widths[table.getn(widths)] > 942, "wider by the preview")
+  eq(table.getn(widths), 0, "the window keeps its width")
   eq(sepgp_preview.side, "inside", "inside the window")
   local pt, rel = sepgp_preview.frame:GetPoint(1)
   ok(rel == UI.content, "right of the page")
-  eq(UI.SETTINGS_W, 942 - 28, "the settings keep the whole page")
+  eq(UI.SETTINGS_W, 1202 - 28 - UI.PREVIEW_ROOM, "the settings: the page less the preview's room")
   UI:ShowTab("standings")
-  eq(widths[table.getn(widths)], 942, "back to its size")
   UI:ShowTab("gbank", "crafters")
-  eq(widths[table.getn(widths)], 942, "the same size for every page")
+  eq(table.getn(widths), 0, "still the same width")
   f.SetWidth = set
   f:Hide()
 end)

@@ -4,7 +4,7 @@
 
 - **Guild · 30 Days · Tanks covers the 30 days.** The right card showed one raid, the one in the raid picker. It now lists every boss tanked in the last 30 days, each with its best 3 tankings: tank, score, avoided, TPS and DTPS. The tooltip names the raid and date, and a click opens the fight. The raid picker is hidden on this view, and the class filter applies.
 - **The Rankings footer says when WrynnPost didn't answer.** WrynnPost only sent the raids you were missing, so a Refresh with nothing new looked the same as a bot that's offline. WrynnPost 5.8.2 always answers. If nothing comes back 20 seconds after you ask, the footer says "WrynnPost didn't answer: is it online?". If raids arrive in an older format, it says WrynnPost is an older version and needs updating for threat and builds.
-- **The Settings preview is inside the window.** It hung outside the window's edge. The window now grows by the preview's width while you're on Settings, and the sections keep their full width.
+- **A wider window, the same size on every page.** The window is about 260 wider everywhere, so every page has more room: Rankings' bars and tables, Standings' columns, the calendar's sign-ups, the bank lists. The Settings preview now sits inside the window, on the right of the sections, instead of hanging outside its edge. The window no longer changes size when you open Settings. On a small screen, Settings > Windows can scale it down.
 - **Rankings: lists no longer come up empty after you pick another raid.** A list scrolled down a long raid kept its place, so a shorter raid showed nothing (Last Raids · Tanks on a 9-boss raid, for example). The tanks' table, Records and Consumes now go back to the top for each raid, and never scroll past their end.
 
 ## 5.8.1
