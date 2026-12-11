@@ -2,6 +2,14 @@
 
 ## 5.7.3
 
+- **Tanks: a podium.** The 30-day board shows its best 3 tanks on a podium, like Damage and Healing, with the share of swings they avoided. The rest are listed under it.
+- **You · Tanks shows only you.** The left card was the guild's board. It now gives your own 30 days: the share of boss swings you avoided, your place among the tanks, boss kills tanked, blocks, crits taken, damage taken, deaths and your best fight.
+- **Tanks come in for raids WrynnPost read too early.** The addon kept those raids without their tanks, and WrynnPost had no reason to send them again. Now the addon asks again for any raid with no tanks on any boss, so it gets them once WrynnPost has read the whole log. This needs WrynnPost 5.7.2 or later.
+- **Short raid names where room is tight:** "AQ20 · Fri 04 Dec" instead of "Ruins of Ahn'Qiraj · …" in You · Consumes and You · Tanks. Hovering still gives the whole name.
+- **Settings use the whole page.** The preview took 270 px of the window, so drop-downs, sliders and the Copy button ran past the card's edge, and pages without a preview had an empty strip on the right. The cards now use the window's whole width, and the preview opens beside the window (on its left when there's no room on the right).
+- **Settings > Animations lined up:** "Everywhere" and "In Raids" are two columns under their headings, on the same lines.
+- **Rankings: the class filter no longer covers the Guild · 30 Days tab.**
+- **No more Discord posts for old raids (WrynnPost update).** The bot posted a summary for any raid it saw for the first time, so a raid it failed to read before, or a second upload of the same raid, was posted again. It now posts only raids that started in the last 24 hours and were never posted before.
 - **Rankings: the scroll bar reaches the bottom.** At the end of a list (Records, say) the thumb stopped short of the bottom of its track. The game gave the bar's height a little short, so the bar now measures it from its edges on the screen.
 - **Rankings: the scroll bar has its own room.** It sat on top of the last column ("144 Pre", "Used"); the rows now stop short of it.
 - **Rankings: Damage, Healing, Tanks, Consumes and Records are the same width**, so the row of buttons looks even. Before, each button was as wide as its own label.

@@ -324,8 +324,8 @@ local NAV_W, NAV_GAP = 150, 12
 -- (no side menu) is narrower by the preview's room, so the preview fits
 -- inside it and the window doesn't jump from size to size
 local FULL_W = W + NAV_W + NAV_GAP
-local PREVIEW_ROOM = 270
-UI.SETTINGS_W = FULL_W - 28 - PREVIEW_ROOM
+-- Settings uses the whole page: its preview hangs beside the window
+UI.SETTINGS_W = FULL_W - 28
 local GROUPS = {
   { key = "raid", label = "Raid", icon = "INV_Misc_Head_Dragon_01", entries = {
     { key = "standings", label = "Standings", icon = "INV_Misc_Book_09" },
@@ -4720,29 +4720,30 @@ function UI.builders.prefs(p)
   p.wheel, p.gamePicker, p.defaultBtn, p.colorName = wheel, gamePicker, defaultBtn, colorName
 
   -- Animations
-  local ac = section("anim", "Animations", 292)
+  local ac = section("anim", "Animations", 326)
   local master = checkbox(ac, "Animations", function(_, v)
     A:SetOff(not v)
     p:Refresh()
   end)
   master:SetPoint("TOPLEFT", ac, "TOPLEFT", 10, -32)
-  local speedL = lbl(ac, "Speed", 36, -64)
+  local speedL = lbl(ac, "Speed", 12, -64)
   local speed = pick(ac, speedL, 90, SPEEDS, "speed")
-  local low = opt(ac, "Pause while the frame rate is under", "lowfps", -88, true, true)
+  local low = opt(ac, "Pause while the frame rate is under", "lowfps", -92, nil, true)
   local fps = pick(ac, low.labelText, 70, FPS, "fps", "%d FPS")
-  opt(ac, "Windows fade in and out", "windows", -114, true, true)
-  opt(ac, "... and slide as they open", "slide", -138, true, true).sub = "windows"
-  opt(ac, "Tabs: the gold line slides, pages fade in", "tabs", -162, true, true)
-  opt(ac, "Lists and text boxes scroll smoothly", "scroll", -186, true, true)
-  opt(ac, "Buttons and rows ease their highlight", "hover", -210, true, true)
-  opt(ac, "Buttons sink when pressed", "press", -234, true, true)
-  opt(ac, "Timer bars pulse and shine", "shine", -258, true, true)
-  -- (the right column starts under the frame-rate line, which is wide)
-  local inRaid = lbl(ac, "|cffffd100In raids|r", COL2 + 10, -118)
-  opt(ac, "Standings: changed rows glow and count up", "changes", -138, nil, true, COL2)
-  opt(ac, "Bid window slides in with the item's colour", "bidflash", -162, nil, true, COL2)
-  opt(ac, "Bid window pulses red in the last 5 seconds", "urgent", -186, nil, true, COL2)
-  grey(ac, "They pause by themselves when the frame rate drops.", COL2 + 10, -222, PW - COL2 - 24)
+  -- two columns, each under its heading, on the same lines
+  lbl(ac, "|cffffd100Everywhere|r", 12, -128)
+  opt(ac, "Windows fade in and out", "windows", -148, nil, true)
+  opt(ac, "Windows slide as they open", "slide", -172, true, true).sub = "windows"
+  opt(ac, "Tabs: the gold line slides, pages fade in", "tabs", -196, nil, true)
+  opt(ac, "Lists and text boxes scroll smoothly", "scroll", -220, nil, true)
+  opt(ac, "Buttons and rows ease their highlight", "hover", -244, nil, true)
+  opt(ac, "Buttons sink when pressed", "press", -268, nil, true)
+  opt(ac, "Timer bars pulse and shine", "shine", -292, nil, true)
+  local inRaid = lbl(ac, "|cffffd100In raids|r", COL2 + 10, -128)
+  opt(ac, "Standings: changed rows glow and count up", "changes", -148, nil, true, COL2)
+  opt(ac, "Bid window slides in with the item's colour", "bidflash", -172, nil, true, COL2)
+  opt(ac, "Bid window pulses red in the last 5 seconds", "urgent", -196, nil, true, COL2)
+  grey(ac, "They pause by themselves when the frame rate drops.", COL2 + 10, -226, PW - COL2 - 24)
 
   -- Alerts
   -- (the drop-downs in the card's right column, one row each, as elsewhere)

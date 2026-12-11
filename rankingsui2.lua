@@ -713,7 +713,7 @@ function R2:PaintConsumes(p, grow)
       for _, e in ipairs(per) do
         local raid, pl = e.raid, e.pl
         if raid.id == p.cYouRaid then mine = pl end
-        table.insert(items, { name = shortRaid(raid), class = nil, barClass = pl.class, icon = "INV_Potion_51",
+        table.insert(items, { name = RK.shortName(raid.n) .. "  ·  " .. date("%a %d %b", raid.t), class = nil, barClass = pl.class, icon = "INV_Potion_51",
           share = pl.total / most, num = pl.total, unit = "used", noScore = true,
           tip = { shortRaid(raid), pl.total .. " used, " .. pl.pre .. " of them before a pull",
             pl.gold and ("Worth about " .. CH.gold(pl.gold)) or nil, "|cff999999Click: that raid's (again: all of them)|r" },
@@ -723,6 +723,8 @@ function R2:PaintConsumes(p, grow)
         local t = {} for _, l in ipairs(it.tip) do if l then table.insert(t, l) end end it.tip = t
       end
       p.cItems = items
+      -- (raids by their short names, with room for them: no score column)
+      RK.layoutRows(L.rows, 120, true)
       RK.paintRows(L.rows, items, p.cOffset or 0, grow)
       L.title:SetText("Your Raids  ·  " .. ofRaids)
       if not mine then
@@ -745,6 +747,7 @@ function R2:PaintConsumes(p, grow)
     L.title:SetText("Players  ·  " .. ofRaids)
   end
   R.all:Show()
+  RK.layoutRows(L.rows, 96, true)
   -- the players, most used first; click one for theirs
   local most = list[1] and list[1].total or 1
   local items = {}
