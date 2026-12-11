@@ -2,6 +2,7 @@
 
 ## 5.6.5
 
+- **Calendar: Reservations redrawn.** A card per item: its icon, its name in its rarity colour, its boss and how many reserved it (in orange when more than one did). The players who reserved it sit side by side on it as chips (spec icon, name in class colour, SR+, "x2" for a double reserve), onto a second line only when the first is full, in place of a line per player stacked under the item. The cards fade and slide in one after another when the list opens, light up under the mouse (the item's tooltip; a chip's shows the player's spec and SR+), and the list scrolls smoothly with a slim position bar.
 - **Award to the winner is back, as a choice** (Settings > Loot > Giving out an item). Give to... (pick who, from a menu) stays the default. With Award, the button reads "Award to Name" and one click gives the item to the winner (EPGP: the top bid, who pays their bid; soft-reserve: the roll's winner, or their TMOG roller first); right-click it for the Give to menu. The loot window's row says Award after a roll. Either way nothing is given until you click.
 - Settings: three new sections for what came in lately, all on by default.
   - **Loot**: BoW-EPGP's loot window (moved here from Bid window); the roll window sitting under the loot window as one; your own roll buttons in the roll window, without a roll popup for you; who D/E and Bank are, under the loot window.

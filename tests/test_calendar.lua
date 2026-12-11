@@ -332,13 +332,19 @@ test("the sheet card lists what is reserved, by whom: icons, rarity, class colou
   ok(p.resList.__shown, "the list under the sheet")
   ok(string.find(p.resHead:GetText(), "2 items · 2 raiders"), p.resHead:GetText())
   local d = p.resList.data
-  eq(table.getn(d), 3, "a line per player and item")
-  ok(string.find(d[1].cells[2], "^|cffa335eeEpic Thing"), "the item in its rarity colour: " .. d[1].cells[2])
+  eq(table.getn(d), 2, "a card per item")
+  ok(string.find(d[1].name, "^|cffa335eeEpic Thing"), "the item in its rarity colour: " .. d[1].name)
   eq(d[1].icon, "Interface\\Icons\\INV_Helmet_01", "its icon")
-  eq(d[2].cells[2], "", "named once")
-  ok(string.find(d[1].cells[4], "Alice") and string.find(d[2].cells[4], "Bob"), "who")
-  ok(string.find(d[1].cells[4], "^|cff"), "class colour")
-  ok(d[1].whoIcon, "a class / spec icon")
+  eq(table.getn(d[1].who), 2, "both on the one card, side by side")
+  eq(d[1].who[1].name .. "," .. d[1].who[2].name, "Alice,Bob", "who")
+  ok(string.find(d[1].who[1].hex, "^|cff"), "class colour")
+  ok(d[1].who[1].icon, "a class / spec icon")
+  local card = p.resList.cards[1]
+  ok(card:IsShown() and card.chips[1]:IsShown() and card.chips[2]:IsShown(), "the chips are shown")
+  ok(string.find(card.sub:GetText(), "2 reserved"), card.sub:GetText())
+  local _, _, _, _, y1 = card.chips[1]:GetPoint(1)
+  local _, _, _, _, y2 = card.chips[2]:GetPoint(1)
+  eq(y1, y2, "on one line, not stacked")
   ok(not p.resBtn.__shown, "no button: it's on the card")
   -- a Discord raid's sheet: the sign-ups have the card; a button opens the list
   local start = time() + 86400
@@ -354,7 +360,7 @@ test("the sheet card lists what is reserved, by whom: icons, rarity, class colou
   ok(string.find(p.pickHead:GetText(), "RESERVATIONS"), p.pickHead:GetText())
   local row = p.resList.data[1]
   local spec = RC:DB().events["111"].signUps[1].specName
-  ok(spec and string.find(row.cells[5], spec, 1, true), "the spec from the sign-up: " .. row.cells[5] .. " / " .. tostring(spec))
+  ok(spec and string.find(row.who[1].spec, spec, 1, true), "the spec from the sign-up: " .. tostring(row.who[1].spec) .. " / " .. tostring(spec))
   click(p.done)
   ok(not p.resList.__shown and p.resBtn.__shown, "back to the card")
   UI.frame:Hide()
