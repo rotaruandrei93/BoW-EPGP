@@ -74,6 +74,7 @@ A.DEFAULTS = {
   calIcons = true,      -- item and spec icons in the soft-reserve lists
   calLookup = true,     -- asks the server for items the game hasn't seen
   -- Settings > Raid tools (officers)
+  awardMode = "give", -- giving out loot: "give" (Give to..., a menu) or "award" (one click: Award to the winner)
   inviteWhisper = true, -- Invite sign-ups: whisper Late / Maybe when there's room
   inviteOffline = true, -- ... and invite offline sign-ups when they log in
 }

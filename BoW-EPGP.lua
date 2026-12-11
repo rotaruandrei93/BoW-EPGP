@@ -3015,6 +3015,12 @@ end
 -- The banker and the disenchanter count only while they are in your group:
 -- loot can't be given to someone who isn't there (a disenchanter set on an
 -- earlier night stayed the D/E target). anywhere = true: the setting as saved.
+-- Settings > Loot: "Award to Name" (one click gives it to the winner) in
+-- place of Give to... (a menu). Either way the master looter clicks.
+function sepgp:OneClickAward()
+  return sepgp_anim and sepgp_anim.Pref and sepgp_anim:Pref("awardMode") == "award" or false
+end
+
 function sepgp:GetBanker(anywhere)
   local b = sepgp_banker
   if b == "" then b = nil end

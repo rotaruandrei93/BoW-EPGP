@@ -334,6 +334,31 @@ test("master looter: opening the loot lists it with soft-reserves; Award gives i
   done()
 end)
 
+test("Settings > Loot > Award to the winner: one click gives it to the winner; right-click is the Give to menu", function()
+  zg()
+  sepgp_anim:SetPref("awardMode", "award")
+  SR:Import(EXPORT)
+  wow.loot = { ITEM, OTHER }
+  R:OnLootOpened()
+  local f = R.frame
+  click = function(b, btn) this = b arg1 = btn b.__scripts.OnClick() arg1 = nil end
+  click(f.items[2].roll)                    -- Primalist's Band: Bob only
+  eq(R.result.winners[1].name, "Bob")
+  eq(table.getn(wow.given), 0, "nothing given on its own")
+  eq(f.award.label:GetText(), "Award to Bob")
+  local menu
+  local was = sepgp_ui.OpenMenu
+  sepgp_ui.OpenMenu = function(_, _, items) menu = items end
+  click(f.award, "RightButton")
+  sepgp_ui.OpenMenu = was
+  ok(menu and table.getn(menu) > 0, "right-click: the menu")
+  eq(table.getn(wow.given), 0, "the menu gives nothing yet")
+  click(f.award)
+  eq(wow.given[1][1], "Bob", "one click: given to the winner")
+  sepgp_anim:SetPref("awardMode", "give")
+  done()
+end)
+
 test("/rf reads the item, copies and seconds", function()
   local link, count, secs = R.parseArgs(ITEM .. " 2x 15")
   eq(link, ITEM) eq(count, 2) eq(secs, 15)

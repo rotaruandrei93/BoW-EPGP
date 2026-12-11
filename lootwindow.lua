@@ -507,7 +507,13 @@ function LW:Frame()
     r.state = text(r, "GameFontHighlightSmall", 0.66, 0.66, 0.66, "RIGHT")
     r.state:SetPoint("RIGHT", r, "RIGHT", -PAD, 0)
     -- buttons (master looter): Call bids / Roll, and Give
-    r.give = button(r, "Give", function() LW:GiveMenu(this, this.row.e) end)
+    r.give = button(r, "Give", function(b)
+      -- a roll's result, with Settings > Loot > "Award to the winner": one
+      -- click to the next winner (right-click: the menu)
+      if b.award and arg1 ~= "RightButton" and sepgp_rollsMod then sepgp_rollsMod:AwardNext() LW:Refresh()
+      else LW:GiveMenu(b, b.row.e) end
+    end)
+    r.give:RegisterForClicks("LeftButtonUp", "RightButtonUp")
     r.give.row = r
     r.give:SetHeight(20)
     r.give:SetPoint("RIGHT", r, "RIGHT", -PAD, 0)
@@ -744,6 +750,12 @@ function LW:Refresh()
         local who, k = sendTarget(kind)
         if who then kind = k else kind = (kind == "bank") and nil or "roll" end
       end
+      -- a roll's result, with Settings > Loot > "Award to the winner": Award
+      local award = (not kind) and here and ml and won and sr and sepgp:OneClickAward() and true or false
+      if r.give.award ~= award then
+        r.give.award = award
+        r.give:SetLabel(award and "Award" or "Give")
+      end
       r.state:ClearAllPoints()
       if kind then
         r.actKind = kind
@@ -752,7 +764,8 @@ function LW:Refresh()
         rightW = r.give:GetWidth() + r.act:GetWidth() + 4
         r.state:SetPoint("RIGHT", r.act, "LEFT", -6, 0)
       elseif here and ml and (not st or (won and sr)) then
-        -- (hard-reserved, nobody to bank it; or a roll's result: Give only)
+        -- (hard-reserved, nobody to bank it; or a roll's result: Give only,
+        -- or Award with Settings > Loot > "Award to the winner")
         showGive = true
         rightW = r.give:GetWidth()
         r.state:SetPoint("RIGHT", r.give, "LEFT", -6, 0)

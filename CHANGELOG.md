@@ -2,6 +2,7 @@
 
 ## 5.6.5
 
+- **Award to the winner is back, as a choice** (Settings > Loot > Giving out an item). Give to... (pick who, from a menu) stays the default. With Award, the button reads "Award to Name" and one click gives the item to the winner (EPGP: the top bid, who pays their bid; soft-reserve: the roll's winner, or their TMOG roller first); right-click it for the Give to menu. The loot window's row says Award after a roll. Either way nothing is given until you click.
 - Settings: three new sections for what came in lately, all on by default.
   - **Loot**: BoW-EPGP's loot window (moved here from Bid window); the roll window sitting under the loot window as one; your own roll buttons in the roll window, without a roll popup for you; who D/E and Bank are, under the loot window.
   - **Calendar**: a raid's card listing what is reserved and by whom; item, class and spec icons in soft-reserve lists; looking up items the game hasn't seen yet.

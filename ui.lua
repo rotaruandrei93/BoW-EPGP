@@ -4532,13 +4532,19 @@ function UI.builders.prefs(p)
     if sepgp_lootWin and sepgp_lootWin.Refresh then sepgp_lootWin:Refresh() end
     if sepgp_rollsMod and sepgp_rollsMod.Refresh then sepgp_rollsMod:Refresh() end
   end
-  local loc = section("loot", "Loot", 200)
-  opt(loc, "BoW-EPGP's loot window in master-loot raids (in place of the game's or pfUI's)", "lootWindow", -36).onChange = lootChanged
-  opt(loc, "The roll window sits under the loot window, as one", "rollAttach", -62).onChange = lootChanged
-  opt(loc, "Your own roll buttons in the roll window (no roll popup for you)", "mlRollHere", -88).onChange = lootChanged
-  opt(loc, "Show who D/E and Bank are, under the loot window", "lootRoles", -114).onChange = lootChanged
-  grey(loc, "D/E and Bank are only given to while they are in the group. Right-click a player to set them.", 12, -146, PW - 24)
-  grey(loc, "Roll length, announces and auto loot: the Soft-res tab.", 12, -168)
+  local loc = section("loot", "Loot", 266)
+  local AWARD_MODES = { { "give", "Give to... (pick who, from a menu)" }, { "award", "Award to the winner (one click)" } }
+  p.awardMode = at(pick(loc, lbl(loc, "Giving out an item", 12, -38), 240, AWARD_MODES, "awardMode", nil, function()
+    lootChanged()
+    if sepgp._awardInfo and sepgp.LayoutAwardSection then sepgp:LayoutAwardSection() end
+  end), loc, -38)
+  grey(loc, "Either way nothing is given until you click. With Award, right-click it for the Give to menu.", 12, -66, PW - 24)
+  opt(loc, "BoW-EPGP's loot window in master-loot raids (in place of the game's or pfUI's)", "lootWindow", -102).onChange = lootChanged
+  opt(loc, "The roll window sits under the loot window, as one", "rollAttach", -128).onChange = lootChanged
+  opt(loc, "Your own roll buttons in the roll window (no roll popup for you)", "mlRollHere", -154).onChange = lootChanged
+  opt(loc, "Show who D/E and Bank are, under the loot window", "lootRoles", -180).onChange = lootChanged
+  grey(loc, "D/E and Bank are only given to while they are in the group. Right-click a player to set them.", 12, -212, PW - 24)
+  grey(loc, "Roll length, announces and auto loot: the Soft-res tab.", 12, -234)
 
   -- Calendar: soft-reserve sheets
   local cac = section("calendar", "Calendar", 148)
@@ -4651,7 +4657,7 @@ function UI.builders.prefs(p)
       enable(c, on)
     end
     for _, d in ipairs({ speed, fps, toastS, bannerS, soundPick, style, dock, dockAlign, dockStyle,
-        bidSoundPick, urgentPick, autoHide, bannerStyle, extraPick, amountPick }) do d:SetLabel(label(d)) end
+        bidSoundPick, urgentPick, autoHide, bannerStyle, extraPick, amountPick, self.awardMode }) do d:SetLabel(label(d)) end
     for _, sl in ipairs(self.sliders) do sl:SetTo((tonumber(A:Pref(sl.key)) or 0) * sl.scale) end
     bannerStyle:SetEnabledState(A:Pref("banner"))
     tryBanner:SetEnabledState(A:Pref("banner"))

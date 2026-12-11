@@ -239,4 +239,26 @@ test("Give to: the master looter picks who gets it; a bidder pays their own bid,
   wow.lootMethod, wow.lootMasterPartyID = nil, nil
 end)
 
+test("Settings > Loot > Award to the winner: Award to Name gives it to the top bid in one click", function()
+  setup({ { "Alice", 3, "{100:50}" }, { "Bob", 3, "{100:20}" } })
+  sepgp_anim:SetPref("awardMode", "award")
+  raiders()
+  wow.lootMethod, wow.lootMasterPartyID = "master", 0
+  wow.loot = { SWORD }
+  wow.given = {}
+  sepgp._usedSlots = {}
+  bids({ { "Bob", "Warrior", 100, 20, 5 } }, {}, {})
+  sepgp.bid_item = { link = "item:19019:0:0:0", linkFull = SWORD, name = "Thunderfury", price = 50, off_price = 12, copies = 1 }
+  sepgp:OnBidCountdownEnd()
+  eq(table.getn(wow.given), 0, "nothing given on its own")
+  local sec = sepgp:CreateBidPopup().awardSection
+  eq(sec.award.label:GetText(), "Award to Bob")
+  this = sec.award arg1 = "LeftButton" sec.award.__scripts.OnClick() arg1 = nil
+  wow.advance(5)
+  eq(wow.given[1][1], "Bob", "given to the top bid")
+  eq(note("Bob"), "{100:70}", "Bob pays")
+  sepgp_anim:SetPref("awardMode", "give")
+  wow.lootMethod, wow.lootMasterPartyID = nil, nil
+end)
+
 runTests()

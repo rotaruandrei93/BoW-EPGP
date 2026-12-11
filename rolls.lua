@@ -519,6 +519,13 @@ function R:GiveChoices(link)
   end
   return winners, rolled
 end
+-- Award (Settings > Loot > "Award to the winner"): the next copy to its
+-- winner, or to their TMOG roller first
+function R:AwardNext()
+  local w = self.result and self.result.winners[self.awardIndex or 1]
+  if w then return self:Award(w.tm or w.name) end
+end
+
 -- who gets the next copy: "Name" or "Tm (TMOG)"
 function R:NextWinnerText()
   local w = self.result and self.result.winners[self.awardIndex or 1]
@@ -688,8 +695,15 @@ function R:Window()
   end
   f.finish = button(f, "Finish now", function() R:FinishNow() end)
   f.cancel = button(f, "Cancel", function() R:Cancel() end, true)
-  -- who gets it: picked from a menu (nothing is given on its own)
-  f.award = button(f, "Give to...", function() R:GiveMenu(this) end)
+  -- who gets it: picked from a menu; with Settings > Loot > "Award to the
+  -- winner", one click to the next winner (right-click: the menu)
+  f.award = button(f, "Give to...", function(b)
+    local res = R.result
+    if sepgp:OneClickAward() and arg1 ~= "RightButton" and res and not res.none and res.winners[R.awardIndex or 1] then
+      R:AwardNext()
+    else R:GiveMenu(b) end
+  end)
+  f.award:RegisterForClicks("LeftButtonUp", "RightButtonUp")
   f.raidroll = button(f, "Raid roll", function()
     local r = R.result
     if r then R:RaidRoll({ link = r.link, slot = r.slot }, r.count) end
@@ -895,6 +909,7 @@ function R:Refresh()
       local bank, de = self:BankName(), self:DEName()
       if bank then f.bank:SetLabel("Bank · " .. bank) show(f.bank) end
       if de then f.de:SetLabel("D/E · " .. de) show(f.de) end
+      f.award:SetLabel("Give to...")
       show(f.award)
     else
       for i, w in ipairs(res.winners) do
@@ -903,7 +918,10 @@ function R:Refresh()
         local tm = w.tm and string.format("  |cffa8a8a8%s TMOG first|r", w.tm) or ""
         table.insert(lines, string.format("%d. %s%s%s%s", i, cname(w.name), how, tm, mark))
       end
-      if res.winners[self.awardIndex or 1] then show(f.award) end
+      if res.winners[self.awardIndex or 1] then
+        f.award:SetLabel(sepgp:OneClickAward() and ("Award to " .. self:NextWinnerText()) or "Give to...")
+        show(f.award)
+      end
     end
     show(f.done)
   else
