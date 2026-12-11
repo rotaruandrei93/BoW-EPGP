@@ -69,6 +69,50 @@ test("raid addon check: who has the addon, which version, who has none", functio
   eq(T.vernum("5.1") > T.vernum("5.0.3"), true)
 end)
 
+test("the raid leader checks the raid by itself and whispers once who has an older version", function()
+  guild()
+  raidOf({ { "Officer" }, { "Alice" }, { "Carl" }, { "Dana" } })
+  local was = sepgp._versionString
+  sepgp._versionString = "5.6.5-Blades of Wrynn"
+  wow.raidLeader = true
+  T.nudged, T.srTold, T.check, T.lastCount = {}, {}, nil, 0
+  wow.reset()
+  wow.fire("RAID_ROSTER_UPDATE")
+  wow.advance(9)
+  ok(sent("^VERQ;"), "asked the raid once it settled")
+  addonMsg("VERA;5.6.5-Blades of Wrynn", "Alice", "RAID")
+  addonMsg("VERA;5.6.2-Blades of Wrynn", "Carl", "RAID")
+  wow.advance(6)
+  local toCarl
+  for _, m in ipairs(wow.chat) do if m[1] == "WHISPER" and m[3] == "Carl" then toCarl = m[2] end end
+  ok(toCarl and string.find(toCarl, "You have 5%.6%.2; 5%.6%.5 is out") and string.find(toCarl, T.URL, 1, true), tostring(toCarl))
+  for _, m in ipairs(wow.chat) do ok(not (m[1] == "WHISPER" and (m[3] == "Alice" or m[3] == "Dana")), "only Carl: " .. m[2]) end
+  -- once: someone joins, the raid is checked again, Carl isn't told twice
+  wow.chat = {}
+  table.insert(wow.raid, { name = "Eve", class = "Mage", online = true })
+  wow.fire("RAID_ROSTER_UPDATE")
+  wow.advance(9)
+  addonMsg("VERA;5.6.2-Blades of Wrynn", "Carl", "RAID")
+  wow.advance(6)
+  for _, m in ipairs(wow.chat) do ok(not (m[1] == "WHISPER" and m[3] == "Carl"), "told once") end
+  -- off in Settings: no whisper
+  sepgp_anim:SetPref("versionNudge", false)
+  T.nudged = {}
+  T:RaidCheck()
+  addonMsg("VERA;5.6.2-Blades of Wrynn", "Carl", "RAID")
+  wow.advance(5)
+  wow.chat = {}
+  T:Nudge()
+  eq(table.getn(wow.chat), 0, "off")
+  sepgp_anim:SetPref("versionNudge", true)
+  -- not the leader nor the master looter: no whispers
+  wow.raidLeader = nil
+  T.nudged = {}
+  T:Nudge()
+  eq(table.getn(wow.chat), 0, "only the leader")
+  sepgp._versionString = was
+end)
+
 test("decay preview: EP, GP and PR after decay, below minimum EP flagged, nothing changed", function()
   guild()
   sepgp_decay, sepgp_minep = 0.9, 95

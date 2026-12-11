@@ -640,7 +640,7 @@ test("Settings: Loot, Calendar and Raid tools sections; Raid tools for officers 
   local byKey = {}
   for _, c in ipairs(p.opts) do byKey[c.key] = c end
   for _, k in ipairs({ "lootWindow", "rollAttach", "mlRollHere", "lootRoles",
-      "calReserved", "calIcons", "calLookup", "calWhisper", "inviteWhisper", "inviteOffline" }) do
+      "versionNudge", "calReserved", "calIcons", "calLookup", "calWhisper", "inviteWhisper", "inviteOffline" }) do
     ok(byKey[k], "option " .. k)
     eq(sepgp_anim:Pref(k), true, k .. " on by default")
   end
