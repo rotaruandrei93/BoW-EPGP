@@ -69,11 +69,13 @@ local function tankCards(p)
   local R = card(p, "Tanks")
   R:SetPoint("TOPLEFT", p, "TOPLEFT", RK.LEFT_W + 8, -58)
   R:SetWidth(RK.RIGHT_W) R:SetHeight(310)
-  for _, c in ipairs(TK_COLS) do
+  R.heads = {}
+  for k, c in ipairs(TK_COLS) do
     local t = text(R, "GameFontNormalSmall", 1, 0.72, 0.3, c[4])
     t:SetPoint("TOPLEFT", R, "TOPLEFT", c[2], -34)
     t:SetWidth(c[3]) t:SetHeight(14)
     t:SetText(c[1])
+    R.heads[k] = t
   end
   R.rows = {}
   for i = 1, TK_ROWS do
@@ -145,15 +147,37 @@ function R3:PaintTanks(p, grow)
   else
     L.none:Hide()
   end
-  -- the raid's tanks, boss by boss
   local R = p.tRight
-  R.title:SetText("Tanks  ·  " .. (raid and raid.n or ""))
   local list, any = {}, false
-  for bi, b in ipairs(raid and raid.b or {}) do
-    if b.tk then any = true end
-    local tanks = CH:Tanks(raid, b)
-    for k, t in ipairs(tanks) do
-      table.insert(list, { boss = k == 1 and b.n or "", t = t, bi = bi, bossName = b.n })
+  local mine = p.shown == "youtanks"
+  if mine then
+    -- yours: every boss you tanked in the last 30 days, newest raid first
+    local me = UnitName("player")
+    R.title:SetText("Your Tanking  ·  " .. CH.BOARD_DAYS .. " Days")
+    R.heads[2]:SetText("Raid")
+    local cut = time() - CH.BOARD_DAYS * 86400
+    for _, r in ipairs(CH:Raids()) do
+      if (r.t or 0) >= cut then
+        for bi, b in ipairs(r.b) do
+          if b.tk then any = true end
+          for _, t in ipairs(CH:Tanks(r, b)) do
+            if t.name == me then
+              table.insert(list, { boss = b.n, who = r.n .. " " .. date("%d/%m", r.t), t = t, bi = bi, bossName = b.n, raid = r })
+            end
+          end
+        end
+      end
+    end
+  else
+    -- the raid's tanks, boss by boss
+    R.title:SetText("Tanks  ·  " .. (raid and raid.n or ""))
+    R.heads[2]:SetText("Tank")
+    for bi, b in ipairs(raid and raid.b or {}) do
+      if b.tk then any = true end
+      local tanks = CH:Tanks(raid, b)
+      for k, t in ipairs(tanks) do
+        table.insert(list, { boss = k == 1 and b.n or "", t = t, bi = bi, bossName = b.n, raid = raid })
+      end
     end
   end
   p.tkCount = table.getn(list)
@@ -164,19 +188,21 @@ function R3:PaintTanks(p, grow)
       r:Show()
       local t = e.t
       r.cells[1]:SetText(e.boss)
-      r.cells[2]:SetText(K.classText(t.name, t.class))
+      r.cells[2]:SetText(e.who or K.classText(t.name, t.class))
       local cr, cg, cb = CH.color(math.min(100, t.avoid * 160))
       r.cells[3]:SetText(pct(t.avoid)) r.cells[3]:SetTextColor(cr, cg, cb)
       r.cells[4]:SetText(t.blocked)
       r.cells[5]:SetText(t.crits)
       r.cells[6]:SetText(t.dtps)
       r.tip = tankTip(t.name .. "  ·  " .. e.bossName, t, { "|cff999999Click: open the fight|r" })
-      local bi = e.bi
-      r.go = function() p:Go(raid.id, bi, "dps") end
+      local bi, rid = e.bi, e.raid.id
+      r.go = function() p:Go(rid, bi, "dps") end
     end
   end
   if p.tkCount == 0 then
-    R.none:SetText(any and "No tanks found in this raid." or
+    R.none:SetText(mine and (any and "You haven't tanked a boss in the last " .. CH.BOARD_DAYS .. " days."
+        or "The tanks come from the guild's bot, WrynnPost: these raids came before it read them.")
+      or any and "No tanks found in this raid." or
       "The tanks come from the guild's bot, WrynnPost: this raid came before it read them.")
     R.none:Show()
   else
@@ -322,14 +348,15 @@ end
 ---------------------------------------------------------------------------
 -- Hooks (from rankingsui2.lua)
 ---------------------------------------------------------------------------
-function R3:Paints(view) return view == "tanks" end
+function R3:Paints(view) return view == "tanks" or view == "youtanks" end
 
-function R3:Paint(p, view, grow) if view == "tanks" then self:PaintTanks(p, grow) end end
+function R3:Paint(p, view, grow) if view == "tanks" or view == "youtanks" then self:PaintTanks(p, grow) end end
 
 function R3:ShowOnly(p, view)
-  vis(p.tLeft, view == "tanks") vis(p.tRight, view == "tanks")
+  local tanks = view == "tanks" or view == "youtanks"
+  vis(p.tLeft, tanks) vis(p.tRight, tanks)
   vis(p.classDrop, view == "guild" or view == "tanks")
-  vis(p.cCheckBtn, view == "consumes" and sepgp and sepgp._isAdmin and sepgp._isAdmin() and true or false)
+  vis(p.cCheckBtn, view == "consumes" and p.cScope == "raid" and sepgp and sepgp._isAdmin and sepgp._isAdmin() and true or false)
   if p.cpop and view ~= "consumes" then p.cpop:Hide() end
 end
 

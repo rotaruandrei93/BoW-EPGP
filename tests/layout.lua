@@ -578,9 +578,9 @@ pcall(function()
   rp:Refresh() pcall(shot, "rankings-guild")
   rp.view, rp.metric = "you", "dps"
   rp:Refresh() pcall(shot, "rankings-you")
-  rp.view = "records"
+  rp.view, rp.metric = "raids", "records"
   rp:Refresh() pcall(shot, "rankings-records")
-  rp.view, rp.raidId, rp.cPlayer = "consumes", "bw1x", nil
+  rp.view, rp.metric, rp.raidId, rp.cPlayer = "raids", "consumes", "bw1x", nil
   rp:Refresh() pcall(shot, "rankings-consumes")
   rp.cAll = true
   rp:Refresh() pcall(shot, "rankings-consumes-all")
@@ -601,7 +601,7 @@ pcall(function()
   rp.view, rp.classFilter = "guild", "Warrior"
   rp:Refresh() pcall(shot, "rankings-guild-class")
   rp.classFilter = nil
-  rp.view = "consumes"
+  rp.view, rp.metric = "raids", "consumes"
   rp:Refresh()
   sepgp_rank3:ShowConsumeCheck(rp) rp.cpop.ep:SetText("5") pcall(shot, "rankings-consumes-check") rp.cpop:Hide()
   sepgp_chronicle_db = nil

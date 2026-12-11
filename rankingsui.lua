@@ -460,8 +460,7 @@ end
 -- The page
 ---------------------------------------------------------------------------
 local function viewTabs(p)
-  local views = { { "raids", "Last raids" }, { "guild", "Guild  ·  30 days" }, { "you", "You" },
-    { "records", "Records" }, { "consumes", "Consumes" } }
+  local views = { { "raids", "Last raids" }, { "guild", "Guild  ·  30 days" }, { "you", "You" } }
   p.views = {}
   local prev
   for _, v in ipairs(views) do
@@ -483,15 +482,17 @@ local function viewTabs(p)
   rb.icon:SetVertexColor(1, 0.82, 0)
   rb:SetPoint("TOPRIGHT", p, "TOPRIGHT", 0, 0)
   p.refresh = rb
+  -- what the tab shows: Damage, Healing, Tanks, Consumes or Records
+  -- (Last raids: that raid; Guild: the guild; You: yours)
   p.metrics = {}
-  -- Damage, Healing, Tanks: what Last raids and Guild show (You: damage or healing)
-  local tanks = button(p, "Tanks", function() p.metric = "tanks" UI:State().rankMetric = "tanks" p.grow = true p:Refresh() end)
-  tanks:SetPoint("RIGHT", rb, "LEFT", -12, 0)
-  local hps = button(p, "Healing", function() p.metric = "hps" UI:State().rankMetric = "hps" p.grow = true p:Refresh() end)
-  hps:SetPoint("RIGHT", tanks, "LEFT", -4, 0)
-  local dps = button(p, "Damage", function() p.metric = "dps" UI:State().rankMetric = "dps" p.grow = true p:Refresh() end)
-  dps:SetPoint("RIGHT", hps, "LEFT", -4, 0)
-  p.metrics.dps, p.metrics.hps, p.metrics.tanks = dps, hps, tanks
+  local prev = rb
+  for _, m in ipairs({ { "records", "Records" }, { "consumes", "Consumes" }, { "tanks", "Tanks" }, { "hps", "Healing" }, { "dps", "Damage" } }) do
+    local key = m[1]
+    local b = button(p, m[2], function() p.metric = key UI:State().rankMetric = key p.grow = true p:Refresh() end)
+    b:SetPoint("RIGHT", prev, "LEFT", prev == rb and -12 or -4, 0)
+    p.metrics[key] = b
+    prev = b
+  end
 end
 
 local function pickers(p)
@@ -671,7 +672,7 @@ end
 ---------------------------------------------------------------------------
 local function paintRaid(p, grow)
   local raid = CH:Raid(p.raidId)
-  local metric = (p.metric == "tanks") and "dps" or p.metric
+  local metric = (p.metric == "hps") and "hps" or "dps"
   p.raidDrop:SetLabel(raidLabel(raid))
   local boss = p.boss and raid.b[p.boss]
   p.bossDrop:SetLabel(boss and boss.n or "Whole raid")
@@ -736,7 +737,7 @@ local function paintGuild(p, grow)
 end
 
 local function paintYou(p, grow)
-  local metric = (p.metric == "tanks") and "dps" or p.metric
+  local metric = (p.metric == "hps") and "hps" or "dps"
   local me = UnitName("player")
   local P = CH:Player(me, metric)
   local what = (metric == "hps") and "healing" or "damage"
@@ -808,13 +809,11 @@ end
 
 local function showOnly(p, view)
   local function vis(o, on) if on then o:Show() else o:Hide() end end
-  vis(p.raidDrop, view == "raids" or view == "consumes" or view == "tanks") vis(p.bossDrop, view == "raids") vis(p.length, view == "raids")
+  vis(p.raidDrop, view == "raids" or (view == "consumes" and p.cScope == "raid") or view == "tanks") vis(p.bossDrop, view == "raids") vis(p.length, view == "raids")
   vis(p.left, view == "raids") vis(p.right, view == "raids")
   for _, c in pairs(p.board) do vis(c, view == "guild") end
   vis(p.youLeft, view == "you") vis(p.youRight, view == "you")
-  local metrics = view == "raids" or view == "you" or view == "guild" or view == "tanks"
-  vis(p.metrics.dps, metrics) vis(p.metrics.hps, metrics)
-  vis(p.metrics.tanks, metrics and view ~= "you")
+  for _, b in pairs(p.metrics) do vis(b, view ~= "empty") end
   vis(p.empty, view == "empty")
   if p.ext then p.ext:ShowOnly(p, view) end
 end
@@ -823,8 +822,12 @@ function UI.builders.rankings(p)
   local st = UI:State()
   p.view = st.rankView or "raids"
   p.metric = st.rankMetric or "dps"
-  -- (Tanks was a tab of its own before 5.7.1)
-  if p.view == "tanks" then p.view, p.metric = "raids", "tanks" st.rankView, st.rankMetric = "raids", "tanks" end
+  -- (Tanks, Records and Consumes were tabs of their own before)
+  if p.view ~= "raids" and p.view ~= "guild" and p.view ~= "you" then
+    p.metric = (p.view == "tanks" or p.view == "records" or p.view == "consumes") and p.view or "dps"
+    p.view = "raids"
+    st.rankView, st.rankMetric = p.view, p.metric
+  end
   p.offset = 0
   p.grow = true
   viewTabs(p)
@@ -839,8 +842,8 @@ function UI.builders.rankings(p)
   function p:Go(raidId, boss, metric)
     if not CH:Raid(raidId) then return end
     self.view, self.raidId, self.boss, self.offset = "raids", raidId, boss, 0
-    -- (a fight opens on its damage or healing, not on the tanks' page)
-    if not metric and self.metric == "tanks" then metric = "dps" end
+    -- (a fight opens on its damage or healing)
+    if not metric and self.metric ~= "dps" and self.metric ~= "hps" then metric = "dps" end
     if metric then self.metric = metric UI:State().rankMetric = metric end
     UI:State().rankView = "raids"
     self.grow = true
@@ -853,14 +856,15 @@ function UI.builders.rankings(p)
     local grow = self.grow
     self.grow = nil
     for k, b in pairs(self.views) do K.paintViewTab(b, k == self.view) end
-    -- Tanks on Last raids or Guild: the tanks' page; You has no tank side
-    local view = self.view
-    if self.metric == "tanks" and (view == "raids" or view == "guild") then view = "tanks" end
+    -- the page shown: the tab and the button together
+    local view, m = self.view, self.metric
+    if m == "tanks" then view = (view == "you") and "youtanks" or "tanks"
+    elseif m == "consumes" then self.cScope = (view == "raids") and "raid" or view view = "consumes"
+    elseif m == "records" then view = "records" end
     for k, b in pairs(self.metrics) do
-      local on = k == self.metric
+      local on = k == m
       -- Guild shows the damage and healing boards side by side
-      if self.view == "guild" and self.metric ~= "tanks" then on = k ~= "tanks" end
-      if self.view == "you" and self.metric == "tanks" then on = k == "dps" end
+      if self.view == "guild" and (m == "dps" or m == "hps") then on = k == "dps" or k == "hps" end
       K.paintViewTab(b, on)
     end
     local raids = CH:Raids()

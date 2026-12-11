@@ -295,12 +295,12 @@ function R2:After(p)
     end
   end
   -- the details of the raid on screen, asked ahead so hovering is quick
-  if view == "raids" or view == "consumes" then
+  if view == "raids" or (view == "consumes" and p.cScope == "raid") then
     local raid = CH:Raid(p.raidId)
     if raid then CH:AskDetails(raid, view == "raids" and (p.boss or 0) or 0) end
   end
   local raid = CH:Raid(p.raidId)
-  vis(p.linkBtn, raid and (view == "raids" or view == "consumes"))
+  vis(p.linkBtn, raid and (view == "raids" or (view == "consumes" and p.cScope == "raid")))
   vis(p.checkBtn, raid and view == "raids" and sepgp and sepgp._isAdmin and sepgp._isAdmin() and true or false)
   if sepgp_rank3 then sepgp_rank3:After(p) end
 end
@@ -322,7 +322,7 @@ function R2:ShowOnly(p, view)
   else p.linkBtn:SetPoint("LEFT", p.bossDrop, "RIGHT", 8, 0) end
   vis(p.records, view == "records")
   vis(p.cLeft, view == "consumes") vis(p.cRight, view == "consumes")
-  if view ~= "raids" and view ~= "consumes" then vis(p.linkBtn, false) vis(p.checkBtn, false) end
+  if view ~= "raids" and not (view == "consumes" and p.cScope == "raid") then vis(p.linkBtn, false) vis(p.checkBtn, false) end
   if view ~= "raids" then self:HideTip() end
   if p.popup and view ~= "raids" and view ~= "consumes" then p.popup:Hide() end
   if sepgp_rank3 then sepgp_rank3:ShowOnly(p, view) end
@@ -549,60 +549,53 @@ local function consumeCards(p)
   p.cRight = R
 end
 
-function R2:PaintConsumes(p, grow)
-  local raid = CH:Raid(p.raidId)
-  p.raidDrop:SetLabel(RK.raidLabel(raid))
-  local L, R = p.cLeft, p.cRight
-  K.paintViewTab(R.all, p.cAll and true or false)
-  local list = CH:Consumes(raid)
-  if not list then
-    RK.paintRows(L.rows, {}, 0)
-    RK.paintRows(R.rows, {}, 0)
-    local asked = CH:AskDetails(raid, 0) or (CH.detAsked and CH.detAsked[raid.id .. "#0"])
-    R.none:SetText((CH:Bot() and asked) and "Getting the consumables from WrynnPost..."
-      or "The consumables come from the guild's bot, WrynnPost: it isn't online right now.")
-    R.none:Show()
-    R.title:SetText("Consumables")
-    return
-  end
-  -- the players, most used first; click one for theirs
-  local most = list[1] and list[1].total or 1
-  local items = {}
-  local sel
-  for _, pl in ipairs(list) do
-    if pl.name == p.cPlayer then sel = pl end
-    local tip = { pl.name, pl.total .. " used, " .. pl.pre .. " of them before a pull" }
-    if pl.gold then table.insert(tip, "Worth about " .. CH.gold(pl.gold) .. " at auction-house prices") end
-    table.insert(tip, "|cff999999Click: see theirs|r")
-    table.insert(items, { name = pl.name, class = pl.class, share = pl.total / math.max(1, most), num = pl.total,
-      unit = "used", noScore = true, tip = tip,
-      go = function() p.cPlayer, p.cAll = pl.name, false p:Refresh() end })
-  end
-  sel = sel or list[1]
-  p.cItems = items
-  RK.paintRows(L.rows, items, p.cOffset or 0, grow)
-  -- theirs, or the whole raid's
-  local rows = {}
-  if p.cAll then
-    local byItem, order = {}, {}
-    for _, pl in ipairs(list) do
+-- the consumables of several raids added up, as CH:Consumes gives one raid's
+local function merged(raids)
+  local byName, out = {}, {}
+  for _, raid in ipairs(raids) do
+    for _, pl in ipairs(CH:Consumes(raid) or {}) do
+      local a = byName[pl.name]
+      if not a then
+        a = { name = pl.name, class = pl.class, total = 0, pre = 0, items = {}, byItem = {}, raids = 0 }
+        byName[pl.name] = a
+        table.insert(out, a)
+      end
+      a.total, a.pre, a.raids = a.total + pl.total, a.pre + pl.pre, a.raids + 1
+      if pl.gold then a.gold = (a.gold or 0) + pl.gold end
       for _, it in ipairs(pl.items) do
-        local a = byItem[it.name]
-        if not a then a = { name = it.name, uses = 0, pre = 0, who = {}, price = it.price } byItem[it.name] = a table.insert(order, a) end
-        a.uses, a.pre = a.uses + it.uses, a.pre + it.pre
-        if it.gold then a.gold = (a.gold or 0) + it.gold end
-        table.insert(a.who, pl.name)
+        local m = a.byItem[it.name]
+        if not m then m = { name = it.name, uses = 0, pre = 0, price = it.price } a.byItem[it.name] = m table.insert(a.items, m) end
+        m.uses, m.pre = m.uses + it.uses, m.pre + it.pre
+        if it.gold then m.gold = (m.gold or 0) + it.gold end
       end
     end
-    table.sort(order, function(x, y) if x.uses ~= y.uses then return x.uses > y.uses end return x.name < y.name end)
-    rows = order
-    local spent = 0
-    for _, a in ipairs(order) do spent = spent + (a.gold or 0) end
-    R.title:SetText("Raid wide  ·  " .. raid.n .. (spent > 0 and ("  ·  ~" .. CH.gold(spent)) or ""))
-  elseif sel then
-    rows = sel.items
-    R.title:SetText(K.classText(sel.name, sel.class) .. "  ·  consumables" .. (sel.gold and ("  ·  ~" .. CH.gold(sel.gold)) or ""))
   end
+  for _, a in ipairs(out) do
+    table.sort(a.items, function(x, y) if x.uses ~= y.uses then return x.uses > y.uses end return x.name < y.name end)
+  end
+  table.sort(out, function(x, y) if x.total ~= y.total then return x.total > y.total end return x.name < y.name end)
+  return out
+end
+
+-- the last 30 days' raids whose consumables are here; the ones not here yet
+-- are asked for, two at a time
+local function keptRaids()
+  local cut = time() - CH.BOARD_DAYS * 86400
+  local have, asked = {}, 0
+  for _, raid in ipairs(CH:Raids()) do
+    if (raid.t or 0) >= cut then
+      if CH:Consumes(raid) then table.insert(have, raid)
+      elseif asked < 2 then if CH:AskDetails(raid, 0) then asked = asked + 1 end end
+    end
+  end
+  return have
+end
+
+local function shortRaid(r) return r.n .. "  ·  " .. date("%a %d %b", r.t) end
+
+-- the item list on the right (theirs, or everyone's)
+local function paintItems(p, rows, sel, grow)
+  local R = p.cRight
   local top = rows[1] and rows[1].uses or 1
   local out = {}
   for _, it in ipairs(rows) do
@@ -615,16 +608,147 @@ function R2:PaintConsumes(p, grow)
     table.insert(out, { name = it.name, iconPath = itemIcon(it.name), share = it.uses / math.max(1, top),
       label = it.uses .. "×", noScore = true,
       scoreLabel = it.pre > 0 and ("|cff999999" .. it.pre .. " pre|r") or "",
-      barClass = sel and not p.cAll and sel.class or nil, tip = tip })
+      barClass = sel and sel.class or nil, tip = tip })
   end
   -- another player or the whole raid: back to the top
-  local which = (p.cAll and "*" or (sel and sel.name or "")) .. "|" .. (raid.id or "")
+  local which = (p.cAll and "*" or (sel and sel.name or "")) .. "|" .. (p.cScope or "") .. "|" .. (p.raidId or "") .. "|" .. (p.cYouRaid or "")
   if which ~= p.cRWhich then p.cRWhich, p.cROffset = which, 0 end
   p.cRItems = out
   local most = math.max(0, table.getn(out) - table.getn(R.rows))
   if (p.cROffset or 0) > most then p.cROffset = most end
   RK.paintRows(R.rows, out, p.cROffset or 0, grow)
   if table.getn(out) == 0 then R.none:SetText("No consumables logged.") R.none:Show() else R.none:Hide() end
+end
+
+-- everyone's, item by item
+local function raidWide(list)
+  local byItem, order = {}, {}
+  for _, pl in ipairs(list) do
+    for _, it in ipairs(pl.items) do
+      local a = byItem[it.name]
+      if not a then a = { name = it.name, uses = 0, pre = 0, who = {}, price = it.price } byItem[it.name] = a table.insert(order, a) end
+      a.uses, a.pre = a.uses + it.uses, a.pre + it.pre
+      if it.gold then a.gold = (a.gold or 0) + it.gold end
+      table.insert(a.who, pl.name)
+    end
+  end
+  table.sort(order, function(x, y) if x.uses ~= y.uses then return x.uses > y.uses end return x.name < y.name end)
+  local spent = 0
+  for _, a in ipairs(order) do spent = spent + (a.gold or 0) end
+  return order, spent
+end
+
+local function goldText(g) return (g and g > 0) and ("  ·  ~" .. CH.gold(g)) or "" end
+
+function R2:PaintConsumes(p, grow)
+  local scope = p.cScope or "raid"
+  local L, R = p.cLeft, p.cRight
+  K.paintViewTab(R.all, p.cAll and true or false)
+  local list, where, nRaids
+  if scope == "raid" then
+    local raid = CH:Raid(p.raidId)
+    p.raidDrop:SetLabel(RK.raidLabel(raid))
+    list = CH:Consumes(raid)
+    if not list then
+      RK.paintRows(L.rows, {}, 0)
+      RK.paintRows(R.rows, {}, 0)
+      local asked = CH:AskDetails(raid, 0) or (CH.detAsked and CH.detAsked[raid.id .. "#0"])
+      R.none:SetText((CH:Bot() and asked) and "Getting the consumables from WrynnPost..."
+        or "The consumables come from the guild's bot, WrynnPost: it isn't online right now.")
+      R.none:Show()
+      L.title:SetText("Players")
+      R.title:SetText("Consumables")
+      return
+    end
+    where = raid.n
+    L.title:SetText("Players")
+  else
+    local raids = keptRaids()
+    nRaids = table.getn(raids)
+    if nRaids == 0 then
+      RK.paintRows(L.rows, {}, 0)
+      RK.paintRows(R.rows, {}, 0)
+      R.none:SetText(CH:Bot() and "Getting the consumables from WrynnPost..."
+        or "The consumables come from the guild's bot, WrynnPost: it isn't online right now.")
+      R.none:Show()
+      L.title:SetText(scope == "you" and "Your Raids" or "Players")
+      R.title:SetText("Consumables")
+      return
+    end
+    local ofRaids = nRaids .. " raid" .. (nRaids == 1 and "" or "s")
+    if scope == "you" then
+      -- yours: raid by raid on the left, all of them (or the one clicked) on the right
+      local me = UnitName("player")
+      local items, mine, most = {}, nil, 1
+      local per = {}
+      for _, raid in ipairs(raids) do
+        for _, pl in ipairs(CH:Consumes(raid)) do
+          if pl.name == me then table.insert(per, { raid = raid, pl = pl }) most = math.max(most, pl.total) end
+        end
+      end
+      for _, e in ipairs(per) do
+        local raid, pl = e.raid, e.pl
+        if raid.id == p.cYouRaid then mine = pl end
+        table.insert(items, { name = shortRaid(raid), class = nil, barClass = pl.class, icon = "INV_Potion_51",
+          share = pl.total / most, num = pl.total, unit = "used", noScore = true,
+          tip = { shortRaid(raid), pl.total .. " used, " .. pl.pre .. " of them before a pull",
+            pl.gold and ("Worth about " .. CH.gold(pl.gold)) or nil, "|cff999999Click: that raid's (again: all of them)|r" },
+          go = function() p.cYouRaid = (p.cYouRaid ~= raid.id) and raid.id or nil p:Refresh() end })
+      end
+      for _, it in ipairs(items) do
+        local t = {} for _, l in ipairs(it.tip) do if l then table.insert(t, l) end end it.tip = t
+      end
+      p.cItems = items
+      RK.paintRows(L.rows, items, p.cOffset or 0, grow)
+      L.title:SetText("Your Raids  ·  " .. ofRaids)
+      if not mine then
+        p.cYouRaid = nil
+        local all = {}
+        for _, e in ipairs(per) do table.insert(all, e.raid) end
+        local m = merged(all)
+        for _, pl in ipairs(m) do if pl.name == me then mine = pl end end
+        R.title:SetText(K.classText(me, mine and mine.class) .. "  ·  " .. ofRaids .. goldText(mine and mine.gold))
+      else
+        local raid = CH:Raid(p.cYouRaid)
+        R.title:SetText(K.classText(me, mine.class) .. "  ·  " .. (raid and shortRaid(raid) or "") .. goldText(mine.gold))
+      end
+      R.all:Hide()
+      paintItems(p, mine and mine.items or {}, mine, grow)
+      return
+    end
+    list = merged(raids)
+    where = "Guild  ·  " .. ofRaids
+    L.title:SetText("Players  ·  " .. ofRaids)
+  end
+  R.all:Show()
+  -- the players, most used first; click one for theirs
+  local most = list[1] and list[1].total or 1
+  local items = {}
+  local sel
+  for _, pl in ipairs(list) do
+    if pl.name == p.cPlayer then sel = pl end
+    local tip = { pl.name, pl.total .. " used, " .. pl.pre .. " of them before a pull" }
+    if pl.raids then table.insert(tip, "In " .. pl.raids .. " raid" .. (pl.raids == 1 and "" or "s")) end
+    if pl.gold then table.insert(tip, "Worth about " .. CH.gold(pl.gold) .. " at auction-house prices") end
+    table.insert(tip, "|cff999999Click: see theirs|r")
+    table.insert(items, { name = pl.name, class = pl.class, share = pl.total / math.max(1, most), num = pl.total,
+      unit = "used", noScore = true, tip = tip,
+      go = function() p.cPlayer, p.cAll = pl.name, false p:Refresh() end })
+  end
+  sel = sel or list[1]
+  p.cItems = items
+  RK.paintRows(L.rows, items, p.cOffset or 0, grow)
+  -- theirs, or everyone's
+  if p.cAll then
+    local order, spent = raidWide(list)
+    R.title:SetText((scope == "raid" and "Raid Wide  ·  " or "") .. where .. goldText(spent))
+    paintItems(p, order, nil, grow)
+  elseif sel then
+    R.title:SetText(K.classText(sel.name, sel.class) .. "  ·  consumables" .. (nRaids and ("  ·  " .. nRaids .. " raids") or "") .. goldText(sel.gold))
+    paintItems(p, sel.items, sel, grow)
+  else
+    paintItems(p, {}, nil, grow)
+  end
 end
 
 ---------------------------------------------------------------------------
