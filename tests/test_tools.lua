@@ -348,4 +348,33 @@ test("rehearsal: Cancel ends it, and not in a raid", function()
   eq(sentCount(), 0)
 end)
 
+test("versions in the guild: heard at login and when asked, older ones first", function()
+  guild()
+  sepgp_versions = nil
+  local was = sepgp._versionString
+  sepgp._versionString = "5.6.10"
+  addonMsg("VERSION;5.6.9-Blades of Wrynn;5", "Bob", "GUILD")
+  addonMsg("VERSION;5.6.10-Blades of Wrynn;5", "Carl", "GUILD")
+  local f = UI:GuildVersions()
+  wow.reset()
+  click(f.buttons[1])
+  ok(sent("^VERQ;G$"), "asked the guild")
+  addonMsg("VERA;5.6.10", "Dana", "GUILD")
+  local rows, without = T:GuildRows()
+  eq(rows[1].name, "Bob", "older first") ok(rows[1].old, "Bob is behind")
+  local names = {}
+  for _, r in ipairs(rows) do names[r.name] = r end
+  ok(names.Dana and not names.Dana.old, "Dana answered")
+  ok(names.Officer, "me too")
+  eq(without, 3, "Alice, Eve and Bobalt never seen")
+  wow.advance(7)
+  ok(string.find(f.note:GetText(), "1 on an older version"), f.note:GetText())
+  -- my client answers the guild's question, after a moment
+  wow.reset()
+  addonMsg("VERQ;G", "Alice", "GUILD")
+  wow.advance(5)
+  ok(sent("^VERA;5%.6%.10"), "answered")
+  sepgp._versionString = was
+end)
+
 runTests()

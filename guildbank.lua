@@ -20,6 +20,7 @@
 --   Q                           at login: please send what you have
 --   K;<id>;<item>;<qty>;<alt>;<note>   a request (requester = sender)
 --   A;<id>;<status>             request approved / denied / done (officers)
+--   C;<id>                      a request cancelled (its requester)
 --   M;<kind>;<id>;<item>;<qty>;<price>  a board entry (officers)
 --   X;<id>                      a board entry taken down (its poster)
 -- Catch-up after a Q (so what changed while someone was offline reaches them):
@@ -390,6 +391,7 @@ function GB:Answer(rid, status)
   if not admin() then return nil, "Only officers answer requests." end
   local r = self:DB().requests[rid]
   if not r then return nil, "No such request." end
+  if r.status == "cancelled" then return nil, r.by .. " cancelled that request." end
   r.status, r.by2, r.at2 = status, me(), time()
   self:Send("A;" .. rid .. ";" .. status)
   if r.by ~= me() and status ~= "done" then
@@ -401,11 +403,34 @@ function GB:Answer(rid, status)
   return true
 end
 
--- requests of this guild, pending first, then newest; old answered ones go
+-- the requester takes back a request nobody answered yet
+function GB:Cancel(rid)
+  local r = self:DB().requests[rid]
+  if not r then return nil, "No such request." end
+  if r.by ~= me() then return nil, "Only " .. (r.by or "?") .. " can cancel that request." end
+  if r.status ~= "pending" then return nil, "An officer already answered it." end
+  r.status, r.by2, r.at2 = "cancelled", me(), time()
+  self:Send("C;" .. rid)
+  self:Changed()
+  return true
+end
+
+-- requests of this guild, pending first, then newest; answered ones go after
+-- 30 days, and ones no officer answered after 60 (the requester is told)
+local PENDING_DAYS = 60
+GB.PENDING_DAYS = PENDING_DAYS
 function GB:Requests()
   local out, g, cut = {}, self:GuildKey(), time() - 30 * 86400
+  local stale = time() - PENDING_DAYS * 86400
   for rid, r in pairs(self:DB().requests) do
     if r.status ~= "pending" and (r.at or 0) < cut then self:DB().requests[rid] = nil
+    elseif r.status == "pending" and (r.at or 0) < stale then
+      self:DB().requests[rid] = nil
+      if r.by == me() and (not r.guild or r.guild == g) then
+        local id, suffix = GB.unkey(r.item)
+        say(string.format("Your guild bank request for %dx %s was taken off the list: no officer answered it in %d days.",
+          r.qty or 1, GB.nameOf(id, suffix), PENDING_DAYS))
+      end
     elseif not r.guild or r.guild == g then table.insert(out, r) end
   end
   table.sort(out, function(a, b)
@@ -886,8 +911,14 @@ function GB:OnMessage(msg, sender)
     if not officer(sender) then return end
     local _, _, rid, status = string.find(rest, "^([^;]+);(%a+)$")
     local r = rid and d.requests[rid]
-    if r and (status == "approved" or status == "denied" or status == "done") then
+    if r and r.status ~= "cancelled" and (status == "approved" or status == "denied" or status == "done") then
       r.status, r.by2, r.at2 = status, sender, time()
+      self:Changed()
+    end
+  elseif cmd == "C" then
+    local r = d.requests[rest]
+    if r and r.by == sender and r.status == "pending" then
+      r.status, r.by2, r.at2 = "cancelled", sender, time()
       self:Changed()
     end
   elseif cmd == "M" then
@@ -925,12 +956,16 @@ function GB:Merge(cmd, rest, sender)
     if not rid then return end
     key = "W" .. rid
     at, at2 = tonumber(at), tonumber(at2)
-    if status ~= "pending" and status ~= "approved" and status ~= "denied" and status ~= "done" then return end
-    -- an answer counts only if an officer gave it
-    if status ~= "pending" and not officer(by2) then status, by2, at2 = "pending", "", 0 end
+    if status ~= "pending" and status ~= "approved" and status ~= "denied" and status ~= "done"
+      and status ~= "cancelled" then return end
+    -- an answer counts only if an officer gave it; a cancel, if the requester did
+    if status == "cancelled" then
+      if by2 ~= by then status, by2, at2 = "pending", "", 0 end
+    elseif status ~= "pending" and not officer(by2) then status, by2, at2 = "pending", "", 0 end
     local r = d.requests[rid]
     if not r then
       if status ~= "pending" and at < time() - REQ_DAYS * 86400 then return end
+      if status == "pending" and at < time() - PENDING_DAYS * 86400 then return end
       d.requests[rid] = { id = rid, item = item, qty = tonumber(qty), alt = alt, by = by, status = status,
         at = at, note = string.sub(note or "", 1, 60), guild = g,
         by2 = (by2 ~= "") and by2 or nil, at2 = (at2 > 0) and at2 or nil }
@@ -938,7 +973,7 @@ function GB:Merge(cmd, rest, sender)
     elseif status ~= "pending" and (r.status == "pending" or (r.at2 or 0) < at2) then
       local was = r.status
       r.status, r.by2, r.at2 = status, by2, at2
-      if r.by == me() and was == "pending" and status ~= "done" then
+      if r.by == me() and was == "pending" and status ~= "done" and status ~= "cancelled" then
         local id, suffix = GB.unkey(r.item)
         say(string.format("Your guild bank request for %dx %s was %s by %s.", r.qty or 1, GB.nameOf(id, suffix), status, by2))
       end
@@ -974,9 +1009,10 @@ function GB:SyncMessages(mine)
   local d, g, out = self:DB(), self:GuildKey(), {}
   local got = self.syncGot or {}
   local cut = time() - REQ_DAYS * 86400
+  local pcut = time() - PENDING_DAYS * 86400
   local reqs = {}
   for _, r in pairs(d.requests) do
-    if (not r.guild or r.guild == g) and (r.status == "pending" or (r.at or 0) >= cut)
+    if (not r.guild or r.guild == g) and (r.at or 0) >= (r.status == "pending" and pcut or cut)
         and (not mine or r.by == me() or r.by2 == me()) and not got["W" .. r.id] then
       table.insert(reqs, r)
     end
@@ -988,11 +1024,11 @@ function GB:SyncMessages(mine)
       table.insert(out, string.format("N;%s;%s;%s;%s;%d;%d;%d", e.by, e.kind, e.id, e.item, e.qty, e.price, e.at or 0))
     end
   end
+  local gcut = time() - GONE_DAYS * 86400
+  for eid, t in pairs(d.gone) do if t < gcut then d.gone[eid] = nil end end
   if admin() then
-    local gcut = time() - GONE_DAYS * 86400
     for eid, t in pairs(d.gone) do
-      if t < gcut then d.gone[eid] = nil
-      elseif not got["Y" .. eid] then
+      if not got["Y" .. eid] then
         local _, _, by = string.find(eid, "^(.-)%-%d+%-%d+$")
         if by and (not mine or by == me()) then table.insert(out, string.format("Y;%s;%s;%d", by, eid, t)) end
       end

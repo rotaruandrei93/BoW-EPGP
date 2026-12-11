@@ -54,7 +54,7 @@ local function itemIcon(id)
 end
 local WHITE = "Interface\\Buttons\\WHITE8X8"
 
-local STATUS_COLOR = { pending = "ffd100", approved = "40ff40", denied = "ff6a6a", done = "a8a8a8" }
+local STATUS_COLOR = { pending = "ffd100", approved = "40ff40", denied = "ff6a6a", done = "a8a8a8", cancelled = "808080" }
 
 local function when(t)
   if not t or t == 0 then return "never" end
@@ -233,8 +233,17 @@ function UI.builders.gbank(p)
   row2(deny, approve)
   local done = at("requests", button(c, "Given", function() if p.sel then GB:Answer(p.sel, "done") end p:Refresh() end))
   row2(done, deny)
+  -- requests: the requester takes back their own
+  local cancel = at("requests", button(c, "Cancel request", function()
+    if p.sel then
+      local okc, err = GB:Cancel(p.sel)
+      if not okc and err then say(err) end
+    end
+    p:Refresh()
+  end, true))
+  row2(cancel, done, 12)
   local reqHint = at("requests", line(c, "GameFontDisableSmall", 330, 0.66, 0.66, 0.66))
-  row2(reqHint, done, 12)
+  row2(reqHint, cancel, 12)
   reqHint:SetPoint("RIGHT", c, "BOTTOMRIGHT", 0, 11) -- (to the page's edge: room on small screens)
 
   -- boards: officers post; anyone whispers the poster
@@ -440,7 +449,7 @@ function UI.builders.gbank(p)
 
   p.find, p.lists, p.info = find, lists, info
   p.altDrop, p.selL, p.qty, p.note, p.ask, p.isBank, p.sendNow, p.forget = altDrop, selL, qty, note, ask, isBank, sendNow, forget
-  p.approve, p.deny, p.given = approve, deny, done
+  p.approve, p.deny, p.given, p.cancel = approve, deny, done, cancel
   p.boardItem, p.bq, p.bp, p.sell, p.want, p.whisper, p.takeDown = boardItem, bq, bp, sell, want, whisper, takeDown
   p.tabDrop, p.active, p.copy, p.tItem, p.tSlot, p.tCount, p.setSlot, p.clearSlot, p.restock =
     tabDrop, active, copy, tItem, tSlot, tCount, setSlot, clearSlot, restock
@@ -526,9 +535,20 @@ function UI.builders.gbank(p)
     info:SetText(pending > 0 and (pending .. " waiting for an officer.") or "No requests waiting. Ask for items on Bank alts.")
     local sel = p.sel and GB:DB().requests[p.sel]
     for _, b in ipairs({ approve, deny, done }) do
-      if officer then b:Show() b:SetEnabledState(sel ~= nil) else b:Hide() end
+      if officer then b:Show() b:SetEnabledState(sel ~= nil and sel.status ~= "cancelled") else b:Hide() end
     end
-    reqHint:SetText(officer and "Click a request, then answer. The raider is whispered." or "Officers answer requests; you get a whisper.")
+    -- Cancel: for raiders in the first place; for officers, after the answers
+    -- and only while one of their own pending requests is picked
+    local mine = sel and sel.by == UnitName("player") and sel.status == "pending"
+    p.cancel:ClearAllPoints()
+    if officer then row2(p.cancel, done, 12) else row2(p.cancel) end
+    if officer and not mine then p.cancel:Hide() else p.cancel:Show() end
+    p.cancel:SetEnabledState(mine and true or false)
+    reqHint:ClearAllPoints()
+    reqHint:SetPoint("RIGHT", c, "BOTTOMRIGHT", 0, 11)
+    row2(reqHint, p.cancel:IsShown() and p.cancel or done, 12)
+    reqHint:SetText(officer and "Click a request, then answer. The raider is whispered."
+      or "Officers answer requests; you get a whisper. Click one of yours to cancel it.")
   end
   p.fills.boards = function(rows, q, officer)
     info:SetText("What the guild bank sells, and what it wants (with a reward). Click one and Whisper the officer who posted it.")

@@ -33,6 +33,7 @@ function CR:DB()
   d.names = d.names or {}     -- [key] = name (spells; items as seen)
   d.mine = d.mine or {}       -- [char] = true: characters of this account
   d.read = d.read or {}       -- [my char] = { [profession] = its rank when last read }
+  d.forgot = d.forgot or {}   -- [char] = when an officer removed it (an older copy doesn't bring it back)
   return d
 end
 
@@ -436,6 +437,7 @@ function CR:Forget(name)
   local d = self:DB()
   d.chars[name] = nil
   d.mine[name] = nil
+  if name ~= me() then d.forgot[name] = time() end
   self:Send("R;" .. name)
   self:Changed()
   return true
@@ -558,6 +560,13 @@ function CR:OnMessage(msg, sender)
     local c = d.chars[name]
     if d.mine[name] then return end  -- my own characters: mine is the truth
     if c and (c.t or 0) >= t then return end
+    -- removed by an officer: a guildmate's older copy doesn't bring it back;
+    -- a list read after the removal does
+    local gone = d.forgot[name]
+    if gone then
+      if t <= gone then return end
+      d.forgot[name] = nil
+    end
     local recipes, names = CR.unpack(table.concat(p.got, "", 1, n))
     d.chars[name] = { t = t, recipes = recipes }
     for k, v in pairs(names) do if not d.names[k] then d.names[k] = v end end
@@ -576,7 +585,11 @@ function CR:OnMessage(msg, sender)
     self.frame:Show()
   elseif cmd == "R" then
     if rest == sender or (sepgp and sepgp.isOfficerSender and sepgp:isOfficerSender(sender)) then
-      if not d.mine[rest] then d.chars[rest] = nil self:Changed() end
+      if not d.mine[rest] then
+        d.chars[rest] = nil
+        if rest ~= sender then d.forgot[rest] = time() end
+        self:Changed()
+      end
     end
   end
 end

@@ -989,6 +989,11 @@ end
 -- drop what the sheets have (or whose sheet is gone, or long over)
 function SS:Prune()
   local all, now = self:HeldAll(), time()
+  -- deleted sheets: remembered as long as a copy of one could still be kept
+  local d = self:DB()
+  for sid, t in pairs(d.gone) do
+    if t < now - (KEEP_DAYS + 60) * 86400 then d.gone[sid] = nil end
+  end
   for k, r in pairs(all) do
     local s = self:Get(r.sid)
     local p = s and s.picks and s.picks[r.name]

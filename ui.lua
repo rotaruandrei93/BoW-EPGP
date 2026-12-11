@@ -3538,7 +3538,7 @@ function UI:RaidCheck()
   if not T:RaidCheck() then return end
   local f = self:Report({ key = "raidcheck", title = "Raid addon check", width = 420,
     columns = { { title = "Name", width = 140 }, { title = "Version", width = 90 }, { title = "", width = 130 } },
-    buttons = { { "Check again", function() T:RaidCheck() end } },
+    buttons = { { "Whole guild", function() UI:GuildVersions() end }, { "Check again", function() T:RaidCheck() end } },
     rows = function()
       local out = {}
       for _, r in ipairs(T:CheckRows()) do
@@ -3558,6 +3558,43 @@ function UI:RaidCheck()
   T.onChange = function() if f:IsShown() then f:Refresh() end end
   -- refresh once more when the wait is over (no answer = no addon)
   f.wait = T.WAIT + 0.1
+  f:SetScript("OnUpdate", function()
+    if not this.wait then return end
+    this.wait = this.wait - (arg1 or 0)
+    if this.wait <= 0 then this.wait = nil this:Refresh() end
+  end)
+  return f
+end
+
+-- who in the guild runs which version (for officers: who to remind)
+local function ago(t)
+  local d = math.floor((time() - (t or 0)) / 86400)
+  if d <= 0 then return "Today" elseif d == 1 then return "Yesterday" end
+  return d .. " days ago"
+end
+function UI:GuildVersions()
+  local T = sepgp_toolsMod
+  local f = self:Report({ key = "guildversions", title = "BoW-EPGP versions in the guild", width = 440,
+    columns = { { title = "Name", width = 140 }, { title = "Version", width = 130 }, { title = "Last seen", width = 100 } },
+    buttons = { { "Ask the guild", function() T:AskGuild() end } },
+    rows = function()
+      local out = {}
+      for _, r in ipairs((T:GuildRows())) do
+        local v = r.old and ("|cffffd100" .. r.version .. "|r") or r.version
+        table.insert(out, { cells = { classText(r.name, r.class), v, ago(r.at) } })
+      end
+      return out
+    end,
+    note = function()
+      if T.guildAsked and GetTime() - T.guildAsked < 6 then return "Asking the guild..." end
+      local rows, without = T:GuildRows()
+      local old = 0
+      for _, r in ipairs(rows) do if r.old then old = old + 1 end end
+      return string.format("%d on an older version (yellow, at the top). %d guild members haven't been seen with BoW-EPGP. "
+        .. "Versions are heard when people log in; Ask the guild asks whoever is online now.", old, without)
+    end })
+  T.onGuildChange = function() if f:IsShown() then f:Refresh() end end
+  f.wait = 6.1
   f:SetScript("OnUpdate", function()
     if not this.wait then return end
     this.wait = this.wait - (arg1 or 0)
@@ -5278,6 +5315,7 @@ function UI:MenuItems()
       item("Tour of the window", function() sepgp_tour:Start() end, "INV_Misc_Map_01"),
       item("Rehearse a bid (no raid)", function() sepgp_rehearsal:Start() end, "INV_Misc_Coin_02"),
       item("Self-check", function() sepgp_diag:SelfCheckCommand() end, "INV_Misc_Gear_01"),
+      item("Versions in the guild", function() UI:GuildVersions() end, "INV_Misc_Spyglass_02"),
       item(errorsText, function() UI:Errors() end, "Spell_Shadow_Curse"),
       item("Report a problem", function() sepgp_diag:ReportCommand() end, "INV_Letter_01"),
     }, "INV_Misc_QuestionMark")

@@ -1257,11 +1257,16 @@ function sepgp:addonComms(prefix,message,channel,sender)
 
   -- Raid addon check (tools.lua): anyone in the raid asks / answers
   local T = sepgp_toolsMod
+  if T and message == "VERQ;G" then
+    if channel == "GUILD" then T:OnGuildQuery() end
+    return
+  end
   if T and string.sub(message, 1, 5) == "VERQ;" then
     if self:inRaid(sender) then T:OnQuery(sender) end
     return
   end
   if T and string.sub(message, 1, 5) == "VERA;" then
+    if channel == "GUILD" or self:inRaid(sender) then T:Seen(sender, string.sub(message, 6)) end
     if self:inRaid(sender) then T:OnAnswer(sender, string.sub(message, 6)) end
     return
   end
@@ -1370,6 +1375,7 @@ function sepgp:addonComms(prefix,message,channel,sender)
     elseif who == "RAID" and what == "AWARD" then
       msg = string.format(L["%d EP awarded to Raid."],amount)
     elseif who == "VERSION" then
+      if sepgp_toolsMod then sepgp_toolsMod:Seen(sender, what) end
       local out_of_date, version_type = self:parseVersion(self._versionString,what)
       if (out_of_date) and self._newVersionNotification == nil then
         self._newVersionNotification = true -- only inform once per session

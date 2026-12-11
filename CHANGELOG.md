@@ -1,5 +1,13 @@
 # Changelog
 
+## 5.6.11
+
+- **Cancel a guild bank request.** On Guild > Requests, click one of your own requests that's still waiting and press **Cancel request**. Officers see it as cancelled and can't answer it any more. The cancel reaches officers who were offline when you made it, too.
+- **Old requests no officer answered go after 60 days.** Before, they stayed forever and kept the officers' Requests count up. If one of yours goes, you get one chat line saying so.
+- **Versions in the guild (officers).** A list of who in the guild runs which BoW-EPGP version, and when each was last seen. Older versions are in yellow at the top, so you know who to remind. **Ask the guild** asks everyone online right now. Open it from the right-click menu (Help & tools > Versions in the guild) or from the Raid addon check's **Whole guild** button.
+- **Crafters.** A character an officer removed from Crafters no longer comes back from a guildmate's older copy. It comes back only with a recipe list read after the removal.
+- Tidying: the addon no longer keeps its notes about deleted soft-reserve sheets and taken-down board entries forever.
+
 ## 5.6.10
 
 Shared data that changed while someone was offline now reaches them when they log in. It all happens in the background.

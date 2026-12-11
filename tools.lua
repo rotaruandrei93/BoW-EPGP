@@ -38,6 +38,60 @@ function T:OnAnswer(sender, version)
   if self.onChange then self.onChange() end
 end
 
+---------------------------------------------------------------------------
+-- Guild versions: who in the guild runs which version, last seen when.
+-- Heard from the VERSION line each client sends at login, the raid check's
+-- answers, and "Ask the guild" (VERQ;G on GUILD: the online ones answer
+-- VERA on GUILD, each after a short random wait).
+---------------------------------------------------------------------------
+function T:Versions()
+  if type(sepgp_versions) ~= "table" then sepgp_versions = {} end
+  return sepgp_versions
+end
+
+function T:Seen(name, version)
+  if not name or not version or version == "" then return end
+  self:Versions()[name] = { v = version, t = time() }
+  if self.onGuildChange then self.onGuildChange() end
+end
+
+function T:AskGuild()
+  if not (IsInGuild and IsInGuild()) then say("You are not in a guild.") return end
+  self:Seen(me(), sepgp._versionString)
+  self.guildAsked = GetTime()
+  sepgp:addonMessage("VERQ;G", "GUILD")
+end
+
+-- someone asked the guild: answer in a moment (not all at once)
+function T:OnGuildQuery()
+  self.guildAnswerAt = GetTime() + math.random(0, 40) / 10
+  if self.autoFrame then self.autoFrame:Show() end
+end
+
+-- the guild's members with a version seen, older first:
+-- { {name=, class=, version=, at=, old=} }, plus how many have none seen
+function T:GuildRows()
+  local seen = self:Versions()
+  seen[me()] = { v = sepgp._versionString or "?", t = time() }
+  local rows, newest, without = {}, 0, 0
+  for i = 1, GetNumGuildMembers(1) do
+    local name, _, _, _, class = GetGuildRosterInfo(i)
+    local s = name and seen[name]
+    if s then
+      newest = math.max(newest, T.vernum(s.v))
+      table.insert(rows, { name = name, class = class, version = s.v, at = s.t })
+    elseif name then
+      without = without + 1
+    end
+  end
+  for _, r in ipairs(rows) do r.old = T.vernum(r.version) < newest end
+  table.sort(rows, function(a, b)
+    if a.old ~= b.old then return a.old end
+    return a.name < b.name
+  end)
+  return rows, without
+end
+
 -- the newest version seen ("5.1" > "5.0.3"), by numbers
 local function vernum(v)
   local out, i = 0, 0
@@ -130,7 +184,11 @@ auto:SetScript("OnUpdate", function()
     T.nudgeAt = nil
     T:Nudge()
   end
-  if not T.dueAt and not T.nudgeAt then this:Hide() end
+  if T.guildAnswerAt and now >= T.guildAnswerAt then
+    T.guildAnswerAt = nil
+    sepgp:addonMessage("VERA;" .. (sepgp._versionString or "?"), "GUILD")
+  end
+  if not T.dueAt and not T.nudgeAt and not T.guildAnswerAt then this:Hide() end
 end)
 T.autoFrame = auto
 
