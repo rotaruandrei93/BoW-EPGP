@@ -181,8 +181,8 @@ function SS:LetPick(s, name)
   self:Broadcast(s)
   self:Changed()
   local whisper = not (sepgp_anim and sepgp_anim.Pref and sepgp_anim:Pref("calWhisper") == false)
-  SendChatMessage(string.format("[SR] You can soft-reserve for %s now (15 minutes, %d each): BoW-EPGP's Soft-res page%s.",
-    s.title or s.zone or "the raid", s.per or 1, whisper and ", or whisper me !sr <item link or name>" or ""), "WHISPER", nil, name)
+  SendChatMessage(string.format("[SR] You can soft-reserve for %s now (15 minutes, %d each) in BoW-EPGP's Soft-res page.%s",
+    s.title or s.zone or "the raid", s.per or 1, whisper and " No addon? Whisper me !sr <item>." or ""), "WHISPER", nil, name)
   return true
 end
 
@@ -468,17 +468,17 @@ function SS:OnPull()
   end
 end
 
--- the rules and how to reserve, in raid chat (party / guild if not in a
--- raid): for those without BoW-EPGP, by whisper
+-- the rules and where to reserve, in raid chat (party / guild if not in a
+-- raid): in BoW-EPGP, with where to get it (whispers stay a quiet last
+-- resort: the reminder whisper to those without it mentions them)
 function SS:Announce(s)
   local lockText = ""
   if s.lockAt and not s.locked then lockText = " Locks " .. date("%H:%M", s.lockAt) .. "." end
   local chan = ((GetNumRaidMembers() or 0) > 0 and "RAID") or ((GetNumPartyMembers and GetNumPartyMembers() or 0) > 0 and "PARTY") or "GUILD"
-  local whisper = (sepgp_anim and sepgp_anim.Pref and sepgp_anim:Pref("calWhisper") == false) and ""
-    or string.format(" No addon? Whisper %s: !sr <item link or name>.", me())
-  local text = string.format("[SR] %s soft-reserves%s: %d each%s.%s BoW-EPGP: Soft-res tab.%s",
+  local text = string.format("[SR] %s soft-reserves%s: %d each%s.%s Reserve in BoW-EPGP (Soft-res page). Get it: %s",
     s.title or s.zone or "?", self:IsLocked(s) and " (locked)" or " open",
-    s.per or 1, (s.plus or 0) > 0 and (", SR+ " .. s.plus .. " a week") or "", lockText, whisper)
+    s.per or 1, (s.plus or 0) > 0 and (", SR+ " .. s.plus .. " a week") or "", lockText,
+    (sepgp_toolsMod and sepgp_toolsMod.URL) or "github.com/rotaruandrei93/BoW-EPGP/releases")
   SendChatMessage(text, chan)
   return text, chan
 end

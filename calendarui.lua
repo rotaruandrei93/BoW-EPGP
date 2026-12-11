@@ -883,7 +883,7 @@ function UI.builders.calendar(p)
   local forHint = text(R, "GameFontDisableSmall", 0.66, 0.66, 0.66, "LEFT")
   forHint:SetPoint("LEFT", forBox, "RIGHT", 8, 0)
   forHint:SetWidth(IN - 210) forHint.sepgpTruncates = true
-  forHint:SetText("empty: you. Without BoW-EPGP they can whisper you: !sr item")
+  forHint:SetText("empty: you. For a player without BoW-EPGP.")
   forL:Hide() forBox:Hide() forHint:Hide()
   local P = list(R, { { title = "", width = 16 }, { title = "Item", width = 182 }, { title = "Boss", width = 110 },
     { title = "Reserved by", width = 128 } }, 16, function(row)

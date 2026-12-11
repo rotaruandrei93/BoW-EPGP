@@ -483,7 +483,7 @@ test("pugs: the raid's sheet goes over the raid too; Announce; it locks at the f
   wow.chat = {}
   local text, chan = SS:Announce(s)
   eq(chan, "RAID")
-  ok(string.find(text, "2 each") and string.find(text, "!sr"), text)
+  ok(string.find(text, "2 each") and string.find(text, "BoW%-EPGP/releases") and not string.find(text, "!sr"), "the addon, not whispers: " .. text)
   -- the first boss pulled: locked, and the raid hears it
   wow.chat = {}
   SS:OnPull()
@@ -525,7 +525,8 @@ test("pugs: the raid's sheet goes over the raid too; Announce; it locks at the f
   T:Nudge()
   local toZed
   for _, m in ipairs(wow.chat) do if m[1] == "WHISPER" and m[3] == "Zed" then toZed = m[2] end end
-  ok(toZed and string.find(toZed, "!sr"), "Zed has no addon: told how to reserve: " .. tostring(toZed))
+  ok(toZed and string.find(toZed, "BoW%-EPGP/releases") and string.find(toZed, "!sr") > string.find(toZed, "releases"),
+    "Zed has no addon: told where to get it, a whisper only as the last resort: " .. tostring(toZed))
   wow.raidLeader = nil
   wow.raid = {}
 end)
