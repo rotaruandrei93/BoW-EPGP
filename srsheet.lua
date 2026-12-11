@@ -395,7 +395,12 @@ function SS:OnPull()
   local s = self:Applied()
   if not (s and self:CanManage(s) and not self:IsLocked(s)) then return end
   if sepgp_anim and sepgp_anim.Pref and sepgp_anim:Pref("srAutoLock") == false then return end
+  -- once only: unlocked again by hand (a late joiner), the next pulls leave it
+  local d = self:DB()
+  d.pullLocked = d.pullLocked or {}
+  if d.pullLocked[s.id] then return end
   if self:Edit(s, { locked = true }) then
+    d.pullLocked[s.id] = true
     SendChatMessage(string.format("[SR] Soft-reserves for %s are locked: the first boss is pulled.", s.title or s.zone or "the raid"), "RAID")
   end
 end
@@ -667,6 +672,9 @@ function SS:OnWhisper(msg, sender)
   if not (q and sender) or sender == me() then return end
   if sepgp_anim and sepgp_anim.Pref and sepgp_anim:Pref("calWhisper") == false then return end
   local s = self:WhisperSheet()
+  -- the sheet in use, locked: say so rather than nothing
+  local a = self:Applied()
+  if not s and a and self:CanManage(a) and self:IsLocked(a) then s = a end
   if not s then return end
   local name = sender
   local function reply(text) SendChatMessage("[SR] " .. text, "WHISPER", nil, sender) end
@@ -679,6 +687,13 @@ function SS:OnWhisper(msg, sender)
   if lq == "" or lq == "help" then
     reply(string.format("%s: you reserved %s. Whisper me !sr <item link or name> (%d each), !sr clear for none.",
       s.title or s.zone or "?", mineText(), s.per or 1))
+    return
+  end
+  -- locked: changes only by the opener's own hand (Reserve for), or once
+  -- unlocked (the Lock button: a late joiner)
+  if self:IsLocked(s) then
+    reply(string.format("Soft-reserves for %s are locked. You reserved %s. Ask %s if you joined late.",
+      s.title or s.zone or "?", mineText(), me()))
     return
   end
   if lq == "clear" then
