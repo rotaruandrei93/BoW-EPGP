@@ -594,4 +594,86 @@ test("one place for soft-reserves: the Soft-res page; the Calendar sends you the
   UI.frame:Hide()
 end)
 
+test("in a raid with an open sheet and nothing reserved: a reminder, Choose items opens it", function()
+  fresh()
+  local P = sepgp_srPrompts
+  P.later = {}
+  local s = SS:New("ZG", { per = 1, raidAt = time() + 1800 })
+  -- not in a raid: nothing
+  P:Check()
+  ok(not (P.remind and P.remind:IsShown()), "not in a raid")
+  raid({ { "Officer", 60, 1 }, { "Bob", 60, 1 } })
+  P:Check()
+  ok(P.remind and P.remind:IsShown(), "the reminder")
+  ok(string.find(P.remind.text:GetText(), "haven't soft%-reserved"), P.remind.text:GetText())
+  click(P.remind.yes)
+  ok(not P.remind:IsShown(), "gone")
+  eq(UI.current, "softres", "the Soft-res page")
+  eq(UI.pages.softres.reserve.sel, "s:" .. s.id, "on the sheet")
+  ok(UI.pages.softres.reserve.picking, "picking")
+  -- reserved: no reminder
+  SS:Toggle(s, SS:Items("ZG")[1].id)
+  P:Check()
+  ok(not P.remind:IsShown(), "reserved: none")
+  -- Later: not again for that sheet
+  SS:SetPicks(s, {})
+  P:Check()
+  ok(P.remind:IsShown(), "again with nothing reserved")
+  click(P.remind.no)
+  P:Check()
+  ok(not P.remind:IsShown(), "Later: not again")
+  -- off in Settings
+  P.later = {}
+  sepgp_anim:SetPref("srRemind", false)
+  P:Check()
+  ok(not P.remind:IsShown(), "off")
+  sepgp_anim:SetPref("srRemind", true)
+  UI.frame:Hide()
+  wow.raid = {}
+  P.later = {}
+end)
+
+test("a late joiner on a locked sheet: the opener lets them pick, for them only", function()
+  fresh()
+  local P = sepgp_srPrompts
+  raid({ { "Officer", 60, 1 }, { "Bob", 60, 1 } })
+  local s = SS:New("ZG", { per = 1, raidAt = time() + 1800 })
+  SS:UseForRaid(s)
+  SS.roster, SS.lateAsked = nil, {}
+  wow.fire("RAID_ROSTER_UPDATE")
+  SS:Edit(s, { locked = true })
+  -- Katy joins
+  raid({ { "Officer", 60, 1 }, { "Bob", 60, 1 }, { "Katy", 60, 1 } })
+  wow.fire("RAID_ROSTER_UPDATE")
+  ok(P.late and P.late:IsShown(), "asked")
+  ok(string.find(P.late.text:GetText(), "Katy"), P.late.text:GetText())
+  wow.chat = {}
+  click(P.late.yes)
+  ok(not P.late:IsShown(), "answered")
+  ok(s.late and s.late.Katy, "Katy let in")
+  ok(wow.chat[1] and wow.chat[1][1] == "WHISPER" and wow.chat[1][3] == "Katy" and string.find(wow.chat[1][2], "15 minutes"), "Katy told how")
+  -- her pick (from her addon) counts; Bob's doesn't
+  local id = SS:Items("ZG")[1].id
+  for _ = 1, 30 do wow.advance(1) end
+  sr("K;" .. s.id .. ";" .. time() .. ";" .. id, "Katy")
+  eq(SS:PicksOf(s, "Katy")[1], id, "Katy reserved")
+  ok(SS:IsLockedFor(s, "Bob") and not SS:IsLockedFor(s, "Katy"), "locked for the rest")
+  -- by whisper too
+  SS:SetPicks(s, {}, "Katy")
+  wow.fire("CHAT_MSG_WHISPER", "!sr " .. SS:ItemName(id), "Katy")
+  eq(SS:PicksOf(s, "Katy")[1], id, "by whisper")
+  -- the window ends
+  s.late.Katy = time() - 1
+  ok(SS:IsLockedFor(s, "Katy"), "15 minutes on: locked for her too")
+  -- someone who joins and No: not asked again
+  raid({ { "Officer", 60, 1 }, { "Bob", 60, 1 }, { "Katy", 60, 1 }, { "Zed", 60, 1 } })
+  wow.fire("RAID_ROSTER_UPDATE")
+  ok(P.late:IsShown() and string.find(P.late.text:GetText(), "Zed"), "Zed asked")
+  click(P.late.no)
+  wow.fire("RAID_ROSTER_UPDATE")
+  ok(not P.late:IsShown(), "not again")
+  wow.raid = {}
+  wow.fire("RAID_ROSTER_UPDATE")
+end)
+
 runTests()

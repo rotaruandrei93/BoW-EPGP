@@ -73,6 +73,8 @@ A.DEFAULTS = {
   calReserved = true,   -- a sheet's card lists what is reserved, by whom
   calIcons = true,      -- item and spec icons in the soft-reserve lists
   calLookup = true,     -- asks the server for items the game hasn't seen
+  srRemind = true,      -- "You haven't soft-reserved yet" in a raid with an open sheet
+  srLateAsk = true,     -- asked to let a late joiner pick on a locked sheet
   srAutoLock = true,    -- the sheet in use locks when the first boss is pulled
   calWhisper = true,    -- "!sr item" whispered to a sheet's opener reserves it for the player
   -- Settings > Raid tools (officers)

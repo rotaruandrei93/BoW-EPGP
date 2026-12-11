@@ -1049,7 +1049,9 @@ function UI.builders.calendar(p)
     end
     local locked = SS:IsLocked(s)
     local lockText
-    if s.locked then lockText = "|cffff6a6alocked|r"
+    if locked and not SS:IsLockedFor(s) then
+      lockText = "|cff40ff40locked, but you can still pick (joined late)|r"
+    elseif s.locked then lockText = "|cffff6a6alocked|r"
     elseif s.lockAt then lockText = (locked and "|cffff6a6alocked " or "locks ") .. whenText(s.lockAt) .. (locked and "|r" or "")
     else lockText = "open" end
     local nhr = 0
@@ -1087,7 +1089,7 @@ function UI.builders.calendar(p)
     choose:ClearAllPoints()
     choose:SetPoint("TOPLEFT", below, "BOTTOMLEFT", -24, -10)
     choose:Show()
-    choose:SetEnabledState(not locked)
+    choose:SetEnabledState(not SS:IsLockedFor(s))
     if manages(s) then
       apply:Show() lock:Show() del:Show() p.announce:Show()
       lock:SetLabel(locked and "Unlock" or "Lock")
@@ -1549,7 +1551,7 @@ function UI.builders.calendar(p)
       local n = table.getn(SS:PicksOf(sh, who))
       pickHead:SetText(string.format("PICK %d OF %d%s · %s%s", n, sh.per or 1,
         who ~= UnitName("player") and (" FOR " .. string.upper(who)) or "", string.upper(sh.zone or "?"),
-        SS:IsLocked(sh) and " · LOCKED" or ""))
+        SS:IsLockedFor(sh, who) and " · LOCKED" or ""))
       pickHead:Show() done:Show() P:Show()
       P:SetData(data)
       if table.getn(unknown) > 0 and not P.waiting then P:Ask(unknown) end

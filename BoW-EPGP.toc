@@ -87,6 +87,7 @@ raidinvite.lua
 raidprep.lua
 guildbankui.lua
 undogive.lua
+srprompts.lua
 preview.lua
 fx.lua
 mynight.lua

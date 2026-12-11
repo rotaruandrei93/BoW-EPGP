@@ -160,6 +160,32 @@ function SS:IsLocked(s)
   return s.lockAt and time() >= s.lockAt and true or false
 end
 
+-- locked for this player? A late joiner the opener let in (LetPick) picks
+-- while it's locked for the rest
+SS.LATE_WINDOW = 15 * 60
+function SS:IsLockedFor(s, name)
+  if not self:IsLocked(s) then return false end
+  local u = s.late and s.late[name or me()]
+  return not (u and time() < u)
+end
+
+-- the sheet's opener (or an officer) lets one player pick on a locked
+-- sheet for 15 minutes (they joined late); they're whispered how
+function SS:LetPick(s, name)
+  if not self:CanManage(s) then return nil, NOT_YOURS end
+  name = SS.NameOf(name)
+  if not name then return nil, "Who?" end
+  s.late = s.late or {}
+  s.late[name] = time() + self.LATE_WINDOW
+  s.rev = (s.rev or 1) + 1
+  self:Broadcast(s)
+  self:Changed()
+  local whisper = not (sepgp_anim and sepgp_anim.Pref and sepgp_anim:Pref("calWhisper") == false)
+  SendChatMessage(string.format("[SR] You can soft-reserve for %s now (15 minutes, %d each): BoW-EPGP's Soft-res page%s.",
+    s.title or s.zone or "the raid", s.per or 1, whisper and ", or whisper me !sr <item link or name>" or ""), "WHISPER", nil, name)
+  return true
+end
+
 -- officers change a sheet: per, plus, lockAt, locked, title, hr
 function SS:Edit(s, changes)
   if not self:CanManage(s) then return nil, NOT_YOURS end
@@ -210,7 +236,7 @@ end
 -- may these be the raider's picks? (nil and why, if not)
 function SS:Check(s, ids, anyTime)
   if not s then return nil, "No such sheet." end
-  if not anyTime and self:IsLocked(s) then return nil, "Soft-reserves for " .. (s.title or "this raid") .. " are locked." end
+  if not anyTime and self:IsLockedFor(s) then return nil, "Soft-reserves for " .. (s.title or "this raid") .. " are locked." end
   if table.getn(ids) > (s.per or 1) then return nil, string.format("You can reserve %d item%s.", s.per, s.per == 1 and "" or "s") end
   local _, set = self:Items(s.raid)
   for _, id in ipairs(ids) do
@@ -389,6 +415,42 @@ function SS:UseForRaid(s)
   return true
 end
 
+-- the sheet I manage for the raid I'm in: the one in use for the rolls,
+-- else one for a raid from 12 hours ago to 12 hours from now
+function SS:RaidSheet()
+  local a = self:Applied()
+  if a and self:CanManage(a) then return a end
+  for _, s in ipairs(self:List()) do
+    if self:CanManage(s) and self:Current(s) then return s end
+  end
+end
+
+-- someone joined the raid after its sheet locked, with nothing reserved:
+-- the sheet's opener is asked whether to let them pick (srprompts.lua)
+function SS:WatchJoins()
+  local n = GetNumRaidMembers() or 0
+  if n == 0 then self.roster = nil return end
+  local now = {}
+  for i = 1, n do
+    local name = GetRaidRosterInfo(i)
+    if name then now[name] = true end
+  end
+  local before = self.roster
+  self.roster = now
+  if not before then return end
+  if sepgp_anim and sepgp_anim.Pref and sepgp_anim:Pref("srLateAsk") == false then return end
+  local s = self:RaidSheet()
+  if not (s and self:IsLocked(s)) then return end
+  self.lateAsked = self.lateAsked or {}
+  for name in pairs(now) do
+    if not before[name] and name ~= me() and table.getn(self:PicksOf(s, name)) == 0
+        and not (s.late and s.late[name]) and not self.lateAsked[s.id .. name] then
+      self.lateAsked[s.id .. name] = true
+      if sepgp_srPrompts then sepgp_srPrompts:AskLate(s, name) end
+    end
+  end
+end
+
 -- the raid's sheet goes round when the first boss is pulled: locked
 -- (Settings > Calendar), with a line in raid chat
 function SS:OnPull()
@@ -425,7 +487,7 @@ local function wire(s)
   return {
     id = s.id, raid = s.raid, zone = s.zone, title = s.title, by = s.by, at = s.at, raidAt = s.raidAt,
     per = s.per, plus = s.plus, lockAt = s.lockAt, locked = s.locked and true or false,
-    hr = s.hr, picks = s.picks, won = s.won, eventId = s.eventId, rev = s.rev,
+    hr = s.hr, picks = s.picks, won = s.won, eventId = s.eventId, rev = s.rev, late = s.late,
   }
 end
 
@@ -485,6 +547,10 @@ function SS:Merge(t, sender)
     }
     for id, v in pairs(type(t.hr) == "table" and t.hr or {}) do if tonumber(id) and v then s.hr[tonumber(id)] = true end end
     for k, v in pairs(type(t.won) == "table" and t.won or {}) do if type(k) == "string" and v then s.won[k] = true end end
+    -- late joiners let in: name -> until when
+    for k, v in pairs(type(t.late) == "table" and t.late or {}) do
+      if type(k) == "string" and tonumber(v) then s.late = s.late or {} s.late[clean(k)] = tonumber(v) end
+    end
     d.sheets[s.id] = s
   end
   -- picks: the newer of each raider's
@@ -577,7 +643,9 @@ function SS:OnMessage(msg, sender)
     if table.getn(ids) > (s.per or 1) then return end
     local _, set = self:Items(s.raid)
     for _, id in ipairs(ids) do if not set[id] or (s.hr and s.hr[id]) then return end end
-    if s.lockAt and t > s.lockAt + 60 then return end
+    -- (a late joiner let in picks in their window)
+    local late = s.late and s.late[sender]
+    if s.lockAt and t > s.lockAt + 60 and not (late and t <= late + 60) then return end
     s.picks = s.picks or {}
     s.picks[sender] = { ids = ids, t = t }
     self:Changed()
@@ -626,6 +694,8 @@ function SS:Changed()
   -- the sheet in use for the rolls follows its picks
   local a = self:Applied()
   if a then self:Apply(a) end
+  -- "you haven't reserved yet" follows (srprompts.lua)
+  if sepgp_srPrompts then sepgp_srPrompts:Soon(1) end
   if sepgp_ui and sepgp_ui.IsShown and (sepgp_ui:IsShown("calendar") or sepgp_ui:IsShown("softres")) then sepgp_ui:RefreshSoon() end
 end
 
@@ -673,8 +743,8 @@ function SS:OnWhisper(msg, sender)
   if sepgp_anim and sepgp_anim.Pref and sepgp_anim:Pref("calWhisper") == false then return end
   local s = self:WhisperSheet()
   -- the sheet in use, locked: say so rather than nothing
-  local a = self:Applied()
-  if not s and a and self:CanManage(a) and self:IsLocked(a) then s = a end
+  local a = self:RaidSheet()
+  if not s and a and self:IsLocked(a) then s = a end
   if not s then return end
   local name = sender
   local function reply(text) SendChatMessage("[SR] " .. text, "WHISPER", nil, sender) end
@@ -691,7 +761,7 @@ function SS:OnWhisper(msg, sender)
   end
   -- locked: changes only by the opener's own hand (Reserve for), or once
   -- unlocked (the Lock button: a late joiner)
-  if self:IsLocked(s) then
+  if self:IsLockedFor(s, name) then
     reply(string.format("Soft-reserves for %s are locked. You reserved %s. Ask %s if you joined late.",
       s.title or s.zone or "?", mineText(), me()))
     return
@@ -736,6 +806,7 @@ f:SetScript("OnEvent", function()
   elseif event == "CHAT_MSG_WHISPER" then
     SS:OnWhisper(arg1, arg2)
   elseif event == "RAID_ROSTER_UPDATE" then
+    SS:WatchJoins()
     -- joined a raid from outside the guild: ask it for its sheet
     local inRaid = (GetNumRaidMembers() or 0) > 0
     if inRaid and not SS.raidAsked and not (IsInGuild and IsInGuild()) then
