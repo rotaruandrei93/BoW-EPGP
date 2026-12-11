@@ -149,7 +149,7 @@ local function tankCards(p)
 end
 
 -- the score's parts, in its own groups: "threat 22/30 ..."
-local PART_GROUPS = { { "Threat", { "tps", "lead", "pulls" } }, { "Damage per hit", { "hit" } },
+local PART_GROUPS = { { "Threat", { "rank", "lead", "pulls" } }, { "Damage per hit", { "hit" } },
   { "Raid safety", { "cleaves" } }, { "Mitigation", { "mitig", "crits" } }, { "Deaths", { "deaths" } } }
 local function partsLine(parts)
   if not parts then return nil end
@@ -172,6 +172,10 @@ local function tankTip(name, t, extra, e)
   if score then
     table.insert(tip, "|cff" .. CH.hex(score) .. "Tank score " .. score .. "|r" .. (t.style and ("  ·  " .. t.style) or ""))
     table.insert(tip, partsLine(e and e.parts or t.parts))
+  end
+  local rank = e and e.v and e.v.rank
+  if rank then
+    table.insert(tip, "Chronicle's rank: |cff" .. CH.hex(rank) .. rank .. "|r (their damage, against everyone of their spec on the server)")
   end
   if t.tps then table.insert(tip, "Threat: about " .. t.tps .. " a second (an estimate from the log)") end
   local m = e and e.live
