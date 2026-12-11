@@ -1,5 +1,11 @@
 # Changelog
 
+## 5.6.9
+
+- **Soft-reserves work while the sheet's opener is offline.** Before, picks made while the opener was offline never reached their copy of the sheet, which is the one the rolls use. Now, when the opener (or an officer) logs in, one guildmate's addon sends them its copy of the picks, and the newest pick for each player wins. It all happens in the background; nobody sees anything.
+- **Reserving points to the addon.** The raid-chat Announce line no longer offers whispers. It says to reserve in BoW-EPGP's Soft-res page and gives the download link. The whispers to raiders without the addon (when a sheet is open, or when a late joiner is let in) lead with the link too. "Can't install it now? Whisper me `!sr <item>`" comes last, as a fallback.
+- Players without BoW-EPGP who whisper `!sr` to a guildmate are passed on to the opener the same way, kept until the opener is online. The guildmate never sees these whispers.
+
 ## 5.6.8
 
 - **"You haven't soft-reserved yet."** In a raid whose soft-reserve sheet is open, raiders with nothing reserved get a small bar at the top of the screen. **Choose items** opens the sheet with the item list ready; **Later** hides it for that sheet. It goes away once you reserve or the sheet locks. You can turn it off in Settings > Calendar and soft-reserves.

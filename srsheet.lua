@@ -181,8 +181,8 @@ function SS:LetPick(s, name)
   self:Broadcast(s)
   self:Changed()
   local whisper = not (sepgp_anim and sepgp_anim.Pref and sepgp_anim:Pref("calWhisper") == false)
-  SendChatMessage(string.format("[SR] You can soft-reserve for %s now (15 minutes, %d each): BoW-EPGP's Soft-res page%s.",
-    s.title or s.zone or "the raid", s.per or 1, whisper and ", or whisper me !sr <item link or name>" or ""), "WHISPER", nil, name)
+  SendChatMessage(string.format("[SR] You can soft-reserve for %s now (15 minutes, %d each) in BoW-EPGP's Soft-res page.%s",
+    s.title or s.zone or "the raid", s.per or 1, whisper and " No addon? Whisper me !sr <item>." or ""), "WHISPER", nil, name)
   return true
 end
 
@@ -256,7 +256,8 @@ end
 -- set my picks (the whole list) and tell the guild; with name, someone
 -- else's (the sheet's opener or an officer, for a player without
 -- BoW-EPGP; locked or not)
-function SS:SetPicks(s, ids, name)
+-- (via: the guildmate a whispered "!sr" came through, see Relay)
+function SS:SetPicks(s, ids, name, via)
   local other = name and name ~= me()
   if other and not self:CanManage(s) then return nil, "Only the sheet's opener or an officer can reserve for someone else." end
   local okP, why = self:Check(s, ids, other)
@@ -269,8 +270,8 @@ function SS:SetPicks(s, ids, name)
   local list = {}
   for _, id in ipairs(ids) do table.insert(list, tostring(id)) end
   if other then
-    s.picks[name] = { ids = ids, t = t, by = me() }
-    self:Send("F;" .. s.id .. ";" .. t .. ";" .. name .. ";" .. table.concat(list, ","), s)
+    s.picks[name] = { ids = ids, t = t, by = me(), via = via }
+    self:Send("F;" .. s.id .. ";" .. t .. ";" .. name .. ";" .. table.concat(list, ",") .. (via and (";" .. via) or ""), s)
   else
     s.picks[me()] = { ids = ids, t = t }
     self:Send("K;" .. s.id .. ";" .. t .. ";" .. table.concat(list, ","), s)
@@ -336,7 +337,7 @@ function SS:Table(s)
           if found then found.rolls = found.rolls + 1
           else
             local plus = self:Plus(s, name, id)
-            table.insert(items[id], { name = name, rolls = 1, plus = plus > 0 and plus or nil })
+            table.insert(items[id], { name = name, rolls = 1, plus = plus > 0 and plus or nil, via = p.via })
           end
           table.insert(players[name], id)
         end
@@ -467,17 +468,17 @@ function SS:OnPull()
   end
 end
 
--- the rules and how to reserve, in raid chat (party / guild if not in a
--- raid): for those without BoW-EPGP, by whisper
+-- the rules and where to reserve, in raid chat (party / guild if not in a
+-- raid): in BoW-EPGP, with where to get it (whispers stay a quiet last
+-- resort: the reminder whisper to those without it mentions them)
 function SS:Announce(s)
   local lockText = ""
   if s.lockAt and not s.locked then lockText = " Locks " .. date("%H:%M", s.lockAt) .. "." end
   local chan = ((GetNumRaidMembers() or 0) > 0 and "RAID") or ((GetNumPartyMembers and GetNumPartyMembers() or 0) > 0 and "PARTY") or "GUILD"
-  local whisper = (sepgp_anim and sepgp_anim.Pref and sepgp_anim:Pref("calWhisper") == false) and ""
-    or string.format(" No addon? Whisper %s: !sr <item link or name>.", me())
-  local text = string.format("[SR] %s soft-reserves%s: %d each%s.%s BoW-EPGP: Soft-res tab.%s",
+  local text = string.format("[SR] %s soft-reserves%s: %d each%s.%s Reserve in BoW-EPGP (Soft-res page). Get it: %s",
     s.title or s.zone or "?", self:IsLocked(s) and " (locked)" or " open",
-    s.per or 1, (s.plus or 0) > 0 and (", SR+ " .. s.plus .. " a week") or "", lockText, whisper)
+    s.per or 1, (s.plus or 0) > 0 and (", SR+ " .. s.plus .. " a week") or "", lockText,
+    (sepgp_toolsMod and sepgp_toolsMod.URL) or "github.com/rotaruandrei93/BoW-EPGP/releases")
   SendChatMessage(text, chan)
   return text, chan
 end
@@ -532,7 +533,7 @@ function SS:Merge(t, sender)
     if type(name) == "string" and type(p) == "table" and type(p.ids) == "table" then
       local ids = {}
       for _, id in ipairs(p.ids) do if tonumber(id) then table.insert(ids, tonumber(id)) end end
-      picks[name] = { ids = ids, t = tonumber(p.t) or 0 }
+      picks[name] = { ids = ids, t = tonumber(p.t) or 0, via = clean(p.via) }
     end
   end
   if not s or (tonumber(t.rev) or 0) >= (s.rev or 0) then
@@ -559,6 +560,39 @@ function SS:Merge(t, sender)
     if not mine or (p.t or 0) > (mine.t or 0) then s.picks[name] = p end
   end
   self:Changed()
+end
+
+-- picks from a guildmate's copy of a sheet I run: the newer of each raider's
+function SS:MergePicks(s, t)
+  local changed
+  s.picks = s.picks or {}
+  for name, p in pairs(type(t.picks) == "table" and t.picks or {}) do
+    if type(name) == "string" and type(p) == "table" and type(p.ids) == "table" and tonumber(p.t) then
+      local ids = {}
+      for _, id in ipairs(p.ids) do if tonumber(id) then table.insert(ids, tonumber(id)) end end
+      local _, set = self:Items(s.raid)
+      local okIds = table.getn(ids) <= (s.per or 1)
+      for _, id in ipairs(ids) do if not set[id] or (s.hr and s.hr[id]) then okIds = false end end
+      local mine = s.picks[name]
+      if okIds and (not mine or tonumber(p.t) > (mine.t or 0)) then
+        s.picks[name] = { ids = ids, t = tonumber(p.t), by = clean(p.by), via = clean(p.via) }
+        changed = true
+      end
+    end
+  end
+  if changed then
+    -- (and everyone gets the sheet as I now have it)
+    s.rev = (s.rev or 1) + 1
+    self:Broadcast(s)
+    self:Changed()
+  end
+end
+
+function SS:InGuild(name)
+  for i = 1, (GetNumGuildMembers and GetNumGuildMembers(true)) or 0 do
+    if GetGuildRosterInfo(i) == name then return true end
+  end
+  return false
 end
 
 function SS:FromOfficer(sender)
@@ -625,8 +659,15 @@ function SS:OnMessage(msg, sender)
     for j = 1, n do if not p.got[j] then return end end
     parts[key] = nil
     local t = sepgp_raidcal.parse(table.concat(p.got))
-    if type(t) == "table" and t.id == sid and self:MaySend(t, sender) then
-      self:Merge(t, sender)
+    if type(t) == "table" and t.id == sid then
+      if self:MaySend(t, sender) then
+        self:Merge(t, sender)
+      elseif d.sheets[sid] and self:CanManage(d.sheets[sid]) and self:InGuild(sender) then
+        -- a guildmate's copy of my sheet: only its picks (made while I
+        -- was offline), the newest of each raider's
+        self:MergePicks(d.sheets[sid], t)
+      end
+      -- (someone answered: no need for ours)
       self:Answered(sid, tonumber(rev))
     end
   elseif cmd == "K" then
@@ -654,6 +695,9 @@ function SS:OnMessage(msg, sender)
     local _, _, sid, t, name, list = string.find(rest, "^([^;]+);(%d+);([^;]+);(.*)$")
     local s = sid and d.sheets[sid]
     if not s or not (self:FromOfficer(sender) or (s.by and s.by == sender)) then return end
+    -- "...;ids;Benji": whispered to a guildmate (Relay)
+    local _, _, idsPart, via = string.find(list or "", "^([^;]*);(%a+)$")
+    if idsPart then list = idsPart end
     local ids = {}
     for id in string.gfind(list or "", "(%d+)") do table.insert(ids, tonumber(id)) end
     t = tonumber(t)
@@ -663,8 +707,21 @@ function SS:OnMessage(msg, sender)
     local _, set = self:Items(s.raid)
     for _, id in ipairs(ids) do if not set[id] or (s.hr and s.hr[id]) then return end end
     s.picks = s.picks or {}
-    s.picks[name] = { ids = ids, t = t, by = sender }
+    s.picks[name] = { ids = ids, t = t, by = sender, via = via }
     self:Changed()
+  elseif cmd == "R" then
+    -- a "!sr" whispered to a guildmate (not the sheet's opener): everyone
+    -- keeps it until the sheet has it; its opener (or an officer) puts it on
+    local _, _, sid, t, name, list = string.find(rest, "^([^;]+);(%d+);([^;]+);(.*)$")
+    local s = sid and d.sheets[sid]
+    if not s or not SS.NameOf(name) then return end
+    -- "...;ids;Benji": the guildmate it was whispered to
+    local _, _, idsPart, via = string.find(list or "", "^([^;]*);(%a+)$")
+    if idsPart then list = idsPart end
+    local ids = {}
+    for id in string.gfind(list or "", "(%d+)") do table.insert(ids, tonumber(id)) end
+    local r = self:Hold(s, name, ids, tonumber(t), via or sender)
+    if r and self:CanManage(s) then self:Take(r) end
   elseif cmd == "Q" then
     -- the asker is missing a sheet, or has an older one: officers and its
     -- opener send it now; anyone else who has it sends it a few seconds
@@ -672,12 +729,20 @@ function SS:OnMessage(msg, sender)
     if sender == me() then return end
     local theirs = {}
     for sid, rev in string.gfind(rest, "([^:,]+):(%d+)") do theirs[sid] = tonumber(rev) end
+    -- the asker runs a sheet we hold whispered reserves for: pass them on
+    self:ResendTo(sender)
     local n = 0
     for _, s in ipairs(self:List()) do
       if n >= 5 then break end
       if not theirs[s.id] or theirs[s.id] < (s.rev or 1) then
         n = n + 1
         if self:CanManage(s) then self:Broadcast(s) else self:Later(s) end
+      elseif (s.by == sender or self:FromOfficer(sender)) and not self:CanManage(s)
+          and (s.raidAt or 0) >= time() - 86400 and next(s.picks or {}) then
+        -- its opener (or an officer) just came online: our copy goes to
+        -- them, for the picks made while they were away (one of us sends)
+        n = n + 1
+        self:Later(s)
       end
     end
   elseif cmd == "D" then
@@ -691,6 +756,7 @@ function SS:OnMessage(msg, sender)
 end
 
 function SS:Changed()
+  self:Prune()
   -- the sheet in use for the rolls follows its picks
   local a = self:Applied()
   if a then self:Apply(a) end
@@ -737,36 +803,89 @@ function SS:FindItems(s, q)
   return out
 end
 
+-- whom a "!sr" whisper is for: a sheet I run (put on at once), else the
+-- guild's next sheet run by someone else (I pass it on: Relay)
+local function prefOn(k) return not (sepgp_anim and sepgp_anim.Pref and sepgp_anim:Pref(k) == false) end
+function SS:WhisperTarget(name)
+  if prefOn("calWhisper") then
+    local s = self:WhisperSheet()
+    local a = self:RaidSheet()
+    -- (the sheet in use, locked: say so rather than nothing)
+    if not s and a and self:IsLocked(a) then s = a end
+    if s then return s, false end
+  end
+  if prefOn("srRelay") and IsInGuild and IsInGuild() then
+    local s = self:RelaySheet(name)
+    if s then return s, true end
+  end
+end
+
+-- the guild's next sheet that someone else runs: the soonest one open to
+-- this player, else the soonest (to say it's locked); up to a week ahead
+function SS:RelaySheet(name)
+  local now, open, any = time()
+  for _, s in ipairs(self:List()) do
+    local at = s.raidAt or 0
+    if s.by and not self:CanManage(s) and at >= now - 12 * 3600 and at <= now + 7 * 86400 then
+      if not any or at < (any.raidAt or 0) then any = s end
+      if not self:IsLockedFor(s, name) and (not open or at < (open.raidAt or 0)) then open = s end
+    end
+  end
+  return open or any
+end
+
+local function online(name)
+  for i = 1, (GetNumGuildMembers and GetNumGuildMembers(true)) or 0 do
+    local n, _, _, _, _, _, _, _, on = GetGuildRosterInfo(i)
+    if n == name then return on and true or false end
+  end
+  return false
+end
+
 function SS:OnWhisper(msg, sender)
   local _, _, q = string.find(msg or "", "^%s*![Ss][Rr]%s*(.*)$")
   if not (q and sender) or sender == me() then return end
-  if sepgp_anim and sepgp_anim.Pref and sepgp_anim:Pref("calWhisper") == false then return end
-  local s = self:WhisperSheet()
-  -- the sheet in use, locked: say so rather than nothing
-  local a = self:RaidSheet()
-  if not s and a and self:IsLocked(a) then s = a end
+  local s, relay = self:WhisperTarget(sender)
   if not s then return end
   local name = sender
   local function reply(text) SendChatMessage("[SR] " .. text, "WHISPER", nil, sender) end
+  -- what they have: on the sheet, or waiting to go on it (passed on)
+  local function current()
+    local r = relay and self:Held(s, name)
+    return r and r.ids or self:PicksOf(s, name)
+  end
   local function mineText()
     local t = {}
-    for _, id in ipairs(self:PicksOf(s, name)) do table.insert(t, self:ItemLink(id)) end
+    for _, id in ipairs(current()) do table.insert(t, self:ItemLink(id)) end
     return table.getn(t) > 0 and table.concat(t, ", ") or "nothing"
   end
+  local runs = relay and (" " .. (s.by or "?") .. " runs the sheet.") or ""
   local lq = string.lower(q)
   if lq == "" or lq == "help" then
-    reply(string.format("%s: you reserved %s. Whisper me !sr <item link or name> (%d each), !sr clear for none.",
-      s.title or s.zone or "?", mineText(), s.per or 1))
+    reply(string.format("%s: you reserved %s. Whisper me !sr <item link or name> (%d each), !sr clear for none.%s",
+      s.title or s.zone or "?", mineText(), s.per or 1, runs))
     return
   end
   -- locked: changes only by the opener's own hand (Reserve for), or once
   -- unlocked (the Lock button: a late joiner)
   if self:IsLockedFor(s, name) then
     reply(string.format("Soft-reserves for %s are locked. You reserved %s. Ask %s if you joined late.",
-      s.title or s.zone or "?", mineText(), me()))
+      s.title or s.zone or "?", mineText(), relay and (s.by or "the raid leader") or me()))
     return
   end
+  -- passed on to the sheet's opener (they're told whether it's at once)
+  local function pass(ids, done)
+    local okC, why = self:Check(s, ids, true)
+    if not okC then reply(why) return end
+    self:Relay(s, name, ids)
+    if online(s.by) then
+      reply(done .. " Passed to " .. s.by .. ", who runs the sheet and will confirm.")
+    else
+      reply(done .. " " .. s.by .. " runs the sheet and is offline: it goes on when they log in.")
+    end
+  end
   if lq == "clear" then
+    if relay then pass({}, "Clearing your soft-reserves for " .. (s.title or s.zone or "the raid") .. ".") return end
     local okC, why = self:SetPicks(s, {}, name)
     reply(okC and "Your soft-reserves are cleared." or why)
     return
@@ -780,13 +899,150 @@ function SS:OnWhisper(msg, sender)
     return
   end
   local id = found[1]
-  for _, x in ipairs(self:PicksOf(s, name)) do
+  for _, x in ipairs(current()) do
     if x == id then reply("You already reserved " .. self:ItemLink(id) .. ". You have: " .. mineText() .. ".") return end
+  end
+  if relay then
+    -- as the picker does: with the list full, the oldest makes room
+    local ids = {}
+    for _, x in ipairs(current()) do table.insert(ids, x) end
+    if table.getn(ids) >= (s.per or 1) then table.remove(ids, 1) end
+    table.insert(ids, id)
+    pass(ids, string.format("Got it: %s for %s.", self:ItemLink(id), s.title or s.zone or "the raid"))
+    return
   end
   local okT, why = self:Toggle(s, id, name)
   if not okT then reply(why) return end
   reply(string.format("Reserved %s. You have: %s.", self:ItemLink(id), mineText()))
   if sepgp_ui and sepgp_ui.RefreshSoon then sepgp_ui:RefreshSoon() end
+end
+
+---------------------------------------------------------------------------
+-- "!sr" whispered to a guildmate who doesn't run the sheet: they pass it
+-- on over the guild (R), and every BoW-EPGP keeps it until the sheet has
+-- it, so it reaches the opener even if they log in later. The opener's
+-- copy shows who it came through ("via").
+---------------------------------------------------------------------------
+local function heldKey(sid, name) return sid .. ";" .. name end
+function SS:HeldAll()
+  local d = self:DB()
+  d.relay = d.relay or {}
+  return d.relay
+end
+function SS:Held(s, name) return self:HeldAll()[heldKey(s.id, name)] end
+
+-- keep one (the newest for that raider); nil if older than what we have
+function SS:Hold(s, name, ids, t, via)
+  if not t then return end
+  local all = self:HeldAll()
+  local k = heldKey(s.id, name)
+  local cur = all[k]
+  if cur and (cur.t or 0) >= t then
+    -- (the same one from someone else: no need to send it again)
+    if self.resend then self.resend[k] = nil end
+    return
+  end
+  local p = s.picks and s.picks[name]
+  if p and (p.t or 0) >= t then return end
+  all[k] = { sid = s.id, name = name, ids = ids, t = t, via = via }
+  return all[k]
+end
+
+function SS:Relay(s, name, ids)
+  local t = time()
+  local cur = self:Held(s, name)
+  if cur and (cur.t or 0) >= t then t = cur.t + 1 end
+  local r = self:Hold(s, name, ids, t, me())
+  local list = {}
+  for _, id in ipairs(ids) do table.insert(list, tostring(id)) end
+  self:Send("R;" .. s.id .. ";" .. t .. ";" .. name .. ";" .. table.concat(list, ",") .. ";" .. me())
+  return r
+end
+
+-- the opener (or an officer): put a passed-on reserve on the sheet
+function SS:Take(r)
+  local s = self:Get(r.sid)
+  if not (s and self:CanManage(s)) then return end
+  local p = s.picks and s.picks[r.name]
+  if p and (p.t or 0) >= r.t then self:HeldAll()[heldKey(r.sid, r.name)] = nil return end
+  local fresh = time() - r.t < 600
+  local function tell(text) if fresh then SendChatMessage("[SR] " .. text, "WHISPER", nil, r.name) end end
+  -- asked before it locked (or in a late joiner's window), or still open
+  local late = s.late and s.late[r.name]
+  local inTime = not self:IsLocked(s) or (s.lockAt and r.t <= s.lockAt + 60 and not s.locked)
+    or (late and r.t <= late + 60)
+  self:HeldAll()[heldKey(r.sid, r.name)] = nil
+  if not inTime then tell("Soft-reserves for " .. (s.title or s.zone or "the raid") .. " were locked: not added.") return end
+  local okP, why = self:SetPicks(s, r.ids, r.name, r.via)
+  if not okP then tell(why) return end
+  local t = {}
+  for _, id in ipairs(r.ids) do table.insert(t, self:ItemLink(id)) end
+  tell(string.format("On the %s sheet: %s (asked through %s).", s.title or s.zone or "?",
+    table.getn(t) > 0 and table.concat(t, ", ") or "nothing", r.via or "?"))
+end
+
+-- drop what the sheets have (or whose sheet is gone, or long over)
+function SS:Prune()
+  local all, now = self:HeldAll(), time()
+  for k, r in pairs(all) do
+    local s = self:Get(r.sid)
+    local p = s and s.picks and s.picks[r.name]
+    if not s or (p and (p.t or 0) >= (r.t or 0)) or (s.raidAt or 0) < now - 86400 then all[k] = nil end
+  end
+end
+
+-- the opener (or an officer) is online and asked for sheets: those we hold
+-- for their sheets go again, a few seconds on, unless someone sends them
+function SS:ResendTo(sender)
+  self.resend = self.resend or {}
+  local officer = self:FromOfficer(sender)
+  local any
+  for k, r in pairs(self:HeldAll()) do
+    local s = self:Get(r.sid)
+    if s and (officer or s.by == sender) then
+      self.resend[k] = GetTime() + 1 + math.random() * 4
+      any = true
+    end
+  end
+  if any then self.frame:Show() end
+end
+function SS:ResendDue()
+  if not self.resend then return end
+  local now = GetTime()
+  for k, at in pairs(self.resend) do
+    if now >= at then
+      self.resend[k] = nil
+      local r = self:HeldAll()[k]
+      if r then
+        local list = {}
+        for _, id in ipairs(r.ids) do table.insert(list, tostring(id)) end
+        -- (with the guildmate it was first whispered to)
+        self:Send("R;" .. r.sid .. ";" .. r.t .. ";" .. r.name .. ";" .. table.concat(list, ",") .. ";" .. (r.via or me()))
+      end
+    end
+  end
+  return next(self.resend) ~= nil
+end
+
+---------------------------------------------------------------------------
+-- The "!sr" whispers I answer, and my "[SR]" answers, out of my chat
+-- (Settings: on unless turned off). The sender still sees theirs.
+---------------------------------------------------------------------------
+function SS:HideWhisper(event, msg, sender)
+  if not prefOn("srHideWhispers") then return false end
+  if event == "CHAT_MSG_WHISPER" then
+    return string.find(msg or "", "^%s*![Ss][Rr]") and sender ~= me() and self:WhisperTarget(sender) and true or false
+  elseif event == "CHAT_MSG_WHISPER_INFORM" then
+    return string.find(msg or "", "^%[SR%] ") and true or false
+  end
+  return false
+end
+if ChatFrame_OnEvent then
+  local orig = ChatFrame_OnEvent
+  ChatFrame_OnEvent = function(event)
+    if (event == "CHAT_MSG_WHISPER" or event == "CHAT_MSG_WHISPER_INFORM") and SS:HideWhisper(event, arg1, arg2) then return end
+    return orig(event)
+  end
 end
 
 local f = CreateFrame("Frame")
@@ -824,13 +1080,14 @@ end)
 -- one message every 0.2 s, so a long sheet doesn't trip the chat limit
 f:SetScript("OnUpdate", function()
   if SS.askAt and GetTime() >= SS.askAt then SS.askAt = nil SS:Ask() end
+  local resending = SS:ResendDue()
   f.t = f.t - (arg1 or 0)
   if f.t > 0 then return end
   local m = table.remove(queue, 1)
   if m then
     SendAddonMessage(SS.PREFIX, m[1], m[2])
     f.t = 0.2
-  elseif not SS.askAt then
+  elseif not SS.askAt and not resending then
     f:Hide()
   end
 end)

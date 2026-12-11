@@ -95,8 +95,9 @@ function T:Nudge()
           short(r.version), short(sepgp._versionString), self.URL), "WHISPER", nil, r.name)
       elseif r.state == "none" and sheet and not self.srTold[r.name] then
         self.srTold[r.name] = true
-        SendChatMessage(string.format("[SR] Soft-reserves for %s: whisper me !sr <item link or name> (%d each). !sr shows yours.",
-          sheet.title or sheet.zone or "this raid", sheet.per or 1), "WHISPER", nil, r.name)
+        -- the addon first; a whisper only if they can't install it now
+        SendChatMessage(string.format("[SR] Soft-reserves for %s (%d each) are in BoW-EPGP: %s Can't install it now? Whisper me !sr <item>.",
+          sheet.title or sheet.zone or "this raid", sheet.per or 1, self.URL), "WHISPER", nil, r.name)
       end
     end
   end

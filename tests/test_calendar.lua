@@ -483,7 +483,7 @@ test("pugs: the raid's sheet goes over the raid too; Announce; it locks at the f
   wow.chat = {}
   local text, chan = SS:Announce(s)
   eq(chan, "RAID")
-  ok(string.find(text, "2 each") and string.find(text, "!sr"), text)
+  ok(string.find(text, "2 each") and string.find(text, "BoW%-EPGP/releases") and not string.find(text, "!sr"), "the addon, not whispers: " .. text)
   -- the first boss pulled: locked, and the raid hears it
   wow.chat = {}
   SS:OnPull()
@@ -525,7 +525,8 @@ test("pugs: the raid's sheet goes over the raid too; Announce; it locks at the f
   T:Nudge()
   local toZed
   for _, m in ipairs(wow.chat) do if m[1] == "WHISPER" and m[3] == "Zed" then toZed = m[2] end end
-  ok(toZed and string.find(toZed, "!sr"), "Zed has no addon: told how to reserve: " .. tostring(toZed))
+  ok(toZed and string.find(toZed, "BoW%-EPGP/releases") and string.find(toZed, "!sr") > string.find(toZed, "releases"),
+    "Zed has no addon: told where to get it, a whisper only as the last resort: " .. tostring(toZed))
   wow.raidLeader = nil
   wow.raid = {}
 end)
@@ -671,6 +672,121 @@ test("a late joiner on a locked sheet: the opener lets them pick, for them only"
   ok(not P.late:IsShown(), "not again")
   wow.raid = {}
   wow.fire("RAID_ROSTER_UPDATE")
+end)
+
+test("!sr whispered to any guildmate: passed on, kept until the opener logs in, hidden from their chat", function()
+  fresh()
+  wow.canEditOfficerNote = nil            -- a raider, not running the sheet
+  local sh = { id = "7Gm", raid = "ZG", zone = "Zul'Gurub", title = "ZG", by = "Gm", raidAt = time() + 3600,
+    per = 1, plus = 0, rev = 1, picks = {} }
+  sr("P;7Gm;1;1;1;" .. RC.flatten(sh), "Gm")
+  local s = SS:Get("7Gm")
+  ok(s, "the guild master's sheet")
+  local item = SS:Items("ZG")[1].id
+  -- the opener is offline
+  for _, m in ipairs(wow.guild) do if m.name == "Gm" then m.online = nil end end
+  -- a pug whispers me
+  wow.chat, wow.addon = {}, {}
+  ok(SS:HideWhisper("CHAT_MSG_WHISPER", "!sr " .. SS:ItemName(item), "Pugz"), "the whisper hidden from my chat")
+  ok(not SS:HideWhisper("CHAT_MSG_WHISPER", "hi there", "Pugz"), "other whispers aren't")
+  wow.fire("CHAT_MSG_WHISPER", "!sr " .. SS:ItemName(item), "Pugz")
+  local last = wow.chat[table.getn(wow.chat)]
+  ok(last and last[1] == "WHISPER" and last[3] == "Pugz" and string.find(last[2], "Got it") and string.find(last[2], "offline"),
+    "answered: got it, Gm is offline: " .. tostring(last and last[2]))
+  ok(SS:HideWhisper("CHAT_MSG_WHISPER_INFORM", last[2], "Pugz"), "my answer hidden too")
+  eq(table.getn(SS:PicksOf(s, "Pugz")), 0, "not on the sheet: I don't run it")
+  local r = SS:Held(s, "Pugz")
+  ok(r and r.ids[1] == item and r.via == UnitName("player"), "kept, through me")
+  for _ = 1, 20 do wow.advance(1) end
+  ok(sent("BoWSR", "^R;7Gm;%d+;Pugz;" .. item .. ";" .. UnitName("player") .. "$"), "passed on to the guild")
+  -- the opener online: they'll confirm
+  for _, m in ipairs(wow.guild) do if m.name == "Gm" then m.online = 1 end end
+  wow.fire("CHAT_MSG_WHISPER", "!sr clear", "Pugz")
+  last = wow.chat[table.getn(wow.chat)]
+  ok(string.find(last[2], "Passed to Gm") and string.find(last[2], "confirm"), last[2])
+  eq(table.getn(SS:Held(s, "Pugz").ids), 0, "cleared, waiting")
+  wow.fire("CHAT_MSG_WHISPER", "!sr " .. SS:ItemName(item), "Pugz")
+  -- "!sr" alone: what they have, waiting
+  wow.fire("CHAT_MSG_WHISPER", "!sr", "Pugz")
+  last = wow.chat[table.getn(wow.chat)]
+  ok(string.find(last[2], "Gm runs the sheet"), last[2])
+  -- the opener logs in and asks for sheets: it goes again
+  wow.addon = {}
+  sr("Q;7Gm:1,", "Gm")
+  for _ = 1, 10 do wow.advance(1) end
+  ok(sent("BoWSR", "^R;7Gm;%d+;Pugz;" .. item .. ";" .. UnitName("player") .. "$"), "sent again for the opener")
+  -- the opener puts it on: nobody keeps it any more
+  sr("F;7Gm;" .. (time() + 5) .. ";Pugz;" .. item .. ";" .. UnitName("player"), "Gm")
+  eq(SS:PicksOf(s, "Pugz")[1], item, "on the sheet")
+  eq(s.picks.Pugz.via, UnitName("player"), "through whom")
+  ok(SS:Held(s, "Pugz") == nil, "not kept any more")
+  -- the opener's side: an officer gets one and puts it on, whispering the pug
+  wow.canEditOfficerNote = 1
+  wow.chat, wow.addon = {}, {}
+  local item2 = SS:Items("ZG")[2].id
+  sr("R;7Gm;" .. (time() + 10) .. ";Katy;" .. item2 .. ";Benji", "Benji")
+  eq(SS:PicksOf(s, "Katy")[1], item2, "put on by the officer")
+  eq(s.picks.Katy.via, "Benji", "through Benji")
+  ok(wow.chat[1] and wow.chat[1][3] == "Katy" and string.find(wow.chat[1][2], "asked through Benji"), "Katy told: " .. tostring(wow.chat[1] and wow.chat[1][2]))
+  for _ = 1, 20 do wow.advance(1) end
+  ok(sent("BoWSR", "^F;7Gm;%d+;Katy;" .. item2 .. ";Benji$"), "the guild hears it, with who it came through")
+  -- the sheet's card says it came by whisper
+  local tbl = SS:Table(s)
+  eq(tbl[item2][1].via, "Benji", "on the card")
+  -- a locked sheet: the whisperer is told, nothing passed on
+  wow.canEditOfficerNote = nil
+  s.locked = true
+  wow.chat, wow.addon = {}, {}
+  wow.fire("CHAT_MSG_WHISPER", "!sr " .. SS:ItemName(item), "Zed")
+  ok(wow.chat[1] and string.find(wow.chat[1][2], "locked") and string.find(wow.chat[1][2], "Ask Gm"), tostring(wow.chat[1] and wow.chat[1][2]))
+  ok(SS:Held(s, "Zed") == nil, "not kept")
+  s.locked = false
+  -- off in Settings: the whisper is left alone
+  sepgp_anim:SetPref("srRelay", false)
+  ok(not SS:HideWhisper("CHAT_MSG_WHISPER", "!sr x", "Zed"), "not taken, not hidden")
+  wow.chat = {}
+  wow.fire("CHAT_MSG_WHISPER", "!sr " .. SS:ItemName(item), "Zed")
+  eq(table.getn(wow.chat), 0, "no answer")
+  sepgp_anim:SetPref("srRelay", true)
+  wow.canEditOfficerNote = 1
+end)
+
+test("picks made while the opener was offline reach them when they log in (in the background)", function()
+  fresh()
+  wow.canEditOfficerNote = nil            -- a raider, not running the sheet
+  local sh = { id = "8Gm", raid = "ZG", zone = "Zul'Gurub", title = "ZG", by = "Gm", raidAt = time() + 3600,
+    per = 1, plus = 0, rev = 3, picks = {} }
+  sr("P;8Gm;3;1;1;" .. RC.flatten(sh), "Gm")
+  local s = SS:Get("8Gm")
+  local a, b = SS:Items("ZG")[1].id, SS:Items("ZG")[2].id
+  -- Alice picks while Gm is offline: I hear it, Gm doesn't
+  sr("K;8Gm;" .. time() .. ";" .. a, "Alice")
+  eq(SS:PicksOf(s, "Alice")[1], a, "I have Alice's pick")
+  -- Gm logs in and asks (their copy is the same version, without the pick)
+  for _ = 1, 30 do wow.advance(1) end
+  wow.addon = {}
+  sr("Q;8Gm:3,", "Gm")
+  for _ = 1, 10 do wow.advance(1) end
+  ok(sent("BoWSR", "^P;8Gm;3;"), "my copy goes to Gm")
+  -- someone else answered first: mine isn't sent again
+  wow.addon = {}
+  sr("Q;8Gm:3,", "Gm")
+  sr("P;8Gm;3;1;1;" .. RC.flatten(sh), "Bob")
+  for _ = 1, 10 do wow.advance(1) end
+  ok(not sent("BoWSR", "^P;8Gm;3;"), "not twice")
+  -- the opener's side (an officer here): a guildmate's copy brings the picks
+  wow.canEditOfficerNote = 1
+  local mineS = SS:Get("8Gm")
+  mineS.picks = { Bob = { ids = { b }, t = time() - 50 } }
+  local theirs = { id = "8Gm", raid = "ZG", zone = "Zul'Gurub", title = "ZG", by = "Gm", raidAt = time() + 3600,
+    per = 1, plus = 0, rev = 3, picks = { Alice = { ids = { a }, t = time() - 10 }, Bob = { ids = { a }, t = time() - 100 } } }
+  sr("P;8Gm;3;1;1;" .. RC.flatten(theirs), "Stranger")
+  ok(SS:PicksOf(mineS, "Alice")[1] == nil, "not from outside the guild")
+  sr("P;8Gm;3;1;1;" .. RC.flatten(theirs), "Alice")
+  eq(SS:PicksOf(mineS, "Alice")[1], a, "Alice's pick taken")
+  eq(SS:PicksOf(mineS, "Bob")[1], b, "Bob's newer one kept")
+  ok((mineS.rev or 0) > 3, "the sheet goes round again")
+  eq(mineS.zone, "Zul'Gurub", "the sheet itself unchanged")
 end)
 
 runTests()
