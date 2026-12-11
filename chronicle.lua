@@ -176,7 +176,15 @@ end
 CH.who = who
 
 -- one boss's list: { {name, class, value, score} } best first
+-- (read once per boss and kept: a boss's strings never change, a raid sent
+-- again comes with new boss tables)
+local parsed = setmetatable({}, { __mode = "k" })
 function CH:Entries(raid, boss, metric)
+  local per = parsed[boss]
+  if not per then per = {} parsed[boss] = per end
+  local key = (metric == "hps") and "hps" or "dps"
+  if per[key] and per.raid == raid then return per[key] end
+  if per.raid ~= raid then per.dps, per.hps, per.raid = nil, nil, raid end
   local out = {}
   local s = (metric == "hps") and boss.h or boss.d
   for i, v, sc in string.gfind(s or "", "(%d+):(%d+):(%d*)") do
@@ -186,6 +194,7 @@ function CH:Entries(raid, boss, metric)
         spec = specOf(raid, i), deaths = deathsOf(boss, i) })
     end
   end
+  per[key] = out
   return out
 end
 
@@ -794,7 +803,7 @@ CH.frame = f
 ---------------------------------------------------------------------------
 -- Kept answers: the lists and boards are worked out from the bot's strings,
 -- which is slow for many raids (Records goes through every boss of every
--- raid). Each answer is kept until a raid comes in or goes, or for a minute.
+-- raid). Each answer is kept until a raid comes in or goes, or for an hour.
 ---------------------------------------------------------------------------
 local kept, keptDb, keptAt = {}, nil, 0
 function CH:Touch() kept = {} end
@@ -808,7 +817,8 @@ local function keep(name)
   local raw = CH[name]
   CH[name] = function(self, a, b, c, d)
     local db, now = self:DB(), time()
-    if db ~= keptDb or now - keptAt > 60 or now < keptAt then kept, keptDb, keptAt = {}, db, now end
+    -- (the boards' 30 days move with the clock: worked out again each hour)
+    if db ~= keptDb or now - keptAt > 3600 or now < keptAt then kept, keptDb, keptAt = {}, db, now end
     local k = name .. "|" .. keyOf(a) .. "|" .. keyOf(b) .. "|" .. keyOf(c) .. "|" .. keyOf(d)
     local v = kept[k]
     if v == nil then

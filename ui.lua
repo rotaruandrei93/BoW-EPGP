@@ -475,14 +475,21 @@ function UI.SortArrow(hb, desc)
   a:Show()
 end
 -- every text in a window set again, after the window's scale changed
-function UI:ResetTexts(win)
-  for fs in pairs(texts) do
-    local p, n = fs:GetParent(), 0
-    while p and n < 8 do
-      if p == win then reset(fs) break end
-      p = p.GetParent and p:GetParent() n = n + 1
-    end
+-- (only the window's own: walked down from it, not every text the addon
+-- made checked for being inside it, which took a noticeable moment as a
+-- bid or roll window opened)
+local function resetTree(f, depth)
+  if f.GetRegions then
+    local regions = { f:GetRegions() }
+    for _, r in ipairs(regions) do if texts[r] then reset(r) end end
   end
+  if depth < 14 and f.GetChildren then
+    local kids = { f:GetChildren() }
+    for _, c in ipairs(kids) do resetTree(c, depth + 1) end
+  end
+end
+function UI:ResetTexts(win)
+  if win then resetTree(win, 0) end
 end
 local function text(parent, font, r, g, b, justify)
   local fs = parent:CreateFontString(nil, "OVERLAY", font or "GameFontHighlightSmall")
