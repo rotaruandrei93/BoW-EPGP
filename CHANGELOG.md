@@ -1,5 +1,16 @@
 # Changelog
 
+## 5.6.9
+
+- **`!sr` by whisper to anyone in the guild.** Players without BoW-EPGP, pugs included, no longer need the sheet's opener online. They can whisper `!sr <item>` to any guildmate who has the addon.
+  - That guildmate's addon checks the item against the guild's next open sheet and answers: "Got it… Passed to Hulkie, who runs the sheet and will confirm." If the opener is offline, the answer says it goes on when they log in.
+  - Every guildmate's addon keeps the request and passes it to the opener when they come online. The opener's addon puts it on the sheet and whispers the player "On the ZG sheet: … (asked through Benji)".
+  - On the sheet's card, hovering a name shows "By whisper, through Benji", so the opener can see a reserve came through a guildmate. They can right-click to take it off if it looks wrong.
+  - `!sr` (what you have), `!sr clear` and locked sheets work the same as before.
+  - The raid-chat Announce line now says "Whisper me or any guildie".
+- **Those whispers are hidden.** The guildmate doesn't see the `!sr` whispers their addon takes or its `[SR]` answers, and gets no whisper sound for them. The player who whispered still sees their own lines and the answer. Whisper addons that read whispers themselves, such as WIM, may still show them.
+- Both can be turned off in Settings > Calendar and soft-reserves.
+
 ## 5.6.8
 
 - **"You haven't soft-reserved yet."** In a raid whose soft-reserve sheet is open, raiders with nothing reserved get a small bar at the top of the screen. **Choose items** opens the sheet with the item list ready; **Later** hides it for that sheet. It goes away once you reserve or the sheet locks. You can turn it off in Settings > Calendar and soft-reserves.

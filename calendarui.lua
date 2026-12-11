@@ -208,6 +208,7 @@ local function makeReserved(parent, width)
         if w.spec then GameTooltip:AddLine(w.spec, 0.66, 0.66, 0.66) end
         if w.plus then GameTooltip:AddLine("SR+ " .. w.plus, 0.25, 1, 0.25) end
         if (w.rolls or 1) > 1 then GameTooltip:AddLine("Reserved it " .. w.rolls .. " times", 1, 0.82, 0) end
+        if w.via then GameTooltip:AddLine("By whisper, through " .. w.via, 0.6, 0.8, 1) end
         if V.canRemove and V.canRemove(w.name) then GameTooltip:AddLine("Right-click: take it off", 0.6, 0.6, 0.6) end
       end)
     end)
@@ -1692,7 +1693,7 @@ function UI.builders.calendar(p)
           if not people[r.name] then people[r.name] = true n = n + 1 end
           local class, spec, role = self:WhoIs(r.name, e or self.whoEvent, classOf)
           local cr, cg, cb = classColor(class)
-          table.insert(who, { name = r.name, plus = r.plus, rolls = r.rolls,
+          table.insert(who, { name = r.name, plus = r.plus, rolls = r.rolls, via = r.via,
             hex = cr and string.format("|cff%02x%02x%02x", cr * 255, cg * 255, cb * 255) or "|cffffffff",
             cc = { cr or 0.5, cg or 0.5, cb or 0.5 },
             icon = spec and specIcon(class or role, spec) or (class and CLASS_ICON[class] and (ICONS .. CLASS_ICON[class])) or QUESTION,
