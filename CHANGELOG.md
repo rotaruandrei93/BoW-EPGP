@@ -1,5 +1,12 @@
 # Changelog
 
+## 5.8.7
+
+- **Settings sections really have their grey background now.** 5.8.6's fix didn't take in the game: each section drew its background as a small square in its top corner, and the rest stayed black. The grey is now one panel behind the sections, placed by its corners like Raid Night's box (which always drew right), reaching down to the Preview buttons.
+- **Rankings, Guild · 30 Days: Damage and Healing are separate.** Only the button you pick is lit, and it shows that one board. Beside it is a card for the same kind: the guild's average DPS (or HPS), the best single fight, boss kills over the 30 days, the best player of each class, and each boss's best fight (newest raids first; scroll with the wheel; click one to open that fight). The class filter applies to that card too.
+- **Rankings, Tanks view: top damage and top healer under the podium.** The empty space under the tank podium now shows the raid's top damage and top healer (on Guild, the 30-day boards' first).
+- **Rankings, Damage and Healing: the top tank too.** The card under the podium is now split in two: the top healer (or top damage) and the top tank, by tank score. On a boss, it's that boss's best tank.
+
 ## 5.8.6
 
 - **Only players who were tanking show as tanks.** A rogue (Knewal on Thekal) could show as a tank, even top a raid's tank podium: since 5.8.4 anyone who took a quarter of one enemy's melee counted as holding it, and the Zealots on Thekal and Mandokir's raptor hit whoever is near. WrynnPost 5.8.6 counts only a warrior in Defensive Stance or using a tank's abilities (Revenge, Shield Slam, Shield Bash, Taunt, Mocking Blow, Shield Block, Shield Wall, Last Stand: fury-prot tanks included), a druid in bear form (or using Maul, Swipe, Growl) and a paladin with Righteous Fury or Holy Shield. Rogues, cats and casters never count.

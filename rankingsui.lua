@@ -533,19 +533,27 @@ local function raidCards(p)
   L:SetPoint("TOPLEFT", p, "TOPLEFT", 0, -58)
   L:SetWidth(LEFT_W) L:SetHeight(310 + GROW)
   p.podium = podium(L)
-  -- the best of the other kind, under the podium
-  p.other = CreateFrame("Frame", nil, L)
-  p.other:SetPoint("BOTTOMLEFT", L, "BOTTOMLEFT", 10, 10)
-  p.other:SetWidth(LEFT_W - 20) p.other:SetHeight(46)
-  K.flat(p.other, 0.08, 0.08, 0.09, 0.95, 0.22, 0.22, 0.24)
-  p.otherHead = text(p.other, "GameFontNormalSmall", 1, 0.72, 0.3, "LEFT")
-  p.otherHead:SetPoint("TOPLEFT", p.other, "TOPLEFT", 48, -8)
-  p.otherIcon = iconBox(p.other, 28)
-  p.otherIcon.frame:SetPoint("LEFT", p.other, "LEFT", 9, 0)
-  p.otherName = text(p.other, "GameFontHighlight", 1, 1, 1, "LEFT")
-  p.otherName:SetPoint("TOPLEFT", p.otherHead, "BOTTOMLEFT", 0, -3)
-  p.otherVal = text(p.other, "GameFontNormal", 1, 1, 1, "RIGHT")
-  p.otherVal:SetPoint("RIGHT", p.other, "RIGHT", -10, 0)
+  -- under the podium, side by side: the best of the other kind (top
+  -- healer on Damage, top damage on Healing) and the top tank
+  local half = math.floor((LEFT_W - 20 - 6) / 2)
+  local function mini(k)
+    local c = CreateFrame("Frame", nil, L)
+    c:SetPoint("BOTTOMLEFT", L, "BOTTOMLEFT", 10 + (k - 1) * (half + 6), 10)
+    c:SetWidth(half) c:SetHeight(46)
+    K.flat(c, 0.08, 0.08, 0.09, 0.95, 0.22, 0.22, 0.24)
+    c.icon = iconBox(c, 28)
+    c.icon.frame:SetPoint("LEFT", c, "LEFT", 9, 0)
+    c.head = text(c, "GameFontNormalSmall", 1, 0.72, 0.3, "LEFT")
+    c.head:SetPoint("TOPLEFT", c, "TOPLEFT", 46, -8)
+    c.head:SetWidth(half - 52)
+    c.name = text(c, "GameFontHighlight", 1, 1, 1, "LEFT")
+    c.name:SetPoint("TOPLEFT", c.head, "BOTTOMLEFT", 0, -3)
+    c.name:SetWidth(half - 52)
+    return c
+  end
+  p.other = mini(1)
+  p.otherHead, p.otherIcon, p.otherName = p.other.head, p.other.icon, p.other.name
+  p.topTank = mini(2)
   p.left = L
 
   local R = card(p, "Damage")
@@ -564,18 +572,169 @@ local function raidCards(p)
   p.right = R
 end
 
+local GX_ROW = 17
 local function guildCards(p)
   p.board = {}
-  for i, metric in ipairs({ "dps", "hps" }) do
-    local w = (W - 8) / 2
+  local w = (W - 8) / 2
+  -- the board picked (Damage or Healing) on the left, one at a time
+  for _, metric in ipairs({ "dps", "hps" }) do
     local c = card(p, metric == "dps" and "Damage  ·  average DPS" or "Healing  ·  average HPS")
-    c:SetPoint("TOPLEFT", p, "TOPLEFT", (i - 1) * (w + 8), -30)
+    c:SetPoint("TOPLEFT", p, "TOPLEFT", 0, -30)
     c:SetWidth(w) c:SetHeight(338 + GROW)
     c.rows = barList(c, w, 15 + MORE, -34)
     c.none = text(c, "GameFontDisableSmall", 0.6, 0.6, 0.6, "CENTER")
     c.none:SetPoint("CENTER", c, "CENTER", 0, 0)
     c.none:SetWidth(w - 30)
     p.board[metric] = c
+  end
+  -- and beside it, more of the same kind: the guild's numbers, the best of
+  -- each class, each boss's best fight
+  local g = card(p, "Damage  ·  Last 30 Days")
+  g:SetPoint("TOPLEFT", p, "TOPLEFT", w + 8, -30)
+  g:SetWidth(w) g:SetHeight(338 + GROW)
+  p.gx = g
+  local tw = math.floor((w - 20 - 12) / 3)
+  g.tiles = {}
+  for k = 1, 3 do
+    local t = CreateFrame("Frame", nil, g)
+    t:SetPoint("TOPLEFT", g, "TOPLEFT", 10 + (k - 1) * (tw + 6), -32)
+    t:SetWidth(tw) t:SetHeight(52)
+    K.flat(t, 0.08, 0.08, 0.09, 0.95, 0.22, 0.22, 0.24)
+    t.head = text(t, "GameFontNormalSmall", 1, 0.72, 0.3, "LEFT")
+    t.head:SetPoint("TOPLEFT", t, "TOPLEFT", 8, -6) t.head:SetWidth(tw - 16)
+    t.val = text(t, "GameFontHighlightLarge", 1, 1, 1, "LEFT")
+    t.val:SetPoint("TOPLEFT", t, "TOPLEFT", 8, -20) t.val:SetWidth(tw - 16)
+    t.sub = text(t, "GameFontDisableSmall", 0.65, 0.65, 0.65, "LEFT")
+    t.sub:SetPoint("TOPLEFT", t, "TOPLEFT", 8, -37) t.sub:SetWidth(tw - 16) t.sub:SetHeight(12)
+    t.sub.sepgpTruncates = true
+    g.tiles[k] = t
+  end
+  g.classHead = text(g, "GameFontNormalSmall", 1, 0.72, 0.3, "LEFT")
+  g.classHead:SetPoint("TOPLEFT", g, "TOPLEFT", 12, -94)
+  g.classHead:SetText("BEST OF EACH CLASS")
+  local cw = math.floor((w - 20 - 10) / 2)
+  g.classes = {}
+  for k = 1, 10 do
+    local col, row = math.mod(k - 1, 2), math.floor((k - 1) / 2)
+    local r = CreateFrame("Frame", nil, g)
+    r:SetPoint("TOPLEFT", g, "TOPLEFT", 10 + col * (cw + 10), -110 - row * 18)
+    r:SetWidth(cw) r:SetHeight(16)
+    r.icon = iconBox(r, 14)
+    r.icon.frame:SetPoint("LEFT", r, "LEFT", 1, 0)
+    r.name = text(r, "GameFontHighlightSmall", 1, 1, 1, "LEFT")
+    r.name:SetPoint("LEFT", r, "LEFT", 22, 0) r.name:SetWidth(cw - 92) r.name:SetHeight(14)
+    r.name.sepgpTruncates = true
+    r.value = text(r, "GameFontHighlightSmall", 0.93, 0.93, 0.93, "RIGHT")
+    r.value:SetPoint("RIGHT", r, "RIGHT", -2, 0) r.value:SetWidth(68)
+    r:Hide()
+    g.classes[k] = r
+  end
+  g.bossHead = text(g, "GameFontNormalSmall", 1, 0.72, 0.3, "LEFT")
+  g.bossHead:SetText("EACH BOSS  ·  BEST FIGHT")
+  g.bosses = {}
+  -- (the bosses start under the classes shown: as many rows as fit when
+  -- there's one row of classes; fewer are shown under more)
+  g.H = 338 + GROW
+  for k = 1, math.max(3, math.floor((g.H - 154 - 10) / GX_ROW)) do
+    local r = CreateFrame("Button", nil, g)
+    r:SetWidth(w - 20) r:SetHeight(GX_ROW - 1)
+    r.hl = tex(r, "BACKGROUND", 1, 1, 1, 0)
+    r.hl:SetPoint("TOPLEFT", r, "TOPLEFT", -8, 0)
+    r.hl:SetPoint("BOTTOMRIGHT", r, "BOTTOMRIGHT", 8, 0)
+    r.boss = text(r, "GameFontHighlightSmall", 0.85, 0.85, 0.85, "LEFT")
+    r.boss:SetPoint("LEFT", r, "LEFT", 2, 0) r.boss:SetWidth(math.floor((w - 20) * 0.45)) r.boss:SetHeight(14)
+    r.boss.sepgpTruncates = true
+    r.icon = iconBox(r, 12)
+    r.icon.frame:SetPoint("LEFT", r, "LEFT", math.floor((w - 20) * 0.45) + 6, 0)
+    r.name = text(r, "GameFontHighlightSmall", 1, 1, 1, "LEFT")
+    r.name:SetPoint("LEFT", r.icon.frame, "RIGHT", 5, 0) r.name:SetWidth(math.floor((w - 20) * 0.55) - 96) r.name:SetHeight(14)
+    r.name.sepgpTruncates = true
+    r.value = text(r, "GameFontHighlightSmall", 0.93, 0.93, 0.93, "RIGHT")
+    r.value:SetPoint("RIGHT", r, "RIGHT", -2, 0) r.value:SetWidth(68)
+    r:SetScript("OnEnter", function() this.hl:SetVertexColor(1, 1, 1, 0.07) end)
+    r:SetScript("OnLeave", function() this.hl:SetVertexColor(1, 1, 1, 0) end)
+    r:SetScript("OnClick", function() if this.go then this.go() end end)
+    r:Hide()
+    g.bosses[k] = r
+  end
+  g.more = text(g, "GameFontDisableSmall", 0.55, 0.55, 0.55, "RIGHT")
+  g:EnableMouseWheel(true)
+  g:SetScript("OnMouseWheel", function()
+    p.gxOff = math.max(0, (p.gxOff or 0) - arg1)
+    p:Refresh()
+  end)
+  g.none = text(g, "GameFontDisableSmall", 0.6, 0.6, 0.6, "CENTER")
+  g.none:SetPoint("CENTER", g, "CENTER", 0, 0)
+  g.none:SetWidth(w - 30)
+end
+
+-- the card beside the guild board: the picked kind's numbers
+local function paintGuildExtra(p, metric, rows)
+  local g, unit = p.gx, METRIC[metric]
+  g.title:SetText((metric == "hps" and "Healing" or "Damage") .. "  ·  Last " .. CH.BOARD_DAYS .. " Days")
+  local tops = CH:BossTops(metric, p.classFilter)
+  local sum, best = 0, nil
+  for _, r in ipairs(rows) do sum = sum + r.value end
+  for _, t in ipairs(tops) do if not best or t.value > best.value then best = t end end
+  local n = table.getn(rows)
+  local tiles = {
+    { metric == "hps" and "GUILD AVERAGE HPS" or "GUILD AVERAGE DPS", n > 0 and (math.floor(sum / n + 0.5) .. " " .. unit) or "-",
+      n .. (n == 1 and " player" or " players") .. " on the board" },
+    { "BEST SINGLE FIGHT", best and (best.value .. " " .. unit) or "-",
+      best and (K.classText(best.name, best.class) .. "|cffa0a0a0 · " .. best.boss .. "|r") or "" },
+    { "BOSS KILLS", tops.fights or 0, table.getn(tops) .. (table.getn(tops) == 1 and " boss" or " bosses") .. ", last " .. CH.BOARD_DAYS .. " days" },
+  }
+  for k, t in ipairs(g.tiles) do
+    t.head:SetText(tiles[k][1]) t.val:SetText(tiles[k][2]) t.sub:SetText(tiles[k][3])
+  end
+  -- the best of each class: the board's first of each
+  local seen, classes = {}, {}
+  for _, r in ipairs(rows) do
+    if r.class and not seen[r.class] then seen[r.class] = true table.insert(classes, r) end
+  end
+  for k, r in ipairs(g.classes) do
+    local c = classes[k]
+    if c then
+      r.icon:SetTexture(classIcon(c.class))
+      r.name:SetText(K.classText(c.name, c.class))
+      r.value:SetText(c.value .. " " .. unit)
+      r:Show()
+    else
+      r:Hide()
+    end
+  end
+  -- each boss's best fight, newest raids first, under the classes; the
+  -- wheel scrolls
+  local head = -110 - math.max(1, math.ceil(table.getn(classes) / 2)) * 18 - 8
+  g.bossHead:ClearAllPoints() g.bossHead:SetPoint("TOPLEFT", g, "TOPLEFT", 12, head)
+  g.more:ClearAllPoints() g.more:SetPoint("TOPRIGHT", g, "TOPRIGHT", -12, head)
+  local shown = math.min(table.getn(g.bosses), math.floor((g.H + head - 16 - 10) / GX_ROW))
+  for k, r in ipairs(g.bosses) do
+    r:ClearAllPoints() r:SetPoint("TOPLEFT", g, "TOPLEFT", 10, head - 16 - (k - 1) * GX_ROW)
+  end
+  local off = math.max(0, math.min(p.gxOff or 0, table.getn(tops) - shown))
+  p.gxOff = off
+  for k, r in ipairs(g.bosses) do
+    local t = k <= shown and tops[k + off]
+    if t then
+      r.boss:SetText(t.boss)
+      r.icon:SetTexture(classIcon(t.class))
+      r.name:SetText(K.classText(t.name, t.class))
+      r.value:SetText(t.value .. " " .. unit)
+      local id, b = t.raid, t.b
+      r.go = function() p:Go(id, b, metric) end
+      r:Show()
+    else
+      r.go = nil
+      r:Hide()
+    end
+  end
+  g.more:SetText(table.getn(tops) > shown and ((off + 1) .. "-" .. math.min(off + shown, table.getn(tops)) .. " of " .. table.getn(tops)) or "")
+  if table.getn(tops) == 0 then
+    g.none:SetText("No boss kills in the last " .. CH.BOARD_DAYS .. " days.")
+    g.none:Show()
+  else
+    g.none:Hide()
   end
 end
 
@@ -720,17 +879,37 @@ local function paintRaid(p, grow)
   local top = CH:Rows(raid, p.boss, other)[1]
   if top then
     p.other:Show()
-    p.otherHead:SetText(other == "hps" and "TOP HEALER" or "TOP DAMAGE")
+    p.otherHead:SetText((other == "hps" and "TOP HEALER" or "TOP DAMAGE") .. "  ·  " .. top.value .. " " .. METRIC[other])
     p.otherIcon:SetTexture(classIcon(top.class))
     p.otherName:SetText(K.classText(top.name, top.class))
-    p.otherVal:SetText(top.value .. " " .. METRIC[other] .. "  " .. scoreText(top.score))
   else
     p.other:Hide()
+  end
+  -- the top tank: on a boss, the best tank score there; on the whole raid,
+  -- the raid's tank podium's first
+  local tank
+  if p.boss then
+    for _, t in ipairs(CH:Tanks(raid, raid.b[p.boss])) do
+      local sc = CH:TankScore(raid, p.boss, t.name)
+      if sc and (not tank or sc > tank.score) then tank = { name = t.name, class = t.class, score = sc } end
+    end
+  else
+    tank = CH:TankBoard(nil, raid)[1]
+  end
+  if tank then
+    p.topTank:Show()
+    p.topTank.head:SetText("TOP TANK  ·  Score " .. tank.score)
+    p.topTank.icon:SetTexture(classIcon(tank.class))
+    p.topTank.name:SetText(K.classText(tank.name, tank.class))
+  else
+    p.topTank:Hide()
   end
 end
 
 local function paintGuild(p, grow)
+  local picked = (p.metric == "hps") and "hps" or "dps"
   for metric, c in pairs(p.board) do
+   if metric == picked then
     local rows = CH:Board(metric)
     local most = rows[1] and rows[1].value or 1
     local items = {}
@@ -752,8 +931,15 @@ local function paintGuild(p, grow)
     else
       c.none:Hide()
     end
+    local mine = rows
+    if p.classFilter then
+      mine = {}
+      for _, r in ipairs(rows) do if r.class == p.classFilter then table.insert(mine, r) end end
+    end
+    paintGuildExtra(p, metric, mine)
+   end
   end
-  startSparkle(p, { p.board.dps.rows, p.board.hps.rows })
+  startSparkle(p, { p.board[picked].rows })
 end
 
 local function paintYou(p, grow)
@@ -831,7 +1017,9 @@ local function showOnly(p, view)
   local function vis(o, on) if on then o:Show() else o:Hide() end end
   vis(p.raidDrop, view == "raids" or (view == "consumes" and p.cScope == "raid") or (view == "tanks" and p.view ~= "guild")) vis(p.bossDrop, view == "raids") vis(p.length, view == "raids")
   vis(p.left, view == "raids") vis(p.right, view == "raids")
-  for _, c in pairs(p.board) do vis(c, view == "guild") end
+  local picked = (p.metric == "hps") and "hps" or "dps"
+  for m, c in pairs(p.board) do vis(c, view == "guild" and m == picked) end
+  vis(p.gx, view == "guild")
   vis(p.youLeft, view == "you") vis(p.youRight, view == "you")
   for _, b in pairs(p.metrics) do vis(b, view ~= "empty") end
   vis(p.empty, view == "empty")
@@ -882,10 +1070,8 @@ function UI.builders.rankings(p)
     elseif m == "consumes" then self.cScope = (view == "raids") and "raid" or view view = "consumes"
     elseif m == "records" then view = "records" end
     for k, b in pairs(self.metrics) do
-      local on = k == m
-      -- Guild shows the damage and healing boards side by side
-      if self.view == "guild" and (m == "dps" or m == "hps") then on = k == "dps" or k == "hps" end
-      K.paintViewTab(b, on)
+      -- only the button picked is lit (Guild shows both boards anyway)
+      K.paintViewTab(b, k == m)
     end
     local raids = CH:Raids()
     if not CH:Raid(self.raidId) then self.raidId = raids[1] and raids[1].id self.boss = nil end

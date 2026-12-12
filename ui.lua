@@ -1197,15 +1197,7 @@ paintCard = function(f)
   local r, g, b = UI:ThemeColor("bg")
   r, g, b = math.min(1, r + 0.02), math.min(1, g + 0.02), math.min(1, b + 0.02)
   f.flatBg = { r, g, b, 0.9 }
-  if f.fill then
-    -- its own fill (a texture over the whole card) in place of the
-    -- backdrop's: the backdrop's centre didn't follow the card's size in
-    -- the game and stayed a small square in its corner
-    f.fill:SetTexture(r, g, b, 0.9)
-    f:SetBackdropColor(r, g, b, 0)
-  else
-    f:SetBackdropColor(r, g, b, 0.9)
-  end
+  f:SetBackdropColor(r, g, b, 0.9)
 end
 UI.paintCard = paintCard
 local function card(parent, title)
@@ -4371,17 +4363,22 @@ function UI.builders.prefs(p)
   local COL2 = math.floor(PW / 2) + 6  -- a second column inside a card
   p.opts, p.sections, p.sectionButtons, p.cards = {}, {}, {}, {}
 
-  -- a section is its card: its own size and place (not stretched over a
-  -- holder frame, which could leave the card a dot in the game)
+  -- the grey panel behind the sections: placed by two corners, like Raid
+  -- Night's (a card sized with SetWidth/SetHeight drew only part of its
+  -- backdrop in the game: a small square in its corner, no grey)
+  local back = card(p)
+  back:SetPoint("TOPLEFT", p, "TOPLEFT", PX, -TOP)
+  back:SetPoint("BOTTOMRIGHT", p, "BOTTOMLEFT", PX + PW, 30)
+  p.sectionBack = back
+  -- a section: its title and controls, over that panel (no backdrop of its own)
   local function section(key, title, height)
     local c = card(p, title)
+    cards[c] = nil
+    c:SetBackdrop(nil)
+    c.flatBg = nil
+    if c.SetFrameLevel and back.GetFrameLevel then c:SetFrameLevel((back:GetFrameLevel() or 1) + 2) end
     c:SetPoint("TOPLEFT", p, "TOPLEFT", PX, -TOP)
     c:SetWidth(PW) c:SetHeight(height)
-    -- the grey card colour as a texture over the whole section (Raid
-    -- Night's look): the backdrop alone showed only its border here
-    c.fill = c:CreateTexture(nil, "BACKGROUND")
-    c.fill:SetAllPoints(c)
-    paintCard(c)
     c.flowSection = c
     c:Hide()
     p.sections[key] = c

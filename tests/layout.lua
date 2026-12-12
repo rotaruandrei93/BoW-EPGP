@@ -583,6 +583,8 @@ pcall(function()
   rp:Refresh() pcall(shot, "rankings-boss-healing")
   rp.view, rp.boss = "guild", nil
   rp:Refresh() pcall(shot, "rankings-guild")
+  rp.metric = "dps"
+  rp:Refresh() pcall(shot, "rankings-guild-dps")
   rp.view, rp.metric = "you", "dps"
   rp:Refresh() pcall(shot, "rankings-you")
   rp.view, rp.metric = "raids", "records"
