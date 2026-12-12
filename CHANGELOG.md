@@ -1,6 +1,8 @@
 # Changelog
 
 ## 5.8.10
+- Animations on the Raid pages too (Standings, EP/GP Log, Wishlist, Calendar, Soft-Res, Resets): cards fade in from the top down and rows slide in one after another; on Rankings, whose bars already grow in, the cards fade in.
+- Click the Next Raid box under the menu to open that raid in the Calendar (its sign-ups, groups and soft-reserves). Under the Guild menu, the gold box opens Bank Alts.
 - Rankings, Guild · 30 Days, Tanks: laid out like Damage and Healing: the tank board (average tank score, threat a second) on the left; beside it the guild's average score, the best single fight, boss kills tanked, the best tank of each class and each boss's best tanking (click to open the fight).
 - Rankings: the Top Damage / Healer / Tank cards put the title, the name and the number on lines of their own, so a name is never cut short.
 - Animations on the Guild pages (Bank Alts, Vault, Requests, Boards, Crafters, Attunements, AH Prices, Census): cards and tiles fade in from the top down and their rows slide in one after another. Census bars grow out, its level columns rise and its numbers count up (on the way in, on a new view, and when a census first arrives); an AH price counts up to itself. They follow the animation settings (speed, off).

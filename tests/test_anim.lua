@@ -132,10 +132,11 @@ test("tabs: the gold line slides to the new tab, the page fades in", function()
   ok(UI.underlineAt[1] == s.tabX, "starts where it was")
   wow.advance(0.3)
   eq(UI.underlineAt[1], l.tabX, "under Guild")
-  UI:ShowTab("calendar")
-  eq(UI.pages.calendar:GetAlpha(), 0, "page fades in")
+  -- (a page without an entrance of its own: the whole page fades in)
+  UI:ShowTab("prefs")
+  eq(UI.pages.prefs:GetAlpha(), 0, "page fades in")
   wow.advance(0.3)
-  eq(UI.pages.calendar:GetAlpha(), 1)
+  eq(UI.pages.prefs:GetAlpha(), 1)
   UI.frame:Hide()
 end)
 
@@ -538,6 +539,29 @@ test("Census bars grow out and its numbers count up; an AH price counts up to it
   ok(big:GetText() ~= BX.money(25500), "counting: " .. tostring(big:GetText()))
   wow.advance(1.5)
   eq(big:GetText(), BX.money(25500))
+  UI.frame:Hide()
+end)
+
+test("the Next Raid box opens that raid in the Calendar", function()
+  on()
+  local now = time()
+  sepgp_raidcal_db = nil
+  local RC = sepgp_raidcal
+  if RC.DB then RC:DB() end
+  UI:Open("standings")
+  -- two raids from Discord; the sooner one is the box's
+  local ok1 = pcall(function()
+    RC:DB().events = { ev2 = { id = "ev2", title = "Molten Core", startTime = now + 7200 },
+      ev1 = { id = "ev1", title = "Blackwing Lair", startTime = now + 3600 } }
+  end)
+  ok(ok1, "raids from Discord")
+  local first = RC:Upcoming()[1]
+  eq(first.id, "ev1", "the sooner one")
+  UI:LayoutNav()
+  ok(UI.summary.go, "the box can be clicked")
+  this = UI.summary UI.summary.__scripts.OnMouseUp()
+  eq(UI.currentEntry, "calendar", "the Calendar")
+  eq(UI.pages.calendar.sel, "e:" .. first.id, "on that raid")
   UI.frame:Hide()
 end)
 

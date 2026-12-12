@@ -1672,6 +1672,8 @@ function UI:Create()
     GameTooltip:Show()
   end)
   sum:SetScript("OnLeave", function() GameTooltip:Hide() end)
+  -- a click: where the figures come from (the next raid: that raid in the Calendar)
+  sum:SetScript("OnMouseUp", function() if this.go then GameTooltip:Hide() this.go() end end)
   self.summary = sum
   local rule = f:CreateTexture(nil, "ARTWORK")
   rule:SetTexture(0.23, 0.23, 0.25, 1)
@@ -1863,14 +1865,15 @@ function UI:LayoutNav()
   end
   local sum = self.summary
   local fill = UI.summaries[g.key]
-  local okS, ic, label, value, sub, tip = false
-  if fill then okS, ic, label, value, sub, tip = pcall(fill) end
+  local okS, ic, label, value, sub, tip, go = false
+  if fill then okS, ic, label, value, sub, tip, go = pcall(fill) end
   if okS and ic then
     sum:ClearAllPoints()
     sum:SetPoint("TOPLEFT", f, "TOPLEFT", 14, -76 - y - 6)
     sum.icon:SetTexture(ICONS .. ic)
     sum.label:SetText(label or "") sum.value:SetText(value or "") sum.sub:SetText(sub or "")
     sum.tip = type(tip) == "table" and tip or nil
+    sum.go = type(go) == "function" and go or nil
     sum:Show()
   else
     sum:Hide()
@@ -1926,7 +1929,7 @@ UI.summaries.guild = function()
     return "INV_Misc_Coin_02", "Guild vault gold", (v and v.gold) and GB.money(v.gold) or "|cff808080not read yet|r", waiting
   end
   return "INV_Misc_Coin_01", "Bank alts' gold", table.getn(alts) > 0 and GB.money(total) or "|cff808080none yet|r",
-    waiting
+    waiting, nil, function() UI:OpenGuild("alts") end
 end
 UI.summaries.raid = function()
   local e = sepgp_raidcal:Upcoming()[1]
@@ -1944,13 +1947,26 @@ UI.summaries.raid = function()
   local h, m
   if GetGameTime then h, m = GetGameTime() end
   local tip = { e.title or "Raid", date("%A %b %d, %H:%M", t) .. " on your clock.",
-    string.format("Server time now: %02d:%02d.", h or 0, m or 0), "From the Discord calendar; the Calendar page has the sign-ups." }
+    string.format("Server time now: %02d:%02d.", h or 0, m or 0), "From the Discord calendar.",
+    "|cff999999Click: open it in the Calendar (sign-ups, groups, soft-reserves)|r" }
+  local id = e.id
+  local function go() UI:OpenRaid(id) end
   if t <= now then
     return "INV_Misc_PocketWatch_01", "|cff40ff40Raid now|r", e.title or "?",
-      "started " .. span(now - t) .. " ago · " .. date("%H:%M", t), tip
+      "started " .. span(now - t) .. " ago · " .. date("%H:%M", t), tip, go
   end
   return "INV_Misc_PocketWatch_01", "Next raid", e.title or "?",
-    "in " .. span(t - now) .. " · " .. date("%a %H:%M", t), tip
+    "in " .. span(t - now) .. " · " .. date("%a %H:%M", t), tip, go
+end
+
+-- the Calendar on one raid (its sign-ups, groups and soft-reserves)
+function UI:OpenRaid(eventId)
+  self:Open("calendar")
+  local p = self.pages.calendar
+  if p and eventId then
+    p.sel = "e:" .. eventId
+    if p.Refresh then p:Refresh() end
+  end
 end
 
 function UI:Footer()
@@ -2029,7 +2045,7 @@ function UI:ShowTab(key, view)
   if changed and ENTRANCE[e.key] then page.grow = true end
   if changed and not ENTRANCE[e.key] then A:Tween(page, "alpha", 0, 1, A:Dur("tabs", 0.15), function(f, v) f:SetAlpha(v) end) end
   if page.Refresh then page:Refresh() end
-  if changed and ENTRANCE[e.key] then UI:Entrance(page) end
+  if changed and ENTRANCE[e.key] then UI:Entrance(page, ENTRANCE[e.key] == "cards") end
   page.grow = nil
   UI:CloseMenu()
 end
@@ -2041,7 +2057,10 @@ end
 -- while it plays is let be.
 ---------------------------------------------------------------------------
 ENTRANCE = { gbank = true, vault = true, requests = true, boards = true, crafters = true,
-  attunes = true, market = true, census = true }
+  attunes = true, market = true, census = true,
+  standings = true, log = true, wishlist = true, calendar = true, softres = true, resets = true,
+  -- (Rankings' rows have their own entrance: only its cards fade in)
+  rankings = "cards" }
 
 local function shownKids(f)
   local out = {}
@@ -2086,7 +2105,7 @@ local function enter(f, delay, dur, slide)
   if x0 then lastX = x0 - 14 f:ClearAllPoints() f:SetPoint(p1, rel, p2, lastX, y0) end
 end
 
-function UI:Entrance(page)
+function UI:Entrance(page, cardsOnly)
   if not (A and A.On and A:On("tabs")) then return end
   local t = 0
   for _, card in ipairs(shownKids(page)) do
@@ -2100,6 +2119,7 @@ function UI:Entrance(page)
         for _, rr in ipairs(shownKids(r)) do if (rr:GetHeight() or 0) <= 44 then table.insert(rows, rr) end end
       end
     end
+    if cardsOnly then rows = {} end
     for i, r in ipairs(rows) do
       n = math.min(i, 18)
       enter(r, t + 0.08 + n * 0.03, 0.3, true)
