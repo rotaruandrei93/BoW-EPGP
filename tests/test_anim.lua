@@ -586,4 +586,45 @@ test("the Next Raid box opens that raid in the Calendar", function()
   UI.frame:Hide()
 end)
 
+test("a list's rows share the space left under the last one, so they reach the bottom", function()
+  on()
+  UI:Open("standings")
+  local L = UI.kit.list(CreateFrame("Frame", nil, UIParent), { { title = "Item", width = 100 } }, 15)
+  ok(L, "a list")
+  -- a 520 px list with 24 px rows: 20 fit (18 + 480), 22 px over
+  local rowH = L.rowH
+  wow.measure = function(o, k)
+    if o == L then
+      if k == "GetTop" then return 1000 end
+      if k == "GetBottom" then return 1000 - (18 + 20 * rowH + rowH / 2) end
+    end
+    for r, row in ipairs(L.rows) do
+      if o == row and k == "GetTop" then return 1000 - 18 - (r - 1) * (L.step or rowH) end
+    end
+    return 1
+  end
+  local ok1, err = pcall(function() L:Fit() end)
+  wow.measure = nil
+  ok(ok1, tostring(err))
+  eq(L.nrows, 20, "the rows that fit")
+  ok(math.abs(L.step - (20 * rowH + rowH / 2) / 20) < 1e-6, "each a little taller: " .. tostring(L.step))
+  eq(L.rows[2].__h, L.step, "rows as tall as their spacing")
+  -- fitting again (the same height) keeps them
+  wow.measure = function(o, k)
+    if o == L then
+      if k == "GetTop" then return 1000 end
+      if k == "GetBottom" then return 1000 - (18 + 20 * rowH + rowH / 2) end
+    end
+    for r, row in ipairs(L.rows) do
+      if o == row and k == "GetTop" then return 1000 - 18 - (r - 1) * L.step end
+    end
+    return 1
+  end
+  pcall(function() L:Fit() end)
+  wow.measure = nil
+  eq(L.nrows, 20, "still 20")
+  UI.lists[L] = nil
+  UI.frame:Hide()
+end)
+
 runTests()

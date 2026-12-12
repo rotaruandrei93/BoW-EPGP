@@ -1476,12 +1476,29 @@ local function list(parent, columns, nrows, decorate)
       return self:GetTop(), self:GetBottom(), self.rows[1] and self.rows[1]:GetTop(), self.rows[2] and self.rows[2]:GetTop()
     end)
     if okm and top and bottom and r1 and r2 and r1 > r2 and top > bottom then
-      h = (top - bottom) * self.rowH / (r1 - r2)
+      h = (top - bottom) * (self.step or self.rowH) / (r1 - r2)
     else
       h = self:GetHeight()
     end
     if h and h > 40 then
       self.nrows = math.max(1, math.min(self.maxRows, math.floor((h - 18) / self.rowH + 0.01)))
+      -- the rows share what's left under the last one, so they reach the
+      -- bottom of the box instead of leaving a band (a pixel or two each)
+      local step = self.rowH
+      if self.nrows < self.maxRows then step = math.min(self.rowH * 1.5, (h - 18) / self.nrows) end
+      self:Space(step)
+    end
+  end
+  -- place the rows `step` apart, each as tall
+  function L:Space(step)
+    if self.step and math.abs(self.step - step) < 0.05 then return end
+    self.step = step
+    for r, row in ipairs(self.rows) do
+      row:SetHeight(step)
+      row:ClearAllPoints()
+      row:SetPoint("TOPLEFT", self, "TOPLEFT", 0, -18 - (r - 1) * step)
+      row:SetPoint("RIGHT", self, "RIGHT", -14, 0)
+      for _, c in ipairs(row.cells) do c:SetHeight(step) end
     end
   end
   -- Settings > Windows: compact, normal or comfortable rows
@@ -1489,13 +1506,8 @@ local function list(parent, columns, nrows, decorate)
     h = math.max(14, math.min(28, h or ROW_H))
     if h == self.rowH then if self.data then self:Render() end return end
     self.rowH = h
-    for r, row in ipairs(self.rows) do
-      row:SetHeight(h)
-      row:ClearAllPoints()
-      row:SetPoint("TOPLEFT", self, "TOPLEFT", 0, -18 - (r - 1) * h)
-      row:SetPoint("RIGHT", self, "RIGHT", -14, 0)
-      for _, c in ipairs(row.cells) do c:SetHeight(h) end
-    end
+    self.step = nil
+    self:Space(h)
     if self.data then self:SetData(self.data) end
   end
   -- anchors can settle after the list was first filled: fit again on show
@@ -2092,10 +2104,11 @@ local function enter(f, delay, dur)
   end, function(o) o:SetAlpha(1) end, A.ease.linear)
 end
 
-function UI:Entrance(page, cardsOnly)
+function UI:Entrance(page, cardsOnly, pick)
   if not (A and A.On and A:On("tabs")) then return end
   local t = 0
   for _, card in ipairs(shownKids(page)) do
+   if not pick or pick(card) then
     enter(card, t, 0.3)
     -- the card's rows, one after another (the first 18; the rest with the last)
     local rows, n = {}, 0
@@ -2113,8 +2126,11 @@ function UI:Entrance(page, cardsOnly)
     end
     -- (a page of many parts: the later ones together, not ever later)
     t = math.min(t + 0.05, 0.3)
+   end
   end
 end
+-- whether f is a card (K.card)
+function UI.IsCard(f) return cards[f] and true or false end
 
 -- the selected tab in the accent colour
 function UI:PaintTabs(key)

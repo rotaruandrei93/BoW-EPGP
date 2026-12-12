@@ -1163,6 +1163,9 @@ function UI.builders.rankings(p)
     elseif self.ext and self.ext:Paints(view) then self.ext:Paint(self, view, grow)
     else paintRaid(self, grow) end
     if self.ext then self.ext:After(self) end
+    -- another view: its cards fade in, top down (the bars grow on their own)
+    if grow and view ~= self.lastShown and UI.IsCard then UI:Entrance(self, true, UI.IsCard) end
+    self.lastShown = view
   end
   -- a fresh look each time the page is opened
   -- and the newest raids asked for (at once the first time, when it's empty)

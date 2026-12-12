@@ -220,6 +220,36 @@ test("with animations on: everything rises, counts up and ends on the real numbe
   run("you", "dps")
   eq(p.big:GetText(), 83, "the big number ends on my average")
   eq(p.cols[1].bar.__h, 110 * 0.83, "a trend column at its height")
+  -- Records: the rows fade in one after another, their kill times rise
+  p.view, p.metric, p.grow = "raids", "records", true
+  p:Refresh()
+  A:Step(0.05)
+  local r1 = p.records.rows[1]
+  ok((r1.__alpha or 1) < 1, "a record row is still fading in")
+  local sp = r1.spark[1]
+  ok(sp.h and sp.__h < sp.h, "its kill time is still rising")
+  for _ = 1, 200 do A:Step(0.02) end
+  eq(r1.__alpha, 1, "the row ends shown") eq(sp.__h, sp.h, "the column at its height")
+  -- You · Tanks: the score counts up, the lines fade in
+  send('CHRONR::{id="youtank1",v=9,n="Zul\'Gurub",t=' .. (time() - 1800) .. ',k=3,pl={"Officer:WARRIOR","Alice:PRIEST"},' ..
+    'b={{n="Hakkar",s=100,d="1:300:50",h="2:700:80",x="",w=0,dl="",tk="1:40:12:2:1:300:500:D",pu=0,cl=0,tp=800},' ..
+    '{n="Jin\'do the Hexxer",s=100,d="1:300:50",h="2:700:80",x="",w=0,dl="",tk="1:40:12:2:1:300:500:D",pu=0,cl=0,tp=800},' ..
+    '{n="Bloodlord Mandokir",s=100,d="1:300:50",h="2:700:80",x="",w=0,dl="",tk="1:40:12:2:1:300:500:D",pu=0,cl=0,tp=800}}}')
+  local me = UnitName
+  UnitName = function() return "Officer" end
+  p.view, p.metric, p.grow = "you", "tanks", true
+  p:Refresh()
+  A:Step(0.05)
+  local Y = p.tLeft.you
+  ok(Y:IsShown(), "my tank numbers")
+  ok((Y.lines[1].k.__alpha or 1) < 1, "a line still fading in")
+  for _ = 1, 200 do A:Step(0.02) end
+  local row
+  for _, r in ipairs(CH:TankBoard()) do if r.name == "Officer" then row = r end end
+  ok(string.find(Y.big:GetText(), tostring(row.score) .. "|r$"), "the score counted up to mine: " .. Y.big:GetText())
+  eq(Y.lines[1].k.__alpha, 1, "the lines end shown")
+  UnitName = me
+  p.view, p.metric = "raids", "dps"
   p:Hide()
   if p.__scripts.OnHide then this = p p.__scripts.OnHide() end
   ok(not A:Busy(p, "sparkle"), "the shine stops with the page")
