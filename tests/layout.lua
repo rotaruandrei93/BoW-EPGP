@@ -688,6 +688,29 @@ pcall(function()
   if okD then table.insert(screens, "loot-preview") else print("dump loot-preview: " .. tostring(errD)) end
   LW.frame:Hide()
 end)
+-- gives to undo: Undo / Trade to on the given rows, the last give at the bottom
+pcall(function()
+  local LW, U = sepgp_lootWin, sepgp_undoGive
+  if LW.frame then LW.closing = true LW.frame:Hide() LW.closing = nil end
+  LW:Preview()
+  local shows = LW.ShowsGives
+  LW.ShowsGives = function() return true end
+  LW.items[3].gone = true
+  LW.givenTo[3], LW.givenTo[4] = "Rimorol", "Donzill"
+  U.gives = {}
+  sepgp:RecordGive(LW.items[3].link, "Rimorol")
+  U.gives[1].at = GetTime() - 48
+  sepgp:RecordGive(LW.items[4].link, "Donzill")
+  U.gives[2].at = GetTime() - 6
+  LW:Refresh()
+  local okD, errD = pcall(dump, LW.frame, "loot-gives")
+  if okD then table.insert(screens, "loot-gives") else print("dump loot-gives: " .. tostring(errD)) end
+  LW.ShowsGives = shows
+  U.gives = {}
+  LW.items[3].gone = nil
+  LW.frame:Hide()
+  if U.bar then U.bar:Hide() end
+end)
 -- the tour, a few of its steps
 pcall(function()
   wow.canEditOfficerNote = nil
