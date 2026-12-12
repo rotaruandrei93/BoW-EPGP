@@ -298,7 +298,7 @@ test("fairness: the board shows how often a bidder comes; hovering shows their c
   wow.lootMethod, wow.lootMasterPartyID = nil, nil
 end)
 
-test("Undo a give: the GP back and the item asked back; Trade to: the GP goes to the right player; the raid is told, nobody whispered", function()
+test("a give put right from History: Undo takes the GP and the loot record back; Move moves both", function()
   local function round(ms)
     bids(ms, {}, {})
     sepgp.bid_item = { link = "item:19019:0:0:0", linkFull = SWORD, name = "Thunderfury", price = 50, off_price = 12, copies = 1 }
@@ -306,7 +306,7 @@ test("Undo a give: the GP back and the item asked back; Trade to: the GP goes to
   end
   setup({ { "Alice", 3, "{100:50}" }, { "Bob", 3, "{100:20}" } })
   raiders()
-  sepgp_undoGive.gives, sepgp_undoGive.last = {}, nil
+  sepgp_looted = {}
   wow.lootMethod, wow.lootMasterPartyID = "master", 0
   wow.loot = { SWORD }
   sepgp._usedSlots = {}
@@ -314,50 +314,33 @@ test("Undo a give: the GP back and the item asked back; Trade to: the GP goes to
   sepgp:AwardPendingLoot()
   wow.advance(5)
   eq(note("Bob"), "{100:70}", "Bob charged")
-  local U = sepgp_undoGive
-  ok(U.bar and U.bar:IsShown(), "the Undo bar")
-  ok(string.find(U.bar.text:GetText(), "to Bob"), U.bar.text:GetText())
-  wow.chat = {}
-  U:Undo()
-  eq(note("Bob"), "{100:20}", "GP back")
-  ok(not U.bar:IsShown(), "bar gone")
-  local toRaid, whispered
-  for _, m in ipairs(wow.chat) do
-    if m[1] == "RAID" and string.find(m[2] or "", "trade it back to") then toRaid = m[2] end
-    if m[1] == "WHISPER" then whispered = true end
+  ok(not getglobal("BoWEPGPUndoBar"), "no undo bar")
+  local li = sepgp.loot_index
+  local function records(name)
+    local n = 0
+    for _, d in ipairs(sepgp_looted) do if d[li.player] == name then n = n + 1 end end
+    return n
   end
-  ok(toRaid, "the raid is told to trade it back")
-  ok(not whispered, "nobody whispered")
-  ok(string.find(U.bar.move.label:GetText(), "^Trade [Tt]o"), U.bar.move.label:GetText())
-  -- Trade to: given to Bob, should have been Alice's
+  eq(records("Bob"), 1, "the loot record")
+  local H = sepgp_historyMod
+  local l = H:store()
+  local e = l[table.getn(l)]
+  eq(e.kind, "GP")
+  sepgp:historyUndoGive(e)
+  eq(note("Bob"), "{100:20}", "GP back")
+  eq(records("Bob"), 0, "the loot record gone")
+  -- Move: given to Bob, should have been Alice's
   wow.loot = { SWORD }
   wow.given = {}
   sepgp._usedSlots = {}
   round({ { "Bob", "Warrior", 100, 20, 5 } })
   sepgp:AwardPendingLoot()
   wow.advance(5)
-  eq(note("Bob"), "{100:70}")
-  wow.chat = {}
-  U:Move("Alice")
+  l = H:store()
+  sepgp:historyMove(l[table.getn(l)], "Alice")
   eq(note("Bob"), "{100:20}", "Bob's GP back")
   eq(note("Alice"), "{100:100}", "Alice charged the same")
-  local said
-  whispered = false
-  for _, m in ipairs(wow.chat) do
-    if m[1] == "RAID" and string.find(m[2] or "", "please trade it to Alice") then said = m[2] end
-    if m[1] == "WHISPER" then whispered = true end
-  end
-  ok(said, "the raid is told to trade it to Alice")
-  ok(not whispered, "nobody whispered")
-  -- after 2 minutes: nothing to undo
-  wow.loot = { SWORD }
-  sepgp._usedSlots = {}
-  round({ { "Bob", "Warrior", 100, 20, 5 } })
-  sepgp:AwardPendingLoot()
-  wow.advance(5)
-  for _ = 1, 61 do wow.advance(10) end
-  ok(not U:Current(), "too late")
-  ok(not U.bar:IsShown(), "the bar went by itself")
+  eq(records("Alice"), 1, "the record is Alice's") eq(records("Bob"), 0)
   wow.lootMethod, wow.lootMasterPartyID = nil, nil
 end)
 

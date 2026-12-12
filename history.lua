@@ -282,6 +282,32 @@ local function moveLootRecord(item, from, to)
   end
 end
 
+-- Loot history: the record of this item for that player goes (its GP was undone).
+local function removeLootRecord(item, from)
+  if type(sepgp_looted) ~= "table" or not sepgp.loot_index or not item then return end
+  local want = plainItem(item)
+  local li = sepgp.loot_index
+  for i = table.getn(sepgp_looted), 1, -1 do
+    local d = sepgp_looted[i]
+    if d[li.player] == from and plainItem(d[li.item]) == want then
+      table.remove(sepgp_looted, i)
+      if sepgp_loot and sepgp_loot.Refresh then sepgp_loot:Refresh() end
+      return true
+    end
+  end
+end
+
+-- Undo from the History page: an item's GP charge takes its loot record with it
+-- (the item was given by mistake).
+function sepgp:historyUndoGive(e)
+  local u = self:historyUndo(e)
+  if u and e.kind == "GP" and e.item and table.getn(e.rows or {}) == 1 then
+    local r = e.rows[1]
+    removeLootRecord(e.item, r[3] or r[1])
+  end
+  return u
+end
+
 -- An item's GP goes to another player (the winner gave the item away).
 function sepgp:historyMove(e, newName)
   if not admin() then say("Only officers can move GP.") return end
@@ -323,7 +349,7 @@ StaticPopupDialogs["SEPGP_HISTORY_UNDO"] = {
   text = "|cffffd700BoW-|r|cff0070ddEPGP|r\n\nUndo this?\n\n%s\n%s",
   button1 = "Undo",
   button2 = CANCEL or "Cancel",
-  OnAccept = function() sepgp:historyUndo(H.confirm) H.confirm = nil end,
+  OnAccept = function() sepgp:historyUndoGive(H.confirm) H.confirm = nil end,
   OnCancel = function() H.confirm = nil end,
   timeout = 0,
   whileDead = 1,

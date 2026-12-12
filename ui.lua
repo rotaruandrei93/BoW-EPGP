@@ -4937,9 +4937,9 @@ function UI.builders.prefs(p)
   opt(loc, "Your own roll buttons in the roll window (no roll popup for you)", "mlRollHere", -154).onChange = lootChanged
   opt(loc, "Show who D/E and Bank are, under the loot window", "lootRoles", -180).onChange = lootChanged
   opt(loc, "Raid leader: whisper raiders with an older BoW-EPGP to update (once each)", "versionNudge", -206)
-  opt(loc, "After giving an item: Undo / Trade to bar", "undoBar", -232)
-  grey(loc, "D/E and Bank are only given to while they are in the group. Right-click a player to set them.", 12, -264, PW - 24)
-  grey(loc, "Roll length, announces and auto loot: Soft-res page, Loot master tools.", 12, -286)
+  grey(loc, "D/E and Bank are only given to while they are in the group. Right-click a player to set them.", 12, -238, PW - 24)
+  grey(loc, "Roll length, announces and auto loot: Soft-res page, Loot master tools.", 12, -260)
+  grey(loc, "A give to put right: History page, Undo or Move on its GP charge.", 12, -282)
 
   -- Calendar: soft-reserve sheets
   local cac = section("calendar", "Calendar and soft-reserves", 316)

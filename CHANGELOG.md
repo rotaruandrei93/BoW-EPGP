@@ -1,5 +1,9 @@
 # Changelog
 
+## 5.8.18
+- The Undo / Trade to bar at the top of the screen is gone, with its setting and the "Undo the last give" menu entry. A give is put right on the History page: Undo or Move on its GP charge.
+- History > Undo on an item's GP charge now also takes the item off the loot history (Move already moved it to the new player).
+
 ## 5.8.17
 - Undo / Trade to are no longer in the loot window: the given row just says who got it, greyed, as before. After each give, the small bar at the top of the screen offers Undo / Trade to for 2 minutes, with the loot window open or closed. The game's 10-minute trade window is tracked as before.
 - The Last Give strip at the bottom of the loot window is gone.

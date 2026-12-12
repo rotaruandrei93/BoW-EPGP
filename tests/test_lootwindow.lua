@@ -450,37 +450,6 @@ test("Records: who died first most carries their class", function()
   eq(rec.first.name, "Bob") eq(rec.first.class, "Rogue", "the class, for its colour")
 end)
 
-test("a give in the loot window: no Undo / Trade to on its row; the bar at the top has them", function()
-  masterRaid()
-  local U = sepgp_undoGive
-  U.gives, U.last, U.dismissed = {}, nil, nil
-  if U.bar then U.bar:Hide() end
-  local f = open({ ASHKANDI, HALO })
-  LW:Give(LW.items[1], "Bob")
-  wow.advance(0.3)
-  LW:Refresh()
-  ok(not row(1).act:IsShown() and not row(1).give:IsShown(), "no buttons on the given row")
-  ok(string.find(row(1).state:GetText() or "", "Given to.*Bob"), row(1).state:GetText())
-  eq(row(1):GetAlpha(), 0.5, "greyed")
-  ok(U.bar and U.bar:IsShown(), "the bar at the top, with the loot window open")
-  ok(string.find(U.bar.text:GetText(), "Ashkandi"), U.bar.text:GetText())
-  -- Undo from the bar: the raid told, nobody whispered
-  wow.chat = {}
-  this = U.bar.undo U.bar.undo.__scripts.OnClick()
-  local toRaid, whispered
-  for _, m in ipairs(wow.chat) do
-    if m[1] == "RAID" and string.find(m[2] or "", "Ashkandi") and string.find(m[2] or "", "trade it back") then toRaid = true end
-    if m[1] == "WHISPER" then whispered = true end
-  end
-  ok(toRaid, "the raid is told") ok(not whispered, "no whisper")
-  -- after 2 minutes: nothing left
-  sepgp:RecordGive(LW.items[2].link, "Alice")
-  for _ = 1, 13 do wow.advance(10) end
-  ok(not U:Current(), "too late")
-  if U.bar then U.bar:Hide() end
-  done()
-end)
-
 test("the preview with a banker or disenchanter set: drawn without an error, Bank / D/E the rest shown", function()
   masterRaid()
   local get = sepgp.GetNoBidRecipient
