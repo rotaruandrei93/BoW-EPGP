@@ -2052,9 +2052,8 @@ end
 
 ---------------------------------------------------------------------------
 -- A page's entrance: its cards and tiles fade in from the top down, the
--- rows in them slide in from the left one after another. Only looks: the
--- page is whole at once when animations are off, and a row a refresh moves
--- while it plays is let be.
+-- rows in them one after another. Only looks (the alpha, nothing moved):
+-- the page is whole at once when animations are off.
 ---------------------------------------------------------------------------
 ENTRANCE = { gbank = true, vault = true, requests = true, boards = true, crafters = true,
   attunes = true, market = true, census = true,
@@ -2076,33 +2075,19 @@ local function shownKids(f)
   return out
 end
 
--- fade (and, for a row, slide 14px) in after `delay`
-local function enter(f, delay, dur, slide)
+-- fade in after `delay`. Only the alpha: a frame's anchors are never
+-- touched (the client gives an anchor to an unnamed frame back without it,
+-- so one put back would land somewhere else)
+local function enter(f, delay, dur)
   local d, dl = A:Dur("tabs", dur), A:Dur("tabs", delay)
   if d <= 0 then return end
-  local p1, rel, p2, x0, y0
-  if slide and f:GetNumPoints() == 1 then p1, rel, p2, x0, y0 = f:GetPoint(1) end
-  local lastX = x0
   f:SetAlpha(0)
   local total = d + dl
   A:Tween(f, "entrance", 0, total, total, function(o, v)
     local q = (v - dl) / d
     if q < 0 then q = 0 elseif q > 1 then q = 1 end
-    local e = A.ease.out(q)
-    o:SetAlpha(e)
-    if x0 then
-      -- (re-anchored by a refresh meanwhile: leave it where it was put)
-      local _, r2, _, cx = o:GetPoint(1)
-      if r2 ~= rel or cx ~= lastX then x0 = nil return end
-      lastX = x0 - 14 * (1 - e)
-      o:ClearAllPoints() o:SetPoint(p1, rel, p2, lastX, y0)
-    end
-  end, function(o)
-    o:SetAlpha(1)
-    if x0 then o:ClearAllPoints() o:SetPoint(p1, rel, p2, x0, y0) end
-  end, A.ease.linear)
-  -- the slide starts from the left at once
-  if x0 then lastX = x0 - 14 f:ClearAllPoints() f:SetPoint(p1, rel, p2, lastX, y0) end
+    o:SetAlpha(A.ease.out(q))
+  end, function(o) o:SetAlpha(1) end, A.ease.linear)
 end
 
 function UI:Entrance(page, cardsOnly)
@@ -2122,9 +2107,10 @@ function UI:Entrance(page, cardsOnly)
     if cardsOnly then rows = {} end
     for i, r in ipairs(rows) do
       n = math.min(i, 18)
-      enter(r, t + 0.08 + n * 0.03, 0.3, true)
+      enter(r, t + 0.08 + n * 0.035, 0.35)
     end
-    t = t + 0.05
+    -- (a page of many parts: the later ones together, not ever later)
+    t = math.min(t + 0.05, 0.3)
   end
 end
 

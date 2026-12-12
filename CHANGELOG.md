@@ -1,5 +1,8 @@
 # Changelog
 
+## 5.8.11
+- Fix: 5.8.10's page entrance could move parts of a page out of place (list headings, the sign-up buttons, the Wishlist search box, the Bank Alts controls, the Soft-Res buttons). It now only fades things in, one after another, and never moves anything.
+
 ## 5.8.10
 - Animations on the Raid pages too (Standings, EP/GP Log, Wishlist, Calendar, Soft-Res, Resets): cards fade in from the top down and rows slide in one after another; on Rankings, whose bars already grow in, the cards fade in.
 - Click the Next Raid box under the menu to open that raid in the Calendar (its sign-ups, groups and soft-reserves). Under the Guild menu, the gold box opens Bank Alts.
