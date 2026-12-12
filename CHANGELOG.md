@@ -1,6 +1,7 @@
 # Changelog
 
 ## 5.8.16
+- Settings > Preview loot window shows Undo / Trade to on the given sample and the Last Give strip at the bottom (its buttons do nothing, like the rest of the preview).
 - Fix: Settings > Preview loot window threw "lootwindow.lua:907: bad argument #1 to 'getn'" (over and over while it was open) when a banker or disenchanter was set.
 
 ## 5.8.15

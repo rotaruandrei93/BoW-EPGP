@@ -408,7 +408,7 @@ test("Settings: Preview loot window: sample loot, buttons that hand nothing out"
   ok(string.find(f.count:GetText(), "4 Items"), f.count:GetText())
   ok(string.find(row(1).name:GetText(), "Choker of the Firelord"), "sample items")
   ok(row(1).act:IsShown() and row(1).give:IsShown(), "laid out as for a master looter")
-  ok(string.find(row(4).state:GetText() or "", "Given to"), "One Already Given")
+  ok(string.find(row(4).info:GetText() or "", "Given to"), "One Already Given, still to undo")
   click(row(1).act)
   click(row(1).give)
   eq(table.getn(wow.given), 0, "nothing given")
@@ -514,6 +514,31 @@ test("the preview with a banker or disenchanter set: drawn without an error, Ban
   sepgp.GetNoBidRecipient = get
   ok(okP, tostring(err))
   ok(LW.frame.bankRest:IsShown(), "Bank / D/E the rest")
+  done()
+end)
+
+test("the preview shows a give to undo: Undo / Trade to on the given sample and at the bottom, doing nothing", function()
+  masterRaid()
+  local U = sepgp_undoGive
+  U.gives, U.last, U.dismissed = {}, nil, nil
+  LW:Preview()
+  local f = LW.frame
+  local r
+  for i = 1, 10 do if f.rows[i]:IsShown() and f.rows[i].undo then r = f.rows[i] end end
+  ok(r, "the given sample has its give")
+  eq(r.act.label:GetText(), "Undo") eq(r.give.label:GetText(), "Trade to")
+  ok(string.find(r.info:GetText(), "Given to"), r.info:GetText())
+  ok(f.lastGive:IsShown(), "the last give at the bottom")
+  wow.chat = {}
+  this = r.act r.act.__scripts.OnClick()
+  click(f.lastGive.undo)
+  eq(table.getn(wow.chat), 0, "nothing said: it's a preview")
+  eq(table.getn(U.gives), 0, "no real give made")
+  ok(r.act:IsShown(), "still there")
+  -- it keeps going round
+  for _ = 1, 15 do wow.advance(10) end
+  LW:Refresh()
+  ok(r.act:IsShown() and f.lastGive:IsShown(), "still shown after 2 minutes")
   done()
 end)
 
