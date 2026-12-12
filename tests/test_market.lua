@@ -133,6 +133,48 @@ test("a price: Shift-click an item into the box, asked by its id", function()
   ok(sent('^RPRICE::.*"i"%]=13452'), "by id")
 end)
 
+test("the search box completes names: grey rest, Tab or Enter takes it; learns names the bot sends", function()
+  fresh()
+  BX.names = nil
+  UI:Open("market")
+  local p = UI.pages.market
+  eq(BX:Complete("flask of t"), "Flask of the Titans", "a common item")
+  eq(BX:Complete("FLASK OF SUP"), "Flask of Supreme Power", "any case")
+  eq(BX:Complete("fl"), nil, "three letters at least")
+  eq(BX:Complete("Flask of the Titans"), nil, "nothing past a whole name")
+  eq(BX:Complete("|cff|Hitem:1|h[Fla"), nil, "not inside a link")
+  -- the box: focused, typing shows the rest in grey
+  p.box.hasFocus = true
+  p.box:SetText("flask of t")
+  this = p.box p.box.__scripts.OnTextChanged()
+  ok(p.ghost:IsShown(), "the rest shows")
+  eq(p.ghost:GetText(), "he Titans")
+  -- Tab takes it
+  this = p.box p.box.__scripts.OnTabPressed()
+  eq(p.box:GetText(), "Flask of the Titans")
+  -- Enter takes it and searches the whole name
+  p.box:SetText("elixir of the mon")
+  this = p.box p.box.__scripts.OnTextChanged()
+  wow.reset()
+  this = p.box p.box.__scripts.OnEnterPressed()
+  ok(sent('"q"%]="Elixir of the Mongoose"'), "searched with the whole name")
+  -- not focused: no grey text
+  p.box.hasFocus = nil
+  p.box:SetText("juju p")
+  this = p.box p.box.__scripts.OnTextChanged()
+  ok(not p.ghost:IsShown(), "only while typing in it")
+  -- a name from the bot is learned (and kept)
+  eq(BX:Complete("zanzil's sea"), nil)
+  send('PRICE::{player="Bob",q="zanzil",r={{i=50001,n="Zanzil\'s Seal"}}}')
+  eq(BX:Complete("zanzil's sea"), "Zanzil's Seal", "learned from the answer")
+  BX.names = nil
+  eq(BX:Complete("zanzil's sea"), "Zanzil's Seal", "and kept")
+  -- names from the GP list and the item cache count too
+  sepgp_itemcache = { [60001] = { "Gloves of the Made Up", 4, "x" } }
+  BX.names = nil
+  eq(BX:Complete("gloves of the ma"), "Gloves of the Made Up", "the item cache")
+end)
+
 test("prices kept: at most KEEP_PRICES, the oldest go first", function()
   fresh()
   local was = BX.KEEP_PRICES
@@ -196,6 +238,14 @@ test("the census: a new scan asked; an older census doesn't replace a newer one;
   ok(BX.scanning, "the bot is scanning")
   ok(string.find(string.lower(p.foot:GetText()), "scan is running") and string.find(string.lower(p.foot:GetText()), "partly counted"), p.foot:GetText())
   ok(string.find(string.lower(p.foot:GetText()), "takes a few minutes"), "the bot's note")
+  for part in string.gfind(p.foot:GetText(), "[^·]+") do
+    local bare = string.gsub(string.gsub(part, "|c%x%x%x%x%x%x%x%x", ""), "^%s+", "")
+    ok(not string.find(bare, "^%l"), "each part starts with a capital: " .. bare)
+  end
+  -- a second click too soon: no "One moment..." note
+  BX.censusAt = GetTime()
+  click(p.ask)
+  ok(not string.find(p.foot:GetText(), "One moment"), "no note for a double click")
   -- an older one: not kept
   send('CENSUS::{player="Bob",sc=0,msg="",t=' .. (time() - 9000) .. ',d=1,q=1,ap=0,c="2:1:60:99"}')
   eq(BX:Census().total, 3, "the newer census stays")

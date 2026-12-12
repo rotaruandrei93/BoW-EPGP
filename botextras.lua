@@ -129,6 +129,10 @@ end
 function BX:OnPrice(data)
   local mine = data.player == me()
   local id = tonumber(data.i)
+  self:Learn(data.n)
+  if type(data.r) == "table" then
+    for _, r in ipairs(data.r) do if type(r) == "table" then self:Learn(r.n) end end
+  end
   if id then
     self:KeepPrice({ i = id, n = data.n or ("Item " .. id), a = tonumber(data.a), lo = tonumber(data.lo),
       hi = tonumber(data.hi), d = tonumber(data.d), none = data.none and true or nil, at = time() })
@@ -149,6 +153,93 @@ function BX:OnPrice(data)
     end
   end
   changed("market")
+end
+
+---------------------------------------------------------------------------
+-- Name completion (the search box): names the addon already knows
+---------------------------------------------------------------------------
+-- often looked up on the auction house: raid consumables and materials
+BX.COMMON = { "Flask of the Titans", "Flask of Supreme Power", "Flask of Distilled Wisdom", "Flask of Chromatic Resistance",
+  "Elixir of the Mongoose", "Elixir of Giants", "Elixir of Greater Agility", "Elixir of Fortitude", "Elixir of Superior Defense",
+  "Elixir of Shadow Power", "Elixir of Greater Firepower", "Elixir of Frost Power", "Elixir of the Sages", "Elixir of Brute Force",
+  "Greater Arcane Elixir", "Mageblood Potion", "Major Mana Potion", "Major Healing Potion", "Superior Mana Potion",
+  "Greater Fire Protection Potion", "Greater Nature Protection Potion", "Greater Shadow Protection Potion",
+  "Greater Frost Protection Potion", "Greater Arcane Protection Potion", "Free Action Potion", "Limited Invulnerability Potion",
+  "Mighty Rage Potion", "Great Rage Potion", "Restorative Potion", "Swiftness Potion", "Invisibility Potion",
+  "Juju Power", "Juju Might", "Juju Flurry", "Juju Guile", "Juju Ember", "Juju Chill", "Winterfall Firewater",
+  "Ground Scorpok Assay", "R.O.I.D.S.", "Lung Juice Cocktail", "Cerebral Cortex Compound", "Gizzard Gum",
+  "Dark Rune", "Demonic Rune", "Thistle Tea", "Goblin Sapper Charge", "Dense Dynamite", "Thorium Grenade",
+  "Smoked Desert Dumplings", "Grilled Squid", "Nightfin Soup", "Dirge's Kickin' Chimaerok Chops", "Runn Tum Tuber Surprise",
+  "Monster Omelet", "Tender Wolf Steak", "Danonzo's Tel'Abim Surprise", "Le Fishe Au Chocolat",
+  "Elemental Sharpening Stone", "Dense Sharpening Stone", "Dense Weightstone", "Brilliant Wizard Oil", "Brilliant Mana Oil",
+  "Wizard Oil", "Lesser Mana Oil", "Shadow Oil", "Frost Oil", "Instant Poison VI", "Deadly Poison V", "Crippling Poison II",
+  "Arcanite Bar", "Thorium Bar", "Enchanted Thorium Bar", "Truesilver Bar", "Mithril Bar", "Dark Iron Bar", "Thorium Ore",
+  "Arcane Crystal", "Elemental Fire", "Essence of Fire", "Essence of Earth", "Essence of Water", "Essence of Air",
+  "Essence of Undeath", "Living Essence", "Heart of Fire", "Core of Earth", "Globe of Water", "Breath of Wind",
+  "Righteous Orb", "Large Brilliant Shard", "Small Brilliant Shard", "Illusion Dust", "Greater Eternal Essence",
+  "Lesser Eternal Essence", "Dream Dust", "Nexus Crystal", "Black Lotus", "Dreamfoil", "Mountain Silversage",
+  "Plaguebloom", "Icecap", "Golden Sansam", "Gromsblood", "Sungrass", "Ghost Mushroom", "Blindweed", "Arthas' Tears",
+  "Felcloth", "Mooncloth", "Runecloth", "Bolt of Runecloth", "Silk Cloth", "Mageweave Cloth", "Linen Cloth", "Wool Cloth",
+  "Rugged Leather", "Devilsaur Leather", "Enchanted Leather", "Cured Rugged Hide", "Core Leather", "Black Dragonscale",
+  "Red Dragonscale", "Green Dragonscale", "Blue Dragonscale", "Heavy Scorpid Scale", "Scorpid Scale", "Ironweb Spider Silk",
+  "Fiery Core", "Lava Core", "Blood of the Mountain", "Star Ruby", "Huge Emerald", "Azerothian Diamond", "Blue Sapphire",
+  "Large Opal", "Black Diamond", "Pristine Black Diamond", "Hourglass Sand", "Larval Acid", "Stonescale Eel", "Stonescale Oil" }
+
+-- every name we know, once: lowered -> name (built when first asked, then
+-- grows with each name heard)
+function BX:Names()
+  if self.names then return self.names end
+  local out = {}
+  local function add(n)
+    if type(n) == "string" and n ~= "" then
+      local l = string.lower(n)
+      if not out[l] then out[l] = n end
+    end
+  end
+  for _, n in ipairs(self.COMMON) do add(n) end
+  for _, p in pairs(self:DB().prices) do add(p.n) end
+  for _, n in pairs(self:DB().names or {}) do add(n) end
+  if type(sepgp_itemcache) == "table" then
+    for _, c in pairs(sepgp_itemcache) do if type(c) == "table" then add(c[1]) end end
+  end
+  if sepgp_prices and sepgp_prices.Names then
+    for _, n in ipairs(sepgp_prices:Names()) do add(n) end
+  end
+  self.names = out
+  return out
+end
+
+-- a name heard from the bot: completion knows it from now on (kept)
+function BX:Learn(n)
+  if type(n) ~= "string" or n == "" or string.find(n, "^Item %d+$") then return end
+  local d = self:DB()
+  if type(d.names) ~= "table" then d.names = {} end
+  local l = string.lower(n)
+  if not d.names[l] then
+    d.names[l] = n
+    d.nNames = (d.nNames or 0) + 1
+    -- (a cap: a few thousand names is plenty)
+    if d.nNames > 3000 then d.names, d.nNames = { [l] = n }, 1 end
+  end
+  if self.names and not self.names[l] then self.names[l] = n end
+end
+
+-- the full name that starts with `typed` (3 letters or more, any case): the
+-- shortest such name, then the first in order; nil when there's none
+function BX:Complete(typed)
+  typed = typed or ""
+  if string.len(typed) < 3 or string.find(typed, "|") then return nil end
+  local t = string.lower(typed)
+  local n = string.len(t)
+  local best
+  for l, name in pairs(self:Names()) do
+    if string.len(l) > n and string.sub(l, 1, n) == t then
+      if not best or string.len(name) < string.len(best) or (string.len(name) == string.len(best) and name < best) then
+        best = name
+      end
+    end
+  end
+  return best
 end
 
 ---------------------------------------------------------------------------
@@ -229,4 +320,4 @@ function BX:OnBot(cmd, data)
   elseif cmd == "CENSUS" then self:OnCensus(data) end
 end
 
--- GLOBALS: sepgp_botextras, sepgp_market_db, sepgp_raidcal, sepgp_ui
+-- GLOBALS: sepgp_botextras, sepgp_market_db, sepgp_raidcal, sepgp_ui, sepgp_itemcache, sepgp_prices

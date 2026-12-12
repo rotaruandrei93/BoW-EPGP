@@ -548,7 +548,11 @@ local function raidCards(p)
     c.head:SetWidth(half - 52)
     c.name = text(c, "GameFontHighlight", 1, 1, 1, "LEFT")
     c.name:SetPoint("TOPLEFT", c.head, "BOTTOMLEFT", 0, -3)
-    c.name:SetWidth(half - 52)
+    c.name:SetWidth(half - 52 - 66)
+    -- the number sits on the name's line, at the right, so the head never wraps
+    c.value = text(c, "GameFontHighlightSmall", 1, 0.82, 0, "RIGHT")
+    c.value:SetPoint("TOPRIGHT", c, "TOPRIGHT", -9, -8 - 12 - 3)
+    c.value:SetWidth(66)
     return c
   end
   p.other = mini(1)
@@ -879,7 +883,8 @@ local function paintRaid(p, grow)
   local top = CH:Rows(raid, p.boss, other)[1]
   if top then
     p.other:Show()
-    p.otherHead:SetText((other == "hps" and "TOP HEALER" or "TOP DAMAGE") .. "  ·  " .. top.value .. " " .. METRIC[other])
+    p.otherHead:SetText(other == "hps" and "TOP HEALER" or "TOP DAMAGE")
+    p.other.value:SetText(top.value .. " " .. METRIC[other])
     p.otherIcon:SetTexture(classIcon(top.class))
     p.otherName:SetText(K.classText(top.name, top.class))
   else
@@ -898,7 +903,8 @@ local function paintRaid(p, grow)
   end
   if tank then
     p.topTank:Show()
-    p.topTank.head:SetText("TOP TANK  ·  Score " .. tank.score)
+    p.topTank.head:SetText("TOP TANK")
+    p.topTank.value:SetText("Score " .. tank.score)
     p.topTank.icon:SetTexture(classIcon(tank.class))
     p.topTank.name:SetText(K.classText(tank.name, tank.class))
   else

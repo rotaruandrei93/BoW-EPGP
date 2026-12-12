@@ -912,6 +912,13 @@ function sepgp_prices:Name(itemID)
   return d and d[3]
 end
 
+-- Every item name on the price list (the AH Prices search box completes them).
+function sepgp_prices:Names()
+  local out = {}
+  for _, d in pairs(prices) do if d[3] then table.insert(out, d[3]) end end
+  return out
+end
+
 -- Items whose name contains `text` (any case), sorted by name.
 -- Returns { {id=, name=, gp=, tier=}, ... }, at most `max` (default 50).
 function sepgp_prices:Search(text, max)

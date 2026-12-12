@@ -1,5 +1,11 @@
 # Changelog
 
+## 5.8.9
+- AH Prices: the search box finishes the name as you type ("flask of t" shows "he Titans" in grey); Tab or Enter takes it. It knows common consumables and materials, the GP list, items you've seen and past searches.
+- AH Prices: the "pick one of the items below" text no longer overlaps the matches list.
+- Rankings: the Top Healer / Top Damage / Top Tank cards keep their title on one line; the number sits beside the name.
+- Census: the bottom line starts with a capital, and the waiting text is readable and centred while a scan runs.
+
 ## 5.8.8
 
 - **New: AH Prices (Guild menu).** Type an item's name, or Shift-click one, and WrynnPost answers with its 30-day auction-house average, its lowest and highest day, and how many days it sold. A name that matches several items lists them; click one to price it. Every price anyone in the guild looks up is kept and listed, newest first. This is the bot's price check (`#pc#`), asked from the addon.
