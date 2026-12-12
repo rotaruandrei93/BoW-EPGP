@@ -597,7 +597,7 @@ function LW:Frame()
     LW:Refresh()
   end)
   lg.close:SetPoint("RIGHT", lg, "RIGHT", -PAD, -3)
-  lg.trade = button(lg, "Trade to...", function()
+  lg.trade = button(lg, "Trade to", function()
     local UG = sepgp_undoGive
     if UG then UG:MoveMenu(this, this:GetParent().g) end
   end)
@@ -819,7 +819,7 @@ function LW:Refresh()
       end
       -- a roll's result, with Settings > Loot > "Award to the winner": Award
       local award = (not kind) and here and ml and won and sr and sepgp:OneClickAward() and true or false
-      local giveLabel = (kind == "undo" and "Trade to...") or (award and "Award") or "Give"
+      local giveLabel = (kind == "undo" and "Trade to") or (award and "Award") or "Give"
       if r.give.award ~= award or r.give.mode ~= giveLabel then
         r.give.award, r.give.mode = award, giveLabel
         r.give:SetLabel(giveLabel)

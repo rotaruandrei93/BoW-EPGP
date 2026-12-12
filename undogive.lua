@@ -188,7 +188,7 @@ function U:MoveMenu(owner, which)
 end
 
 ---------------------------------------------------------------------------
--- The bar: "Gave [item] to Name · 1:45   [Undo] [Trade to...] [x]"
+-- The bar: "Gave [item] to Name · 1:45   [Undo] [Trade to] [x]"
 -- (with the loot window open, its own bottom strip shows it instead)
 ---------------------------------------------------------------------------
 function U:Bar()
@@ -202,7 +202,7 @@ function U:Bar()
   f.close = K.button(f, "x", function() U.dismissed = U:Current() U:HideBar() end, true)
   f.close:SetWidth(22) f.close:SetHeight(20)
   f.close:SetPoint("RIGHT", f, "RIGHT", -5, 0)
-  f.move = K.button(f, "Trade to...", function() U:MoveMenu(this) end)
+  f.move = K.button(f, "Trade to", function() U:MoveMenu(this) end)
   f.move:SetHeight(20)
   f.move:SetPoint("RIGHT", f.close, "LEFT", -4, 0)
   f.undo = K.button(f, "Undo", function() U:Undo() end)

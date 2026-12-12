@@ -1,8 +1,8 @@
 # Changelog
 
 ## 5.8.15
-- Loot window (master looter): an item given in the last 2 minutes keeps **Undo** and **Trade to...** on its row, with the time left and a shrinking green bar; each give its own, not only the last. The last give also sits at the bottom of the window (as the soft-reserve roll board docks under it); the bar at the top of the screen shows only once the loot window is closed.
-- **Move to...** is now **Trade to...**: the GP and the loot record go to the right player, and the one who got the item trades it over.
+- Loot window (master looter): an item given in the last 2 minutes keeps **Undo** and **Trade to** on its row, with the time left and a shrinking green bar; each give its own, not only the last. The last give also sits at the bottom of the window (as the soft-reserve roll board docks under it); the bar at the top of the screen shows only once the loot window is closed.
+- **Move to...** is now **Trade to**: the GP and the loot record go to the right player, and the one who got the item trades it over.
 - No more whispers on Undo or Trade to: the raid message says who should trade the item to whom.
 - Fix: the loot window threw "lootwindow.lua:667: attempt to perform arithmetic on local 'total'" over and over while bids ran on an item. Its row now shows the countdown and the bar again.
 - Fix: Records' "First to die most" shows the player in their class colour (the class was never read).

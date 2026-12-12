@@ -466,7 +466,7 @@ test("a give in the loot window: Undo / Trade to on its row and at the bottom; t
   LW:Refresh()
   ok(not (U.bar and U.bar:IsShown()), "no bar at the top while the loot window shows it")
   eq(row(1).act.label:GetText(), "Undo", "the given row: Undo")
-  eq(row(1).give.label:GetText(), "Trade to...")
+  eq(row(1).give.label:GetText(), "Trade to")
   ok(row(1).act:IsShown() and row(1).give:IsShown(), "both shown")
   ok(string.find(row(1).info:GetText(), "Given to.*Bob.*to [Uu]ndo"), row(1).info:GetText())
   ok(row(1).bar:IsShown(), "the time left to undo")
