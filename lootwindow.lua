@@ -55,7 +55,25 @@ end
 function LW:Active() return self.frame and self.frame:IsShown() and true or false end
 local function isML() return (LW.preview or sepgp:lootMaster()) and true or false end
 -- whether this window shows the gives to undo (master looter, not turned off)
-function LW:ShowsGives() return isML() and pref("undoBar") ~= false and not self.preview and not self.hiding end
+function LW:ShowsGives() return isML() and pref("undoBar") ~= false and not self.hiding end
+-- the give of an item that can still be undone, or the last one (a preview:
+-- its sample give, which goes round again so it's always there)
+function LW:GiveOf(e)
+  if self.preview then
+    local g = self.previewGive
+    if not g then return nil end
+    if GetTime() - g.at > 110 then g.at = GetTime() end
+    if not e or sameItem(e.link, g.link) then return g end
+    return nil
+  end
+  local UG = sepgp_undoGive
+  if not UG then return nil end
+  if not e then return UG:Current() end
+  return UG:For(e.link, (self.givenTo and self.givenTo[e.slot]) or (self.receivedBy and self.receivedBy[itemId(e.link) or 0]))
+end
+local function previewSays()
+  if sepgp_fx and sepgp_fx.Toast then sepgp_fx:Toast("Preview: nothing is handed out.", true) end
+end
 local function softRes() return sepgp.IsSoftResMode and sepgp:IsSoftResMode() end
 
 ---------------------------------------------------------------------------
@@ -523,7 +541,8 @@ function LW:Frame()
       -- a roll's result, with Settings > Loot > "Award to the winner": one
       -- click to the next winner (right-click: the menu)
       -- a given item: Trade to (the one who got it trades it over)
-      if b.row.undo and sepgp_undoGive then sepgp_undoGive:MoveMenu(b, b.row.undo)
+      if b.row.undo and LW.preview then previewSays()
+      elseif b.row.undo and sepgp_undoGive then sepgp_undoGive:MoveMenu(b, b.row.undo)
       elseif b.award and arg1 ~= "RightButton" and sepgp_rollsMod then sepgp_rollsMod:AwardNext() LW:Refresh()
       else LW:GiveMenu(b, b.row.e) end
     end)
@@ -535,7 +554,8 @@ function LW:Frame()
       local row = this.row
       local e = row.e
       if row.actKind == "undo" then
-        if sepgp_undoGive then sepgp_undoGive:Undo(row.undo) end
+        if LW.preview then previewSays()
+        elseif sepgp_undoGive then sepgp_undoGive:Undo(row.undo) end
       elseif row.actKind == "bank" or row.actKind == "de" then
         local who = sendTarget(row.actKind)
         if who then LW:Give(e, who) end
@@ -593,19 +613,22 @@ function LW:Frame()
   lg.head:SetText("Last give")
   lg.close = U.closeButton(lg, function()
     local UG = sepgp_undoGive
-    if UG then UG.dismissed = UG:Current() end
+    if LW.preview then LW.previewDismissed = true
+    elseif UG then UG.dismissed = UG:Current() end
     LW:Refresh()
   end)
   lg.close:SetPoint("RIGHT", lg, "RIGHT", -PAD, -3)
   lg.trade = button(lg, "Trade to", function()
     local UG = sepgp_undoGive
-    if UG then UG:MoveMenu(this, this:GetParent().g) end
+    if LW.preview then previewSays()
+    elseif UG then UG:MoveMenu(this, this:GetParent().g) end
   end)
   lg.trade:SetHeight(20)
   lg.trade:SetPoint("RIGHT", lg.close, "LEFT", -4, 0)
   lg.undo = button(lg, "Undo", function()
     local UG = sepgp_undoGive
-    if UG then UG:Undo(this:GetParent().g) end
+    if LW.preview then previewSays()
+    elseif UG then UG:Undo(this:GetParent().g) end
   end)
   lg.undo:SetHeight(20)
   lg.undo:SetPoint("RIGHT", lg.trade, "LEFT", -4, 0)
@@ -791,8 +814,7 @@ function LW:Refresh()
       local st, prog, won, none = self:State(e, r)
       -- given in the last 2 minutes: Undo / Trade to on the row
       local UG = sepgp_undoGive
-      local g = (not here) and ml and UG and self:ShowsGives() and UG:For(e.link,
-        (self.givenTo and self.givenTo[e.slot]) or (self.receivedBy and self.receivedBy[itemId(e.link) or 0]))
+      local g = (not here) and ml and UG and self:ShowsGives() and self:GiveOf(e)
       r.undo = g or nil
       if g then
         r.info:SetText(string.format("|cff7bd88fGiven to|r %s  ·  |cffa8a8a8%s to undo|r", g.name, UG.Clock(UG:Left(g))))
@@ -904,7 +926,7 @@ function LW:Refresh()
     f.callAll:ClearAllPoints()
     f.callAll:SetPoint("TOPLEFT", f, "TOPLEFT", PAD, -y)
     showAll = true
-    if sepgp.GetNoBidRecipient and sepgp:GetNoBidRecipient() and table.getn(self:Rest()) > 0 then
+    if sepgp.GetNoBidRecipient and sepgp:GetNoBidRecipient() and table.getn(self:Rest() or {}) > 0 then
       f.bankRest:ClearAllPoints()
       f.bankRest:SetPoint("TOPRIGHT", f, "TOPRIGHT", -PAD, -y)
       showRest = true
@@ -934,8 +956,8 @@ function LW:Refresh()
   end
   -- the last give, at the bottom
   local lg, UG = f.lastGive, sepgp_undoGive
-  local last = lg and UG and self:ShowsGives() and UG:Current()
-  if last and UG.dismissed ~= last then
+  local last = lg and UG and self:ShowsGives() and self:GiveOf()
+  if last and UG.dismissed ~= last and not (self.preview and self.previewDismissed) then
     lg.g = last
     lg.text:SetText(string.format("Gave %s to %s  |cffa8a8a8%s|r", last.link, last.name, UG.Clock(UG:Left(last))))
     y = y + 4
@@ -1060,6 +1082,10 @@ function LW:Preview()
   table.insert(small, { slot = 99, text = "12 Gold, 40 Silver", coin = true })
   self.items, self.small = items, small
   self.givenTo, self.called, self.receivedBy = { [4] = me() }, {}, {}
+  -- the given sample, as a give that can still be undone (its buttons do nothing)
+  local given = items[4]
+  self.previewGive = given and { link = given.link, name = me(), at = GetTime() - 6 } or nil
+  self.previewDismissed = nil
   self.queue, self.queueOn, self.gameWindow, self.takeCheck = nil, nil, nil, nil
   self.source = "Ragnaros"
   self:Place(f)
@@ -1069,7 +1095,8 @@ function LW:Preview()
 end
 
 -- in a preview, the actions only say so
-for _, name in ipairs({ "CallBids", "Give", "Roll", "GiveMenu", "Start", "CallAll", "TakeAll", "TakeAllNow", "Rest", "BankRest" }) do
+-- (not Rest: it only lists what is left, and the window reads it to draw)
+for _, name in ipairs({ "CallBids", "Give", "Roll", "GiveMenu", "Start", "CallAll", "TakeAll", "TakeAllNow", "BankRest" }) do
   local real = LW[name]
   LW[name] = function(self, a1, a2, a3)
     if self.preview then
