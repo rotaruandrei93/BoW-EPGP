@@ -1030,7 +1030,7 @@ function P.scenes.loot:update(t)
   end
   P:Caption((mode == "give" and "Click an item, pick who from the menu." or "Click an item: it goes to the top roll.")
     .. (attach and " The roll window sits under the loot window." or "")
-    .. (pref("undoBar") and " Undo or Move for 2 minutes after." or ""))
+    .. (pref("undoBar") and " Undo or Trade to after." or ""))
 end
 
 ---------------------------------------------------------------------------

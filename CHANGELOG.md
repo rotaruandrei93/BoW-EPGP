@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.8.17
+- Undo / Trade to are no longer in the loot window: the given row just says who got it, greyed, as before. After each give, the small bar at the top of the screen offers Undo / Trade to for 2 minutes, with the loot window open or closed. The game's 10-minute trade window is tracked as before.
+- The Last Give strip at the bottom of the loot window is gone.
+- The bid countdown bars on the rows move smoothly, every frame (they went in steps).
+
 ## 5.8.16
 - Settings > Preview loot window shows Undo / Trade to on the given sample and the Last Give strip at the bottom (its buttons do nothing, like the rest of the preview).
 - Fix: Settings > Preview loot window threw "lootwindow.lua:907: bad argument #1 to 'getn'" (over and over while it was open) when a banker or disenchanter was set.
