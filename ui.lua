@@ -1547,6 +1547,9 @@ function UI:Create()
   f:SetWidth(FULL_W) f:SetHeight(H)
   self.pendingH = tonumber(self:State().extraH)
   f:SetFrameStrata("HIGH")
+  -- in front of other addons' frames on the same layer (Outfitter's bar,
+  -- say): raised when it opens and when it is clicked
+  if f.SetToplevel then f:SetToplevel(true) end
   if f.SetClampedToScreen then f:SetClampedToScreen(true) end
   f:EnableMouse(true)
   f:SetMovable(true)
@@ -1558,6 +1561,7 @@ function UI:Create()
     sepgp_ui_pos = { p, rp, x, y }
   end)
   f:SetScript("OnHide", function() UI:CloseMenu() end)
+  f:SetScript("OnShow", function() if this.Raise then this:Raise() end end)
   local pos = sepgp_ui_pos
   if type(pos) == "table" and pos[1] then
     f:SetPoint(pos[1], UIParent, pos[2], pos[3], pos[4])

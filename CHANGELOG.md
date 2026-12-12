@@ -1,6 +1,7 @@
 # Changelog
 
 ## 5.8.10
+- The window comes to the front when it opens or is clicked, so another addon's bar on the same layer (Outfitter's, say) no longer draws over it.
 - Census: a class or race played on one side only (Shaman, say) starts its bar at the left edge, with no gap.
 - Census: Paladins count as Alliance only and Shamans as Horde only; a stray /who answer pairing them with the other side's race is left out of every count.
 
