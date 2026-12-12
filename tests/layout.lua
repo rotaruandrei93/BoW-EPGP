@@ -615,6 +615,8 @@ pcall(function()
   -- tanks, the class filter, the consumes check
   rp.view, rp.metric, rp.raidId = "raids", "tanks", "bw1x"
   rp:Refresh() pcall(shot, "rankings-tanks")
+  rp.view = "guild"
+  rp:Refresh() pcall(shot, "rankings-guild-tanks")
   rp.view, rp.classFilter = "guild", "Warrior"
   rp:Refresh() pcall(shot, "rankings-guild-class")
   rp.classFilter = nil

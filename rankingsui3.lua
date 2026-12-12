@@ -21,6 +21,7 @@ local R3 = {}
 sepgp_rank3 = R3
 
 local W = RK.W
+local MINI_H = 54
 
 local function vis(o, on) if on then o:Show() else o:Hide() end end
 local function pct(x) return math.floor((x or 0) * 100 + 0.5) .. "%" end
@@ -67,7 +68,7 @@ local function tankCards(p)
   -- under the podium: the rest of the tanks, then (where there's room) the
   -- raid's top damage and top healer, like the other views' card
   local H = 310 + RK.GROW
-  local room = H - 250 - 56 - 4
+  local room = H - 250 - (MINI_H + 10) - 4
   L.stripFits = room >= RK.ROW
   L.rows = RK.barList(L, RK.LEFT_W - 10, L.stripFits and math.floor(room / RK.ROW) or (3 + RK.MORE), -250)
   L.strip = {}
@@ -75,20 +76,20 @@ local function tankCards(p)
   for k, kind in ipairs({ "dps", "hps" }) do
     local c = CreateFrame("Frame", nil, L)
     c:SetPoint("BOTTOMLEFT", L, "BOTTOMLEFT", 10 + (k - 1) * (half + 6), 10)
-    c:SetWidth(half) c:SetHeight(46)
+    c:SetWidth(half) c:SetHeight(MINI_H)
     K.flat(c, 0.08, 0.08, 0.09, 0.95, 0.22, 0.22, 0.24)
     c.icon = RK.iconBox(c, 28)
     c.icon.frame:SetPoint("LEFT", c, "LEFT", 9, 0)
     c.head = text(c, "GameFontNormalSmall", 1, 0.72, 0.3, "LEFT")
-    c.head:SetPoint("TOPLEFT", c, "TOPLEFT", 46, -8)
+    c.head:SetPoint("TOPLEFT", c, "TOPLEFT", 46, -7)
     c.head:SetWidth(half - 52)
     c.name = text(c, "GameFontHighlight", 1, 1, 1, "LEFT")
-    c.name:SetPoint("TOPLEFT", c.head, "BOTTOMLEFT", 0, -3)
-    c.name:SetWidth(half - 52 - 66)
-    -- the number sits on the name's line, at the right, so the head never wraps
-    c.value = text(c, "GameFontHighlightSmall", 1, 0.82, 0, "RIGHT")
-    c.value:SetPoint("TOPRIGHT", c, "TOPRIGHT", -9, -8 - 12 - 3)
-    c.value:SetWidth(66)
+    c.name:SetPoint("TOPLEFT", c.head, "BOTTOMLEFT", 0, -2)
+    c.name:SetWidth(half - 52)
+    -- three lines, each the card's whole width: the head, the name, the number
+    c.value = text(c, "GameFontHighlightSmall", 1, 0.82, 0, "LEFT")
+    c.value:SetPoint("TOPLEFT", c.name, "BOTTOMLEFT", 0, -2)
+    c.value:SetWidth(half - 52)
     c.kind = kind
     c:Hide()
     L.strip[k] = c

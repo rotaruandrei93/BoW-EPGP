@@ -1,6 +1,8 @@
 # Changelog
 
 ## 5.8.10
+- Rankings, Guild · 30 Days, Tanks: laid out like Damage and Healing: the tank board (average tank score, threat a second) on the left; beside it the guild's average score, the best single fight, boss kills tanked, the best tank of each class and each boss's best tanking (click to open the fight).
+- Rankings: the Top Damage / Healer / Tank cards put the title, the name and the number on lines of their own, so a name is never cut short.
 - Animations on the Guild pages (Bank Alts, Vault, Requests, Boards, Crafters, Attunements, AH Prices, Census): cards and tiles fade in from the top down and their rows slide in one after another. Census bars grow out, its level columns rise and its numbers count up (on the way in, on a new view, and when a census first arrives); an AH price counts up to itself. They follow the animation settings (speed, off).
 - Census: each race shows its portrait (from the game's own character-create art), and the bar under the tiles is split by race, Alliance's from the left and Horde's from the right, with each race's portrait and share; hover a piece for its count.
 - The window comes to the front when it opens or is clicked, so another addon's bar on the same layer (Outfitter's, say) no longer draws over it.

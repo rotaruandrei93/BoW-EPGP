@@ -685,8 +685,15 @@ test("the Tanks view, the class filter, death and damage-taken notes, you agains
   -- the class filter on the 30-day boards
   click(p.views.guild) click(p.metrics.tanks)
   ok(not p.raidDrop:IsShown(), "Guild: no raid picker")
-  ok(string.find(p.tRight.title:GetText(), "Days"), "Guild: the last 30 days, boss by boss")
-  ok(p.tRight.rows[1]:IsShown(), "with rows")
+  -- Guild's Tanks: laid out like its Damage and Healing
+  ok(p.board.tanks:IsShown() and not p.tLeft:IsShown() and not p.tRight:IsShown(), "Guild: the tank board, like Damage's")
+  ok(string.find(p.board.tanks.rows[1].name:GetText(), "Carl"), "the best tank first")
+  ok(string.find(p.gx.title:GetText(), "Tanks"), "the card beside: the tanks' numbers")
+  ok(string.find(p.gx.tiles[1].val:GetText(), "^Score"), "the guild's average score")
+  ok(p.gx.bosses[1]:IsShown() and string.find(p.gx.bosses[1].value:GetText(), "^Score"), "each boss's best tanking")
+  this = p.gx.bosses[1] p.gx.bosses[1].__scripts.OnClick()
+  eq(p.view, "raids", "a click opens that fight") eq(p.metric, "tanks")
+  click(p.views.guild)
   click(p.metrics.dps)
   ok(p.classDrop:IsShown(), "a class filter on the boards")
   p.classFilter = "Warrior" p:Refresh()
