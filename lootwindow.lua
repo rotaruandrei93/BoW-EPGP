@@ -57,12 +57,11 @@ local function isML() return (LW.preview or sepgp:lootMaster()) and true or fals
 -- whether this window shows the gives to undo (master looter, not turned off)
 function LW:ShowsGives() return isML() and pref("undoBar") ~= false and not self.hiding end
 -- the give of an item that can still be undone, or the last one (a preview:
--- its sample give, which goes round again so it's always there)
+-- its sample give)
 function LW:GiveOf(e)
   if self.preview then
     local g = self.previewGive
     if not g then return nil end
-    if GetTime() - g.at > (sepgp_undoGive and sepgp_undoGive.WINDOW or 600) - 10 then g.at = GetTime() end
     if not e or sameItem(e.link, g.link) then return g end
     return nil
   end
@@ -599,46 +598,6 @@ function LW:Frame()
   -- who gets Bank / D/E (master looter): set by right-clicking a player
   f.roles = text(f, "GameFontDisableSmall", 0.66, 0.66, 0.66, "LEFT")
   f.roles:SetWidth(W - 2 * PAD) f.roles.sepgpWidth = W - 2 * PAD
-  -- the last give (master looter): Undo / Trade to, as the bar at the top
-  -- of the screen does while this window is closed (undogive.lua)
-  local lg = CreateFrame("Frame", nil, f)
-  lg:SetHeight(40)
-  lg.line = lg:CreateTexture(nil, "ARTWORK")
-  lg.line:SetTexture(0.2, 0.2, 0.23, 1)
-  lg.line:SetHeight(1)
-  lg.line:SetPoint("TOPLEFT", lg, "TOPLEFT", 0, 0)
-  lg.line:SetPoint("TOPRIGHT", lg, "TOPRIGHT", 0, 0)
-  lg.head = text(lg, "GameFontNormalSmall", 1, 0.82, 0, "LEFT")
-  lg.head:SetPoint("TOPLEFT", lg, "TOPLEFT", PAD, -6)
-  lg.head:SetText("Last give")
-  lg.close = U.closeButton(lg, function()
-    local UG = sepgp_undoGive
-    if LW.preview then LW.previewDismissed = true
-    elseif UG then UG.dismissed = UG:Current() end
-    LW:Refresh()
-  end)
-  lg.close:SetPoint("RIGHT", lg, "RIGHT", -PAD, -3)
-  lg.trade = button(lg, "Trade to", function()
-    local UG = sepgp_undoGive
-    if LW.preview then previewSays()
-    elseif UG then UG:MoveMenu(this, this:GetParent().g) end
-  end)
-  lg.trade:SetHeight(20)
-  lg.trade:SetPoint("RIGHT", lg.close, "LEFT", -4, 0)
-  lg.undo = button(lg, "Undo", function()
-    local UG = sepgp_undoGive
-    if LW.preview then previewSays()
-    elseif UG then UG:Undo(this:GetParent().g) end
-  end)
-  lg.undo:SetHeight(20)
-  lg.undo:SetPoint("RIGHT", lg.trade, "LEFT", -4, 0)
-  lg.text = text(lg, "GameFontHighlightSmall", 0.93, 0.93, 0.93, "LEFT")
-  lg.text:SetPoint("TOPLEFT", lg.head, "BOTTOMLEFT", 0, -3)
-  lg.text:SetPoint("RIGHT", lg.undo, "LEFT", -8, 0)
-  lg.text:SetHeight(12)
-  lg.text.sepgpTruncates = true
-  lg:Hide()
-  f.lastGive = lg
 
   -- live: the countdowns, and calling the next item
   local tick = 0
@@ -648,8 +607,7 @@ function LW:Frame()
     for i = 1, MAXROWS do
       local r = f.rows[i]
       if r:IsShown() and r.bar:IsShown() and r.e then
-        local UG = sepgp_undoGive
-        local p = r.undo and UG and UG:Left(r.undo) / UG.WINDOW or LW:Progress(r.e)
+        local p = LW:Progress(r.e)
         if p and p > 0 then r.bar:SetWidth(math.max(1, (W - 2) * math.min(1, p))) end
       end
     end
@@ -813,13 +771,15 @@ function LW:Refresh()
       r.tags:SetText(table.concat(tags, " · "))
       -- the state, the countdown bar, the buttons
       local st, prog, won, none = self:State(e, r)
-      -- given in the last 10 minutes: Undo / Trade to on the row
+      -- given: Undo / Trade to on the row, on its right (no time limit: the
+      -- master looter decides; the game's 10-minute trade window is
+      -- trade.lua's)
       local UG = sepgp_undoGive
       local g = (not here) and ml and UG and self:ShowsGives() and self:GiveOf(e)
       r.undo = g or nil
       if g then
-        r.info:SetText(string.format("|cff7bd88fGiven to|r %s  ·  |cffa8a8a8%s to undo|r", g.name, UG.Clock(UG:Left(g))))
-        st, prog = nil, UG:Left(g) / UG.WINDOW
+        r.info:SetText("|cff7bd88fGiven to|r " .. g.name)
+        st, prog = nil, nil
       end
       -- shown or hidden only when that changes: hiding a button mid-click
       -- (this runs 5 times a second) loses the click
@@ -870,8 +830,7 @@ function LW:Refresh()
       r.name:SetWidth(textW) r.info:SetWidth(textW) r.tags:SetWidth(textW)
       if prog and prog > 0 then
         r.bar:SetWidth(math.max(1, (W - 2) * math.min(1, prog)))
-        -- (green: the time left to undo; gold: bids or a roll)
-        if g then r.bar:SetTexture(0.48, 0.85, 0.56, 0.8) else r.bar:SetTexture(1, 0.82, 0, 0.85) end
+        r.bar:SetTexture(1, 0.82, 0, 0.85)
         r.bar:Show()
       else
         r.bar:Hide()
@@ -954,26 +913,6 @@ function LW:Refresh()
     y = y + 14
   else
     f.roles:Hide()
-  end
-  -- the last give, at the bottom
-  local lg, UG = f.lastGive, sepgp_undoGive
-  local last = lg and UG and self:ShowsGives() and self:GiveOf()
-  -- (a give with its row in this window has its buttons there already)
-  if last then
-    for i = 1, MAXROWS do if f.rows[i]:IsShown() and f.rows[i].undo == last then last = nil break end end
-  end
-  if last and UG.dismissed ~= last and not (self.preview and self.previewDismissed) then
-    lg.g = last
-    lg.text:SetText(string.format("Gave %s to %s  |cffa8a8a8%s|r", last.link, last.name, UG.Clock(UG:Left(last))))
-    y = y + 4
-    lg:ClearAllPoints()
-    lg:SetPoint("TOPLEFT", f, "TOPLEFT", 1, -y)
-    lg:SetPoint("TOPRIGHT", f, "TOPRIGHT", -1, -y)
-    sepgp_ui.ShowIf(lg, true)
-    y = y + 40
-  elseif lg then
-    lg.g = nil
-    sepgp_ui.ShowIf(lg, false)
   end
   f:SetHeight(y)
   -- the roll under it follows (a result whose item was just given goes)
@@ -1090,7 +1029,6 @@ function LW:Preview()
   -- the given sample, as a give that can still be undone (its buttons do nothing)
   local given = items[4]
   self.previewGive = given and { link = given.link, name = me(), at = GetTime() - 6 } or nil
-  self.previewDismissed = nil
   self.queue, self.queueOn, self.gameWindow, self.takeCheck = nil, nil, nil, nil
   self.source = "Ragnaros"
   self:Place(f)

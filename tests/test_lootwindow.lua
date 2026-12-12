@@ -71,9 +71,12 @@ test("Call bids calls for bids; Give gives it, and the row says who got it", fun
   eq(wow.given[1][1], "Bob", "given") ok(string.find(wow.given[1][2], "Halo"), "the Halo")
   LW:Refresh()
   ok(string.find(row(2).info:GetText(), "Given to.*Bob"), row(2).info:GetText())
-  eq(row(2).act.label:GetText(), "Undo", "for 2 minutes: Undo / Trade to")
-  -- after that: who got it, no buttons, greyed
+  eq(row(2).act.label:GetText(), "Undo", "Undo / Trade to, no time limit")
   for _ = 1, 61 do wow.advance(10) end
+  LW:Refresh()
+  eq(row(2).act.label:GetText(), "Undo", "still, 10 minutes later")
+  -- once traded on: who got it, no buttons, greyed
+  sepgp_undoGive:Done(row(2).undo)
   LW:Refresh()
   ok(string.find(row(2).state:GetText(), "Given to.*Bob"), row(2).state:GetText())
   ok(not row(2).act:IsShown(), "no buttons on a given item")
@@ -455,7 +458,7 @@ test("Records: who died first most carries their class", function()
   eq(rec.first.name, "Bob") eq(rec.first.class, "Rogue", "the class, for its colour")
 end)
 
-test("a give in the loot window: Undo / Trade to on its row and at the bottom; the bar at the top only once it's closed", function()
+test("a give in the loot window: Undo / Trade to on its row, no time limit; the bar at the top only once it's closed", function()
   masterRaid()
   local U = sepgp_undoGive
   U.gives, U.last, U.dismissed = {}, nil, nil
@@ -468,16 +471,16 @@ test("a give in the loot window: Undo / Trade to on its row and at the bottom; t
   eq(row(1).act.label:GetText(), "Undo", "the given row: Undo")
   eq(row(1).give.label:GetText(), "Trade to")
   ok(row(1).act:IsShown() and row(1).give:IsShown(), "both shown")
-  ok(string.find(row(1).info:GetText(), "Given to.*Bob.*to [Uu]ndo"), row(1).info:GetText())
-  ok(row(1).bar:IsShown(), "the time left to undo")
+  ok(string.find(row(1).info:GetText(), "Given to.*Bob"), row(1).info:GetText())
+  ok(not string.find(row(1).info:GetText(), "%d:%d%d"), "no timer on the row")
+  ok(not row(1).bar:IsShown(), "no bar for the give")
   eq(row(1):GetAlpha(), 1, "not greyed while it can be undone")
   eq(row(2).act.label:GetText(), "Call Bids", "the other row as it was")
-  ok(not f.lastGive:IsShown(), "no second set of buttons at the bottom: the row has them")
+  ok(not f.lastGive, "no second set of buttons at the bottom: the row has them")
   -- a second give: each row its own, the bottom the newest
   LW:Give(LW.items[2], "Alice")
   LW:Refresh()
   eq(row(2).act.label:GetText(), "Undo")
-  ok(not f.lastGive:IsShown(), "still none at the bottom")
   -- Undo on the first row: that give only, the raid told, nobody whispered
   wow.chat = {}
   this = row(1).act row(1).act.__scripts.OnClick()
@@ -491,19 +494,13 @@ test("a give in the loot window: Undo / Trade to on its row and at the bottom; t
   ok(not row(1).act:IsShown(), "the first row is done")
   eq(row(1):GetAlpha(), 0.5, "greyed now")
   eq(row(2).act.label:GetText(), "Undo", "the second still can be")
-  -- another corpse: the last give has no row here, so it's at the bottom
-  local keepItems = LW.items
-  LW.items = { { slot = 1, link = GREEN, quality = 2 } }
+  -- no time limit in the window: the master looter decides
+  for _ = 1, 90 do wow.advance(10) end
   LW:Refresh()
-  ok(f.lastGive:IsShown(), "the last give at the bottom")
-  ok(string.find(f.lastGive.text:GetText(), "Halo.*to Alice"), f.lastGive.text:GetText())
-  LW.items = keepItems
-  LW:Refresh()
-  -- the bar moves every frame, not in steps
-  local w1 = row(2).bar.__w
-  wow.advance(0.05)
-  local w2 = row(2).bar.__w
-  ok(w2 and w1 and w2 < w1, string.format("smaller a frame later: %s -> %s", tostring(w1), tostring(w2)))
+  eq(row(2).act.label:GetText(), "Undo", "still there after 15 minutes")
+  ok(row(2).give:IsShown(), "Trade to too")
+  -- a fresh give for the bar at the top
+  sepgp:RecordGive(LW.items[2].link, "Alice")
   -- closing the window: the bar at the top takes over
   -- (the mock doesn't run OnHide by itself)
   LW.closing = true
@@ -529,7 +526,7 @@ test("the preview with a banker or disenchanter set: drawn without an error, Ban
   done()
 end)
 
-test("the preview shows a give to undo: Undo / Trade to on the given sample and at the bottom, doing nothing", function()
+test("the preview shows a give to undo: Undo / Trade to on the given sample, doing nothing", function()
   masterRaid()
   local U = sepgp_undoGive
   U.gives, U.last, U.dismissed = {}, nil, nil
@@ -540,14 +537,13 @@ test("the preview shows a give to undo: Undo / Trade to on the given sample and 
   ok(r, "the given sample has its give")
   eq(r.act.label:GetText(), "Undo") eq(r.give.label:GetText(), "Trade to")
   ok(string.find(r.info:GetText(), "Given to"), r.info:GetText())
-  ok(not f.lastGive:IsShown(), "not twice: the row has its buttons")
   wow.chat = {}
   this = r.act r.act.__scripts.OnClick()
   click(r.give)
   eq(table.getn(wow.chat), 0, "nothing said: it's a preview")
   eq(table.getn(U.gives), 0, "no real give made")
   ok(r.act:IsShown(), "still there")
-  -- it keeps going round
+  -- no time limit
   for _ = 1, 15 do wow.advance(10) end
   LW:Refresh()
   ok(r.act:IsShown(), "still shown after 10 minutes")

@@ -1,5 +1,5 @@
 -- undogive.lua
--- Undo a give: for ten minutes (the trade window) after the master looter gives an item (EPGP
+-- Undo a give: after the master looter gives an item (EPGP
 -- Award / Give to, or soft-reserve Award / Give), it can be put right:
 --   Undo       the GP charge is undone (history.lua), the loot record goes,
 --              and the raid is told the player should trade it back to you
@@ -7,16 +7,17 @@
 --              (history.lua: historyMove), and the raid is told the player
 --              should trade it to them
 -- The game can't take an item back from a player: they trade it (a raid
--- message says so; no whispers). Each give of the last ten minutes keeps its
--- own Undo / Trade to on its row in the loot window (lootwindow.lua), and
--- the last one is at the window's bottom; with the loot window closed, a
--- small bar at the top of the screen. /bowepgp undogive undoes the last.
+-- message says so; no whispers). Each give keeps its
+-- own Undo / Trade to on its row in the loot window (lootwindow.lua), with no
+-- time limit; with the loot window closed, the last give gets a small bar at
+-- the top of the screen for 2 minutes. /bowepgp undogive undoes the last.
 -- Settings > Loot turns them off.
 -- WoW 1.12 / Lua 5.0 compatible.
 
 local U = {}
 sepgp_undoGive = U
-U.WINDOW = 600   -- seconds a give can be undone or traded on (the game's 10-minute trade window)
+U.WINDOW = 120   -- seconds the bar at the top of the screen offers the last give
+U.KEEP = 40      -- gives kept for the loot window's rows (no time limit there)
 
 local function say(msg) sepgp:defaultPrint(msg) end
 local function me() return UnitName("player") end
@@ -40,27 +41,28 @@ function sepgp:RecordGive(link, name)
   if pref("undoBar") then U:ShowBar() end
 end
 
--- the gives that can still be undone, oldest first (older ones are dropped)
+-- the gives kept, oldest first (the last U.KEEP)
 function U:Gives()
-  local keep = {}
-  for _, g in ipairs(self.gives or {}) do
-    if GetTime() - g.at <= self.WINDOW then table.insert(keep, g) end
-  end
-  self.gives = keep
-  return keep
+  local list = self.gives or {}
+  while table.getn(list) > self.KEEP do table.remove(list, 1) end
+  self.gives = list
+  return list
 end
 
--- a give if it can still be undone (g: that one; none: the last)
+-- a give that can still be undone: g (from the loot window's row: no time
+-- limit, the master looter decides), or with none the last, for 2 minutes
+-- (the bar at the top of the screen, /bowepgp undogive)
 function U:Current(g)
   local list = self:Gives()
   if g then
     for _, x in ipairs(list) do if x == g then return g end end
     return nil
   end
-  return list[table.getn(list)]
+  local last = list[table.getn(list)]
+  if last and GetTime() - last.at <= self.WINDOW then return last end
 end
 
--- the newest give of an item (to name, if given) that can still be undone
+-- the newest give of an item (to name, if given) that wasn't undone or traded on
 function U:For(link, name)
   local list = self:Gives()
   local want = plain(link)
@@ -123,7 +125,7 @@ end
 -- the give was a mistake: GP back, the loot record gone, the item asked back
 function U:Undo(which)
   local g = self:Current(which)
-  if not g then say("Nothing to undo: a give can be undone for 10 minutes.") return end
+  if not g then say("Nothing to undo: the last give can be undone here for 2 minutes (in the loot window, while its row is there).") return end
   local e = self:Charge(g)
   if e then
     -- not undone (not an officer: history.lua said why): stop here

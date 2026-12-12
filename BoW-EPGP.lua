@@ -431,7 +431,7 @@ local admincmd, membercmd = {type = "group", handler = sepgp, args = {
     undogive = {
       type = "execute",
       name = "Undo the last give",
-      desc = "The last item you gave (10 minutes): its GP back, its loot record gone, the raid told to trade it back.",
+      desc = "The last item you gave (2 minutes): its GP back, its loot record gone, the raid told to trade it back.",
       func = function() if sepgp_undoGive then sepgp_undoGive:Undo() end end,
       order = 35,
     },
