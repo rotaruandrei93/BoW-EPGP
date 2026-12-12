@@ -660,11 +660,14 @@ function LW:State(e, row)
   end
   local bi = sepgp.bid_item
   if bi and bi.linkFull and sameItem(bi.linkFull, e.link) then
-    local left, total = sepgp.BidTimerLeft and sepgp:BidTimerLeft()
+    -- (not "a and f()": that keeps only f()'s first value, and total was nil)
+    local left, total
+    if sepgp.BidTimerLeft then left, total = sepgp:BidTimerLeft() end
     local n = bidCount()
     local bids = string.format("%d bid%s", n, n == 1 and "" or "s")
     if left then
-      return string.format("|cffffd100bidding · %d s|r\n%s", math.ceil(left), bids), (total or 1) > 0 and left / total or 0
+      total = tonumber(total) or 0
+      return string.format("|cffffd100bidding · %d s|r\n%s", math.ceil(left), bids), total > 0 and left / total or 0
     end
     return "|cffffaa33bids closed|r\n" .. bids
   end

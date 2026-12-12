@@ -1,5 +1,9 @@
 # Changelog
 
+## 5.8.15
+- Fix: the loot window threw "lootwindow.lua:667: attempt to perform arithmetic on local 'total'" over and over while bids ran on an item. Its row now shows the countdown and the bar again.
+- Fix: Records' "First to die most" shows the player in their class colour (the class was never read).
+
 ## 5.8.14
 - Lists reach the bottom of their box: the rows share the little space left under the last one (a pixel or two taller each), so no empty band is left at the bottom (Vault, Bank Alts and the other lists).
 - Rankings: switching view (Last Raids, Guild, You, Tanks, Records, Consumes) fades its cards in. Records: the rows fade in one after another and their kill times rise. You · Tanks: your tank score counts up and the lines fade in.

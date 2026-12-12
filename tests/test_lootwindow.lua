@@ -423,4 +423,31 @@ test("Settings: Preview loot window: sample loot, buttons that hand nothing out"
   done()
 end)
 
+test("bidding on an item: the row shows the countdown and its share left, without an error", function()
+  masterRaid()
+  local f = open({ ASHKANDI, HALO })
+  click(row(1).act)
+  sepgp.bid_item = sepgp.bid_item or {}
+  sepgp.bid_item.linkFull = sepgp.bid_item.linkFull or ASHKANDI
+  sepgp:StartBidTimer(20)
+  wow.advance(5)
+  local okR, err = pcall(function() LW:Refresh() end)
+  ok(okR, tostring(err))
+  local text, p = LW:State(LW.items[1], row(1))
+  ok(string.find(text or "", "bidding"), tostring(text))
+  ok(p and p > 0.6 and p < 0.8, "about three quarters left: " .. tostring(p))
+  sepgp:StopBidTimer()
+  done()
+end)
+
+test("Records: who died first most carries their class", function()
+  local CH = sepgp_chronicle
+  setup({ { "Alice", 3, "{100:50}" } })
+  sepgp_chronicle_db = nil
+  CH:Store({ id = "fd000001", v = 9, n = "Zul'Gurub", t = time() - 3600, k = 1, pl = { "Alice:PRIEST", "Bob:ROGUE" },
+    b = { { n = "Hakkar", s = 100, d = "2:500:50", h = "1:600:90", x = "2:1", w = 0, dl = "2:30:Melee" } } })
+  local rec = CH:Records()[1]
+  eq(rec.first.name, "Bob") eq(rec.first.class, "Rogue", "the class, for its colour")
+end)
+
 runTests()
