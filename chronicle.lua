@@ -404,7 +404,8 @@ function CH:Records(name)
       rec.wipes = rec.wipes + (b.w or 0)
       -- who died first
       local _, _, fi = string.find(b.dl or "", "^(%d+):")
-      local fname, fclass = fi and who(raid, fi)
+      local fname, fclass
+      if fi then fname, fclass = who(raid, fi) end
       if fname then
         firsts[b.n] = firsts[b.n] or {}
         local f = firsts[b.n][fname] or { name = fname, class = fclass, n = 0 }

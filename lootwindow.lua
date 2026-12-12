@@ -54,6 +54,8 @@ function LW:Wanted()
 end
 function LW:Active() return self.frame and self.frame:IsShown() and true or false end
 local function isML() return (LW.preview or sepgp:lootMaster()) and true or false end
+-- whether this window shows the gives to undo (master looter, not turned off)
+function LW:ShowsGives() return isML() and pref("undoBar") ~= false and not self.preview and not self.hiding end
 local function softRes() return sepgp.IsSoftResMode and sepgp:IsSoftResMode() end
 
 ---------------------------------------------------------------------------
@@ -447,6 +449,13 @@ function LW:Frame()
     LW.queue, LW.queueOn = nil, nil
     if LW.preview then LW.preview = nil return end
     if not LW.closing then CloseLoot() end
+    -- a give still to undo: the bar at the top of the screen takes over
+    local UG = sepgp_undoGive
+    if UG and UG:Current() and pref("undoBar") ~= false then
+      LW.hiding = true
+      UG:ShowBar()
+      LW.hiding = nil
+    end
     -- a roll still running: its window stands on its own again
     local R = sepgp_rollsMod
     if R and R.frame and R.frame:IsShown() then R:Refresh() end
@@ -513,7 +522,9 @@ function LW:Frame()
     r.give = button(r, "Give", function(b)
       -- a roll's result, with Settings > Loot > "Award to the winner": one
       -- click to the next winner (right-click: the menu)
-      if b.award and arg1 ~= "RightButton" and sepgp_rollsMod then sepgp_rollsMod:AwardNext() LW:Refresh()
+      -- a given item: Trade to (the one who got it trades it over)
+      if b.row.undo and sepgp_undoGive then sepgp_undoGive:MoveMenu(b, b.row.undo)
+      elseif b.award and arg1 ~= "RightButton" and sepgp_rollsMod then sepgp_rollsMod:AwardNext() LW:Refresh()
       else LW:GiveMenu(b, b.row.e) end
     end)
     r.give:RegisterForClicks("LeftButtonUp", "RightButtonUp")
@@ -523,7 +534,9 @@ function LW:Frame()
     r.act = button(r, "Call bids", function()
       local row = this.row
       local e = row.e
-      if row.actKind == "bank" or row.actKind == "de" then
+      if row.actKind == "undo" then
+        if sepgp_undoGive then sepgp_undoGive:Undo(row.undo) end
+      elseif row.actKind == "bank" or row.actKind == "de" then
         local who = sendTarget(row.actKind)
         if who then LW:Give(e, who) end
       else
@@ -566,6 +579,43 @@ function LW:Frame()
   -- who gets Bank / D/E (master looter): set by right-clicking a player
   f.roles = text(f, "GameFontDisableSmall", 0.66, 0.66, 0.66, "LEFT")
   f.roles:SetWidth(W - 2 * PAD) f.roles.sepgpWidth = W - 2 * PAD
+  -- the last give (master looter): Undo / Trade to, as the bar at the top
+  -- of the screen does while this window is closed (undogive.lua)
+  local lg = CreateFrame("Frame", nil, f)
+  lg:SetHeight(40)
+  lg.line = lg:CreateTexture(nil, "ARTWORK")
+  lg.line:SetTexture(0.2, 0.2, 0.23, 1)
+  lg.line:SetHeight(1)
+  lg.line:SetPoint("TOPLEFT", lg, "TOPLEFT", 0, 0)
+  lg.line:SetPoint("TOPRIGHT", lg, "TOPRIGHT", 0, 0)
+  lg.head = text(lg, "GameFontNormalSmall", 1, 0.82, 0, "LEFT")
+  lg.head:SetPoint("TOPLEFT", lg, "TOPLEFT", PAD, -6)
+  lg.head:SetText("Last give")
+  lg.close = U.closeButton(lg, function()
+    local UG = sepgp_undoGive
+    if UG then UG.dismissed = UG:Current() end
+    LW:Refresh()
+  end)
+  lg.close:SetPoint("RIGHT", lg, "RIGHT", -PAD, -3)
+  lg.trade = button(lg, "Trade to", function()
+    local UG = sepgp_undoGive
+    if UG then UG:MoveMenu(this, this:GetParent().g) end
+  end)
+  lg.trade:SetHeight(20)
+  lg.trade:SetPoint("RIGHT", lg.close, "LEFT", -4, 0)
+  lg.undo = button(lg, "Undo", function()
+    local UG = sepgp_undoGive
+    if UG then UG:Undo(this:GetParent().g) end
+  end)
+  lg.undo:SetHeight(20)
+  lg.undo:SetPoint("RIGHT", lg.trade, "LEFT", -4, 0)
+  lg.text = text(lg, "GameFontHighlightSmall", 0.93, 0.93, 0.93, "LEFT")
+  lg.text:SetPoint("TOPLEFT", lg.head, "BOTTOMLEFT", 0, -3)
+  lg.text:SetPoint("RIGHT", lg.undo, "LEFT", -8, 0)
+  lg.text:SetHeight(12)
+  lg.text.sepgpTruncates = true
+  lg:Hide()
+  f.lastGive = lg
 
   -- live: the countdowns, and calling the next item
   local tick = 0
@@ -660,11 +710,14 @@ function LW:State(e, row)
   end
   local bi = sepgp.bid_item
   if bi and bi.linkFull and sameItem(bi.linkFull, e.link) then
-    local left, total = sepgp.BidTimerLeft and sepgp:BidTimerLeft()
+    -- (not "a and f()": that keeps only f()'s first value, and total was nil)
+    local left, total
+    if sepgp.BidTimerLeft then left, total = sepgp:BidTimerLeft() end
     local n = bidCount()
     local bids = string.format("%d bid%s", n, n == 1 and "" or "s")
     if left then
-      return string.format("|cffffd100bidding · %d s|r\n%s", math.ceil(left), bids), (total or 1) > 0 and left / total or 0
+      total = tonumber(total) or 0
+      return string.format("|cffffd100bidding · %d s|r\n%s", math.ceil(left), bids), total > 0 and left / total or 0
     end
     return "|cffffaa33bids closed|r\n" .. bids
   end
@@ -736,6 +789,15 @@ function LW:Refresh()
       r.tags:SetText(table.concat(tags, " · "))
       -- the state, the countdown bar, the buttons
       local st, prog, won, none = self:State(e, r)
+      -- given in the last 2 minutes: Undo / Trade to on the row
+      local UG = sepgp_undoGive
+      local g = (not here) and ml and UG and self:ShowsGives() and UG:For(e.link,
+        (self.givenTo and self.givenTo[e.slot]) or (self.receivedBy and self.receivedBy[itemId(e.link) or 0]))
+      r.undo = g or nil
+      if g then
+        r.info:SetText(string.format("|cff7bd88fGiven to|r %s  ·  |cffa8a8a8%s to undo|r", g.name, UG.Clock(UG:Left(g))))
+        st, prog = nil, UG:Left(g) / UG.WINDOW
+      end
       -- shown or hidden only when that changes: hiding a button mid-click
       -- (this runs 5 times a second) loses the click
       local showAct, showGive = false, false
@@ -748,6 +810,8 @@ function LW:Refresh()
       if here and ml then
         if not st then kind = hr and "bank" or (sr and "roll" or "call")
         elseif none then kind = "de" end
+      elseif g then
+        kind = "undo"
       end
       if kind == "bank" or kind == "de" then
         local who, k = sendTarget(kind)
@@ -755,14 +819,15 @@ function LW:Refresh()
       end
       -- a roll's result, with Settings > Loot > "Award to the winner": Award
       local award = (not kind) and here and ml and won and sr and sepgp:OneClickAward() and true or false
-      if r.give.award ~= award then
-        r.give.award = award
-        r.give:SetLabel(award and "Award" or "Give")
+      local giveLabel = (kind == "undo" and "Trade to") or (award and "Award") or "Give"
+      if r.give.award ~= award or r.give.mode ~= giveLabel then
+        r.give.award, r.give.mode = award, giveLabel
+        r.give:SetLabel(giveLabel)
       end
       r.state:ClearAllPoints()
       if kind then
         r.actKind = kind
-        r.act:SetLabel((kind == "bank" and "Bank") or (kind == "de" and "D/E") or (kind == "roll" and "Roll") or "Call bids")
+        r.act:SetLabel((kind == "undo" and "Undo") or (kind == "bank" and "Bank") or (kind == "de" and "D/E") or (kind == "roll" and "Roll") or "Call bids")
         showGive, showAct = true, true
         rightW = r.give:GetWidth() + r.act:GetWidth() + 4
         r.state:SetPoint("RIGHT", r.act, "LEFT", -6, 0)
@@ -782,6 +847,8 @@ function LW:Refresh()
       r.name:SetWidth(textW) r.info:SetWidth(textW) r.tags:SetWidth(textW)
       if prog and prog > 0 then
         r.bar:SetWidth(math.max(1, (W - 2) * math.min(1, prog)))
+        -- (green: the time left to undo; gold: bids or a roll)
+        if g then r.bar:SetTexture(0.48, 0.85, 0.56, 0.8) else r.bar:SetTexture(1, 0.82, 0, 0.85) end
         r.bar:Show()
       else
         r.bar:Hide()
@@ -789,7 +856,7 @@ function LW:Refresh()
       local mine = string.find(r.tags:GetText() or "", "your wishlist") or string.find(r.tags:GetText() or "", "you soft")
       r.base = mine and { 1, 0.82, 0, 0.06 } or { 1, 1, 1, 0 }
       r.bg:SetTexture(unpack(r.base))
-      r:SetAlpha(here and 1 or 0.5)
+      r:SetAlpha((here or g) and 1 or 0.5)
       r:ClearAllPoints()
       r:SetPoint("TOPLEFT", f, "TOPLEFT", 1, -y)
       r:Show()
@@ -864,6 +931,22 @@ function LW:Refresh()
     y = y + 14
   else
     f.roles:Hide()
+  end
+  -- the last give, at the bottom
+  local lg, UG = f.lastGive, sepgp_undoGive
+  local last = lg and UG and self:ShowsGives() and UG:Current()
+  if last and UG.dismissed ~= last then
+    lg.g = last
+    lg.text:SetText(string.format("Gave %s to %s  |cffa8a8a8%s|r", last.link, last.name, UG.Clock(UG:Left(last))))
+    y = y + 4
+    lg:ClearAllPoints()
+    lg:SetPoint("TOPLEFT", f, "TOPLEFT", 1, -y)
+    lg:SetPoint("TOPRIGHT", f, "TOPRIGHT", -1, -y)
+    sepgp_ui.ShowIf(lg, true)
+    y = y + 40
+  elseif lg then
+    lg.g = nil
+    sepgp_ui.ShowIf(lg, false)
   end
   f:SetHeight(y)
   -- the roll under it follows (a result whose item was just given goes)

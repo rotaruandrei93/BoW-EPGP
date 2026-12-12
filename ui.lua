@@ -4937,7 +4937,7 @@ function UI.builders.prefs(p)
   opt(loc, "Your own roll buttons in the roll window (no roll popup for you)", "mlRollHere", -154).onChange = lootChanged
   opt(loc, "Show who D/E and Bank are, under the loot window", "lootRoles", -180).onChange = lootChanged
   opt(loc, "Raid leader: whisper raiders with an older BoW-EPGP to update (once each)", "versionNudge", -206)
-  opt(loc, "After giving an item: an Undo / Move to bar for 2 minutes", "undoBar", -232)
+  opt(loc, "After giving an item: Undo / Trade to for 2 minutes", "undoBar", -232)
   grey(loc, "D/E and Bank are only given to while they are in the group. Right-click a player to set them.", 12, -264, PW - 24)
   grey(loc, "Roll length, announces and auto loot: Soft-res page, Loot master tools.", 12, -286)
 

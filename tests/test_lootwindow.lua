@@ -70,6 +70,11 @@ test("Call bids calls for bids; Give gives it, and the row says who got it", fun
   this = bob bob.__scripts.OnClick()
   eq(wow.given[1][1], "Bob", "given") ok(string.find(wow.given[1][2], "Halo"), "the Halo")
   LW:Refresh()
+  ok(string.find(row(2).info:GetText(), "Given to.*Bob"), row(2).info:GetText())
+  eq(row(2).act.label:GetText(), "Undo", "for 2 minutes: Undo / Trade to")
+  -- after that: who got it, no buttons, greyed
+  for _ = 1, 13 do wow.advance(10) end
+  LW:Refresh()
   ok(string.find(row(2).state:GetText(), "Given to.*Bob"), row(2).state:GetText())
   ok(not row(2).act:IsShown(), "no buttons on a given item")
   eq(row(2):GetAlpha(), 0.5, "greyed")
@@ -421,6 +426,84 @@ test("Settings: Preview loot window: sample loot, buttons that hand nothing out"
   LW:Preview()
   ok(not LW.preview, "no preview over real loot")
   done()
+end)
+
+test("bidding on an item: the row shows the countdown and its share left, without an error", function()
+  masterRaid()
+  local f = open({ ASHKANDI, HALO })
+  click(row(1).act)
+  sepgp.bid_item = sepgp.bid_item or {}
+  sepgp.bid_item.linkFull = sepgp.bid_item.linkFull or ASHKANDI
+  sepgp:StartBidTimer(20)
+  wow.advance(5)
+  local okR, err = pcall(function() LW:Refresh() end)
+  ok(okR, tostring(err))
+  local text, p = LW:State(LW.items[1], row(1))
+  ok(string.find(text or "", "bidding"), tostring(text))
+  ok(p and p > 0.6 and p < 0.8, "about three quarters left: " .. tostring(p))
+  sepgp:StopBidTimer()
+  done()
+end)
+
+test("Records: who died first most carries their class", function()
+  local CH = sepgp_chronicle
+  setup({ { "Alice", 3, "{100:50}" } })
+  sepgp_chronicle_db = nil
+  CH:Store({ id = "fd000001", v = 9, n = "Zul'Gurub", t = time() - 3600, k = 1, pl = { "Alice:PRIEST", "Bob:ROGUE" },
+    b = { { n = "Hakkar", s = 100, d = "2:500:50", h = "1:600:90", x = "2:1", w = 0, dl = "2:30:Melee" } } })
+  local rec = CH:Records()[1]
+  eq(rec.first.name, "Bob") eq(rec.first.class, "Rogue", "the class, for its colour")
+end)
+
+test("a give in the loot window: Undo / Trade to on its row and at the bottom; the bar at the top only once it's closed", function()
+  masterRaid()
+  local U = sepgp_undoGive
+  U.gives, U.last, U.dismissed = {}, nil, nil
+  if U.bar then U.bar:Hide() end
+  local f = open({ ASHKANDI, HALO })
+  LW:Give(LW.items[1], "Bob")
+  wow.advance(0.3)
+  LW:Refresh()
+  ok(not (U.bar and U.bar:IsShown()), "no bar at the top while the loot window shows it")
+  eq(row(1).act.label:GetText(), "Undo", "the given row: Undo")
+  eq(row(1).give.label:GetText(), "Trade to")
+  ok(row(1).act:IsShown() and row(1).give:IsShown(), "both shown")
+  ok(string.find(row(1).info:GetText(), "Given to.*Bob.*to [Uu]ndo"), row(1).info:GetText())
+  ok(row(1).bar:IsShown(), "the time left to undo")
+  eq(row(1):GetAlpha(), 1, "not greyed while it can be undone")
+  eq(row(2).act.label:GetText(), "Call Bids", "the other row as it was")
+  ok(f.lastGive:IsShown(), "the last give at the bottom")
+  ok(string.find(f.lastGive.text:GetText(), "Gave.*Ashkandi.*to Bob"), f.lastGive.text:GetText())
+  -- a second give: each row its own, the bottom the newest
+  LW:Give(LW.items[2], "Alice")
+  LW:Refresh()
+  eq(row(2).act.label:GetText(), "Undo")
+  ok(string.find(f.lastGive.text:GetText(), "Halo.*to Alice"), "the newest at the bottom")
+  -- Undo on the first row: that give only, the raid told, nobody whispered
+  wow.chat = {}
+  this = row(1).act row(1).act.__scripts.OnClick()
+  LW:Refresh()
+  local toRaid, whispered
+  for _, m in ipairs(wow.chat) do
+    if m[1] == "RAID" and string.find(m[2] or "", "Ashkandi") and string.find(m[2] or "", "trade it back") then toRaid = true end
+    if m[1] == "WHISPER" then whispered = true end
+  end
+  ok(toRaid, "the raid is told") ok(not whispered, "no whisper")
+  ok(not row(1).act:IsShown(), "the first row is done")
+  eq(row(1):GetAlpha(), 0.5, "greyed now")
+  eq(row(2).act.label:GetText(), "Undo", "the second still can be")
+  -- closing the window: the bar at the top takes over
+  -- (the mock doesn't run OnHide by itself)
+  LW.closing = true
+  f:Hide() this = f f.__scripts.OnHide()
+  LW.closing = nil
+  sepgp_ui:CloseMenu()
+  ok(U.bar and U.bar:IsShown(), "the bar at the top once the window is closed")
+  ok(string.find(U.bar.text:GetText(), "Halo"), U.bar.text:GetText())
+  -- after 2 minutes: nothing left
+  for _ = 1, 13 do wow.advance(10) end
+  ok(not U:Current(), "too late")
+  U.bar:Hide()
 end)
 
 runTests()

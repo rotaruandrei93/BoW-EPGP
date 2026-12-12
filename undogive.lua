@@ -1,15 +1,17 @@
 -- undogive.lua
 -- Undo a give: for two minutes after the master looter gives an item (EPGP
--- Award / Give to, or soft-reserve Award / Give), a small bar says who got
--- it, with
---   Undo      the GP charge is undone (history.lua), the loot record goes,
---             and the player is whispered to trade the item back to you
---   Move to   the GP charge and the loot record go to another player
---             (history.lua: historyMove), and the player is whispered to
---             trade the item to them
--- The game can't take an item back from a player: the whisper asks them to
--- trade it. /bowepgp undogive does the same as the bar's Undo. Settings >
--- Loot turns the bar off.
+-- Award / Give to, or soft-reserve Award / Give), it can be put right:
+--   Undo       the GP charge is undone (history.lua), the loot record goes,
+--              and the raid is told the player should trade it back to you
+--   Trade to   the GP charge and the loot record go to another player
+--              (history.lua: historyMove), and the raid is told the player
+--              should trade it to them
+-- The game can't take an item back from a player: they trade it (a raid
+-- message says so; no whispers). Each give of the last two minutes keeps its
+-- own Undo / Trade to on its row in the loot window (lootwindow.lua), and
+-- the last one is at the window's bottom; with the loot window closed, a
+-- small bar at the top of the screen. /bowepgp undogive undoes the last.
+-- Settings > Loot turns them off.
 -- WoW 1.12 / Lua 5.0 compatible.
 
 local U = {}
@@ -24,14 +26,63 @@ local function plain(s) return sepgp_insights and sepgp_insights:PlainItem(s) or
 -- a give that went through (lootresolve.lua, lootwindow.lua, rolls.lua)
 function sepgp:RecordGive(link, name)
   if not (link and name) then return end
-  U.last = { link = link, name = name, t = time(), at = GetTime() }
+  local g = { link = link, name = name, t = time(), at = GetTime() }
+  U.gives = U.gives or {}
+  -- the same give heard twice (the award and the loot window both say so)
+  local n = table.getn(U.gives)
+  local prev = U.gives[n]
+  if prev and prev.name == name and plain(prev.link) == plain(link) and GetTime() - prev.at < 5 then
+    table.remove(U.gives, n)
+  end
+  table.insert(U.gives, g)
+  U.last = g
+  U.dismissed = nil
   if pref("undoBar") then U:ShowBar() end
 end
 
--- the last give, if it can still be undone
-function U:Current()
-  local g = self.last
-  if g and GetTime() - g.at <= self.WINDOW then return g end
+-- the gives that can still be undone, oldest first (older ones are dropped)
+function U:Gives()
+  local keep = {}
+  for _, g in ipairs(self.gives or {}) do
+    if GetTime() - g.at <= self.WINDOW then table.insert(keep, g) end
+  end
+  self.gives = keep
+  return keep
+end
+
+-- a give if it can still be undone (g: that one; none: the last)
+function U:Current(g)
+  local list = self:Gives()
+  if g then
+    for _, x in ipairs(list) do if x == g then return g end end
+    return nil
+  end
+  return list[table.getn(list)]
+end
+
+-- the newest give of an item (to name, if given) that can still be undone
+function U:For(link, name)
+  local list = self:Gives()
+  local want = plain(link)
+  for i = table.getn(list), 1, -1 do
+    local g = list[i]
+    if plain(g.link) == want and (not name or g.name == name) then return g end
+  end
+end
+
+-- the seconds left to undo a give
+function U:Left(g)
+  return math.max(0, self.WINDOW - (GetTime() - g.at))
+end
+
+-- the give is dealt with: it can't be undone again
+function U:Done(g)
+  local keep = {}
+  for _, x in ipairs(self.gives or {}) do if x ~= g then table.insert(keep, x) end end
+  self.gives = keep
+  if self.last == g then self.last = keep[table.getn(keep)] end
+  if self:Current() then self:PaintBar() else self:HideBar() end
+  if sepgp_lootWin and sepgp_lootWin.Refresh then sepgp_lootWin:Refresh() end
 end
 
 -- the GP charge of the give in the EP/GP log, if there was one
@@ -64,15 +115,14 @@ local function lootRecord(g)
   end
 end
 
+-- the raid hears what to trade to whom (no whisper)
 local function tell(g, text)
-  SendChatMessage(text, "WHISPER", nil, g.name)
-  local chan = (GetNumRaidMembers() or 0) > 0 and "RAID" or nil
-  if chan then SendChatMessage(text, chan) end
+  if (GetNumRaidMembers() or 0) > 0 then SendChatMessage(text, "RAID") end
 end
 
 -- the give was a mistake: GP back, the loot record gone, the item asked back
-function U:Undo()
-  local g = self:Current()
+function U:Undo(which)
+  local g = self:Current(which)
   if not g then say("Nothing to undo: a give can be undone for 2 minutes.") return end
   local e = self:Charge(g)
   if e then
@@ -86,14 +136,14 @@ function U:Undo()
   end
   tell(g, string.format("[Loot] %s went to %s by mistake%s: %s, please trade it back to %s.",
     g.link, g.name, e and " (GP refunded)" or "", g.name, me()))
-  self.last = nil
-  self:HideBar()
+  self:Done(g)
   return true
 end
 
--- the item should have gone to newName: the GP and the record go to them
-function U:Move(newName)
-  local g = self:Current()
+-- the item should have gone to newName: the GP and the record go to them,
+-- and the one who got it trades it over (Trade to)
+function U:Move(newName, which)
+  local g = self:Current(which)
   if not (g and newName and newName ~= g.name) then return end
   local e = self:Charge(g)
   if e then
@@ -110,14 +160,13 @@ function U:Move(newName)
   end
   tell(g, string.format("[Loot] %s is %s's, not %s's%s: %s, please trade it to %s.",
     g.link, newName, g.name, e and " (the GP moved with it)" or "", g.name, newName))
-  self.last = nil
-  self:HideBar()
+  self:Done(g)
   return true
 end
 
--- the raid, for Move to (out of the raid: just the names you know)
-function U:MoveMenu(owner)
-  local g = self:Current()
+-- the raid, for Trade to (out of the raid: just the names you know)
+function U:MoveMenu(owner, which)
+  local g = self:Current(which)
   if not g then return end
   local names = {}
   for i = 1, (GetNumRaidMembers() or 0) do
@@ -129,17 +178,18 @@ function U:MoveMenu(owner)
   local per = 12
   for i, n in ipairs(names) do
     if math.mod(i - 1, per) == 0 then
-      table.insert(items, { text = i == 1 and "Move to" or " ", title = true, newColumn = i > 1 })
+      table.insert(items, { text = i == 1 and "Trade to" or " ", title = true, newColumn = i > 1 })
     end
     local who = n
-    table.insert(items, { text = who, func = function() U:Move(who) end })
+    table.insert(items, { text = who, func = function() U:Move(who, g) end })
   end
   if table.getn(items) == 0 then table.insert(items, { text = "Nobody in the raid", title = true }) end
   sepgp_ui:OpenMenu(owner, items, 160)
 end
 
 ---------------------------------------------------------------------------
--- The bar: "Gave [item] to Name · 1:45   [Undo] [Move to...] [x]"
+-- The bar: "Gave [item] to Name · 1:45   [Undo] [Trade to] [x]"
+-- (with the loot window open, its own bottom strip shows it instead)
 ---------------------------------------------------------------------------
 function U:Bar()
   if self.bar then return self.bar end
@@ -149,10 +199,10 @@ function U:Bar()
   f:SetFrameStrata("DIALOG")
   f:SetPoint("TOP", UIParent, "TOP", 0, -96)
   K.flat(f, 0.06, 0.06, 0.07, 0.96, 0.42, 0.35, 0.12)
-  f.close = K.button(f, "x", function() U:HideBar() end, true)
+  f.close = K.button(f, "x", function() U.dismissed = U:Current() U:HideBar() end, true)
   f.close:SetWidth(22) f.close:SetHeight(20)
   f.close:SetPoint("RIGHT", f, "RIGHT", -5, 0)
-  f.move = K.button(f, "Move to...", function() U:MoveMenu(this) end)
+  f.move = K.button(f, "Trade to", function() U:MoveMenu(this) end)
   f.move:SetHeight(20)
   f.move:SetPoint("RIGHT", f.close, "LEFT", -4, 0)
   f.undo = K.button(f, "Undo", function() U:Undo() end)
@@ -174,15 +224,32 @@ function U:Bar()
   return f
 end
 
+-- "1:45"
+function U.Clock(s)
+  s = math.floor(s)
+  return string.format("%d:%02d", math.floor(s / 60), math.mod(s, 60))
+end
+
+-- the loot window is open (as master looter): it shows the give itself
+local function inLootWindow()
+  local LW = sepgp_lootWin
+  return LW and LW.Active and LW:Active() and LW.ShowsGives and LW:ShowsGives()
+end
+
 function U:PaintBar()
   local f, g = self.bar, self:Current()
-  if not (f and g) then if f then f:Hide() end return end
-  local left = math.max(0, math.floor(self.WINDOW - (GetTime() - g.at)))
-  f.text:SetText(string.format("Gave %s to %s  |cffa8a8a8%d:%02d|r", g.link, g.name, math.floor(left / 60), math.mod(left, 60)))
+  if not (f and g) or self.dismissed == g or inLootWindow() then if f then f:Hide() end return end
+  f.text:SetText(string.format("Gave %s to %s  |cffa8a8a8%s|r", g.link, g.name, U.Clock(self:Left(g))))
 end
 
 function U:ShowBar()
   local f = self:Bar()
+  if inLootWindow() then
+    f:Hide()
+    if sepgp_lootWin.Refresh then sepgp_lootWin:Refresh() end
+    return
+  end
+  if not self:Current() or self.dismissed == self:Current() then f:Hide() return end
   self:PaintBar()
   f:Show()
 end
