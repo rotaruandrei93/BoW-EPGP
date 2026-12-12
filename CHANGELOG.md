@@ -1,5 +1,8 @@
 # Changelog
 
+## 5.8.10
+- Census: a class or race played on one side only (Shaman, say) starts its bar at the left edge, with no gap.
+
 ## 5.8.9
 - AH Prices: the search box finishes the name as you type ("flask of t" shows "he Titans" in grey); Tab or Enter takes it. It knows common consumables and materials, the GP list, items you've seen and past searches.
 - AH Prices: the "pick one of the items below" text no longer overlaps the matches list.

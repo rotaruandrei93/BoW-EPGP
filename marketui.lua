@@ -398,6 +398,8 @@ local function paintBars(list, items, total)
       else
         r.a:SetVertexColor(ALLIANCE_C[1], ALLIANCE_C[2], ALLIANCE_C[3], 0.9)
         r.a:SetWidth(math.max(1, wa)) r.h:SetWidth(math.max(1, wh)) r.h:Show()
+        -- with no Alliance part, Horde's starts at the track's own edge
+        r.h:ClearAllPoints() r.h:SetPoint("LEFT", r.track, "LEFT", wa < 1 and 0 or wa, 0)
         if wa < 1 then r.a:SetAlpha(0) else r.a:SetAlpha(1) end
         if wh < 1 then r.h:SetAlpha(0) else r.h:SetAlpha(1) end
       end

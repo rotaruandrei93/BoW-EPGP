@@ -208,6 +208,13 @@ test("the census: asked when the page opens, read and shown; sides and level 60"
   ok(string.find(string.lower(p.foot:GetText()), "10 min ago") and string.find(p.foot:GetText(), "212"), p.foot:GetText())
   eq(p.races.cols[7].num:GetText(), 27, "the level 60 column")
   eq(p.races.cols[1].num:GetText(), 2, "1-9")
+  -- a Horde-only class (Mage: Orcs here) starts its bar at the track's edge
+  for _, r in ipairs(p.classes.rows) do
+    if r:IsShown() and string.find(r.name:GetText(), "Mage") then
+      local _, rel, _, x = r.h:GetPoint()
+      ok(rel == r.track and x == 0 and r.a:GetAlpha() == 0, "no gap before a Horde-only bar")
+    end
+  end
   -- Horde only
   click(p.sides.horde)
   eq(p.tiles[1].val:GetText(), 18)
