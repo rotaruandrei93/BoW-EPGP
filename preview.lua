@@ -1005,8 +1005,6 @@ function P.scenes.loot:build(s)
   self.menu = win(s, 120, 40, 104, 40)
   self.menu.text = row(self.menu, 6, "")
   self.menu.text2 = row(self.menu, 22, "|cff999999Grumli|r")
-  self.undo = win(s, 8, 196, 224, 26)
-  self.undo.text = row(self.undo, 7, "Gave Choker to Brannoc   |cffffd100Undo|r  ·  |cffffd100Move|r")
   self.cursor = cursor(s)
 end
 function P.scenes.loot:update(t)
@@ -1021,16 +1019,13 @@ function P.scenes.loot:update(t)
   local menuOn = mode == "give" and t >= 2.6 and t < 4
   self.menu.text:SetText("Brannoc")
   if menuOn then self.menu:Show() else self.menu:Hide() end
-  local undoOn = given and pref("undoBar") and t < 8.5
-  if undoOn then self.undo:Show() self.undo:SetAlpha(seg(t, 4, 4.3)) else self.undo:Hide() end
   if mode == "give" then
     drive(self.cursor, s, t, { { 1.4, 200, 150 }, { 2.2, 60, 30, true }, { 3.2, 150, 50, true }, { 3.8, 150, 50 } })
   else
     drive(self.cursor, s, t, { { 1.4, 200, 150 }, { 2.2, 60, 30, true }, { 3.8, 60, 30, true } })
   end
   P:Caption((mode == "give" and "Click an item, pick who from the menu." or "Click an item: it goes to the top roll.")
-    .. (attach and " The roll window sits under the loot window." or "")
-    .. (pref("undoBar") and " Undo or Trade to after." or ""))
+    .. (attach and " The roll window sits under the loot window." or ""))
 end
 
 ---------------------------------------------------------------------------
