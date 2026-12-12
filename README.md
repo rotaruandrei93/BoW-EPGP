@@ -156,7 +156,7 @@ Everything you used to check on a website or a spreadsheet:
 
 ---
 
-## 🏦 Guild bank, crafters and attunements
+## 🏦 Guild bank, crafters, attunements, prices and census
 
 **🏦 Bank**: see what the bank alts and the guild vault hold, even when they're offline. Click an item and **Ask for it**: officers get your request and you're whispered when it's handled. The bank's **for sale / wanted** board is here too.
 
@@ -169,6 +169,14 @@ Everything you used to check on a website or a spreadsheet:
 **🗝️ Attunements**: who is attuned to Onyxia, Molten Core, BWL, Naxxramas, Karazhan and more. It's filled in by itself from everyone's addon and from the boss kills you saw. Officers can **post who's missing** before a raid.
 
 <p align="center"><img src="docs/images/guild-attunes.png" alt="Attunements" width="95%"></p>
+
+**💰 AH Prices**: type an item's name (or Shift-click one) and the guild's bot, WrynnPost, answers with its **30-day auction-house average**, plus its cheapest and dearest day. Every price anyone in the guild looks up is listed too, newest first.
+
+<p align="center"><img src="docs/images/guild-market.png" alt="AH Prices" width="95%"></p>
+
+**🔭 Census**: who's online on the realm, from WrynnPost's own `/who` scans: Alliance and Horde, every class and race, and the levels. Look at everyone, one side, or level 60s only. **New Scan** asks for a fresh count (it takes a few minutes).
+
+<p align="center"><img src="docs/images/guild-census.png" alt="Census" width="95%"></p>
 
 ---
 

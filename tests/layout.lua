@@ -624,6 +624,44 @@ pcall(function()
   sepgp_chronicle_db = nil
   rp.view = "raids"
 end)
+-- AH Prices and the Census (botextras.lua, marketui.lua), with made-up data
+pcall(function()
+  local BX = sepgp_botextras
+  sepgp_market_db = nil
+  local now = time()
+  local items = { { 13452, "Elixir of the Mongoose", 25500, 21000, 31000, 27, 60 }, { 12640, "Lionheart Helm", 9000000, 8000000, 9900000, 4, 300 },
+    { 13446, "Major Healing Potion", 6800, 5100, 8200, 30, 900 }, { 2589, "Linen Cloth", 45, 30, 80, 30, 1500 },
+    { 20007, "Mageblood Potion", 15500, 12000, 19000, 22, 4000 }, { 12451, "Juju Power", 9200, 7000, 11000, 18, 7000 },
+    { 13510, "Flask of the Titans", 412000, 380000, 455000, 29, 20000 }, { 15417, "Devilsaur Leather", 31000, 26000, 36000, 25, 90000 } }
+  for _, it in ipairs(items) do
+    BX:KeepPrice({ i = it[1], n = it[2], a = it[3], lo = it[4], hi = it[5], d = it[6], at = now - it[7] })
+  end
+  BX.last = { q = "mongoose", i = 13452, matches = { { i = 13452, n = "Elixir of the Mongoose" }, { i = 13491, n = "Recipe: Elixir of the Mongoose" } } }
+  UI:Open("market")
+  local mp = UI.pages.market
+  mp.box:SetText("mongoose")
+  mp:Refresh() pcall(shot, "market")
+  local cells = {}
+  local spread = { [1] = 9, [3] = 5, [4] = 8, [7] = 3, [10] = 4, [2] = 9, [5] = 7, [6] = 5, [8] = 6, [9] = 4 }
+  local classes = { 1, 2, 3, 4, 5, 7, 8, 9, 11 }
+  for race, w in pairs(spread) do
+    for k, cl in ipairs(classes) do
+      local ok = not ((cl == 2 and not BX.ALLIANCE[race]) or (cl == 7 and BX.ALLIANCE[race]))
+      if ok then
+        for _, lv in ipairs({ 60, 60, 58, 45, 32, 19, 7 }) do
+          local n = math.mod(w * 7 + k * 3 + lv, 9) + (lv == 60 and w or 0)
+          if n > 0 then table.insert(cells, race .. ":" .. cl .. ":" .. lv .. ":" .. n) end
+        end
+      end
+    end
+  end
+  BX:OnCensus({ t = now - 720, d = 214, q = 268, sc = 0, c = table.concat(cells, ",") })
+  UI:Open("census")
+  UI.pages.census:Refresh() pcall(shot, "census")
+  UI.pages.census.side = "horde" UI.pages.census.max = true
+  UI.pages.census:Refresh() pcall(shot, "census-horde60")
+  UI.pages.census.side = "all" UI.pages.census.max = false
+end)
 -- the loot window's preview (Settings: Preview loot window)
 pcall(function()
   local LW = sepgp_lootWin
