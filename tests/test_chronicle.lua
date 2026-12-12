@@ -158,7 +158,9 @@ test("the Rankings page: empty, a raid, a boss, the guild, you", function()
   ok(string.find(p.podium[1].name:GetText(), "Alice"), "healing")
   ok(not p.podium[2].step:IsShown(), "no second healer")
   click(p.views.guild)
-  ok(p.board.dps:IsShown() and not p.right:IsShown(), "the guild view")
+  ok(p.board.hps:IsShown() and not p.right:IsShown(), "the guild view, on healing as picked")
+  click(p.metrics.dps)
+  ok(p.board.dps:IsShown() and not p.board.hps:IsShown(), "Damage: the damage board")
   ok(p.board.dps.none:IsShown(), "too few kills to be on the board")
   send(raidMsg("efgh5678", time() - 8 * 86400))
   p:Refresh()
@@ -640,6 +642,30 @@ test("the Tanks view, the class filter, death and damage-taken notes, you agains
   ok(p.tLeft:IsShown() and p.tRight:IsShown(), "the tanks view")
   ok(p.raidDrop:IsShown() and p.metrics.dps:IsShown() and p.metrics.tanks:IsShown(), "the raid picker and the damage/healing/tanks switch")
   ok(string.find(p.tkPodium[1].name:GetText(), "Carl"), "best tank first, on the podium")
+  local top = CH:Rows(CH:Raid(p.raidId), nil, "dps")[1]
+  ok(p.tLeft.strip[1]:IsShown() and string.find(p.tLeft.strip[1].name:GetText(), top.name), "the Tanks view: the top damage under the podium")
+  ok(string.find(p.tLeft.strip[1].head:GetText(), "TOP DAMAGE"))
+  ok(p.tLeft.strip[2]:IsShown() and string.find(p.tLeft.strip[2].name:GetText(), "Alice"), "and the top healer")
+  click(p.metrics.dps)
+  ok(string.find(p.topTank.name:GetText(), "Carl") and string.find(p.topTank.head:GetText(), "TOP TANK"), "Damage: the top tank under the podium")
+  ok(string.find(p.otherHead:GetText(), "TOP HEALER"), "beside the top healer")
+  p.boss = 2 p:Refresh()
+  ok(string.find(p.topTank.name:GetText(), "Carl"), "on a boss: that boss's best tank")
+  p.boss = nil
+  click(p.views.guild)
+  eq(p.metrics.dps.bgColor[1] ~= 0.08, true, "Guild: Damage lit")
+  eq(p.metrics.hps.bgColor[1], 0.08, "and only Damage")
+  ok(p.board.dps:IsShown() and not p.board.hps:IsShown(), "Guild: one board at a time")
+  ok(p.gx:IsShown() and string.find(p.gx.title:GetText(), "Damage"), "beside it, more damage")
+  ok(string.find(p.gx.bosses[1].boss:GetText(), "Hakkar") or string.find(p.gx.bosses[1].boss:GetText(), "Mandokir"), "each boss's best fight")
+  ok(string.find(p.gx.tiles[3].val:GetText(), "6"), "boss kills over 30 days: " .. p.gx.tiles[3].val:GetText())
+  this = p.gx.bosses[1] p.gx.bosses[1].__scripts.OnClick()
+  eq(p.view, "raids", "a boss's best fight opens it")
+  click(p.views.guild) click(p.metrics.hps)
+  ok(p.board.hps:IsShown() and not p.board.dps:IsShown(), "Healing: the healing board")
+  ok(string.find(p.gx.title:GetText(), "Healing") and string.find(p.gx.bosses[1].name:GetText(), "Alice"), "and the healing beside it")
+  ok(string.find(p.gx.classes[1].name:GetText(), "Alice"), "the best priest")
+  click(p.views.raids) click(p.metrics.tanks)
   ok(string.find(p.tLeft.title:GetText(), "Tank Score") and not string.find(p.tLeft.title:GetText(), "Days"),
     "Last raids: the podium is that raid's tanks")
   eq(CH:TankBoard(nil, CH:Raid("tank0001"))[1].n, table.getn(CH:Raid("tank0001").b) > 0 and CH:TankBoard(nil, CH:Raid("tank0001"))[1].n or 0)
@@ -665,9 +691,11 @@ test("the Tanks view, the class filter, death and damage-taken notes, you agains
   for _, r in ipairs(p.board.dps.rows) do
     if r:IsShown() then ok(r.item.row.class == "Warrior", "warriors only: " .. r.item.name) end
   end
+  click(p.metrics.hps)
   ok(not p.board.hps.rows[1]:IsShown(), "no warrior healers")
   p.classFilter = nil p:Refresh()
   ok(p.board.hps.rows[1]:IsShown(), "everyone again")
+  click(p.metrics.dps)
   -- the card: when they died, what hit them, the best of their class
   click(p.views.raids)
   p.raidId, p.boss = "tank0001", 1

@@ -64,7 +64,31 @@ local function tankCards(p)
   L:SetWidth(RK.LEFT_W) L:SetHeight(310 + RK.GROW)
   -- the best 3 on a podium, like Damage and Healing; the rest under it
   p.tkPodium = RK.podium(L)
-  L.rows = RK.barList(L, RK.LEFT_W - 10, 3 + RK.MORE, -250)
+  -- under the podium: the rest of the tanks, then (where there's room) the
+  -- raid's top damage and top healer, like the other views' card
+  local H = 310 + RK.GROW
+  local room = H - 250 - 56 - 4
+  L.stripFits = room >= RK.ROW
+  L.rows = RK.barList(L, RK.LEFT_W - 10, L.stripFits and math.floor(room / RK.ROW) or (3 + RK.MORE), -250)
+  L.strip = {}
+  local half = math.floor((RK.LEFT_W - 20 - 6) / 2)
+  for k, kind in ipairs({ "dps", "hps" }) do
+    local c = CreateFrame("Frame", nil, L)
+    c:SetPoint("BOTTOMLEFT", L, "BOTTOMLEFT", 10 + (k - 1) * (half + 6), 10)
+    c:SetWidth(half) c:SetHeight(46)
+    K.flat(c, 0.08, 0.08, 0.09, 0.95, 0.22, 0.22, 0.24)
+    c.icon = RK.iconBox(c, 28)
+    c.icon.frame:SetPoint("LEFT", c, "LEFT", 9, 0)
+    c.head = text(c, "GameFontNormalSmall", 1, 0.72, 0.3, "LEFT")
+    c.head:SetPoint("TOPLEFT", c, "TOPLEFT", 46, -8)
+    c.head:SetWidth(half - 52)
+    c.name = text(c, "GameFontHighlight", 1, 1, 1, "LEFT")
+    c.name:SetPoint("TOPLEFT", c.head, "BOTTOMLEFT", 0, -3)
+    c.name:SetWidth(half - 52)
+    c.kind = kind
+    c:Hide()
+    L.strip[k] = c
+  end
   local function restTo(v)
     local most = math.max(0, table.getn(p.tkItems or {}) - 3 - table.getn(L.rows))
     p.tkRest = math.max(0, math.min(most, v))
@@ -281,6 +305,21 @@ function R3:PaintTanks(p, grow)
   end
   local mine = p.shown == "youtanks"
   RK.paintPodium(p.tkPodium, mine and {} or top, (rows[1] and rows[1].tps) and "TPS" or "%", grow)
+  -- the raid's (or the 30 days') top damage and top healer
+  for _, c in ipairs(L.strip) do
+    local best
+    if not mine and L.stripFits then
+      if perRaid then best = CH:Rows(raid, nil, c.kind)[1] else best = CH:Board(c.kind)[1] end
+    end
+    if best then
+      c.icon:SetTexture(RK.classIcon(best.class))
+      c.head:SetText((c.kind == "hps" and "TOP HEALER" or "TOP DAMAGE") .. "  ·  " .. best.value .. " " .. RK.METRIC[c.kind])
+      c.name:SetText(K.classText(best.name, best.class))
+      c:Show()
+    else
+      c:Hide()
+    end
+  end
   p.tkItems = mine and {} or items
   p.tkRest = 0
   self:PaintRest(p, grow)

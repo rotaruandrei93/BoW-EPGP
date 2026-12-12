@@ -319,6 +319,43 @@ function CH:Board(metric, days, from)
   return rows
 end
 
+-- the last 30 days of damage (or healing), boss by boss: each boss's best
+-- single fight { boss, name, class, value, raid, b, kills }, the bosses of the
+-- newest raids first; with class, that class's best only. Tanks' damage is
+-- left out as on the board. out.fights: the boss kills counted.
+function CH:BossTops(metric, class, days)
+  local cut = time() - (days or self.BOARD_DAYS) * 86400
+  local byBoss, order, fights = {}, {}, 0
+  for _, raid in ipairs(self:Raids()) do
+    if (raid.t or 0) >= cut then
+      for i, b in ipairs(raid.b) do
+        fights = fights + 1
+        local tanked = {}
+        if metric == "dps" then
+          for j in string.gfind(b.tk or "", "(%d+):[^,]*") do tanked[tonumber(j)] = true end
+        end
+        local top = byBoss[b.n]
+        if not top then
+          top = { boss = b.n, kills = 0 }
+          byBoss[b.n] = top
+          table.insert(order, top)
+        end
+        top.kills = top.kills + 1
+        for _, r in ipairs(self:Rows(raid, i, metric)) do
+          if (not class or r.class == class) and not (metric == "dps" and (r.spec == "Protection" or tanked[r.i]))
+            and (r.value or 0) > (top.value or 0) then
+            top.name, top.class, top.value, top.raid, top.b = r.name, r.class, r.value, raid.id, i
+          end
+        end
+      end
+    end
+  end
+  local out = {}
+  for _, top in ipairs(order) do if top.name then table.insert(out, top) end end
+  out.fights = fights
+  return out
+end
+
 -- name -> its average on the board of the 30 days before these: the trend
 function CH:Before(metric)
   local out = {}
@@ -1116,5 +1153,5 @@ local function keep(name)
     return v
   end
 end
-for _, name in ipairs({ "Rows", "Board", "Records", "TankBoard", "ClassBest", "Player" }) do keep(name) end
+for _, name in ipairs({ "Rows", "Board", "BossTops", "Records", "TankBoard", "ClassBest", "Player" }) do keep(name) end
 
