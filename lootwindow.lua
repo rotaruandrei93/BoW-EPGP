@@ -904,7 +904,7 @@ function LW:Refresh()
     f.callAll:ClearAllPoints()
     f.callAll:SetPoint("TOPLEFT", f, "TOPLEFT", PAD, -y)
     showAll = true
-    if sepgp.GetNoBidRecipient and sepgp:GetNoBidRecipient() and table.getn(self:Rest()) > 0 then
+    if sepgp.GetNoBidRecipient and sepgp:GetNoBidRecipient() and table.getn(self:Rest() or {}) > 0 then
       f.bankRest:ClearAllPoints()
       f.bankRest:SetPoint("TOPRIGHT", f, "TOPRIGHT", -PAD, -y)
       showRest = true
@@ -1069,7 +1069,8 @@ function LW:Preview()
 end
 
 -- in a preview, the actions only say so
-for _, name in ipairs({ "CallBids", "Give", "Roll", "GiveMenu", "Start", "CallAll", "TakeAll", "TakeAllNow", "Rest", "BankRest" }) do
+-- (not Rest: it only lists what is left, and the window reads it to draw)
+for _, name in ipairs({ "CallBids", "Give", "Roll", "GiveMenu", "Start", "CallAll", "TakeAll", "TakeAllNow", "BankRest" }) do
   local real = LW[name]
   LW[name] = function(self, a1, a2, a3)
     if self.preview then

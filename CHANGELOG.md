@@ -1,5 +1,8 @@
 # Changelog
 
+## 5.8.16
+- Fix: Settings > Preview loot window threw "lootwindow.lua:907: bad argument #1 to 'getn'" (over and over while it was open) when a banker or disenchanter was set.
+
 ## 5.8.15
 - Loot window (master looter): an item given in the last 2 minutes keeps **Undo** and **Trade to** on its row, with the time left and a shrinking green bar; each give its own, not only the last. The last give also sits at the bottom of the window (as the soft-reserve roll board docks under it); the bar at the top of the screen shows only once the loot window is closed.
 - **Move to...** is now **Trade to**: the GP and the loot record go to the right player, and the one who got the item trades it over.

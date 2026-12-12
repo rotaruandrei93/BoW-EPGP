@@ -506,4 +506,15 @@ test("a give in the loot window: Undo / Trade to on its row and at the bottom; t
   U.bar:Hide()
 end)
 
+test("the preview with a banker or disenchanter set: drawn without an error, Bank / D/E the rest shown", function()
+  masterRaid()
+  local get = sepgp.GetNoBidRecipient
+  sepgp.GetNoBidRecipient = function() return "Bob" end
+  local okP, err = pcall(function() LW:Preview() LW:Refresh() end)
+  sepgp.GetNoBidRecipient = get
+  ok(okP, tostring(err))
+  ok(LW.frame.bankRest:IsShown(), "Bank / D/E the rest")
+  done()
+end)
+
 runTests()
