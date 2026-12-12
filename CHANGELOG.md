@@ -1,5 +1,8 @@
 # Changelog
 
+## 5.8.12
+- Census: the race bar is one colour for each side, with a thin gap between races (no more lighter and darker pieces); each piece shows the race and its share where they fit, the share where only that fits, and only the portrait when it's tiny.
+
 ## 5.8.11
 - Fix: 5.8.10's page entrance could move parts of a page out of place (list headings, the sign-up buttons, the Wishlist search box, the Bank Alts controls, the Soft-Res buttons). It now only fades things in, one after another, and never moves anything.
 
