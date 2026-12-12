@@ -179,7 +179,7 @@ end
 
 -- the score's parts, in its own groups: "threat 22/30 ..."
 local PART_GROUPS = { { "Threat", { "rank", "lead", "pulls" } }, { "Damage per hit", { "hit" } },
-  { "Raid safety", { "cleaves" } }, { "Mitigation", { "mitig", "crits" } }, { "Deaths", { "deaths" } } }
+  { "Raid safety", { "cleaves" } }, { "Mitigation", { "mitig", "crits" } }, { "Debuffs", { "debuffs" } } }
 local function partsLine(parts)
   if not parts then return nil end
   local out = {}
@@ -191,6 +191,9 @@ local function partsLine(parts)
     end
     table.insert(out, g[1] .. " " .. math.floor(got + 0.5) .. "/" .. of)
   end
+  -- deaths shrink the whole score
+  local lived = parts.deaths or 1
+  if lived < 0.995 then table.insert(out, "|cffff6666Died: x" .. string.format("%.2f", lived) .. "|cff999999") end
   return "|cff999999" .. table.concat(out, "  ·  ") .. "|r"
 end
 
@@ -199,7 +202,9 @@ local function tankTip(name, t, extra, e)
   local score = e and e.score or t.score
   local tip = { name }
   if score then
-    table.insert(tip, "|cff" .. CH.hex(score) .. "Tank score " .. score .. "|r" .. (t.style and ("  ·  " .. t.style) or ""))
+    local role = e and (e.role == "off" and "Off-tank" or "Main tank")
+    table.insert(tip, "|cff" .. CH.hex(score) .. "Tank score " .. score .. "|r" .. (t.style and ("  ·  " .. t.style) or "") ..
+      (role and ("  ·  " .. role) or ""))
     table.insert(tip, partsLine(e and e.parts or t.parts))
   end
   local rank = e and e.v and e.v.rank
@@ -228,7 +233,16 @@ local function tankTip(name, t, extra, e)
   elseif b and (b.pu or b.cl) then
     table.insert(tip, string.format("The raid: %d boss swings on others (aggro lost)  ·  %d frontal hits (cleaves)", b.pu or 0, b.cl or 0))
   end
-  if (t.deaths or 0) > 0 then table.insert(tip, "|cffff6666Deaths: " .. t.deaths .. "|r") end
+  local db = b and b.db
+  if db then
+    local _, _, a, ap, sp = string.find(db, "^(%d+):(%d+):(%d+)$")
+    if a then
+      table.insert(tip, string.format("The boss's debuffs: Sunder Armor (5) %s%%  ·  attack power %s%%  ·  attack speed %s%% of the fight", a, ap, sp))
+    end
+  end
+  if (t.deaths or 0) > 0 then
+    table.insert(tip, "|cffff6666Deaths: " .. t.deaths .. (e and e.died and string.format(" (first at %d:%02d)", math.floor(e.died / 60), math.mod(e.died, 60)) or "") .. "|r")
+  end
   for _, l in ipairs(extra or {}) do table.insert(tip, l) end
   local out = {}
   for _, l in ipairs(tip) do if l then table.insert(out, l) end end

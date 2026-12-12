@@ -107,11 +107,13 @@ Every raid the guild logs on **Chronicle** shows up in the game a few minutes la
 - **Guild · 30 days:** each player's average DPS / HPS per boss kill (HPS is effective healing: overheal left out, shields counted, as on Chronicle), with an arrow showing whether they're up or down on the 30 days before. **Click a player** to open their best fight. Pick a class to see only that class.
 - **You:** your average score, raid by raid, and your best fight on each boss (click one to open it), next to the best of your class there. Beat your own best and a banner tells you.
 - **Tanks** (a button next to Damage and Healing): the guild's tanks over 30 days, ranked by a **tank score** (0-100), the best 3 on a podium. A tank with only a fight or two leans toward a middling 50 until they have more. Each time someone tanks a boss, it is scored on:
-  - **threat** (45): Chronicle's own rank for their damage on that boss (35; the same number as the badge on Chronicle, against everyone of their spec on the server), their lead over the raid's top damage dealer, and few boss swings landing on others (aggro lost);
+  - **threat** (45): Chronicle's own rank for their damage on that boss (25; the same number as the badge on Chronicle, against everyone of their spec on the server), their lead over the raid's top damage dealer (10), and few boss swings landing on others (aggro lost, 10);
   - **damage per hit** (20): how much each boss hit that landed hurt (armour, blocks, cooldowns), so the tank holding the hardest-hitting mob isn't punished for it;
   - **raid safety** (10): few frontal hits (Cleave, Flame Breath and the like) into the raid;
   - **mitigation** (15): swings avoided or blocked, few crits taken;
-  - **deaths** (10).
+  - **debuffs** (10): how much of the fight the boss had Sunder Armor at 5 stacks (half), an attack power debuff (Demoralizing Shout or Roar) and an attack speed one (Thunder Clap, Thunderfury).
+
+  Then **deaths** shrink the whole score: dying at the pull halves it, dying just before the kill takes a tenth off, and each further death a tenth more. Main tanks and off-tanks (a tank who took well under the main tank's share of the boss's swings) are compared with their own kind on threat, damage per hit, avoidance and crits.
 
   Each tank's build (Deep Prot, Fury-Prot, Arms-Prot, Bear, Paladin) is read from the abilities they used, with their place among tanks of the same build. The threat is an estimate from the log (damage, each ability's bonus threat, stance, Salvation), the way threat meters work. Pick a raid to see each boss's tanks and their scores; on You, your own.
 - **Records:** the guild's top damage and healing on every boss, the fastest kill and the kill times, the wipes, the pull of the first kill and who died first most. Bosses not killed yet show their wipes. Click any of them to open that fight.
