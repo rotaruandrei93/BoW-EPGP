@@ -1,5 +1,9 @@
 # Changelog
 
+## 5.8.14
+- Lists reach the bottom of their box: the rows share the little space left under the last one (a pixel or two taller each), so no empty band is left at the bottom (Vault, Bank Alts and the other lists).
+- Rankings: switching view (Last Raids, Guild, You, Tanks, Records, Consumes) fades its cards in. Records: the rows fade in one after another and their kill times rise. You · Tanks: your tank score counts up and the lines fade in.
+
 ## 5.8.13
 - Tank score, reworked: deaths now shrink the whole score by how long the tank lived (dying at the pull halves it, just before the kill takes a tenth off) instead of costing at most 10 points; main tanks and off-tanks are compared with their own kind on threat, damage per hit, avoidance and crits; Chronicle's damage rank counts 25 (was 35), the lead over the raid and aggro lost 10 each (were 5).
 - Tank score: a new **Debuffs** part (10): how much of the fight the boss had Sunder Armor at 5 stacks, an attack power debuff (Demoralizing Shout or Roar) and an attack speed one (Thunder Clap, Thunderfury). Hover a tanking to see them, along with Main tank or Off-tank and when they first died.

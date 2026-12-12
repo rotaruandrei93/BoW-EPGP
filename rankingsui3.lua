@@ -250,7 +250,7 @@ local function tankTip(name, t, extra, e)
 end
 
 -- You: your own numbers from the 30-day board (rows: all of it, unfiltered)
-function R3:PaintYou(p, rows)
+function R3:PaintYou(p, rows, grow)
   local L, Y = p.tLeft, p.tLeft.you
   local me = UnitName("player")
   local mine, place
@@ -264,7 +264,13 @@ function R3:PaintYou(p, rows)
     return
   end
   L.none:Hide()
-  Y.big:SetText("|cff" .. CH.hex(mine.score) .. mine.score .. "|r")
+  -- the score counts up, its colour climbing through the score colours
+  local score = mine.score
+  local function bigAt(o, q)
+    local n = math.floor(score * q + 0.5)
+    o:SetText("|cff" .. CH.hex(n) .. n .. "|r")
+  end
+  if grow then RK.play(Y.big, "count", 0.1, 1.1, bigAt) else RK.settle(Y.big, "count", bigAt) end
   Y.sub:SetText("Tank score  ·  " .. RK.ord(place) .. " of " .. table.getn(rows) .. " tanks" ..
     (mine.style and ("  ·  " .. RK.ord(mine.stylePlace) .. " of " .. mine.styleOf .. " " .. mine.style) or ""))
   local lines = {
@@ -277,9 +283,12 @@ function R3:PaintYou(p, rows)
   local best = mine.bestRaid and CH:Raid(mine.bestRaid)
   local bb = best and best.b[mine.bestBoss]
   if bb then table.insert(lines, { "Best fight", bb.n .. "  ·  score " .. mine.bestScore }) end
+  -- the lines fade in one after another
+  local function lineAt(o, q) o.k:SetAlpha(q) o.v:SetAlpha(q) end
   for i, l in ipairs(Y.lines) do
     local e = lines[i]
     l.k:SetText(e and e[1] or "") l.v:SetText(e and tostring(e[2]) or "")
+    if grow then RK.play(l, "in", 0.2 + (i - 1) * 0.07, 0.4, lineAt) else RK.settle(l, "in", lineAt) end
   end
   Y:Show()
 end
@@ -344,7 +353,7 @@ function R3:PaintTanks(p, grow)
   p.tkRest = 0
   self:PaintRest(p, grow)
   if mine then
-    self:PaintYou(p, rows)
+    self:PaintYou(p, rows, grow)
   else
     L.you:Hide()
     L.title:SetText(perRaid and ("Tanks  ·  " .. RK.shortName(raid.n) .. "  ·  Tank Score")

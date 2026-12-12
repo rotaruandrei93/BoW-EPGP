@@ -449,7 +449,13 @@ local function holder(b, rec, metric, p, mine)
   b.go = function() p:Go(rec.raid, rec.b, metric) end
 end
 
-function R2:PaintRecords(p)
+-- a record row on its way in: it fades in and its kill times rise
+local function recordAt(o, q)
+  o:SetAlpha(q)
+  for _, t in ipairs(o.spark) do if t.h then t:SetHeight(math.max(1, t.h * q)) end end
+end
+
+function R2:PaintRecords(p, grow)
   local c = p.records
   -- You: only the raids you were in, and your own bests
   local mine = p.view == "you" and UnitName("player") or nil
@@ -508,13 +514,17 @@ function R2:PaintRecords(p)
         local kill = kills[k]
         if kill and (kill.s or 0) > 0 then
           t:Show()
-          t:SetHeight(math.max(2, 14 * kill.s / most))
+          t.h = math.max(2, 14 * kill.s / most)
+          t:SetHeight(t.h)
           if f and kill.raid == f.raid and kill.b == f.b then t:SetVertexColor(1, 0.82, 0.2, 1)
           else t:SetVertexColor(0.55, 0.6, 0.7, 0.8) end
         else
+          t.h = nil
           t:Hide()
         end
       end
+      -- one after another, top down (scrolling just shows them)
+      if grow then RK.play(r, "in", 0.05 + math.min(i - 1, 14) * 0.04, 0.45, recordAt) else RK.settle(r, "in", recordAt) end
     end
   end
   if p.recCount == 0 then
