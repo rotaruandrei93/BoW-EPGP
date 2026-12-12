@@ -140,7 +140,7 @@ test("tabs: the gold line slides to the new tab, the page fades in", function()
   UI.frame:Hide()
 end)
 
-test("Guild pages: cards fade in from the top, their rows slide in one after another", function()
+test("Guild and Raid pages: cards fade in from the top, then their rows, and nothing is moved", function()
   on()
   UI:Open("standings")
   wow.advance(0.3)
@@ -157,20 +157,41 @@ test("Guild pages: cards fade in from the top, their rows slide in one after ano
     sepgp_botextras:OnCensus({ t = time(), d = 1, q = 1, sc = 0, c = "1:1:60:10,2:3:60:8,4:4:50:5" })
     UI:ShowTab("census")
     local p = UI.pages.census
-    local faded, slid = 0, nil
+    -- every frame's anchors, to see none is changed
+    local function anchors()
+      local out = {}
+      local function walk(f)
+        for _, c in ipairs({ f:GetChildren() }) do
+          local pts = {}
+          for i = 1, c:GetNumPoints() do local a, b, cc, x, y = c:GetPoint(i) table.insert(pts, tostring(a) .. tostring(b) .. tostring(cc) .. tostring(x) .. tostring(y)) end
+          out[c] = table.concat(pts, "|")
+          walk(c)
+        end
+      end
+      walk(p)
+      return out
+    end
+    local before = anchors()
+    local faded, rows = 0, {}
     for _, c in ipairs({ p:GetChildren() }) do
       if c:IsShown() and c:GetAlpha() == 0 then faded = faded + 1 end
-      for _, r in ipairs({ c:GetChildren() }) do
-        if not slid and r:IsShown() and r:GetNumPoints() == 1 and A:Busy(r, "entrance") then slid = r end
-      end
+      for _, r in ipairs({ c:GetChildren() }) do if r:IsShown() and A:Busy(r, "entrance") then table.insert(rows, r) end end
     end
     ok(faded > 2, "cards start hidden: " .. faded)
-    ok(slid, "a row slides in")
-    local _, _, _, x1 = slid:GetPoint(1)
+    ok(table.getn(rows) > 2, "rows come in too")
+    wow.advance(0.5)
+    local lo, hi = 2, -1
+    for _, r in ipairs(rows) do lo = math.min(lo, r:GetAlpha()) hi = math.max(hi, r:GetAlpha()) end
+    ok(hi > lo, "one after another: " .. lo .. " .. " .. hi)
+    local mid = anchors()
+    for f, a in pairs(before) do if mid[f] ~= a then ok(false, "an anchor moved mid-way") break end end
     wow.advance(2)
-    local _, _, _, x2 = slid:GetPoint(1)
-    ok(x2 - x1 == 14, "back where it belongs: " .. tostring(x1) .. " -> " .. tostring(x2))
     for _, c in ipairs({ p:GetChildren() }) do if c:IsShown() then eq(c:GetAlpha(), 1) end end
+    for _, r in ipairs(rows) do eq(r:GetAlpha(), 1) end
+    local after = anchors()
+    local same = true
+    for f, a in pairs(before) do if after[f] ~= a then same = false end end
+    ok(same, "every anchor as it was")
     -- animations off: whole at once
     UI:ShowTab("standings")
     sepgp_anim_off = true
