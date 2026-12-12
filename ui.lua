@@ -345,6 +345,8 @@ local GROUPS = {
     { key = "boards", tab = "gbank", label = "Boards", icon = "INV_Misc_Note_01", view = "boards" },
     { key = "crafters", tab = "gbank", label = "Crafters", icon = "Trade_BlackSmithing", view = "crafters" },
     { key = "attunes", tab = "gbank", label = "Attunements", icon = "INV_Misc_Key_01", view = "attunes" },
+    { key = "market", label = "AH Prices", icon = "INV_Misc_Coin_05" },
+    { key = "census", label = "Census", icon = "INV_Misc_Spyglass_02" },
   } },
   { key = "officer", label = "Officer", icon = "INV_Crown_01", officer = true, entries = {
     { key = "points", label = "Points", icon = "INV_Misc_Coin_01", officer = true },

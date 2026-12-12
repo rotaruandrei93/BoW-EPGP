@@ -116,7 +116,6 @@ Every raid the guild logs on **Chronicle** shows up in the game a few minutes la
   Each tank's build (Deep Prot, Fury-Prot, Arms-Prot, Bear, Paladin) is read from the abilities they used, with their place among tanks of the same build. The threat is an estimate from the log (damage, each ability's bonus threat, stance, Salvation), the way threat meters work. Pick a raid to see each boss's tanks and their scores; on You, your own.
 - **Records:** the guild's top damage and healing on every boss, the fastest kill and the kill times, the wipes, the pull of the first kill and who died first most. Bosses not killed yet show their wipes. Click any of them to open that fight.
 - **Consumes:** who used what in a raid (elixirs, flasks, juju, potions, food, runes, explosives), how many were taken before the pull, and what they were worth at auction-house prices. Click a player, or press **Raid wide**. Officers get **Check**: tick what everyone should have used (flask, elixir, food, protection potion) to see who went without, and give EP to the rest.
-- After each new raid, WrynnPost posts a summary on Discord: every boss with its time, wipes, top 3 DPS, top healers and first death, the bosses not killed yet, the consumables used most and any records broken.
 - **Chronicle Link** gives you the raid's Chronicle address to copy. Officers get **Check EP**: who was in the log but got no raid EP that night, and the other way round.
 
 <p align="center"><img src="docs/images/raid-rankings.png" alt="Rankings: a raid, with a player's abilities" width="95%"></p>
@@ -156,7 +155,7 @@ Everything you used to check on a website or a spreadsheet:
 
 ---
 
-## 🏦 Guild bank, crafters and attunements
+## 🏦 Guild bank, crafters, attunements, prices and census
 
 **🏦 Bank**: see what the bank alts and the guild vault hold, even when they're offline. Click an item and **Ask for it**: officers get your request and you're whispered when it's handled. The bank's **for sale / wanted** board is here too.
 
@@ -169,6 +168,14 @@ Everything you used to check on a website or a spreadsheet:
 **🗝️ Attunements**: who is attuned to Onyxia, Molten Core, BWL, Naxxramas, Karazhan and more. It's filled in by itself from everyone's addon and from the boss kills you saw. Officers can **post who's missing** before a raid.
 
 <p align="center"><img src="docs/images/guild-attunes.png" alt="Attunements" width="95%"></p>
+
+**💰 AH Prices**: type an item's name (or Shift-click one) and the guild's bot, WrynnPost, answers with its **30-day auction-house average**, plus its cheapest and dearest day. Every price anyone in the guild looks up is listed too, newest first.
+
+<p align="center"><img src="docs/images/guild-market.png" alt="AH Prices" width="95%"></p>
+
+**🔭 Census**: who's online on the realm, from WrynnPost's own `/who` scans: Alliance and Horde, every class and race, and the levels. Look at everyone, one side, or level 60s only. **New Scan** asks for a fresh count (it takes a few minutes).
+
+<p align="center"><img src="docs/images/guild-census.png" alt="Census" width="95%"></p>
 
 ---
 

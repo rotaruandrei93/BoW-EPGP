@@ -408,6 +408,11 @@ function RC:OnCommand(cmd, data, sender)
     if sepgp_chronicle then sepgp_chronicle:OnBot(cmd, data) end
     return
   end
+  -- auction-house prices and the realm census (botextras.lua)
+  if cmd == "PRICE" or cmd == "CENSUS" then
+    if sepgp_botextras then sepgp_botextras:OnBot(cmd, data) end
+    return
+  end
   if cmd == "DID" then
     if mine then
       if data.success and data.userId and data.userId ~= "" then
