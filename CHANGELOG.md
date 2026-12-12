@@ -1,6 +1,7 @@
 # Changelog
 
 ## 5.8.10
+- Census: each race shows its portrait (from the game's own character-create art), and the bar under the tiles is split by race, Alliance's from the left and Horde's from the right, with each race's portrait and share; hover a piece for its count.
 - The window comes to the front when it opens or is clicked, so another addon's bar on the same layer (Outfitter's, say) no longer draws over it.
 - Census: a class or race played on one side only (Shaman, say) starts its bar at the left edge, with no gap.
 - Census: Paladins count as Alliance only and Shamans as Horde only; a stray /who answer pairing them with the other side's race is left out of every count.

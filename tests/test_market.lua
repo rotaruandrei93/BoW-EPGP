@@ -222,6 +222,14 @@ test("the census: asked when the page opens, read and shown; sides and level 60"
   ok(string.find(string.lower(p.foot:GetText()), "10 min ago") and string.find(p.foot:GetText(), "212"), p.foot:GetText())
   eq(p.races.cols[7].num:GetText(), 27, "the level 60 column")
   eq(p.races.cols[1].num:GetText(), 2, "1-9")
+  -- races wear their portrait from the game's character-create sheet
+  ok(string.find(p.races.rows[1].icon.__tex, "UI%-CharacterCreate%-Races") and p.races.rows[1].icon.__tc[2] < 0.13, "a race portrait, its own cell")
+  -- the bar under the tiles: one piece per race, Alliance's first
+  local segs = {}
+  for _, g in ipairs(p.split.segs) do if g:IsShown() then table.insert(segs, g) end end
+  eq(table.getn(segs), 4, "Human, Night Elf, Orc, Troll")
+  eq(segs[1].label, "Human") eq(segs[2].label, "Night Elf") eq(segs[3].label, "Orc")
+  eq(segs[1].count, 16)
   -- a Horde-only class (Mage: Orcs here) starts its bar at the track's edge
   for _, r in ipairs(p.classes.rows) do
     if r:IsShown() and string.find(r.name:GetText(), "Mage") then
@@ -234,6 +242,9 @@ test("the census: asked when the page opens, read and shown; sides and level 60"
   eq(p.tiles[1].val:GetText(), 18)
   eq(p.tiles[2].val:GetText(), 0, "no Alliance on the Horde view")
   ok(string.find(p.races.rows[1].name:GetText(), "Orc"))
+  local shown = 0
+  for _, g in ipairs(p.split.segs) do if g:IsShown() then shown = shown + 1 ok(g.label == "Orc" or g.label == "Troll", g.label) end end
+  eq(shown, 2, "Horde view: Horde's races only")
   for _, r in ipairs(p.classes.rows) do
     if r:IsShown() then ok(r.a:GetAlpha() > 0, "every bar shows on one side: " .. r.name:GetText()) end
   end
