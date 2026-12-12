@@ -54,25 +54,6 @@ function LW:Wanted()
 end
 function LW:Active() return self.frame and self.frame:IsShown() and true or false end
 local function isML() return (LW.preview or sepgp:lootMaster()) and true or false end
--- whether this window shows the gives to undo (master looter, not turned off)
-function LW:ShowsGives() return isML() and pref("undoBar") ~= false and not self.hiding end
--- the give of an item that can still be undone, or the last one (a preview:
--- its sample give)
-function LW:GiveOf(e)
-  if self.preview then
-    local g = self.previewGive
-    if not g then return nil end
-    if not e or sameItem(e.link, g.link) then return g end
-    return nil
-  end
-  local UG = sepgp_undoGive
-  if not UG then return nil end
-  if not e then return UG:Current() end
-  return UG:For(e.link, (self.givenTo and self.givenTo[e.slot]) or (self.receivedBy and self.receivedBy[itemId(e.link) or 0]))
-end
-local function previewSays()
-  if sepgp_fx and sepgp_fx.Toast then sepgp_fx:Toast("Preview: nothing is handed out.", true) end
-end
 local function softRes() return sepgp.IsSoftResMode and sepgp:IsSoftResMode() end
 
 ---------------------------------------------------------------------------
@@ -466,13 +447,6 @@ function LW:Frame()
     LW.queue, LW.queueOn = nil, nil
     if LW.preview then LW.preview = nil return end
     if not LW.closing then CloseLoot() end
-    -- a give still to undo: the bar at the top of the screen takes over
-    local UG = sepgp_undoGive
-    if UG and UG:Current() and pref("undoBar") ~= false then
-      LW.hiding = true
-      UG:ShowBar()
-      LW.hiding = nil
-    end
     -- a roll still running: its window stands on its own again
     local R = sepgp_rollsMod
     if R and R.frame and R.frame:IsShown() then R:Refresh() end
@@ -539,10 +513,7 @@ function LW:Frame()
     r.give = button(r, "Give", function(b)
       -- a roll's result, with Settings > Loot > "Award to the winner": one
       -- click to the next winner (right-click: the menu)
-      -- a given item: Trade to (the one who got it trades it over)
-      if b.row.undo and LW.preview then previewSays()
-      elseif b.row.undo and sepgp_undoGive then sepgp_undoGive:MoveMenu(b, b.row.undo)
-      elseif b.award and arg1 ~= "RightButton" and sepgp_rollsMod then sepgp_rollsMod:AwardNext() LW:Refresh()
+      if b.award and arg1 ~= "RightButton" and sepgp_rollsMod then sepgp_rollsMod:AwardNext() LW:Refresh()
       else LW:GiveMenu(b, b.row.e) end
     end)
     r.give:RegisterForClicks("LeftButtonUp", "RightButtonUp")
@@ -552,10 +523,7 @@ function LW:Frame()
     r.act = button(r, "Call bids", function()
       local row = this.row
       local e = row.e
-      if row.actKind == "undo" then
-        if LW.preview then previewSays()
-        elseif sepgp_undoGive then sepgp_undoGive:Undo(row.undo) end
-      elseif row.actKind == "bank" or row.actKind == "de" then
+      if row.actKind == "bank" or row.actKind == "de" then
         local who = sendTarget(row.actKind)
         if who then LW:Give(e, who) end
       else
@@ -771,16 +739,6 @@ function LW:Refresh()
       r.tags:SetText(table.concat(tags, " · "))
       -- the state, the countdown bar, the buttons
       local st, prog, won, none = self:State(e, r)
-      -- given: Undo / Trade to on the row, on its right (no time limit: the
-      -- master looter decides; the game's 10-minute trade window is
-      -- trade.lua's)
-      local UG = sepgp_undoGive
-      local g = (not here) and ml and UG and self:ShowsGives() and self:GiveOf(e)
-      r.undo = g or nil
-      if g then
-        r.info:SetText("|cff7bd88fGiven to|r " .. g.name)
-        st, prog = nil, nil
-      end
       -- shown or hidden only when that changes: hiding a button mid-click
       -- (this runs 5 times a second) loses the click
       local showAct, showGive = false, false
@@ -793,8 +751,6 @@ function LW:Refresh()
       if here and ml then
         if not st then kind = hr and "bank" or (sr and "roll" or "call")
         elseif none then kind = "de" end
-      elseif g then
-        kind = "undo"
       end
       if kind == "bank" or kind == "de" then
         local who, k = sendTarget(kind)
@@ -802,7 +758,7 @@ function LW:Refresh()
       end
       -- a roll's result, with Settings > Loot > "Award to the winner": Award
       local award = (not kind) and here and ml and won and sr and sepgp:OneClickAward() and true or false
-      local giveLabel = (kind == "undo" and "Trade to") or (award and "Award") or "Give"
+      local giveLabel = (award and "Award") or "Give"
       if r.give.award ~= award or r.give.mode ~= giveLabel then
         r.give.award, r.give.mode = award, giveLabel
         r.give:SetLabel(giveLabel)
@@ -810,7 +766,7 @@ function LW:Refresh()
       r.state:ClearAllPoints()
       if kind then
         r.actKind = kind
-        r.act:SetLabel((kind == "undo" and "Undo") or (kind == "bank" and "Bank") or (kind == "de" and "D/E") or (kind == "roll" and "Roll") or "Call bids")
+        r.act:SetLabel((kind == "bank" and "Bank") or (kind == "de" and "D/E") or (kind == "roll" and "Roll") or "Call bids")
         showGive, showAct = true, true
         rightW = r.give:GetWidth() + r.act:GetWidth() + 4
         r.state:SetPoint("RIGHT", r.act, "LEFT", -6, 0)
@@ -838,7 +794,7 @@ function LW:Refresh()
       local mine = string.find(r.tags:GetText() or "", "your wishlist") or string.find(r.tags:GetText() or "", "you soft")
       r.base = mine and { 1, 0.82, 0, 0.06 } or { 1, 1, 1, 0 }
       r.bg:SetTexture(unpack(r.base))
-      r:SetAlpha((here or g) and 1 or 0.5)
+      r:SetAlpha(here and 1 or 0.5)
       r:ClearAllPoints()
       r:SetPoint("TOPLEFT", f, "TOPLEFT", 1, -y)
       r:Show()
@@ -1026,9 +982,6 @@ function LW:Preview()
   table.insert(small, { slot = 99, text = "12 Gold, 40 Silver", coin = true })
   self.items, self.small = items, small
   self.givenTo, self.called, self.receivedBy = { [4] = me() }, {}, {}
-  -- the given sample, as a give that can still be undone (its buttons do nothing)
-  local given = items[4]
-  self.previewGive = given and { link = given.link, name = me(), at = GetTime() - 6 } or nil
   self.queue, self.queueOn, self.gameWindow, self.takeCheck = nil, nil, nil, nil
   self.source = "Ragnaros"
   self:Place(f)

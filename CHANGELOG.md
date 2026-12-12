@@ -1,10 +1,9 @@
 # Changelog
 
 ## 5.8.17
-- Loot window: a given item's row keeps Undo / Trade to on its right, with no time limit: the master looter decides (the game's 10-minute trade window is still tracked, as before). No countdown or green bar on the row; it just says who got it.
-- The Last Give strip at the bottom of the loot window is gone: the buttons are on the item's row only.
+- Undo / Trade to are no longer in the loot window: the given row just says who got it, greyed, as before. After each give, the small bar at the top of the screen offers Undo / Trade to for 2 minutes, with the loot window open or closed. The game's 10-minute trade window is tracked as before.
+- The Last Give strip at the bottom of the loot window is gone.
 - The bid countdown bars on the rows move smoothly, every frame (they went in steps).
-- With the loot window closed, the small bar at the top of the screen still offers the last give for 2 minutes.
 
 ## 5.8.16
 - Settings > Preview loot window shows Undo / Trade to on the given sample and the Last Give strip at the bottom (its buttons do nothing, like the rest of the preview).

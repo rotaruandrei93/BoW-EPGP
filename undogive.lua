@@ -7,17 +7,15 @@
 --              (history.lua: historyMove), and the raid is told the player
 --              should trade it to them
 -- The game can't take an item back from a player: they trade it (a raid
--- message says so; no whispers). Each give keeps its
--- own Undo / Trade to on its row in the loot window (lootwindow.lua), with no
--- time limit; with the loot window closed, the last give gets a small bar at
--- the top of the screen for 2 minutes. /bowepgp undogive undoes the last.
+-- message says so; no whispers). The last give gets a small bar at the top
+-- of the screen for 2 minutes. /bowepgp undogive undoes the last.
 -- Settings > Loot turns them off.
 -- WoW 1.12 / Lua 5.0 compatible.
 
 local U = {}
 sepgp_undoGive = U
 U.WINDOW = 120   -- seconds the bar at the top of the screen offers the last give
-U.KEEP = 40      -- gives kept for the loot window's rows (no time limit there)
+U.KEEP = 40      -- gives kept (the last is the bar's)
 
 local function say(msg) sepgp:defaultPrint(msg) end
 local function me() return UnitName("player") end
@@ -232,25 +230,14 @@ function U.Clock(s)
   return string.format("%d:%02d", math.floor(s / 60), math.mod(s, 60))
 end
 
--- the loot window is open (as master looter): it shows the give itself
-local function inLootWindow()
-  local LW = sepgp_lootWin
-  return LW and LW.Active and LW:Active() and LW.ShowsGives and LW:ShowsGives()
-end
-
 function U:PaintBar()
   local f, g = self.bar, self:Current()
-  if not (f and g) or self.dismissed == g or inLootWindow() then if f then f:Hide() end return end
+  if not (f and g) or self.dismissed == g then if f then f:Hide() end return end
   f.text:SetText(string.format("Gave %s to %s  |cffa8a8a8%s|r", g.link, g.name, U.Clock(self:Left(g))))
 end
 
 function U:ShowBar()
   local f = self:Bar()
-  if inLootWindow() then
-    f:Hide()
-    if sepgp_lootWin.Refresh then sepgp_lootWin:Refresh() end
-    return
-  end
   if not self:Current() or self.dismissed == self:Current() then f:Hide() return end
   self:PaintBar()
   f:Show()
