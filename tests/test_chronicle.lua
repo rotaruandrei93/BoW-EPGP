@@ -649,6 +649,8 @@ test("the Tanks view, the class filter, death and damage-taken notes, you agains
   click(p.metrics.dps)
   ok(string.find(p.topTank.name:GetText(), "Carl") and string.find(p.topTank.head:GetText(), "TOP TANK"), "Damage: the top tank under the podium")
   ok(string.find(p.otherHead:GetText(), "TOP HEALER"), "beside the top healer")
+  ok(not string.find(p.otherHead:GetText(), "HPS") and string.find(p.other.value:GetText(), "HPS")
+    and string.find(p.topTank.value:GetText(), "^Score"), "the numbers sit on the name line, the heads stay short")
   p.boss = 2 p:Refresh()
   ok(string.find(p.topTank.name:GetText(), "Carl"), "on a boss: that boss's best tank")
   p.boss = nil

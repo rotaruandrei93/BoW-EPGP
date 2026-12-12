@@ -641,6 +641,16 @@ pcall(function()
   local mp = UI.pages.market
   mp.box:SetText("mongoose")
   mp:Refresh() pcall(shot, "market")
+  -- matches, none picked yet; the box completing a name
+  local keepLast = BX.last
+  BX.last = { q = "flask of supreme", matches = { { i = 13512, n = "Flask of Supreme Power" }, { i = 13491, n = "Recipe: Flask of Supreme Power" } } }
+  mp.picked = nil
+  mp.box.hasFocus = true
+  mp.box:SetText("flask of t")
+  mp:Suggest()
+  mp:Refresh() pcall(shot, "market-matches")
+  mp.box.hasFocus = nil mp:Suggest()
+  BX.last = keepLast
   local cells = {}
   local spread = { [1] = 9, [3] = 5, [4] = 8, [7] = 3, [10] = 4, [2] = 9, [5] = 7, [6] = 5, [8] = 6, [9] = 4 }
   local classes = { 1, 2, 3, 4, 5, 7, 8, 9, 11 }
@@ -655,6 +665,11 @@ pcall(function()
       end
     end
   end
+  sepgp_market_db.census = nil
+  BX.scanning = true
+  UI:Open("census")
+  UI.pages.census:Refresh() pcall(shot, "census-scanning")
+  BX.scanning = nil
   BX:OnCensus({ t = now - 720, d = 214, q = 268, sc = 0, c = table.concat(cells, ",") })
   UI:Open("census")
   UI.pages.census:Refresh() pcall(shot, "census")

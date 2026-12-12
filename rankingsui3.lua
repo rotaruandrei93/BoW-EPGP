@@ -84,7 +84,11 @@ local function tankCards(p)
     c.head:SetWidth(half - 52)
     c.name = text(c, "GameFontHighlight", 1, 1, 1, "LEFT")
     c.name:SetPoint("TOPLEFT", c.head, "BOTTOMLEFT", 0, -3)
-    c.name:SetWidth(half - 52)
+    c.name:SetWidth(half - 52 - 66)
+    -- the number sits on the name's line, at the right, so the head never wraps
+    c.value = text(c, "GameFontHighlightSmall", 1, 0.82, 0, "RIGHT")
+    c.value:SetPoint("TOPRIGHT", c, "TOPRIGHT", -9, -8 - 12 - 3)
+    c.value:SetWidth(66)
     c.kind = kind
     c:Hide()
     L.strip[k] = c
@@ -313,7 +317,8 @@ function R3:PaintTanks(p, grow)
     end
     if best then
       c.icon:SetTexture(RK.classIcon(best.class))
-      c.head:SetText((c.kind == "hps" and "TOP HEALER" or "TOP DAMAGE") .. "  ·  " .. best.value .. " " .. RK.METRIC[c.kind])
+      c.head:SetText(c.kind == "hps" and "TOP HEALER" or "TOP DAMAGE")
+      c.value:SetText(best.value .. " " .. RK.METRIC[c.kind])
       c.name:SetText(K.classText(best.name, best.class))
       c:Show()
     else

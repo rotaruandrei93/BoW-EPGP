@@ -100,6 +100,58 @@ UI.builders.market = function(p)
   local box = K.linkBox and K.linkBox(p, 330) or K.editbox(p, 330)
   box:SetPoint("TOPLEFT", p, "TOPLEFT", 32, 0)
   p.box = box
+  -- type-ahead: the rest of a name we know, in grey after what's typed;
+  -- Tab or Enter takes it (raw font strings: names keep their own case)
+  local font = GameFontHighlightSmall
+  local ghost = box:CreateFontString(nil, "OVERLAY")
+  ghost:SetFontObject(font)
+  ghost:SetTextColor(0.5, 0.5, 0.5)
+  ghost:SetJustifyH("LEFT")
+  ghost:Hide()
+  local measure = box:CreateFontString(nil, "BACKGROUND")
+  measure:SetFontObject(font)
+  measure:Hide()
+  p.ghost = ghost
+  -- a space's width (a trailing space isn't counted by GetStringWidth)
+  local function width(t)
+    measure:SetText(t)
+    return measure:GetStringWidth() or 0
+  end
+  local function spaceW()
+    if not p.spaceW then
+      local w = width("a a") - width("aa")
+      p.spaceW = (w and w > 0) and w or 3
+    end
+    return p.spaceW
+  end
+  function p:Suggest()
+    local t = box:GetText() or ""
+    local full = BX.Complete and BX:Complete(t)
+    self.completion = full
+    if full and box.hasFocus then
+      local _, _, trail = string.find(t, "( *)$")
+      local x = 6 + width(t) + string.len(trail or "") * spaceW()
+      ghost:ClearAllPoints()
+      ghost:SetPoint("LEFT", box, "LEFT", x, 0)
+      ghost:SetText(string.sub(full, string.len(t) + 1))
+      ghost:Show()
+    else
+      ghost:SetText("")
+      ghost:Hide()
+    end
+  end
+  -- takes the completion: the whole name, as the game spells it
+  function p:Accept()
+    if not self.completion then return false end
+    box:SetText(self.completion)
+    self.completion = nil
+    ghost:Hide()
+    return true
+  end
+  box:SetScript("OnTextChanged", function() p:Suggest() end)
+  box:SetScript("OnTabPressed", function() p:Accept() end)
+  box:SetScript("OnEditFocusGained", function() this.hasFocus = true UI.linkTarget = this p:Suggest() end)
+  box:SetScript("OnEditFocusLost", function() this.hasFocus = nil ghost:Hide() end)
   local function search()
     local what = box:GetText()
     local ok, why = BX:AskPrice(what)
@@ -157,7 +209,7 @@ UI.builders.market = function(p)
     L.matches[k] = row(L, LEFT_W, -204 - (k - 1) * PRICE_ROW, PRICE_ROW)
   end
   L.none = text(L, "GameFontDisableSmall", 0.6, 0.6, 0.6, "CENTER")
-  L.none:SetPoint("CENTER", L, "CENTER", 0, 20)
+  L.none:SetPoint("TOP", L, "TOP", 0, -100)
   L.none:SetWidth(LEFT_W - 40)
 
   -- right: every price the guild has looked up
@@ -276,7 +328,7 @@ UI.builders.market = function(p)
   -- a new search starts from its own answer
   local function onSearch() p.picked = nil end
   go:SetScript("OnClick", function() onSearch() search() end)
-  box:SetScript("OnEnterPressed", function() this:ClearFocus() onSearch() search() end)
+  box:SetScript("OnEnterPressed", function() p:Accept() this:ClearFocus() onSearch() search() end)
   p.Search = function(self2, what) box:SetText(what or "") onSearch() search() end
 end
 
@@ -378,7 +430,7 @@ UI.builders.census = function(p)
   p.m60 = m60
   local scan = button(p, "New Scan", function()
     local ok, why = BX:AskCensus(true)
-    p.note = (not ok) and why or nil
+    if ok or why ~= "One moment..." then p.note = (not ok) and why or nil end
     p:Refresh()
   end)
   scan:SetWidth(90)
@@ -386,7 +438,7 @@ UI.builders.census = function(p)
   p.scan = scan
   local ask = button(p, "Refresh", function()
     local ok, why = BX:AskCensus(false)
-    p.note = (not ok) and why or nil
+    if ok or why ~= "One moment..." then p.note = (not ok) and why or nil end
     p:Refresh()
   end)
   ask:SetWidth(84)
@@ -456,9 +508,9 @@ UI.builders.census = function(p)
     c.h = math.max(10, colH)
     R.cols[k] = c
   end
-  p.none = text(p, "GameFontDisableSmall", 0.7, 0.7, 0.7, "CENTER")
-  p.none:SetPoint("CENTER", p, "CENTER", 0, -40)
-  p.none:SetWidth(W - 80)
+  p.none = text(C, "GameFontHighlight", 0.85, 0.85, 0.85, "CENTER")
+  p.none:SetPoint("CENTER", C, "CENTER", 0, 0)
+  p.none:SetWidth(cw - 60)
   p.foot = text(p, "GameFontDisableSmall", 0.6, 0.6, 0.6, "LEFT")
   p.foot:SetPoint("TOPLEFT", p, "TOPLEFT", 0, -102 - H - 8)
   p.foot:SetWidth(W)
@@ -550,10 +602,15 @@ UI.builders.census = function(p)
       table.insert(foot, "|cffff8080WrynnPost didn't answer: it may be offline, or older than 5.8.8 (it needs the new jar)|r")
     elseif BX.censusAsked then table.insert(foot, "asking WrynnPost...") end
     table.insert(foot, "From WrynnPost's own /who scans")
+    for k, part in ipairs(foot) do
+      foot[k] = string.gsub(part, "^(|c%x%x%x%x%x%x%x%x)(%l)", function(c, l) return c .. string.upper(l) end)
+      foot[k] = string.gsub(foot[k], "^(%l)", string.upper)
+    end
     self.foot:SetText(table.concat(foot, "  ·  "))
     if not c then
-      self.none:SetText(BX.censusAsked and "Asking WrynnPost for the census..." or
-        "No census yet. Refresh asks WrynnPost for its last one; New Scan starts a new one (it takes a few minutes).")
+      self.none:SetText(BX.scanning and "WrynnPost is counting the realm.\nThe census shows here in a few minutes." or
+        BX.censusAsked and "Asking WrynnPost for the census..." or
+        "No census yet.\nRefresh asks WrynnPost for its last one; New Scan starts a new one.")
       self.none:Show()
     else
       self.none:Hide()
