@@ -188,6 +188,20 @@ end)
 -- a census: race:class:level:count (1 Human, 2 Orc, 4 Night Elf, 8 Troll; 1 Warrior, 4 Rogue, 5 Priest, 8 Mage)
 local CELLS = "1:1:60:10,1:5:60:6,4:4:55:4,2:1:60:8,2:8:23:5,8:5:60:3,8:4:7:2"
 
+test("the census: a Horde Paladin or Alliance Shaman (a stray /who answer) is left out", function()
+  fresh()
+  -- 2 Orc Paladins, 3 Human Shamans, beside real ones
+  BX:OnCensus({ t = time(), d = 1, q = 1, sc = 0, c = "1:2:60:10,2:2:60:2,2:7:60:6,1:7:60:3" })
+  local c = BX:Census()
+  eq(c.total, 16) eq(c.alliance, 10) eq(c.horde, 6)
+  local by = BX:Count(2)
+  eq(by[2].horde, 0, "Paladins: Alliance only") eq(by[7].alliance, 0, "Shamans: Horde only")
+  -- a census kept by an older version is cleaned when read
+  sepgp_market_db.census = { t = time(), cells = { { 1, 2, 60, 4 }, { 8, 2, 60, 1 } }, total = 5, alliance = 4, horde = 1 }
+  c = BX:Census()
+  eq(c.total, 4) eq(c.horde, 0)
+end)
+
 test("the census: asked when the page opens, read and shown; sides and level 60", function()
   fresh()
   UI:Open("census")
@@ -261,7 +275,7 @@ test("the census: a new scan asked; an older census doesn't replace a newer one;
   eq(BX:Census().total, 3, "only the bot's census counts")
   -- a big census, in pieces
   local cells = {}
-  for r = 1, 10 do for cl = 1, 11 do if cl ~= 6 and cl ~= 10 then for lv = 1, 60, 7 do table.insert(cells, r .. ":" .. cl .. ":" .. lv .. ":1") end end end end
+  for r = 1, 10 do for cl = 1, 11 do if cl ~= 6 and cl ~= 10 then if not BX.impossible(r, cl) then for lv = 1, 60, 7 do table.insert(cells, r .. ":" .. cl .. ":" .. lv .. ":1") end end end end end
   send('CENSUS::{player="Bob",sc=0,msg="",t=' .. time() .. ',d=300,q=400,ap=0,c="' .. table.concat(cells, ",") .. '"}')
   eq(BX:Census().total, table.getn(cells), "read from many pieces")
   p:Refresh()

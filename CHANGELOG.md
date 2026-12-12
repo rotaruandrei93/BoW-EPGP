@@ -2,6 +2,7 @@
 
 ## 5.8.10
 - Census: a class or race played on one side only (Shaman, say) starts its bar at the left edge, with no gap.
+- Census: Paladins count as Alliance only and Shamans as Horde only; a stray /who answer pairing them with the other side's race is left out of every count.
 
 ## 5.8.9
 - AH Prices: the search box finishes the name as you type ("flask of t" shows "he Titans" in grey); Tab or Enter takes it. It knows common consumables and materials, the GP list, items you've seen and past searches.
