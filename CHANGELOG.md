@@ -5,6 +5,7 @@
 - **New: AH Prices (Guild menu).** Type an item's name, or Shift-click one, and WrynnPost answers with its 30-day auction-house average, its lowest and highest day, and how many days it sold. A name that matches several items lists them; click one to price it. Every price anyone in the guild looks up is kept and listed, newest first. This is the bot's price check (`#pc#`), asked from the addon.
 - **New: Census (Guild menu).** Who's online on the realm, from WrynnPost's own `/who` scans: players online, Alliance and Horde, each class (split by side), each race, and the levels from 1-9 up to 60. Show everyone, Alliance or Horde, and level 60s only. **Refresh** fetches the bot's last census; **New Scan** starts a fresh one (a few minutes; the page checks back by itself). This is the bot's `?census`.
 - **Needs the new WrynnPost jar.** An older bot doesn't answer, and the pages say so.
+- **No more raid summary on Discord (WrynnPost update).** The bot no longer posts after a raid. Rankings in the game has everything it had. `chronicle.discord_summary` and `chronicle.discord_channel` in the bot's config are ignored now and can be deleted.
 
 ## 5.8.7
 
