@@ -247,7 +247,7 @@ end)
 
 test("the mouse wheel glides through a list a row at a time", function()
   local m = {}
-  for i = 1, 30 do table.insert(m, { "P" .. string.char(64 + i), 3, "{" .. (100 + i) .. ":10}" }) end
+  for i = 1, 60 do table.insert(m, { "P" .. string.char(64 + math.mod(i - 1, 26) + 1) .. i, 3, "{" .. (100 + i) .. ":10}" }) end
   on(m)
   UI:Open("standings")
   local L = UI.pages.standings.list
