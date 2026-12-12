@@ -1,5 +1,5 @@
 -- undogive.lua
--- Undo a give: for two minutes after the master looter gives an item (EPGP
+-- Undo a give: for ten minutes (the trade window) after the master looter gives an item (EPGP
 -- Award / Give to, or soft-reserve Award / Give), it can be put right:
 --   Undo       the GP charge is undone (history.lua), the loot record goes,
 --              and the raid is told the player should trade it back to you
@@ -7,7 +7,7 @@
 --              (history.lua: historyMove), and the raid is told the player
 --              should trade it to them
 -- The game can't take an item back from a player: they trade it (a raid
--- message says so; no whispers). Each give of the last two minutes keeps its
+-- message says so; no whispers). Each give of the last ten minutes keeps its
 -- own Undo / Trade to on its row in the loot window (lootwindow.lua), and
 -- the last one is at the window's bottom; with the loot window closed, a
 -- small bar at the top of the screen. /bowepgp undogive undoes the last.
@@ -16,7 +16,7 @@
 
 local U = {}
 sepgp_undoGive = U
-U.WINDOW = 120   -- seconds a give can be undone or moved
+U.WINDOW = 600   -- seconds a give can be undone or traded on (the game's 10-minute trade window)
 
 local function say(msg) sepgp:defaultPrint(msg) end
 local function me() return UnitName("player") end
@@ -123,7 +123,7 @@ end
 -- the give was a mistake: GP back, the loot record gone, the item asked back
 function U:Undo(which)
   local g = self:Current(which)
-  if not g then say("Nothing to undo: a give can be undone for 2 minutes.") return end
+  if not g then say("Nothing to undo: a give can be undone for 10 minutes.") return end
   local e = self:Charge(g)
   if e then
     -- not undone (not an officer: history.lua said why): stop here

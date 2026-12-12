@@ -62,7 +62,7 @@ function LW:GiveOf(e)
   if self.preview then
     local g = self.previewGive
     if not g then return nil end
-    if GetTime() - g.at > 110 then g.at = GetTime() end
+    if GetTime() - g.at > (sepgp_undoGive and sepgp_undoGive.WINDOW or 600) - 10 then g.at = GetTime() end
     if not e or sameItem(e.link, g.link) then return g end
     return nil
   end
@@ -648,7 +648,8 @@ function LW:Frame()
     for i = 1, MAXROWS do
       local r = f.rows[i]
       if r:IsShown() and r.bar:IsShown() and r.e then
-        local p = LW:Progress(r.e)
+        local UG = sepgp_undoGive
+        local p = r.undo and UG and UG:Left(r.undo) / UG.WINDOW or LW:Progress(r.e)
         if p and p > 0 then r.bar:SetWidth(math.max(1, (W - 2) * math.min(1, p))) end
       end
     end
@@ -812,7 +813,7 @@ function LW:Refresh()
       r.tags:SetText(table.concat(tags, " · "))
       -- the state, the countdown bar, the buttons
       local st, prog, won, none = self:State(e, r)
-      -- given in the last 2 minutes: Undo / Trade to on the row
+      -- given in the last 10 minutes: Undo / Trade to on the row
       local UG = sepgp_undoGive
       local g = (not here) and ml and UG and self:ShowsGives() and self:GiveOf(e)
       r.undo = g or nil
@@ -957,6 +958,10 @@ function LW:Refresh()
   -- the last give, at the bottom
   local lg, UG = f.lastGive, sepgp_undoGive
   local last = lg and UG and self:ShowsGives() and self:GiveOf()
+  -- (a give with its row in this window has its buttons there already)
+  if last then
+    for i = 1, MAXROWS do if f.rows[i]:IsShown() and f.rows[i].undo == last then last = nil break end end
+  end
   if last and UG.dismissed ~= last and not (self.preview and self.previewDismissed) then
     lg.g = last
     lg.text:SetText(string.format("Gave %s to %s  |cffa8a8a8%s|r", last.link, last.name, UG.Clock(UG:Left(last))))

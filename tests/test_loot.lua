@@ -355,7 +355,7 @@ test("Undo a give: the GP back and the item asked back; Trade to: the GP goes to
   round({ { "Bob", "Warrior", 100, 20, 5 } })
   sepgp:AwardPendingLoot()
   wow.advance(5)
-  for _ = 1, 13 do wow.advance(10) end
+  for _ = 1, 61 do wow.advance(10) end
   ok(not U:Current(), "too late")
   ok(not U.bar:IsShown(), "the bar went by itself")
   wow.lootMethod, wow.lootMasterPartyID = nil, nil

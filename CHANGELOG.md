@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.8.17
+- Undo / Trade to last 10 minutes after a give (was 2), the same as the game's trade window.
+- The loot window shows Undo / Trade to once per give: on its row; the Last Give strip at the bottom only shows a give whose item has no row in the window (from an earlier corpse, say).
+- The time-left bar under a given row moves smoothly, every frame (it went in steps).
+
 ## 5.8.16
 - Settings > Preview loot window shows Undo / Trade to on the given sample and the Last Give strip at the bottom (its buttons do nothing, like the rest of the preview).
 - Fix: Settings > Preview loot window threw "lootwindow.lua:907: bad argument #1 to 'getn'" (over and over while it was open) when a banker or disenchanter was set.
