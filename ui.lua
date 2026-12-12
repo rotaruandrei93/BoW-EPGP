@@ -1986,6 +1986,7 @@ function UI:State()
   return sepgp_ui_state
 end
 
+local ENTRANCE
 function UI:ShowTab(key, view)
   self:Create()
   local e = self:EntryFor(key, view)
@@ -2025,9 +2026,86 @@ function UI:ShowTab(key, view)
   self.shownEntry = e.key
   if e.view and page.ShowView then page:ShowView(e.view) end
   -- the new page's content fades in
-  if changed then A:Tween(page, "alpha", 0, 1, A:Dur("tabs", 0.15), function(f, v) f:SetAlpha(v) end) end
+  if changed and ENTRANCE[e.key] then page.grow = true end
+  if changed and not ENTRANCE[e.key] then A:Tween(page, "alpha", 0, 1, A:Dur("tabs", 0.15), function(f, v) f:SetAlpha(v) end) end
   if page.Refresh then page:Refresh() end
+  if changed and ENTRANCE[e.key] then UI:Entrance(page) end
+  page.grow = nil
   UI:CloseMenu()
+end
+
+---------------------------------------------------------------------------
+-- A page's entrance: its cards and tiles fade in from the top down, the
+-- rows in them slide in from the left one after another. Only looks: the
+-- page is whole at once when animations are off, and a row a refresh moves
+-- while it plays is let be.
+---------------------------------------------------------------------------
+ENTRANCE = { gbank = true, vault = true, requests = true, boards = true, crafters = true,
+  attunes = true, market = true, census = true }
+
+local function shownKids(f)
+  local out = {}
+  local kids = { f:GetChildren() }
+  for _, c in ipairs(kids) do
+    if c:IsShown() and c.GetTop and c:GetTop() and (c:GetWidth() or 0) > 30 then table.insert(out, c) end
+  end
+  table.sort(out, function(x, y)
+    local tx, ty = math.floor(x:GetTop() or 0), math.floor(y:GetTop() or 0)
+    if tx ~= ty then return tx > ty end
+    return (x:GetLeft() or 0) < (y:GetLeft() or 0)
+  end)
+  return out
+end
+
+-- fade (and, for a row, slide 14px) in after `delay`
+local function enter(f, delay, dur, slide)
+  local d, dl = A:Dur("tabs", dur), A:Dur("tabs", delay)
+  if d <= 0 then return end
+  local p1, rel, p2, x0, y0
+  if slide and f:GetNumPoints() == 1 then p1, rel, p2, x0, y0 = f:GetPoint(1) end
+  local lastX = x0
+  f:SetAlpha(0)
+  local total = d + dl
+  A:Tween(f, "entrance", 0, total, total, function(o, v)
+    local q = (v - dl) / d
+    if q < 0 then q = 0 elseif q > 1 then q = 1 end
+    local e = A.ease.out(q)
+    o:SetAlpha(e)
+    if x0 then
+      -- (re-anchored by a refresh meanwhile: leave it where it was put)
+      local _, r2, _, cx = o:GetPoint(1)
+      if r2 ~= rel or cx ~= lastX then x0 = nil return end
+      lastX = x0 - 14 * (1 - e)
+      o:ClearAllPoints() o:SetPoint(p1, rel, p2, lastX, y0)
+    end
+  end, function(o)
+    o:SetAlpha(1)
+    if x0 then o:ClearAllPoints() o:SetPoint(p1, rel, p2, x0, y0) end
+  end, A.ease.linear)
+  -- the slide starts from the left at once
+  if x0 then lastX = x0 - 14 f:ClearAllPoints() f:SetPoint(p1, rel, p2, lastX, y0) end
+end
+
+function UI:Entrance(page)
+  if not (A and A.On and A:On("tabs")) then return end
+  local t = 0
+  for _, card in ipairs(shownKids(page)) do
+    enter(card, t, 0.3)
+    -- the card's rows, one after another (the first 18; the rest with the last)
+    local rows, n = {}, 0
+    for _, r in ipairs(shownKids(card)) do
+      if (r:GetHeight() or 0) <= 44 then table.insert(rows, r) end
+      -- (rows in a list frame inside the card)
+      if (r:GetHeight() or 0) > 44 then
+        for _, rr in ipairs(shownKids(r)) do if (rr:GetHeight() or 0) <= 44 then table.insert(rows, rr) end end
+      end
+    end
+    for i, r in ipairs(rows) do
+      n = math.min(i, 18)
+      enter(r, t + 0.08 + n * 0.03, 0.3, true)
+    end
+    t = t + 0.05
+  end
 end
 
 -- the selected tab in the accent colour

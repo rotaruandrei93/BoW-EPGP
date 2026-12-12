@@ -1,6 +1,7 @@
 # Changelog
 
 ## 5.8.10
+- Animations on the Guild pages (Bank Alts, Vault, Requests, Boards, Crafters, Attunements, AH Prices, Census): cards and tiles fade in from the top down and their rows slide in one after another. Census bars grow out, its level columns rise and its numbers count up (on the way in, on a new view, and when a census first arrives); an AH price counts up to itself. They follow the animation settings (speed, off).
 - Census: each race shows its portrait (from the game's own character-create art), and the bar under the tiles is split by race, Alliance's from the left and Horde's from the right, with each race's portrait and share; hover a piece for its count.
 - The window comes to the front when it opens or is clicked, so another addon's bar on the same layer (Outfitter's, say) no longer draws over it.
 - Census: a class or race played on one side only (Shaman, say) starts its bar at the left edge, with no gap.

@@ -130,10 +130,55 @@ test("tabs: the gold line slides to the new tab, the page fades in", function()
   eq(UI.underlineAt[1], s.tabX, "under Raid")
   UI:ShowTab("crafters")
   ok(UI.underlineAt[1] == s.tabX, "starts where it was")
-  eq(UI.pages.gbank:GetAlpha(), 0, "page fades in")
   wow.advance(0.3)
   eq(UI.underlineAt[1], l.tabX, "under Guild")
-  eq(UI.pages.gbank:GetAlpha(), 1)
+  UI:ShowTab("calendar")
+  eq(UI.pages.calendar:GetAlpha(), 0, "page fades in")
+  wow.advance(0.3)
+  eq(UI.pages.calendar:GetAlpha(), 1)
+  UI.frame:Hide()
+end)
+
+test("Guild pages: cards fade in from the top, their rows slide in one after another", function()
+  on()
+  UI:Open("standings")
+  wow.advance(0.3)
+  -- sizes as the client would give them: cards tall, rows short, top to bottom
+  local tops, n = {}, 0
+  wow.measure = function(o, k)
+    if k == "GetWidth" then return 300 end
+    if k == "GetHeight" then return o.__kids and table.getn(o.__kids) > 2 and 200 or 20 end
+    if k == "GetTop" then if not tops[o] then n = n + 1 tops[o] = 1000 - n end return tops[o] end
+    if k == "GetLeft" then return 0 end
+    return 1
+  end
+  local ok1, err = pcall(function()
+    sepgp_botextras:OnCensus({ t = time(), d = 1, q = 1, sc = 0, c = "1:1:60:10,2:3:60:8,4:4:50:5" })
+    UI:ShowTab("census")
+    local p = UI.pages.census
+    local faded, slid = 0, nil
+    for _, c in ipairs({ p:GetChildren() }) do
+      if c:IsShown() and c:GetAlpha() == 0 then faded = faded + 1 end
+      for _, r in ipairs({ c:GetChildren() }) do
+        if not slid and r:IsShown() and r:GetNumPoints() == 1 and A:Busy(r, "entrance") then slid = r end
+      end
+    end
+    ok(faded > 2, "cards start hidden: " .. faded)
+    ok(slid, "a row slides in")
+    local _, _, _, x1 = slid:GetPoint(1)
+    wow.advance(2)
+    local _, _, _, x2 = slid:GetPoint(1)
+    ok(x2 - x1 == 14, "back where it belongs: " .. tostring(x1) .. " -> " .. tostring(x2))
+    for _, c in ipairs({ p:GetChildren() }) do if c:IsShown() then eq(c:GetAlpha(), 1) end end
+    -- animations off: whole at once
+    UI:ShowTab("standings")
+    sepgp_anim_off = true
+    UI:ShowTab("census")
+    for _, c in ipairs({ p:GetChildren() }) do if c:IsShown() then eq(c:GetAlpha(), 1, "off: no fade") end end
+  end)
+  wow.measure = nil
+  sepgp_anim_off = nil
+  if not ok1 then error(err) end
   UI.frame:Hide()
 end)
 
@@ -467,6 +512,33 @@ test("the self-check still passes with animations on", function()
   eq(table.getn(r.errors), 0, table.concat(r.errors, "\n"))
   wow.advance(2)
   ok(not UI.frame:IsShown(), "window put back")
+end)
+
+
+test("Census bars grow out and its numbers count up; an AH price counts up to itself", function()
+  on()
+  UI:Open("standings")
+  local BX = sepgp_botextras
+  BX:OnCensus({ t = time(), d = 1, q = 1, sc = 0, c = "1:1:60:10,2:3:60:8,4:4:50:5" })
+  UI:ShowTab("census")
+  local p = UI.pages.census
+  local r = p.classes.rows[1]
+  wow.advance(0.12)
+  local w0 = r.a.__w
+  ok(p.tiles[1].val:GetText() ~= 23, "the total is still counting")
+  wow.advance(2)
+  ok(r.a.__w > w0, "the bar grew: " .. tostring(w0) .. " -> " .. tostring(r.a.__w))
+  eq(p.tiles[1].val:GetText(), 23, "counted to the total")
+  -- the price
+  BX:KeepPrice({ i = 13452, n = "Elixir of the Mongoose", a = 25500, lo = 20000, hi = 30000, d = 30, at = time() })
+  BX.last = { q = "elixir of the mongoose", i = 13452 }
+  UI:ShowTab("market")
+  local big = UI.pages.market.left.big
+  wow.advance(0.1)
+  ok(big:GetText() ~= BX.money(25500), "counting: " .. tostring(big:GetText()))
+  wow.advance(1.5)
+  eq(big:GetText(), BX.money(25500))
+  UI.frame:Hide()
 end)
 
 runTests()

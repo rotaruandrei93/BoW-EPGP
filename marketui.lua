@@ -11,6 +11,7 @@
 local UI = sepgp_ui
 local K = UI.kit
 local BX = sepgp_botextras
+local A = sepgp_anim
 local text, button, card = K.text, K.button, K.card
 
 local W = K.W - 28
@@ -20,6 +21,24 @@ local ICONS = "Interface\\Icons\\"
 local WHITE = "Interface\\Buttons\\WHITE8X8"
 local QUESTION = ICONS .. "INV_Misc_QuestionMark"
 local QUALITY = { [0] = "9d9d9d", [1] = "ffffff", [2] = "1eff00", [3] = "0070dd", [4] = "a335ee", [5] = "ff8000" }
+
+-- an animation that starts after `delay`: apply(obj, p) with p eased 0..1
+-- (all at once, p = 1, when animations are off)
+local function grow(obj, key, delay, dur, apply)
+  local d, dl = 0, 0
+  if A and A.Tween and A.Dur then d, dl = A:Dur("tabs", dur), A:Dur("tabs", delay) end
+  if d <= 0 then if A and A.Stop then A:Stop(obj, key) end apply(obj, 1) return end
+  local total = d + dl
+  A:Tween(obj, key, 0, total, total, function(o, v)
+    local q = (v - dl) / d
+    if q < 0 then q = 0 elseif q > 1 then q = 1 end
+    apply(o, A.ease.out(q))
+  end, nil, A.ease.linear)
+end
+local function settle(obj, key, apply)
+  if A and A.Stop then A:Stop(obj, key) end
+  apply(obj, 1)
+end
 
 local function tex(parent, layer, r, g, b, a)
   local t = parent:CreateTexture(nil, layer or "ARTWORK")
@@ -270,7 +289,14 @@ UI.builders.market = function(p)
       L.icon:SetTexture(icon) L.icon.frame:Show() L.icon:Show()
       L.name:SetText(name)
       if pr and not pr.none then
-        L.big:SetText(BX.money(pr.a))
+        -- a new price counts up to itself
+        local amount = pr.a
+        if L.counted ~= id .. ":" .. tostring(amount) then
+          L.counted = id .. ":" .. tostring(amount)
+          grow(L.big, "count", 0, 0.7, function(o, f) o:SetText(BX.money(math.floor(amount * f + 0.5))) end)
+        elseif not (A and A.Busy and A:Busy(L.big, "count")) then
+          L.big:SetText(BX.money(amount))
+        end
         L.bigSub:Show()
         L.tiles[1].val:SetText(BX.money(pr.lo)) L.tiles[2].val:SetText(BX.money(pr.hi))
         L.tiles[1]:Show() L.tiles[2]:Show()
@@ -396,7 +422,7 @@ local function bars(parent, width, n, y)
   return out
 end
 
-local function paintBars(list, items, total)
+local function paintBars(list, items, total, growing)
   local most = 1
   for _, it in ipairs(items) do most = math.max(most, it.all) end
   for k, r in ipairs(list) do
@@ -409,17 +435,25 @@ local function paintBars(list, items, total)
       local wa = math.floor(r.barW * it.alliance / most + 0.5)
       local wh = math.floor(r.barW * it.horde / most + 0.5)
       -- (a bar of one colour only: its own colour, or the class's)
-      if it.rgb then
+      local one = it.rgb
+      if one then
         r.a:SetVertexColor(it.rgb[1], it.rgb[2], it.rgb[3], 0.9)
-        r.a:SetWidth(math.max(1, wa + wh)) r.a:SetAlpha(1) r.h:SetWidth(1) r.h:Hide()
+        r.a:SetAlpha(1) r.h:SetWidth(1) r.h:Hide()
       else
         r.a:SetVertexColor(ALLIANCE_C[1], ALLIANCE_C[2], ALLIANCE_C[3], 0.9)
-        r.a:SetWidth(math.max(1, wa)) r.h:SetWidth(math.max(1, wh)) r.h:Show()
+        r.h:Show()
         -- with no Alliance part, Horde's starts at the track's own edge
-        r.h:ClearAllPoints() r.h:SetPoint("LEFT", r.track, "LEFT", wa < 1 and 0 or wa, 0)
+        r.h:ClearAllPoints()
+        if wa < 1 then r.h:SetPoint("LEFT", r.track, "LEFT", 0, 0) else r.h:SetPoint("LEFT", r.a, "RIGHT", 0, 0) end
         if wa < 1 then r.a:SetAlpha(0) else r.a:SetAlpha(1) end
         if wh < 1 then r.h:SetAlpha(0) else r.h:SetAlpha(1) end
       end
+      -- the bar's width at f (0..1) of its way out
+      local function at(o, f)
+        if one then o.a:SetWidth(math.max(1, (wa + wh) * f))
+        else o.a:SetWidth(math.max(1, wa * f)) o.h:SetWidth(math.max(1, wh * f)) end
+      end
+      if growing then grow(r, "bar", 0.1 + (k - 1) * 0.04, 0.6, at) else settle(r, "bar", at) end
       r.value:SetText(it.all)
       r.share:SetText(total > 0 and (math.floor(it.all * 100 / total + 0.5) .. "%") or "")
       r:Show()
@@ -437,13 +471,13 @@ UI.builders.census = function(p)
   local prev
   for _, s in ipairs({ { "all", "Everyone" }, { "alliance", "Alliance" }, { "horde", "Horde" } }) do
     local key = s[1]
-    local b = button(p, s[2], function() p.side = key p:Refresh() end)
+    local b = button(p, s[2], function() p.side = key p.grow = true p:Refresh() p.grow = nil end)
     b:SetWidth(84)
     if prev then b:SetPoint("LEFT", prev, "RIGHT", 4, 0) else b:SetPoint("TOPLEFT", p, "TOPLEFT", 0, 0) end
     p.sides[key] = b
     prev = b
   end
-  local m60 = button(p, "Level 60 Only", function() p.max = not p.max p:Refresh() end)
+  local m60 = button(p, "Level 60 Only", function() p.max = not p.max p.grow = true p:Refresh() p.grow = nil end)
   m60:SetWidth(110)
   m60:SetPoint("LEFT", prev, "RIGHT", 12, 0)
   p.m60 = m60
@@ -555,6 +589,9 @@ UI.builders.census = function(p)
   p.foot:SetWidth(W)
 
   function p:Refresh()
+    -- (bars grow on the way in, on a new view, and when the first census comes)
+    local g = self.grow or (BX:Census() and not self.hadCensus) or nil
+    self.hadCensus = BX:Census() and true or nil
     for k, b in pairs(self.sides) do K.paintViewTab(b, k == self.side) end
     K.paintViewTab(self.m60, self.max)
     local c = BX:Census()
@@ -589,7 +626,13 @@ UI.builders.census = function(p)
       { "LEVEL 60", c and sixty or "-", c and "at the level cap" or "" },
     }
     for k, t in ipairs(self.tiles) do
-      t.head:SetText(tiles[k][1]) t.val:SetText(tiles[k][2]) t.sub:SetText(tiles[k][3])
+      t.head:SetText(tiles[k][1]) t.sub:SetText(tiles[k][3])
+      local v = tiles[k][2]
+      if g and type(v) == "number" then
+        grow(t, "count", (k - 1) * 0.06, 0.8, function(o, f) o.val:SetText(math.floor(v * f + 0.5)) end)
+      else
+        settle(t, "count", function(o) o.val:SetText(v) end)
+      end
     end
     -- the race bar: Alliance's races (most first) from the left, Horde's after
     local order = {}
@@ -641,7 +684,7 @@ UI.builders.census = function(p)
         rgb = side ~= "all" and { r, g, b } or nil })
     end
     table.sort(items, function(x, y) if x.all ~= y.all then return x.all > y.all end return x.label < y.label end)
-    paintBars(self.classes.rows, items, total)
+    paintBars(self.classes.rows, items, total, g)
     local races = {}
     for id, o in pairs(byRace) do
       local rt, rc = raceIcon(id)
@@ -649,7 +692,7 @@ UI.builders.census = function(p)
         icon = rt or (ICONS .. (BX.ALLIANCE[id] and "INV_BannerPVP_02" or "INV_BannerPVP_01")), coords = rc })
     end
     table.sort(races, function(x, y) if x.all ~= y.all then return x.all > y.all end return x.label < y.label end)
-    paintBars(self.races.rows, races, total)
+    paintBars(self.races.rows, races, total, g)
     -- levels in brackets of ten, 60 on its own
     local cols = { 0, 0, 0, 0, 0, 0, 0 }
     for lv, o in pairs(byLevel) do
@@ -659,7 +702,9 @@ UI.builders.census = function(p)
     local most = 1
     for _, n in ipairs(cols) do most = math.max(most, n) end
     for k, col in ipairs(self.races.cols) do
-      col.bar:SetHeight(math.max(1, col.h * cols[k] / most))
+      local hgt = col.h * cols[k] / most
+      local function rise(o, f) o.bar:SetHeight(math.max(1, hgt * f)) end
+      if g then grow(col, "rise", 0.25 + (k - 1) * 0.05, 0.6, rise) else settle(col, "rise", rise) end
       col.num:SetText(c and cols[k] or "")
     end
     -- what the bot said, or why there's nothing
