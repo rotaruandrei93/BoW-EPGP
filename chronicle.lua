@@ -40,7 +40,7 @@ CH.KEEP_DAYS = 60
 CH.ASK_GAP = 300        -- at most one ask every 5 minutes
 CH.BOARD_DAYS = 30
 CH.BOARD_MIN = 3        -- boss kills, to be on the guild board
-CH.FORMAT = 8           -- raids older than this are asked for again (3: tanks, wipes, deaths; 4: the tank score; 5: tanks enemy by enemy; 6: only who was tanking; 7: swaps, Buru, cats; 8: every healer, spec per boss)
+CH.FORMAT = 9           -- raids older than this are asked for again (3: tanks, wipes, deaths; 4: the tank score; 5: tanks enemy by enemy; 6: only who was tanking; 7: swaps, Buru, cats; 8: every healer, spec per boss; 9: the boss's debuffs, death times right)
 
 local function me() return UnitName("player") end
 local function say(msg) if sepgp and sepgp.defaultPrint then sepgp:defaultPrint(msg) end end
@@ -115,7 +115,9 @@ local function valid(t)
         -- (v4, for the tank score: aggro lost, cleaves into the raid, the others' top threat a second)
         pu = tonumber(b.pu), cl = tonumber(b.cl), tp = tonumber(b.tp),
         -- (v8: the spec on this boss of those who played another than in sp)
-        ps = type(b.ps) == "string" and string.sub(b.ps, 1, 600) or nil })
+        ps = type(b.ps) == "string" and string.sub(b.ps, 1, 600) or nil,
+        -- (v9: the % of the fight the boss had its armour, attack power and attack speed debuffs)
+        db = type(b.db) == "string" and string.sub(b.db, 1, 20) or nil })
     end
   end
   return raid
@@ -480,22 +482,50 @@ CH.STYLES = { D = "Deep Prot", F = "Fury-Prot", A = "Arms-Prot", B = "Bear", P =
 -- The tank score (0-100): each time someone tanked a boss.
 --   threat 45: Chronicle's rank for their damage on that boss (0-100, among
 --   everyone of their spec on the server who killed it: a tank's threat is
---   mostly its damage) 35, their lead over the raid's top damage dealer 5,
---   few boss swings on others (aggro lost) 5;
+--   mostly its damage) 25, their lead over the raid's top damage dealer 10,
+--   few boss swings on others (aggro lost) 10;
 --   little damage per boss hit that landed 20 (armour, blocks, cooldowns);
 --   few frontal hits (cleaves) into the raid 10; swings avoided or blocked
---   10, few crits taken 5; no deaths 10.
+--   10, few crits taken 5; the boss's debuffs kept up 10 (Sunder Armor at 5
+--   stacks half of it, an attack power and an attack speed debuff a quarter
+--   each).
+-- Then times how long they lived: no deaths 1; a death 0.5 at the pull up
+-- to 0.9 at the kill, and a tenth less for each more.
 -- The parts other than Chronicle's rank compare them with the guild's other
 -- tankings, by how big the gap is (a little worse is a little lower, not the
 -- bottom): with those of the same boss when there are 3 or more, else with
 -- every tanking of the last 30 days (damage per hit only ever with the same
--- boss: it depends on the boss). Without Chronicle's rank (an older bot) the
--- threat counts the log's estimated threat a second instead.
+-- boss: it depends on the boss). A main tank (most of the boss's swings) and
+-- an off-tank (a third or less of the main tank's) are compared each with
+-- their own kind on what depends on it (threat, damage per hit, avoidance,
+-- crits) when there are 3 or more of them. Without Chronicle's rank (an
+-- older bot) the threat counts the log's estimated threat a second instead.
 ---------------------------------------------------------------------------
-CH.TANK_WEIGHTS = { rank = 35, lead = 5, pulls = 5, hit = 20, cleaves = 10, mitig = 10, crits = 5, deaths = 10 }
+CH.TANK_WEIGHTS = { rank = 25, lead = 10, pulls = 10, hit = 20, cleaves = 10, mitig = 10, crits = 5, debuffs = 10 }
 local TANK_LOW = { pulls = true, hit = true, cleaves = true, crits = true }
 -- (compared with every tanking when the boss has few: these don't depend on the boss)
 local TANK_ANY_BOSS = { lead = true, pulls = true, cleaves = true, mitig = true, crits = true }
+-- (compared with tanks of the same kind, main or off: these depend on it)
+local TANK_BY_ROLE = { lead = true, hit = true, mitig = true, crits = true, tps = true }
+CH.OFF_TANK = 0.6     -- fewer swings than this share of the fight's top tank's: an off-tank
+
+-- how much a tanking counts, by how long they lived (0.5..1): deaths on the
+-- boss, and the second of the first (nil: unknown, counted as halfway)
+function CH.Survived(deaths, sec, secs)
+  deaths = deaths or 0
+  if deaths <= 0 then return 1 end
+  local alive = 0.5
+  if sec and secs and secs > 0 then alive = math.max(0, math.min(1, sec / secs)) end
+  return (0.5 + 0.4 * alive) * math.pow(0.9, deaths - 1)
+end
+
+-- the boss's debuffs as one number (0-100): armour half, attack power and speed a quarter each
+function CH.Debuffs(db)
+  if type(db) ~= "string" then return nil end
+  local _, _, a, p, s = string.find(db, "^(%d+):(%d+):(%d+)$")
+  if not a then return nil end
+  return 0.5 * tonumber(a) + 0.25 * tonumber(p) + 0.25 * tonumber(s)
+end
 
 -- where v stands against the others in list (0..1, 0.5 = level): for each
 -- other, half a point more or less by the share it is better or worse by
@@ -570,17 +600,25 @@ function CH:TankEntries(days)
     if (raid.t or 0) >= cut then
       for bi, b in ipairs(raid.b) do
         local tks, live = self:Tanks(raid, b), self:Live(raid, b)
-        local tankSet = {}
-        for _, t in ipairs(tks) do tankSet[t.name] = true end
+        local tankSet, most = {}, 0
+        for _, t in ipairs(tks) do tankSet[t.name] = true; most = math.max(most, t.swings) end
+        -- the first death of each (v9: the seconds are right)
+        local firstDeath = {}
+        if (raid.v or 1) >= 9 then
+          for _, dd in ipairs(self:DeathList(raid, b)) do
+            if not firstDeath[dd.name] then firstDeath[dd.name] = dd.sec end
+          end
+        end
         for _, t in ipairs(tks) do
-          local e = { raid = raid, bi = bi, boss = b, t = t }
+          local e = { raid = raid, bi = bi, boss = b, t = t,
+            role = (t.swings < most * self.OFF_TANK) and "off" or "main", died = firstDeath[t.name] }
           local mins = math.max(1, b.s or 60) / 60
           e.v = {
             rank = self:RankOn(raid, b, t.name), tps = t.tps,
             lead = (t.tps and b.tp and b.tp > 0) and t.tps / b.tp or nil,
             pulls = b.pu and b.pu / mins, cleaves = b.cl and b.cl / mins,
             hit = CH.PerHit(t, b), mitig = (t.avoided + t.blocked) / math.max(1, t.swings),
-            crits = t.crits / math.max(1, t.swings), deaths = t.deaths,
+            crits = t.crits / math.max(1, t.swings), deaths = t.deaths, debuffs = CH.Debuffs(b.db),
           }
           -- the server's own threat, when someone recorded it: the lead and
           -- the aggro lost are real (the threat a second stays the log's
@@ -598,37 +636,50 @@ function CH:TankEntries(days)
       end
     end
   end
+  -- each part's values of a set of tankings: { part = {values} }, all of
+  -- them and by kind (main or off)
+  local function columns(es)
+    local cols = { main = {}, off = {} }
+    for k in pairs(self.TANK_WEIGHTS) do cols[k], cols.main[k], cols.off[k] = {}, {}, {} end
+    cols.tps, cols.main.tps, cols.off.tps = {}, {}, {}
+    for _, e in ipairs(es) do
+      for k in pairs(cols.main) do
+        if e.v[k] ~= nil then
+          table.insert(cols[k], e.v[k])
+          table.insert(cols[e.role][k], e.v[k])
+        end
+      end
+    end
+    return cols
+  end
   -- every tanking's values, for the parts that don't depend on the boss
-  local all = {}
-  for k in pairs(self.TANK_WEIGHTS) do all[k] = {} end
-  all.tps = {}
-  for _, e in ipairs(list) do
-    for k in pairs(all) do if e.v[k] ~= nil then table.insert(all[k], e.v[k]) end end
+  local all = columns(list)
+  -- the values to compare e's part k with: the same boss's, of the same kind
+  -- when there are 3 or more; else every boss's (for what doesn't depend on it)
+  local function against(cols, e, k)
+    if TANK_BY_ROLE[k] and table.getn(cols[e.role][k]) >= 3 then return cols[e.role][k] end
+    if not TANK_ANY_BOSS[k] or table.getn(cols[k]) >= 3 then return cols[k] end
+    if TANK_BY_ROLE[k] and table.getn(all[e.role][k]) >= 3 then return all[e.role][k] end
+    return all[k]
   end
   for _, group in pairs(byBoss) do
-    local cols = { tps = {} }
-    for k in pairs(self.TANK_WEIGHTS) do cols[k] = {} end
-    for _, e in ipairs(group) do
-      for k in pairs(cols) do if e.v[k] ~= nil then table.insert(cols[k], e.v[k]) end end
-    end
+    local cols = columns(group)
     for _, e in ipairs(group) do
       local sum, parts = 0, {}
       for k, w in pairs(self.TANK_WEIGHTS) do
         local st
         if k == "rank" then
           -- Chronicle's own rank; else the estimated threat against the others on the boss
-          st = e.v.rank and math.max(0, math.min(1, e.v.rank / 100)) or standing(cols.tps, e.v.tps)
-        elseif k == "deaths" then
-          st = 1 / (1 + 2 * (e.v.deaths or 0))
+          st = e.v.rank and math.max(0, math.min(1, e.v.rank / 100)) or standing(against(cols, e, "tps"), e.v.tps)
         else
-          local list = cols[k]
-          if TANK_ANY_BOSS[k] and table.getn(list) < 3 then list = all[k] end
-          st = standing(list, e.v[k], TANK_LOW[k])
+          st = standing(against(cols, e, k), e.v[k], TANK_LOW[k])
         end
         parts[k] = st
         sum = sum + st * w
       end
-      e.parts, e.score = parts, math.floor(sum + 0.5)
+      -- how long they lived: the whole score shrinks
+      parts.deaths = CH.Survived(e.v.deaths, e.died, e.boss.s)
+      e.parts, e.score = parts, math.floor(sum * parts.deaths + 0.5)
     end
   end
   self.tankCache = self.tankCache or {}
@@ -1030,7 +1081,7 @@ function CH:BotNote()
     return "WrynnPost has no raids yet: it may still be reading Chronicle (Refresh again in a few minutes)"
   end
 end
-CH.BOT_VERSION = "5.8.6"
+CH.BOT_VERSION = "5.8.13"
 
 -- a message from the bot (raidcal.lua checked it is the bot)
 function CH:OnBot(cmd, data)

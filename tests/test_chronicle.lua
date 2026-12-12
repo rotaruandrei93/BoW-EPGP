@@ -18,7 +18,7 @@ local function click(b)
 end
 -- a raid as the bot sends it (in 240-letter pieces)
 local function raidMsg(id, t, extra, v)
-  return 'CHRONR::{id="' .. id .. '",v=' .. (v or 8) .. ',n="Blackwing Lair",t=' .. t .. ',k=2,site="https://capy.chronicleclassic.com",' ..
+  return 'CHRONR::{id="' .. id .. '",v=' .. (v or 9) .. ',n="Blackwing Lair",t=' .. t .. ',k=2,site="https://capy.chronicleclassic.com",' ..
     'pl={"Officer:WARRIOR","Alice:PRIEST","Bob:ROGUE","Carl:MAGE"},' ..
     'b={{n="Razorgore the Untamed",s=120,d="1:900:96,3:850:80,4:700:40,2:100:",h="2:800:99,1:20:"},' ..
     '{n="Vaelastrasz the Corrupt",s=60,d="3:1200:99,1:1000:70,4:900:50",h="2:1500:90"}' .. (extra or "") .. '}}'
@@ -109,9 +109,9 @@ test("a raid from the old bot (numbers out of step) is asked for again, then rep
   ok(CH:Ask(true))
   ok(not sent("RaidCal", 'have.-oldv'), "not counted as had")
   local banners = table.getn(fired)
-  send('CHRONR::{id="oldv1234",v=8,n="Zul\'Gurub",t=' .. (time() - 3600) .. ',k=1,pl={"Donzill:SHAMAN","Farmr:HUNTER"},' ..
+  send('CHRONR::{id="oldv1234",v=9,n="Zul\'Gurub",t=' .. (time() - 3600) .. ',k=1,pl={"Donzill:SHAMAN","Farmr:HUNTER"},' ..
     'b={{n="Hakkar",s=75,d="2:500:50",h="1:600:92",tk="2:40:16:3:1:250"}}}')
-  eq(CH:Raid("oldv1234").v, 8)
+  eq(CH:Raid("oldv1234").v, 9)
   eq(CH:Rows(CH:Raid("oldv1234"), 1, "hps")[1].name, "Donzill", "the healer is the healer")
   eq(table.getn(fired), banners, "no new-raid banner for a replacement")
   wow.reset()
@@ -511,7 +511,7 @@ test("the tank score: threat, damage taken, cleaves, deaths against the others o
   fresh()
   -- the same boss twice: Carl (deep prot) with more threat, less damage taken and no cleaves, then Officer (fury-prot)
   local function raid(id, t, tk, pu, cl)
-    return 'CHRONR::{id="' .. id .. '",v=8,n="Zul\'Gurub",t=' .. t .. ',k=1,pl={"Officer:WARRIOR","Alice:PRIEST","Bob:ROGUE","Carl:WARRIOR"},' ..
+    return 'CHRONR::{id="' .. id .. '",v=9,n="Zul\'Gurub",t=' .. t .. ',k=1,pl={"Officer:WARRIOR","Alice:PRIEST","Bob:ROGUE","Carl:WARRIOR"},' ..
       'b={{n="Hakkar",s=100,d="3:900:90,1:800:70,4:300:10",h="2:700:80",x="",w=0,dl="",tk="' .. tk .. '",pu=' .. pu .. ',cl=' .. cl .. ',tp=800}}}'
   end
   send(raid("score001", time() - 3600, "4:40:16:3:1:250:700:D", 2, 0))
@@ -531,7 +531,7 @@ test("the tank score: damage per landed hit, not a second; few fights lean towar
   eq(CH.PerHit({ swings = 10, avoided = 10, dtps = 50 }, { s = 100 }), nil, "nothing landed: middling")
   eq(CH.PerHit({ swings = 10, avoided = 0, dtps = 50 }, { s = 0 }), nil, "no fight length: middling")
   -- two tanks on one boss: Carl held the hard hitter (more a second, less a hit)
-  send('CHRONR::{id="hit00001",v=8,n="Zul\'Gurub",t=' .. (time() - 3600) .. ',k=1,pl={"Officer:WARRIOR","Alice:PRIEST","Bob:ROGUE","Carl:WARRIOR"},' ..
+  send('CHRONR::{id="hit00001",v=9,n="Zul\'Gurub",t=' .. (time() - 3600) .. ',k=1,pl={"Officer:WARRIOR","Alice:PRIEST","Bob:ROGUE","Carl:WARRIOR"},' ..
     'b={{n="Hakkar",s=100,d="3:900:90",h="2:700:80",x="",w=0,dl="",tk="4:60:20:3:1:400:600:D,1:20:4:1:1:200:300:D",pu=0,cl=0,tp=800}}}')
   local _, carl = CH:TankScore(CH:Raid("hit00001"), 1, "Carl")
   local _, off = CH:TankScore(CH:Raid("hit00001"), 1, "Officer")
@@ -555,7 +555,7 @@ test("the tank score: Chronicle's rank for the threat; alone on a boss, compared
   fresh()
   -- Hakkar: Carl alone (rank 96); Mandokir: Carl and Officer
   local function raid(id, t, d, tk, b, x)
-    send('CHRONR::{id="' .. id .. '",v=8,n="Zul\'Gurub",t=' .. t .. ',k=1,pl={"Officer:WARRIOR","Alice:PRIEST","Bob:ROGUE","Carl:WARRIOR"},' ..
+    send('CHRONR::{id="' .. id .. '",v=9,n="Zul\'Gurub",t=' .. t .. ',k=1,pl={"Officer:WARRIOR","Alice:PRIEST","Bob:ROGUE","Carl:WARRIOR"},' ..
       'b={{n="' .. b .. '",s=120,d="' .. d .. '",h="2:700:80",x="' .. (x or "") .. '",w=0,dl="",tk="' .. tk .. '",pu=0,cl=0,tp=800}}}')
   end
   raid("solo0001", time() - 3600, "3:900:90,4:300:96", "4:60:30:6:1:250:700:D", "Hakkar")
@@ -568,14 +568,68 @@ test("the tank score: Chronicle's rank for the threat; alone on a boss, compared
   eq(e.parts.deaths, 1, "no deaths: the whole part")
   ok(score > 60, "a strong solo tanking scores well: " .. score)
   local _, o = CH:TankScore(CH:Raid("solo0002"), 1, "Officer")
-  ok(math.abs(o.parts.deaths - 1 / 3) < 1e-9, "a death: a third of the part")
+  ok(math.abs(o.parts.deaths - 0.7) < 1e-9, "a death, time unknown: counted as halfway (x0.7)")
+end)
+
+test("the tank score: deaths shrink the whole score, by how long they lived", function()
+  eq(CH.Survived(0), 1, "no deaths")
+  eq(CH.Survived(1, 0, 100), 0.5, "dead at the pull: half")
+  ok(math.abs(CH.Survived(1, 100, 100) - 0.9) < 1e-9, "dead at the kill: 0.9")
+  ok(math.abs(CH.Survived(1, 50, 100) - 0.7) < 1e-9, "halfway")
+  ok(math.abs(CH.Survived(2, 50, 100) - 0.63) < 1e-9, "a tenth less for a second death")
+  ok(math.abs(CH.Survived(1, nil, 100) - 0.7) < 1e-9, "unknown: halfway")
+  fresh()
+  -- the same two tanks twice; Officer dies 20 s into a 100 s fight the second time
+  local function raid(id, t, x, dl)
+    send('CHRONR::{id="' .. id .. '",v=9,n="Zul\'Gurub",t=' .. t .. ',k=1,pl={"Officer:WARRIOR","Alice:PRIEST","Bob:ROGUE","Carl:WARRIOR"},' ..
+      'b={{n="Hakkar",s=100,d="3:900:90,4:300:50,1:300:50",h="2:700:80",x="' .. x .. '",w=0,dl="' .. dl .. '",' ..
+      'tk="4:40:12:2:1:300:500:D,1:40:12:2:1:300:500:D",pu=0,cl=0,tp=800}}}')
+  end
+  raid("dth00001", time() - 3600, "", "")
+  raid("dth00002", time() - 7200, "1:1", "1:20:Melee")
+  local alive, e1 = CH:TankScore(CH:Raid("dth00001"), 1, "Officer")
+  local dead, e2 = CH:TankScore(CH:Raid("dth00002"), 1, "Officer")
+  eq(e2.died, 20, "the first death's second, from dl")
+  ok(math.abs(e2.parts.deaths - 0.58) < 1e-9, "a fifth in: x0.58")
+  ok(dead < alive * 0.65, "the whole score shrinks: " .. dead .. " / " .. alive)
+  -- an older raid's death seconds were wrong: not used
+  send('CHRONR::{id="dth00003",v=8,n="Zul\'Gurub",t=' .. (time() - 9000) .. ',k=1,pl={"Officer:WARRIOR","Carl:WARRIOR"},' ..
+    'b={{n="Hakkar",s=100,d="1:300:50",h="",x="1:1",w=0,dl="1:20:Melee",tk="1:40:12:2:1:300:500:D",pu=0,cl=0,tp=800}}}')
+  local _, e3 = CH:TankScore(CH:Raid("dth00003"), 1, "Officer")
+  eq(e3.died, nil, "v8: the second isn't trusted") ok(math.abs(e3.parts.deaths - 0.7) < 1e-9)
+end)
+
+test("the tank score: the boss's debuffs; main tanks and off-tanks compared apart", function()
+  eq(CH.Debuffs("80:40:60"), 65, "armour half, attack power and speed a quarter each")
+  eq(CH.Debuffs(nil), nil) eq(CH.Debuffs("junk"), nil)
+  fresh()
+  -- Hakkar four times: Officer always main tank (60 swings), Carl off-tank (20);
+  -- the debuffs better each time; the off-tank's damage a hit always worse
+  local db = { "20:0:0", "40:20:20", "60:40:40", "100:80:80" }
+  for k = 1, 4 do
+    send('CHRONR::{id="rol0000' .. k .. '",v=9,n="Zul\'Gurub",t=' .. (time() - k * 3600) .. ',k=1,pl={"Officer:WARRIOR","Alice:PRIEST","Bob:ROGUE","Carl:WARRIOR"},' ..
+      'b={{n="Hakkar",s=100,d="3:900:90,4:300:50,1:300:50",h="2:700:80",x="",w=0,dl="",' ..
+      'tk="1:60:20:4:1:' .. (400 + k) .. ':500:D,4:20:5:1:1:' .. (300 + 10 * k) .. ':300:D",pu=0,cl=0,tp=800,db="' .. db[k] .. '"}}}')
+  end
+  local _, best = CH:TankScore(CH:Raid("rol00004"), 1, "Officer")
+  local _, worst = CH:TankScore(CH:Raid("rol00001"), 1, "Officer")
+  eq(best.v.debuffs, 90) eq(worst.v.debuffs, 10)
+  ok(best.parts.debuffs > 0.5 and worst.parts.debuffs < 0.5, "the debuffs, against the same boss's other kills")
+  eq(best.role, "main")
+  local _, off = CH:TankScore(CH:Raid("rol00001"), 1, "Carl")
+  eq(off.role, "off", "a third of the main tank's swings: an off-tank")
+  -- Carl takes more a hit than any main tank (he holds the boss less, behind
+  -- no blocks): against off-tanks only he is at the top on his best night
+  ok(off.parts.hit > 0.5, "compared with the other off-tankings: " .. off.parts.hit)
+  ok(off.v.hit > best.v.hit, "though more a hit than the main tank")
+  eq(CH.TANK_WEIGHTS.debuffs, 10)
 end)
 
 test("live threat from the server: read, kept, shared, and used by the tank score", function()
   fresh()
   local L = sepgp_livelog
   local t0 = time() - 3600
-  send('CHRONR::{id="live0001",v=8,n="Zul\'Gurub",t=' .. t0 .. ',k=1,pl={"Officer:WARRIOR","Alice:PRIEST","Bob:ROGUE","Carl:WARRIOR"},' ..
+  send('CHRONR::{id="live0001",v=9,n="Zul\'Gurub",t=' .. t0 .. ',k=1,pl={"Officer:WARRIOR","Alice:PRIEST","Bob:ROGUE","Carl:WARRIOR"},' ..
     'b={{n="Hakkar",s=100,d="3:900:90,1:800:70,4:300:10",h="2:700:80",x="",w=0,dl="",tk="4:40:16:3:1:250:700:D",pu=5,cl=0,tp=800}}}')
   -- the server's answers while Carl tanks Hakkar; Bob pulls it once
   local target = L.Target
@@ -619,13 +673,13 @@ test("the footer says when WrynnPost didn't answer, or is older than the addon",
   CH.oldBot, CH.botFormat, CH.okAt = nil, nil, nil
   CH.askT = time() - 30
   ok(string.find(CH:BotNote() or "", "didn't answer"), "asked 30 s ago, nothing heard")
-  fromBot("CHRONOK::{n=12,s=0,f=8}")
-  eq(CH:BotNote(), nil, "it answered: nothing to say") eq(CH.botFormat, 8)
+  fromBot("CHRONOK::{n=12,s=0,f=9}")
+  eq(CH:BotNote(), nil, "it answered: nothing to say") eq(CH.botFormat, 9)
   fromBot("CHRONOK::{n=12,s=0,f=7}")
   ok(string.find(CH:BotNote() or "", "older version"), "a WrynnPost sending format 7: older than the addon")
-  fromBot("CHRONOK::{n=0,s=0,f=8}")
+  fromBot("CHRONOK::{n=0,s=0,f=9}")
   ok(string.find(CH:BotNote() or "", "no raids yet"), "it answered with no raids: still reading Chronicle")
-  fromBot("CHRONOK::{n=12,s=0,f=8}")
+  fromBot("CHRONOK::{n=12,s=0,f=9}")
   send(raidMsg("old00009", time() - 3600, nil, 3))
   ok(string.find(CH:BotNote() or "", "older version"), "a raid in the old format: an old bot")
   send(raidMsg("new00009", time() - 3600))
@@ -842,7 +896,7 @@ test("v8: the spec per boss; a tank's damage stays off the guild board; every he
   fresh()
   -- Carl: Protection for the raid, Fury on Jeklik (a dps night) and Fury on
   -- Hakkar too, but he tanked Hakkar (fury-prot): only Jeklik counts on the board
-  send('CHRONR::{id="spec0001",v=8,n="Zul\'Gurub",t=' .. (time() - 3600) .. ',k=3,pl={"Officer:WARRIOR","Alice:PRIEST","Bob:ROGUE","Carl:WARRIOR"},' ..
+  send('CHRONR::{id="spec0001",v=9,n="Zul\'Gurub",t=' .. (time() - 3600) .. ',k=3,pl={"Officer:WARRIOR","Alice:PRIEST","Bob:ROGUE","Carl:WARRIOR"},' ..
     'sp={"Arms","Holy","Combat","Protection"},' ..
     'b={{n="High Priestess Jeklik",s=60,d="4:700:90,3:600:80,1:500:70",h="2:500:80,1:3:",x="",w=0,dl="",tk="1:30:10:2:1:200:400:A",pu=0,cl=0,tp=0,ps="4:Fury"},' ..
     '{n="Hakkar",s=100,d="3:650:85,4:640:60,1:550:75",h="2:3:",x="",w=0,dl="",tk="4:40:12:3:1:300:500:F",pu=0,cl=0,tp=0,ps="4:Fury"},' ..
