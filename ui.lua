@@ -1349,7 +1349,9 @@ local function list(parent, columns, nrows, decorate)
   -- rows for the shortest row height (Settings > Windows), so a compact list
   -- fills its space too
   nrows = math.ceil(nrows * ROW_H / 16)
-  L.nrows, L.maxRows = nrows, nrows
+  -- and spare rows for a taller window: L:Fit shows as many as fit
+  L.nrows, L.maxRows = nrows, nrows + 14
+  nrows = L.maxRows
   L.rowH = tonumber(A:Pref("listRowH")) or ROW_H
   UI.lists[L] = true
   -- a panel behind it, like every card (Rankings, Settings): the same dark

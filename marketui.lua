@@ -649,13 +649,12 @@ UI.builders.census = function(p)
       if o and total > 0 then
         local w = (k == table.getn(order)) and (W - x) or math.floor(W * o.n / total + 0.5)
         g:ClearAllPoints() g:SetPoint("TOPLEFT", self.split, "TOPLEFT", x, 0)
-        g:SetWidth(math.max(1, w - 1))
+        -- (a dark gap of 2 between races)
+        g:SetWidth(math.max(1, w - 2))
         x = x + w
-        -- shades of the side, every other a little darker so they part
-        local base, i
-        if BX.ALLIANCE[o.id] then base, nA = ALLIANCE_C, nA + 1 i = nA else base, nH = HORDE_C, nH + 1 i = nH end
-        local f = (math.mod(i, 2) == 1) and 1 or 0.78
-        g.bg:SetVertexColor(base[1] * f, base[2] * f, base[3] * f, 0.95)
+        -- its side's colour (the gaps part the races)
+        local base = BX.ALLIANCE[o.id] and ALLIANCE_C or HORDE_C
+        g.bg:SetVertexColor(base[1], base[2], base[3], 0.95)
         local rt, rc = raceIcon(o.id)
         if rt and w >= SPLIT_H + 2 then
           g.icon:SetTexture(rt) g.icon:SetTexCoord(rc[1], rc[2], rc[3], rc[4]) g.icon:Show()
@@ -665,8 +664,19 @@ UI.builders.census = function(p)
         g.label = BX.RACES[o.id] or ("Race " .. o.id)
         g.count = o.n
         g.share = pct(o.n)
-        g.pct:SetWidth(math.max(1, w - SPLIT_H - 6))
-        g.pct:SetText((w >= SPLIT_H + 34) and pct(o.n) or "")
+        -- the race and its share where they fit; else the share; else nothing
+        local room = w - SPLIT_H - 8
+        g.pct:SetWidth(math.max(1, room))
+        local name, share = BX.RACES[o.id] or "", pct(o.n)
+        local shown = ""
+        for _, try in ipairs({ name .. "  " .. share, share }) do
+          g.pct:SetText(try)
+          local tw = g.pct:GetStringWidth() or 0
+          if tw > 1 and tw <= room then shown = try break end
+          -- (no width to measure: by its length)
+          if tw <= 1 and string.len(try) * 6 <= room then shown = try break end
+        end
+        g.pct:SetText(shown)
         g:Show()
       else
         g.label = nil
