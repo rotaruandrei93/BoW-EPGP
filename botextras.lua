@@ -259,8 +259,29 @@ function BX:AskCensus(scan)
 end
 
 -- the census we have: { t, d, q, ap, cells = { {race, class, level, n} }, total, alliance, horde }
+-- a pair the realm can't have: Paladins are Alliance only, Shamans Horde only
+-- (a /who answer now and then gives one; it is left out of every count)
+function BX.impossible(race, class)
+  if class == 2 then return not BX.ALLIANCE[race] end
+  if class == 7 then return BX.ALLIANCE[race] and true or false end
+  return false
+end
+
 function BX:Census()
-  return self:DB().census
+  local c = self:DB().census
+  -- (a census kept before 5.8.10 is cleaned once)
+  if c and c.cells and not c.clean then
+    local cells, total, al, ho = {}, 0, 0, 0
+    for _, cell in ipairs(c.cells) do
+      if not BX.impossible(cell[1], cell[2]) then
+        table.insert(cells, cell)
+        total = total + cell[4]
+        if BX.ALLIANCE[cell[1]] then al = al + cell[4] else ho = ho + cell[4] end
+      end
+    end
+    c.cells, c.total, c.alliance, c.horde, c.clean = cells, total, al, ho, true
+  end
+  return c
 end
 
 -- read "race:class:level:count,..." into cells and totals
@@ -268,9 +289,11 @@ function BX.readCells(s)
   local cells, total, al, ho = {}, 0, 0, 0
   for r, c, l, n in string.gfind(s or "", "(%d+):(%d+):(%d+):(%d+)") do
     r, c, l, n = tonumber(r), tonumber(c), tonumber(l), tonumber(n)
-    table.insert(cells, { r, c, l, n })
-    total = total + n
-    if BX.ALLIANCE[r] then al = al + n else ho = ho + n end
+    if not BX.impossible(r, c) then
+      table.insert(cells, { r, c, l, n })
+      total = total + n
+      if BX.ALLIANCE[r] then al = al + n else ho = ho + n end
+    end
   end
   return cells, total, al, ho
 end
@@ -282,7 +305,7 @@ function BX:OnCensus(data)
     -- (an older scan than the one we have isn't kept)
     if not d.census or tonumber(data.t) >= (d.census.t or 0) then
       d.census = { t = tonumber(data.t), d = tonumber(data.d), q = tonumber(data.q), ap = tonumber(data.ap) == 1 or nil,
-        cells = cells, total = total, alliance = al, horde = ho, heard = time() }
+        cells = cells, total = total, alliance = al, horde = ho, heard = time(), clean = true }
     end
   end
   self.scanning = tonumber(data.sc) == 1 or nil

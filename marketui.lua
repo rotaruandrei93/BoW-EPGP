@@ -11,14 +11,34 @@
 local UI = sepgp_ui
 local K = UI.kit
 local BX = sepgp_botextras
+local A = sepgp_anim
 local text, button, card = K.text, K.button, K.card
 
 local W = K.W - 28
 local GROW = math.max(0, (K.H or 500) - 500 - 14)
+local SPLIT_H = 18
 local ICONS = "Interface\\Icons\\"
 local WHITE = "Interface\\Buttons\\WHITE8X8"
 local QUESTION = ICONS .. "INV_Misc_QuestionMark"
 local QUALITY = { [0] = "9d9d9d", [1] = "ffffff", [2] = "1eff00", [3] = "0070dd", [4] = "a335ee", [5] = "ff8000" }
+
+-- an animation that starts after `delay`: apply(obj, p) with p eased 0..1
+-- (all at once, p = 1, when animations are off)
+local function grow(obj, key, delay, dur, apply)
+  local d, dl = 0, 0
+  if A and A.Tween and A.Dur then d, dl = A:Dur("tabs", dur), A:Dur("tabs", delay) end
+  if d <= 0 then if A and A.Stop then A:Stop(obj, key) end apply(obj, 1) return end
+  local total = d + dl
+  A:Tween(obj, key, 0, total, total, function(o, v)
+    local q = (v - dl) / d
+    if q < 0 then q = 0 elseif q > 1 then q = 1 end
+    apply(o, A.ease.out(q))
+  end, nil, A.ease.linear)
+end
+local function settle(obj, key, apply)
+  if A and A.Stop then A:Stop(obj, key) end
+  apply(obj, 1)
+end
 
 local function tex(parent, layer, r, g, b, a)
   local t = parent:CreateTexture(nil, layer or "ARTWORK")
@@ -37,6 +57,20 @@ local function iconBox(parent, size)
   ic:SetPoint("CENTER", fr, "CENTER", 0, 0)
   ic.frame = fr
   return ic
+end
+
+-- race portraits: the game's own character-create sheet. On this client
+-- (Turtle's) it is 5 columns of 64px cells on a 512x256 texture: male rows
+-- first, Alliance-ish row then Horde-ish row, Goblin and High Elf in column 5
+local RACE_TEX = "Interface\\Glues\\CharacterCreate\\UI-CharacterCreate-Races"
+local RACE_CELL = { [1] = { 0, 0 }, [3] = { 1, 0 }, [7] = { 2, 0 }, [4] = { 3, 0 }, [9] = { 4, 0 },
+  [6] = { 0, 1 }, [5] = { 1, 1 }, [8] = { 2, 1 }, [2] = { 3, 1 }, [10] = { 4, 1 } }
+local function raceIcon(id)
+  local cell = RACE_CELL[id]
+  if not cell then return nil end
+  local l, t = cell[1] * 0.125, cell[2] * 0.25
+  -- (a hair inside the cell, off its edge)
+  return RACE_TEX, { l + 0.004, l + 0.121, t + 0.008, t + 0.242 }
 end
 
 local function ago(t)
@@ -255,7 +289,14 @@ UI.builders.market = function(p)
       L.icon:SetTexture(icon) L.icon.frame:Show() L.icon:Show()
       L.name:SetText(name)
       if pr and not pr.none then
-        L.big:SetText(BX.money(pr.a))
+        -- a new price counts up to itself
+        local amount = pr.a
+        if L.counted ~= id .. ":" .. tostring(amount) then
+          L.counted = id .. ":" .. tostring(amount)
+          grow(L.big, "count", 0, 0.7, function(o, f) o:SetText(BX.money(math.floor(amount * f + 0.5))) end)
+        elseif not (A and A.Busy and A:Busy(L.big, "count")) then
+          L.big:SetText(BX.money(amount))
+        end
         L.bigSub:Show()
         L.tiles[1].val:SetText(BX.money(pr.lo)) L.tiles[2].val:SetText(BX.money(pr.hi))
         L.tiles[1]:Show() L.tiles[2]:Show()
@@ -381,26 +422,38 @@ local function bars(parent, width, n, y)
   return out
 end
 
-local function paintBars(list, items, total)
+local function paintBars(list, items, total, growing)
   local most = 1
   for _, it in ipairs(items) do most = math.max(most, it.all) end
   for k, r in ipairs(list) do
     local it = items[k]
     if it then
       r.icon:SetTexture(it.icon or QUESTION)
+      if it.coords then r.icon:SetTexCoord(it.coords[1], it.coords[2], it.coords[3], it.coords[4])
+      else r.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92) end
       r.name:SetText(it.label)
       local wa = math.floor(r.barW * it.alliance / most + 0.5)
       local wh = math.floor(r.barW * it.horde / most + 0.5)
       -- (a bar of one colour only: its own colour, or the class's)
-      if it.rgb then
+      local one = it.rgb
+      if one then
         r.a:SetVertexColor(it.rgb[1], it.rgb[2], it.rgb[3], 0.9)
-        r.a:SetWidth(math.max(1, wa + wh)) r.a:SetAlpha(1) r.h:SetWidth(1) r.h:Hide()
+        r.a:SetAlpha(1) r.h:SetWidth(1) r.h:Hide()
       else
         r.a:SetVertexColor(ALLIANCE_C[1], ALLIANCE_C[2], ALLIANCE_C[3], 0.9)
-        r.a:SetWidth(math.max(1, wa)) r.h:SetWidth(math.max(1, wh)) r.h:Show()
+        r.h:Show()
+        -- with no Alliance part, Horde's starts at the track's own edge
+        r.h:ClearAllPoints()
+        if wa < 1 then r.h:SetPoint("LEFT", r.track, "LEFT", 0, 0) else r.h:SetPoint("LEFT", r.a, "RIGHT", 0, 0) end
         if wa < 1 then r.a:SetAlpha(0) else r.a:SetAlpha(1) end
         if wh < 1 then r.h:SetAlpha(0) else r.h:SetAlpha(1) end
       end
+      -- the bar's width at f (0..1) of its way out
+      local function at(o, f)
+        if one then o.a:SetWidth(math.max(1, (wa + wh) * f))
+        else o.a:SetWidth(math.max(1, wa * f)) o.h:SetWidth(math.max(1, wh * f)) end
+      end
+      if growing then grow(r, "bar", 0.1 + (k - 1) * 0.04, 0.6, at) else settle(r, "bar", at) end
       r.value:SetText(it.all)
       r.share:SetText(total > 0 and (math.floor(it.all * 100 / total + 0.5) .. "%") or "")
       r:Show()
@@ -418,13 +471,13 @@ UI.builders.census = function(p)
   local prev
   for _, s in ipairs({ { "all", "Everyone" }, { "alliance", "Alliance" }, { "horde", "Horde" } }) do
     local key = s[1]
-    local b = button(p, s[2], function() p.side = key p:Refresh() end)
+    local b = button(p, s[2], function() p.side = key p.grow = true p:Refresh() p.grow = nil end)
     b:SetWidth(84)
     if prev then b:SetPoint("LEFT", prev, "RIGHT", 4, 0) else b:SetPoint("TOPLEFT", p, "TOPLEFT", 0, 0) end
     p.sides[key] = b
     prev = b
   end
-  local m60 = button(p, "Level 60 Only", function() p.max = not p.max p:Refresh() end)
+  local m60 = button(p, "Level 60 Only", function() p.max = not p.max p.grow = true p:Refresh() p.grow = nil end)
   m60:SetWidth(110)
   m60:SetPoint("LEFT", prev, "RIGHT", 12, 0)
   p.m60 = m60
@@ -463,24 +516,44 @@ UI.builders.census = function(p)
     t.sub:SetPoint("TOPLEFT", t, "TOPLEFT", 10, -38) t.sub:SetWidth(tw - 20)
     p.tiles[k] = t
   end
-  -- the Alliance / Horde split, a thin bar under the tiles
+  -- the realm by race: Alliance's races from the left, Horde's from the
+  -- right, each in a shade of its side with its portrait
   p.split = CreateFrame("Frame", nil, p)
-  p.split:SetPoint("TOPLEFT", p, "TOPLEFT", 0, -90)
-  p.split:SetWidth(W) p.split:SetHeight(6)
-  p.split.a = tex(p.split, "ARTWORK", ALLIANCE_C[1], ALLIANCE_C[2], ALLIANCE_C[3], 0.9)
-  p.split.a:SetPoint("TOPLEFT", p.split, "TOPLEFT", 0, 0) p.split.a:SetHeight(6) p.split.a:SetWidth(W / 2)
-  p.split.h = tex(p.split, "ARTWORK", HORDE_C[1], HORDE_C[2], HORDE_C[3], 0.9)
-  p.split.h:SetPoint("TOPRIGHT", p.split, "TOPRIGHT", 0, 0) p.split.h:SetHeight(6) p.split.h:SetWidth(W / 2)
+  p.split:SetPoint("TOPLEFT", p, "TOPLEFT", 0, -89)
+  p.split:SetWidth(W) p.split:SetHeight(SPLIT_H)
+  p.split.segs = {}
+  for k = 1, 12 do
+    local g = CreateFrame("Frame", nil, p.split)
+    g:SetHeight(SPLIT_H)
+    g.bg = tex(g, "ARTWORK", 1, 1, 1, 0.9)
+    g.bg:SetAllPoints(g)
+    g.icon = g:CreateTexture(nil, "OVERLAY")
+    g.icon:SetWidth(SPLIT_H - 4) g.icon:SetHeight(SPLIT_H - 4)
+    g.icon:SetPoint("LEFT", g, "LEFT", 2, 0)
+    g.pct = text(g, "GameFontHighlightSmall", 1, 1, 1, "LEFT")
+    g.pct:SetPoint("LEFT", g.icon, "RIGHT", 3, 0)
+    g:EnableMouse(true)
+    g:SetScript("OnEnter", function()
+      if not this.label then return end
+      GameTooltip:SetOwner(this, "ANCHOR_BOTTOM")
+      GameTooltip:AddLine(this.label)
+      GameTooltip:AddLine(this.count .. " players  ·  " .. this.share, 1, 1, 1)
+      GameTooltip:Show()
+    end)
+    g:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    g:Hide()
+    p.split.segs[k] = g
+  end
 
-  local H = 338 + GROW - 72
+  local H = 338 + GROW - 72 - (SPLIT_H - 7)
   local cw = math.floor((W - 8) / 2)
   local C = card(p, "Classes")
-  C:SetPoint("TOPLEFT", p, "TOPLEFT", 0, -102)
+  C:SetPoint("TOPLEFT", p, "TOPLEFT", 0, -89 - SPLIT_H - 6)
   C:SetWidth(cw) C:SetHeight(H)
   C.rows = bars(C, cw, 9, -34)
   p.classes = C
   local R = card(p, "Races")
-  R:SetPoint("TOPLEFT", p, "TOPLEFT", cw + 8, -102)
+  R:SetPoint("TOPLEFT", p, "TOPLEFT", cw + 8, -89 - SPLIT_H - 6)
   R:SetWidth(cw) R:SetHeight(H)
   R.rows = bars(R, cw, 10, -34)
   p.races = R
@@ -512,10 +585,13 @@ UI.builders.census = function(p)
   p.none:SetPoint("CENTER", C, "CENTER", 0, 0)
   p.none:SetWidth(cw - 60)
   p.foot = text(p, "GameFontDisableSmall", 0.6, 0.6, 0.6, "LEFT")
-  p.foot:SetPoint("TOPLEFT", p, "TOPLEFT", 0, -102 - H - 8)
+  p.foot:SetPoint("TOPLEFT", p, "TOPLEFT", 0, -89 - SPLIT_H - 6 - H - 8)
   p.foot:SetWidth(W)
 
   function p:Refresh()
+    -- (bars grow on the way in, on a new view, and when the first census comes)
+    local g = self.grow or (BX:Census() and not self.hadCensus) or nil
+    self.hadCensus = BX:Census() and true or nil
     for k, b in pairs(self.sides) do K.paintViewTab(b, k == self.side) end
     K.paintViewTab(self.m60, self.max)
     local c = BX:Census()
@@ -550,14 +626,54 @@ UI.builders.census = function(p)
       { "LEVEL 60", c and sixty or "-", c and "at the level cap" or "" },
     }
     for k, t in ipairs(self.tiles) do
-      t.head:SetText(tiles[k][1]) t.val:SetText(tiles[k][2]) t.sub:SetText(tiles[k][3])
+      t.head:SetText(tiles[k][1]) t.sub:SetText(tiles[k][3])
+      local v = tiles[k][2]
+      if g and type(v) == "number" then
+        grow(t, "count", (k - 1) * 0.06, 0.8, function(o, f) o.val:SetText(math.floor(v * f + 0.5)) end)
+      else
+        settle(t, "count", function(o) o.val:SetText(v) end)
+      end
     end
-    if total > 0 then
-      self.split.a:SetWidth(math.max(1, W * al / total)) self.split.h:SetWidth(math.max(1, W * ho / total))
-      self.split:Show()
-    else
-      self.split:Hide()
+    -- the race bar: Alliance's races (most first) from the left, Horde's after
+    local order = {}
+    for id, o in pairs(byRace) do if o.all > 0 then table.insert(order, { id = id, n = o.all }) end end
+    table.sort(order, function(x, y)
+      local ax, ay = BX.ALLIANCE[x.id] and 1 or 0, BX.ALLIANCE[y.id] and 1 or 0
+      if ax ~= ay then return ax > ay end
+      if x.n ~= y.n then return x.n > y.n end
+      return x.id < y.id
+    end)
+    local x, nA, nH = 0, 0, 0
+    for k, g in ipairs(self.split.segs) do
+      local o = order[k]
+      if o and total > 0 then
+        local w = (k == table.getn(order)) and (W - x) or math.floor(W * o.n / total + 0.5)
+        g:ClearAllPoints() g:SetPoint("TOPLEFT", self.split, "TOPLEFT", x, 0)
+        g:SetWidth(math.max(1, w - 1))
+        x = x + w
+        -- shades of the side, every other a little darker so they part
+        local base, i
+        if BX.ALLIANCE[o.id] then base, nA = ALLIANCE_C, nA + 1 i = nA else base, nH = HORDE_C, nH + 1 i = nH end
+        local f = (math.mod(i, 2) == 1) and 1 or 0.78
+        g.bg:SetVertexColor(base[1] * f, base[2] * f, base[3] * f, 0.95)
+        local rt, rc = raceIcon(o.id)
+        if rt and w >= SPLIT_H + 2 then
+          g.icon:SetTexture(rt) g.icon:SetTexCoord(rc[1], rc[2], rc[3], rc[4]) g.icon:Show()
+        else
+          g.icon:Hide()
+        end
+        g.label = BX.RACES[o.id] or ("Race " .. o.id)
+        g.count = o.n
+        g.share = pct(o.n)
+        g.pct:SetWidth(math.max(1, w - SPLIT_H - 6))
+        g.pct:SetText((w >= SPLIT_H + 34) and pct(o.n) or "")
+        g:Show()
+      else
+        g.label = nil
+        g:Hide()
+      end
     end
+    if total > 0 then self.split:Show() else self.split:Hide() end
     -- classes, most first, in their colour on one side; split on Everyone
     local items = {}
     for id, o in pairs(byClass) do
@@ -568,14 +684,15 @@ UI.builders.census = function(p)
         rgb = side ~= "all" and { r, g, b } or nil })
     end
     table.sort(items, function(x, y) if x.all ~= y.all then return x.all > y.all end return x.label < y.label end)
-    paintBars(self.classes.rows, items, total)
+    paintBars(self.classes.rows, items, total, g)
     local races = {}
     for id, o in pairs(byRace) do
-      table.insert(races, { label = BX.RACES[id] or ("Race " .. id), all = o.all, alliance = o.alliance, horde = o.horde,
-        icon = ICONS .. (BX.ALLIANCE[id] and "INV_BannerPVP_02" or "INV_BannerPVP_01") })
+      local rt, rc = raceIcon(id)
+      table.insert(races, { id = id, label = BX.RACES[id] or ("Race " .. id), all = o.all, alliance = o.alliance, horde = o.horde,
+        icon = rt or (ICONS .. (BX.ALLIANCE[id] and "INV_BannerPVP_02" or "INV_BannerPVP_01")), coords = rc })
     end
     table.sort(races, function(x, y) if x.all ~= y.all then return x.all > y.all end return x.label < y.label end)
-    paintBars(self.races.rows, races, total)
+    paintBars(self.races.rows, races, total, g)
     -- levels in brackets of ten, 60 on its own
     local cols = { 0, 0, 0, 0, 0, 0, 0 }
     for lv, o in pairs(byLevel) do
@@ -585,7 +702,9 @@ UI.builders.census = function(p)
     local most = 1
     for _, n in ipairs(cols) do most = math.max(most, n) end
     for k, col in ipairs(self.races.cols) do
-      col.bar:SetHeight(math.max(1, col.h * cols[k] / most))
+      local hgt = col.h * cols[k] / most
+      local function rise(o, f) o.bar:SetHeight(math.max(1, hgt * f)) end
+      if g then grow(col, "rise", 0.25 + (k - 1) * 0.05, 0.6, rise) else settle(col, "rise", rise) end
       col.num:SetText(c and cols[k] or "")
     end
     -- what the bot said, or why there's nothing
