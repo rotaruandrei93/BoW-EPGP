@@ -401,11 +401,21 @@ function SS:Send(msg, s)
 end
 
 -- is s the sheet of the raid I'm in? (in use for the rolls, or for a
--- raid from 12 hours ago to 12 hours from now)
+-- raid around now)
+-- Inside a raid's zone only that raid's sheets count (in Molten Core a
+-- Zul'Gurub sheet stays quiet: no reminders, no late-joiner asks, no lock
+-- on the first pull); outside, a raid from 3 hours ago to 12 hours from now.
+function SS:RaidZoneHere()
+  local z = GetRealZoneText and GetRealZoneText() or ""
+  for _, r in ipairs(self:Raids()) do if r.zone == z then return z end end
+end
 function SS:Current(s)
   if not (s and (GetNumRaidMembers() or 0) > 0) then return false end
-  if self.applied == s.id then return true end
-  return math.abs((s.raidAt or 0) - time()) <= 12 * 3600
+  local here = self:RaidZoneHere()
+  if here and s.zone ~= here then return false end
+  if here and self.applied == s.id then return true end
+  local d = (s.raidAt or 0) - time()
+  return d <= 12 * 3600 and d >= (here and -12 or -3) * 3600
 end
 
 -- "Use for this raid": its picks go to the rolls, and the raid gets the
@@ -420,7 +430,7 @@ end
 -- else one for a raid from 12 hours ago to 12 hours from now
 function SS:RaidSheet()
   local a = self:Applied()
-  if a and self:CanManage(a) then return a end
+  if a and self:CanManage(a) and self:Current(a) then return a end
   for _, s in ipairs(self:List()) do
     if self:CanManage(s) and self:Current(s) then return s end
   end
@@ -456,7 +466,7 @@ end
 -- (Settings > Calendar), with a line in raid chat
 function SS:OnPull()
   local s = self:Applied()
-  if not (s and self:CanManage(s) and not self:IsLocked(s)) then return end
+  if not (s and self:CanManage(s) and not self:IsLocked(s) and self:Current(s)) then return end
   if sepgp_anim and sepgp_anim.Pref and sepgp_anim:Pref("srAutoLock") == false then return end
   -- once only: unlocked again by hand (a late joiner), the next pulls leave it
   local d = self:DB()

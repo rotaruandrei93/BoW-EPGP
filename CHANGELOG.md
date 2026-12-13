@@ -1,5 +1,8 @@
 # Changelog
 
+## 5.8.19
+- Soft-reserve sheets only speak up in their own raid. Inside a raid (Molten Core, say), another raid's sheet (Zul'Gurub) no longer shows the "you haven't soft-reserved" reminder, asks to let late joiners pick, goes over raid chat or locks on the first pull. Outside any raid, a sheet counts from 3 hours after its raid started (was 12) to 12 hours before.
+
 ## 5.8.18
 - The Undo / Trade to bar at the top of the screen is gone, with its setting and the "Undo the last give" menu entry. A give is put right on the History page: Undo or Move on its GP charge.
 - History > Undo on an item's GP charge now also takes the item off the loot history (Move already moved it to the new player).

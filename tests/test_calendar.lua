@@ -24,6 +24,7 @@ local function fresh()
   wow.canEditOfficerNote = 1
   sepgp_calendar, sepgp_srsheets, sepgp_softres = nil, nil, nil
   RC.linking, RC.pending = nil, nil
+  wow.zone = "Orgrimmar"   -- forming up, outside any raid
 end
 -- the bot says who it is, in answer to us
 local function botKnown()
@@ -843,6 +844,36 @@ test("the reserved list scrolls by itself: whole cards only, a card per wheel st
   local _, _, _, _, y = SL.content:GetPoint(1)
   eq(y, 0, "the list at its top")
   SL.GetHeight = nil
+end)
+
+test("in Molten Core a Zul'Gurub sheet stays quiet: no reminder, no late-joiner ask, no lock on the pull", function()
+  fresh()
+  local P = sepgp_srPrompts
+  raid({ { "Officer", 60, 1 }, { "Bob", 60, 1 } })
+  -- ZG earlier today, its sheet locked and still in use for the rolls
+  local zg = SS:New("ZG", { per = 1, raidAt = time() - 2 * 3600 })
+  SS:UseForRaid(zg)
+  SS:Edit(zg, { locked = true })
+  -- tonight's ZG-to-come sheet, open, nothing reserved
+  local zg2 = SS:New("ZG", { per = 1, raidAt = time() + 3600 })
+  wow.zone = "Molten Core"
+  wow.chat = {}
+  SS.roster, SS.lateAsked = nil, {}
+  wow.fire("RAID_ROSTER_UPDATE")
+  for _ = 1, 5 do wow.advance(1) end
+  ok(not (P.remind and P.remind:IsShown()), "no reminder")
+  ok(not SS:RaidSheet(), "no sheet for this raid")
+  raid({ { "Officer", 60, 1 }, { "Bob", 60, 1 }, { "Katy", 60, 1 } })
+  wow.fire("RAID_ROSTER_UPDATE")
+  ok(not (P.late and P.late:IsShown()), "not asked about Katy")
+  SS:Edit(zg, { locked = false })
+  SS:OnPull()
+  ok(not SS:IsLocked(zg), "not locked by a Molten Core pull")
+  for _, m in ipairs(wow.chat) do ok(m[2] == nil or not string.find(m[2], "%[SR%]"), "no [SR] line: " .. tostring(m[2])) end
+  -- in Zul'Gurub the sheet counts again
+  wow.zone = "Zul'Gurub"
+  ok(SS:Current(zg2), "tonight's ZG sheet in Zul'Gurub")
+  wow.zone = nil
 end)
 
 runTests()
