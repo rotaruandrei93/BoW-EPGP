@@ -40,7 +40,7 @@ CH.KEEP_DAYS = 60
 CH.ASK_GAP = 300        -- at most one ask every 5 minutes
 CH.BOARD_DAYS = 30
 CH.BOARD_MIN = 3        -- boss kills, to be on the guild board
-CH.FORMAT = 10          -- raids older than this are asked for again (3: tanks, wipes, deaths; 4: the tank score; 5: tanks enemy by enemy; 6: only who was tanking; 7: swaps, Buru, cats; 8: every healer, spec per boss; 9: the boss's debuffs, death times right; 10: the trash)
+CH.FORMAT = 11          -- raids older than this are asked for again (3: tanks, wipes, deaths; 4: the tank score; 5: tanks enemy by enemy; 6: only who was tanking; 7: swaps, Buru, cats; 8: every healer, spec per boss; 9: the boss's debuffs, death times right; 10: the trash; 11: the trash's tanks)
 
 local function me() return UnitName("player") end
 local function say(msg) if sepgp and sepgp.defaultPrint then sepgp:defaultPrint(msg) end end
@@ -123,7 +123,10 @@ local function valid(t)
   -- (v10: the trash, from Chronicle's own trash records)
   if type(t.tr) == "table" and tonumber(t.tr.s) then
     raid.tr = { s = tonumber(t.tr.s), d = type(t.tr.d) == "string" and t.tr.d or "",
-      h = type(t.tr.h) == "string" and t.tr.h or "" }
+      h = type(t.tr.h) == "string" and t.tr.h or "",
+      -- (5.8.27: the trash's tanks, all its fights together, over ts seconds)
+      ts = tonumber(t.tr.ts), tk = type(t.tr.tk) == "string" and t.tr.tk or nil,
+      pu = tonumber(t.tr.pu), cl = tonumber(t.tr.cl), tp = tonumber(t.tr.tp) }
   end
   return raid
 end
@@ -698,6 +701,20 @@ local function measured(rec, tanks, name)
 end
 
 -- every tanking of the last `days`: { {raid, bi, boss, t (a CH:Tanks row), parts, score} }
+-- the raid's trash as a fight of its own, for the tanks (all its fights
+-- together), or nil; kept for as long as the raid is
+local trashBosses = setmetatable({}, { __mode = "k" })
+function CH:TrashBoss(raid)
+  local tr = raid and raid.tr
+  if not (tr and tr.tk and tr.tk ~= "" and (tr.ts or 0) > 0) then return nil end
+  local b = trashBosses[tr]
+  if not b then
+    b = { n = "Trash", s = tr.ts, tk = tr.tk, pu = tr.pu, cl = tr.cl, tp = tr.tp, trash = true }
+    trashBosses[tr] = b
+  end
+  return b
+end
+
 function CH:TankEntries(days)
   local cut = time() - (days or self.BOARD_DAYS) * 86400
   -- (kept until a raid comes in or goes: CH:Touch)
@@ -706,8 +723,14 @@ function CH:TankEntries(days)
   local list, byBoss = {}, {}
   for _, raid in ipairs(self:Raids()) do
     if (raid.t or 0) >= cut then
-      for bi, b in ipairs(raid.b) do
-        local tks, live = self:Tanks(raid, b), self:Live(raid, b)
+      -- the bosses, then the trash (bi 0; scored against other trash only)
+      local fights = {}
+      for bi, b in ipairs(raid.b) do fights[bi] = b end
+      local tb = self:TrashBoss(raid)
+      if tb then fights[0] = tb end
+      for bi = (tb and 0 or 1), table.getn(raid.b) do
+        local b = fights[bi]
+        local tks, live = self:Tanks(raid, b), (not b.trash) and self:Live(raid, b) or nil
         local tankSet, most = {}, 0
         for _, t in ipairs(tks) do tankSet[t.name] = true; most = math.max(most, t.swings) end
         -- the first death of each (v9: the seconds are right)
@@ -718,7 +741,7 @@ function CH:TankEntries(days)
           end
         end
         for _, t in ipairs(tks) do
-          local e = { raid = raid, bi = bi, boss = b, t = t,
+          local e = { raid = raid, bi = bi, boss = b, t = t, trash = b.trash,
             role = (t.swings < most * self.OFF_TANK) and "off" or "main", died = firstDeath[t.name] }
           local mins = math.max(1, b.s or 60) / 60
           e.v = {
@@ -760,8 +783,11 @@ function CH:TankEntries(days)
     end
     return cols
   end
-  -- every tanking's values, for the parts that don't depend on the boss
-  local all = columns(list)
+  -- every boss tanking's values, for the parts that don't depend on the boss
+  -- (the trash's left out: boss scores stay as they were)
+  local bossOnly = {}
+  for _, e in ipairs(list) do if not e.trash then table.insert(bossOnly, e) end end
+  local all = columns(bossOnly)
   -- the values to compare e's part k with: the same boss's, of the same kind
   -- when there are 3 or more; else every boss's (for what doesn't depend on it)
   local function against(cols, e, k)
@@ -817,11 +843,13 @@ end
 -- blocks, crits taken, damage and threat a second, deaths, their build and
 -- the average of each part of the score. best: their best-scored fight.
 -- With raid: that raid's tanks only (a boss is enough to be on it).
-function CH:TankBoard(days, raid)
+function CH:TankBoard(days, raid, scope)
   local acc, order = {}, {}
   if raid and not days then days = self:TankDays(raid) end
   for _, e in ipairs(self:TankEntries(days)) do
-   if not raid or e.raid == raid then
+   -- the bosses (scope nil), the trash ("trash") or both ("all")
+   local fits = (scope == "all") or ((scope == "trash") == (e.trash and true or false))
+   if fits and (not raid or e.raid == raid) then
     local t = e.t
     local a = acc[t.name]
     if not a then
@@ -985,6 +1013,14 @@ CH.DETAIL_RAIDS = 14    -- details kept for the raids looked at last
 CH.DETAIL_GAP = 30      -- seconds between asks for the same thing
 CH.DETAIL_V = 3         -- details older than this are asked for once more (2: protection potions by spell, 3: Elixir of Rapid Growth)
 
+-- the details' number for the trash and for the bosses and trash together
+-- (a boss is its place from 1, all the bosses 0)
+CH.TRASH_B, CH.ALL_B = 900, 901
+function CH.ScopeB(scope, boss)
+  if scope == "trash" then return CH.TRASH_B elseif scope == "all" then return CH.ALL_B end
+  return boss or 0
+end
+
 function CH:Details(raid, b)
   local det = raid and self:DB().det
   return det and det[raid.id] and det[raid.id][b or 0]
@@ -1012,7 +1048,7 @@ function CH:StoreDetails(t)
   if type(t) ~= "table" or type(t.id) ~= "string" then return end
   local raid = self:Raid(t.id)
   local b = tonumber(t.b)
-  if not raid or not b or b < 0 or b > table.getn(raid.b) then return end
+  if not raid or not b or b < 0 or (b > table.getn(raid.b) and b ~= self.TRASH_B and b ~= self.ALL_B) then return end
   local d = self:DB()
   d.det = d.det or {}
   d.det[raid.id] = d.det[raid.id] or {}
@@ -1195,7 +1231,7 @@ function CH:BotNote()
     return "WrynnPost has no raids yet: it may still be reading Chronicle (Refresh again in a few minutes)"
   end
 end
-CH.BOT_VERSION = "5.8.26"
+CH.BOT_VERSION = "5.8.27"
 
 -- a message from the bot (raidcal.lua checked it is the bot)
 function CH:OnBot(cmd, data)
