@@ -562,7 +562,7 @@ local ITEM = {
   ["Whipper Root Tuber"] = 11951, ["Night Dragon's Breath"] = 11952, ["Blessed Sunfruit Juice"] = 13813,
   ["Concoction of the Emerald Mongoose"] = 47410, ["Concoction of the Arcane Giant"] = 47412,
   ["Concoction of the Dreamwater"] = 47414, ["Elixir of Greater Nature Power"] = 50237,
-  ["Potion of Quickness"] = 61181, ["Blackroot Brew"] = 42014,
+  ["Potion of Quickness"] = 61181, ["Blackroot Brew"] = 42014, ["Elixir of Rapid Growth"] = 56113,
   ["Crystal Ward"] = 11564, ["Crystal Force"] = 11563,
 }
 R2.ITEM = ITEM

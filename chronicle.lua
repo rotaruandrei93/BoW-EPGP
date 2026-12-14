@@ -890,7 +890,7 @@ end
 ---------------------------------------------------------------------------
 CH.DETAIL_RAIDS = 14    -- details kept for the raids looked at last
 CH.DETAIL_GAP = 30      -- seconds between asks for the same thing
-CH.DETAIL_V = 2         -- details older than this are asked for once more (2: protection potions by spell)
+CH.DETAIL_V = 3         -- details older than this are asked for once more (2: protection potions by spell, 3: Elixir of Rapid Growth)
 
 function CH:Details(raid, b)
   local det = raid and self:DB().det
@@ -1102,7 +1102,7 @@ function CH:BotNote()
     return "WrynnPost has no raids yet: it may still be reading Chronicle (Refresh again in a few minutes)"
   end
 end
-CH.BOT_VERSION = "5.8.23"
+CH.BOT_VERSION = "5.8.25"
 
 -- a message from the bot (raidcal.lua checked it is the bot)
 function CH:OnBot(cmd, data)

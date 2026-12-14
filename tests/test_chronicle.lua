@@ -994,8 +994,8 @@ test("details from an older bot are asked for once more (protection potions came
   ok(CH:Details(raid, 0), "still shown meanwhile")
   wow.advance(60)
   ok(not CH:AskDetails(raid, 0), "once only")
-  CH:StoreDetails({ id = "dv1", v = 2, b = 0, s = 100, d = "", h = "" })
-  eq(CH:Details(raid, 0).v, 2)
+  CH:StoreDetails({ id = "dv1", v = 3, b = 0, s = 100, d = "", h = "" })
+  eq(CH:Details(raid, 0).v, 3)
   CH.detRedo = {}
   wow.advance(60)
   ok(not CH:AskDetails(raid, 0), "up to date: not asked")
