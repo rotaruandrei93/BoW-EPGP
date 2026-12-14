@@ -242,8 +242,15 @@ function UI.builders.raidprep(p)
   end)
   cthunB:SetPoint("LEFT", sortB, "RIGHT", 6, 0)
   p.cthunB = cthunB
+  -- after C'Thun: the groups back as they were, the marks off
+  local undoB = button(p, "Undo C'Thun", function()
+    local okU, err = sepgp_invite:UndoCthun()
+    if not okU and err then say(err) end
+  end)
+  undoB:SetPoint("LEFT", cthunB, "RIGHT", 6, 0)
+  p.undoCthunB = undoB
   local status = text(p, "GameFontDisableSmall", 0.66, 0.66, 0.66)
-  status:SetPoint("LEFT", cthunB, "RIGHT", 10, 0)
+  status:SetPoint("LEFT", undoB, "RIGHT", 10, 0)
 
   -- the mark resistance: type what the boss needs, lower shows orange
   local need = editbox(p, 46, function() p:Refresh() end)
@@ -251,6 +258,11 @@ function UI.builders.raidprep(p)
   need:SetNumeric(true)
   local needL = text(p, "GameFontDisableSmall", 0.66, 0.66, 0.66, "RIGHT")
   needL:SetPoint("RIGHT", need, "LEFT", -6, 0)
+  -- (the status keeps clear of it: cut short when the buttons leave no room)
+  status:SetPoint("RIGHT", needL, "LEFT", -12, 0)
+  status:SetJustifyH("LEFT")
+  status:SetHeight(12)
+  status.sepgpTruncates = true
 
   -- (the page is W - 28 wide: 8 between columns)
   local cols = { { title = "Name", width = 100 }, { title = "Flask", width = 120 }, { title = "Elixirs", width = 150 },
