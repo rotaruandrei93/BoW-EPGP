@@ -1003,4 +1003,17 @@ test("details from an older bot are asked for once more (protection potions came
   CH:DB().raids[raid.id] = nil
 end)
 
+test("consumable icons: by item id when the game knows it, by name when it doesn't", function()
+  local R2 = sepgp_rank2
+  local nature = R2.itemIcon("Greater Nature Protection Potion")
+  ok(string.find(nature, "INV_Potion_22"), "greater nature, not the red fallback: " .. nature)
+  ok(string.find(R2.itemIcon("Greater Shadow Protection Potion"), "INV_Potion_23"))
+  ok(string.find(R2.itemIcon("Greater Arcane Protection Potion"), "INV_Potion_83"))
+  ok(string.find(R2.itemIcon("Healing Potion"), "INV_Potion_54"))
+  ok(string.find(R2.itemIcon("Limited Invulnerability Potion"), "INV_Potion_62"))
+  wow.items[13458] = { "Greater Nature Protection Potion", "|cffffffff|Hitem:13458:0:0:0|h[x]|h|r", 1, 48, "Consumable", "Consumable", 5, "", "Interface\\Icons\\FromGame" }
+  eq(R2.itemIcon("Greater Nature Protection Potion"), "Interface\\Icons\\FromGame", "the game's own icon first")
+  wow.items[13458] = nil
+end)
+
 runTests()

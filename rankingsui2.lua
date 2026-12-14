@@ -548,8 +548,11 @@ local ITEM = {
   ["Sheen of Zanza"] = 20080, ["Ground Scorpok Assay"] = 8412, ["Lung Juice Cocktail"] = 8411,
   ["Cerebral Cortex Compound"] = 8423, ["R.O.I.D.S."] = 8410, ["Flask of Supreme Power"] = 13512,
   ["Flask of Distilled Wisdom"] = 13511, ["Flask of the Titans"] = 13510, ["Flask of Chromatic Resistance"] = 13513,
-  ["Fire Protection Potion"] = 13457, ["Frost Protection Potion"] = 13456, ["Shadow Protection Potion"] = 13459,
-  ["Nature Protection Potion"] = 13458, ["Arcane Protection Potion"] = 13461,
+  ["Greater Fire Protection Potion"] = 13457, ["Greater Frost Protection Potion"] = 13456,
+  ["Greater Shadow Protection Potion"] = 13459, ["Greater Nature Protection Potion"] = 13458,
+  ["Greater Arcane Protection Potion"] = 13461, ["Greater Holy Protection Potion"] = 13460,
+  ["Fire Protection Potion"] = 6049, ["Frost Protection Potion"] = 6050, ["Shadow Protection Potion"] = 6048,
+  ["Nature Protection Potion"] = 6052, ["Holy Protection Potion"] = 6051,
   ["Limited Invulnerability Potion"] = 3387, ["Free Action Potion"] = 5634, ["Living Action Potion"] = 20008,
   ["Gift of Arthas"] = 9088, ["Rumsey Rum Black Label"] = 21151, ["Major Healthstone"] = 9421,
   ["Greater Healthstone"] = 5510, ["Healthstone"] = 5509, ["Healing Potion"] = 13446, ["Mana Potion"] = 13444,
@@ -561,12 +564,43 @@ local ITEM = {
 }
 R2.ITEM = ITEM
 
+-- the same icons by name, for when the game hasn't seen the item yet
+-- (GetItemInfo gives nothing for an item not in the client's cache)
+local ICON = {
+  ["Greater Fire Protection Potion"] = "INV_Potion_24", ["Fire Protection Potion"] = "INV_Potion_16",
+  ["Greater Frost Protection Potion"] = "INV_Potion_20", ["Frost Protection Potion"] = "INV_Potion_13",
+  ["Greater Nature Protection Potion"] = "INV_Potion_22", ["Nature Protection Potion"] = "INV_Potion_06",
+  ["Greater Shadow Protection Potion"] = "INV_Potion_23", ["Shadow Protection Potion"] = "INV_Potion_44",
+  ["Greater Holy Protection Potion"] = "INV_Potion_09", ["Holy Protection Potion"] = "INV_Potion_09",
+  ["Greater Arcane Protection Potion"] = "INV_Potion_83",
+  ["Healing Potion"] = "INV_Potion_54", ["Mana Potion"] = "INV_Potion_76",
+  ["Limited Invulnerability Potion"] = "INV_Potion_62", ["Free Action Potion"] = "INV_Potion_04",
+  ["Mighty Rage Potion"] = "INV_Potion_41", ["Great Rage Potion"] = "INV_Potion_21",
+  ["Gift of Arthas"] = "INV_Potion_28", ["Thistle Tea"] = "INV_Drink_Milk_05",
+  ["Demonic Rune"] = "INV_Misc_Rune_04", ["Dark Rune"] = "INV_Misc_Rune_04",
+  ["Major Healthstone"] = "INV_Stone_04", ["Greater Healthstone"] = "INV_Stone_04", ["Healthstone"] = "INV_Stone_04",
+  ["Thorium Grenade"] = "INV_Misc_Bomb_08", ["Iron Grenade"] = "INV_Misc_Bomb_08", ["Dense Dynamite"] = "INV_Misc_Bomb_06",
+  ["Flask of the Titans"] = "INV_Potion_62", ["Flask of Supreme Power"] = "INV_Potion_41",
+  ["Flask of Distilled Wisdom"] = "INV_Potion_97", ["Flask of Chromatic Resistance"] = "INV_Potion_48",
+  ["Winterfall Firewater"] = "INV_Potion_92", ["Juju Might"] = "INV_Misc_MonsterScales_07",
+  ["Juju Power"] = "INV_Misc_MonsterScales_11", ["Elixir of Giants"] = "INV_Potion_61",
+  ["Elixir of the Mongoose"] = "INV_Potion_32", ["Elixir of Greater Agility"] = "INV_Potion_94",
+  ["R.O.I.D.S."] = "INV_Stone_15", ["Ground Scorpok Assay"] = "INV_Misc_Dust_02",
+  ["Lung Juice Cocktail"] = "INV_Drink_12", ["Cerebral Cortex Compound"] = "INV_Potion_32",
+  ["Spirit of Zanza"] = "INV_Potion_30", ["Greater Arcane Elixir"] = "INV_Potion_25",
+  ["Arcane Elixir"] = "INV_Potion_30", ["Elixir of the Sages"] = "INV_Potion_29",
+  ["Elixir of Shadow Power"] = "INV_Potion_46", ["Elixir of Frost Power"] = "INV_Potion_03",
+  ["Elixir of Greater Firepower"] = "INV_Potion_60", ["Elixir of Firepower"] = "INV_Potion_33",
+  ["Mageblood Potion"] = "INV_Potion_45", ["Elixir of Superior Defense"] = "INV_Potion_66",
+  ["Elixir of Fortitude"] = "INV_Potion_43",
+}
 local function itemIcon(name)
   local id = ITEM[name]
   if id and GetItemInfo then
     local _, _, _, _, _, _, _, _, tex = GetItemInfo(id)
     if tex then return tex end
   end
+  if ICON[name] then return RK.ICONS .. ICON[name] end
   if string.find(name, "Food") then return RK.ICONS .. "INV_Misc_Food_14" end
   if string.find(name, "Juju") then return RK.ICONS .. "INV_Misc_MonsterScales_11" end
   if string.find(name, "Flask") then return RK.ICONS .. "INV_Potion_62" end

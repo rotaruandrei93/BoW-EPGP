@@ -1,5 +1,8 @@
 # Changelog
 
+## 5.8.24
+- Consumes: every row has its own icon. The Greater Protection Potions had none (their names weren't in the icon list), and potions your game hasn't seen yet, like Healing Potion and Limited Invulnerability Potion, got a plain red potion. Icons now come from the game when it knows the item, and from a list by name when it doesn't.
+
 ## 5.8.23
 - Consumes: protection potions show up (with WrynnPost 5.8.23). Greater Nature, Shadow, Fire, Frost, Arcane and Holy Protection Potions were never counted: Chronicle's log names their buffs with a space after ("Nature Protection "), so the bot never matched them. It now reads them by their spell, and a priest's Shadow Protection buff is no longer taken for a potion.
 - A raid's consumables kept from an older WrynnPost are asked for once more when you look at them, so last raids get the potions too.
