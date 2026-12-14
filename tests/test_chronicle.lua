@@ -1011,6 +1011,8 @@ test("consumable icons: by item id when the game knows it, by name when it doesn
   ok(string.find(R2.itemIcon("Greater Arcane Protection Potion"), "INV_Potion_83"))
   ok(string.find(R2.itemIcon("Healing Potion"), "INV_Potion_54"))
   ok(string.find(R2.itemIcon("Limited Invulnerability Potion"), "INV_Potion_62"))
+  ok(string.find(R2.itemIcon("Concoction of the Dreamwater"), "INV_Green_Pink_Elixir_1"), "Turtle's own")
+  ok(string.find(R2.itemIcon("Blackroot Brew"), "INV_Drink_04"))
   wow.items[13458] = { "Greater Nature Protection Potion", "|cffffffff|Hitem:13458:0:0:0|h[x]|h|r", 1, 48, "Consumable", "Consumable", 5, "", "Interface\\Icons\\FromGame" }
   eq(R2.itemIcon("Greater Nature Protection Potion"), "Interface\\Icons\\FromGame", "the game's own icon first")
   wow.items[13458] = nil

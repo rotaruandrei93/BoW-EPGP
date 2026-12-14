@@ -1,5 +1,8 @@
 # Changelog
 
+## 5.8.25
+- Consumes: icons for Turtle WoW's own consumables too: Concoction of the Dreamwater, Arcane Giant and Emerald Mongoose, Blackroot Brew, Elixir of Greater Nature Power and Potion of Quickness. Every item WrynnPost reports now has an icon.
+
 ## 5.8.24
 - Consumes: every row has its own icon. The Greater Protection Potions had none (their names weren't in the icon list), and potions your game hasn't seen yet, like Healing Potion and Limited Invulnerability Potion, got a plain red potion. Icons now come from the game when it knows the item, and from a list by name when it doesn't.
 

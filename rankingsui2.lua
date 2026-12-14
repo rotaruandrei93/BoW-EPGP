@@ -560,6 +560,9 @@ local ITEM = {
   ["Great Rage Potion"] = 5633, ["Goblin Sapper Charge"] = 10646, ["Thorium Grenade"] = 15993,
   ["Dense Dynamite"] = 18641, ["Iron Grenade"] = 4390, ["Stratholme Holy Water"] = 13180,
   ["Whipper Root Tuber"] = 11951, ["Night Dragon's Breath"] = 11952, ["Blessed Sunfruit Juice"] = 13813,
+  ["Concoction of the Emerald Mongoose"] = 47410, ["Concoction of the Arcane Giant"] = 47412,
+  ["Concoction of the Dreamwater"] = 47414, ["Elixir of Greater Nature Power"] = 50237,
+  ["Potion of Quickness"] = 61181, ["Blackroot Brew"] = 42014,
   ["Crystal Ward"] = 11564, ["Crystal Force"] = 11563,
 }
 R2.ITEM = ITEM
@@ -593,6 +596,12 @@ local ICON = {
   ["Elixir of Greater Firepower"] = "INV_Potion_60", ["Elixir of Firepower"] = "INV_Potion_33",
   ["Mageblood Potion"] = "INV_Potion_45", ["Elixir of Superior Defense"] = "INV_Potion_66",
   ["Elixir of Fortitude"] = "INV_Potion_43",
+  -- Turtle WoW's own
+  ["Concoction of the Emerald Mongoose"] = "INV_Blue_Gold_Elixir_2",
+  ["Concoction of the Arcane Giant"] = "INV_Yellow_Purple_Elixir_2",
+  ["Concoction of the Dreamwater"] = "INV_Green_Pink_Elixir_1",
+  ["Elixir of Greater Nature Power"] = "INV_Potion_106", ["Potion of Quickness"] = "INV_Potion_08",
+  ["Blackroot Brew"] = "INV_Drink_04",
 }
 local function itemIcon(name)
   local id = ITEM[name]
