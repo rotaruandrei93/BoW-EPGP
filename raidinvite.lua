@@ -9,6 +9,9 @@
 --     whisper: "whisper me inv". Anyone on the list who whispers inv is invited
 --   * Sort groups: tanks in group 1, healers spread over the groups, then
 --     melee, then ranged
+--   * C'Thun groups: every group alike, for the spots around C'Thun
+--     (Eye Beam jumps between players close together): healers, tanks,
+--     melee and ranged each spread evenly over all the groups
 -- WoW 1.12 / Lua 5.0 compatible.
 
 local INV = {}
@@ -243,6 +246,33 @@ function INV.plan(members)
   return out
 end
 
+-- C'Thun: each group takes a spot around the room, so every group gets its
+-- share of each role: healers first, then tanks, melee, ranged, each one to
+-- the group with the fewest of that role (then the fewest people, then the
+-- lowest number). Returns [name] = group.
+function INV.planCthun(members)
+  local n = table.getn(members)
+  local G = math.max(1, math.min(8, math.ceil(n / 5)))
+  local count, has, out = {}, {}, {}
+  for g = 1, 8 do count[g] = 0 end
+  local by = { Tank = {}, Healer = {}, Melee = {}, Ranged = {}, Other = {} }
+  for _, m in ipairs(members) do table.insert(by[by[m.role or ""] and m.role or "Other"], m.name) end
+  for _, key in ipairs({ "Healer", "Tank", "Melee", "Ranged", "Other" }) do
+    for g = 1, 8 do has[g] = 0 end
+    for _, name in ipairs(by[key]) do
+      local best
+      for g = 1, G do
+        if count[g] < 5 and (not best or has[g] < has[best] or (has[g] == has[best] and count[g] < count[best])) then best = g end
+      end
+      if not best then for g = 1, 8 do if count[g] < 5 then best = g break end end end
+      out[name] = best
+      count[best] = count[best] + 1
+      has[best] = has[best] + 1
+    end
+  end
+  return out
+end
+
 -- the moves to get from the groups now to the plan: SetRaidSubgroup into
 -- a group with room, else a swap with someone who doesn't belong there.
 -- cur: [name] = {index, group}; want: [name] = group.
@@ -297,7 +327,8 @@ function INV:RoleOf(name, class)
   return ROLE_OF_CLASS[class or ""]
 end
 
-function INV:SortGroups()
+-- how: nil (tanks in group 1) or "cthun" (every group alike)
+function INV:SortGroups(how)
   if not self:MayRun(self.event) then return nil, "Only officers, the raid's SR sheet opener or its leader can sort it." end
   local n = GetNumRaidMembers() or 0
   if n == 0 then return nil, "You're not in a raid." end
@@ -311,12 +342,14 @@ function INV:SortGroups()
       cur[name] = { index = i, group = group or 1 }
     end
   end
-  local moves = INV.moves(cur, INV.plan(members))
+  local moves = INV.moves(cur, (how == "cthun" and INV.planCthun or INV.plan)(members))
   for _, m in ipairs(moves) do
     if m[1] == "set" then SetRaidSubgroup(m[2], m[3]) else SwapRaidSubgroup(m[2], m[3]) end
   end
+  local what = (how == "cthun") and "for C'Thun: healers, tanks, melee and ranged spread evenly, one group per spot"
+    or "tanks in group 1, healers spread out"
   say(table.getn(moves) == 0 and "The groups are already sorted." or
-    string.format("Groups sorted: tanks in group 1, healers spread out (%d moves).", table.getn(moves)))
+    string.format("Groups sorted %s (%d moves).", what, table.getn(moves)))
   return moves
 end
 

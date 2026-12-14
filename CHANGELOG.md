@@ -1,6 +1,7 @@
 # Changelog
 
 ## 5.8.20
+- Officer > Raid Prep: a C'Thun Groups button next to Sort Groups. It sorts the raid so every group is alike, for one group per spot around C'Thun: healers first, then tanks, melee and ranged, each spread evenly over all the groups. Roles come from the sign-ups, else the class (like Sort Groups). Raid leader or assistant.
 - Loot window for raiders (someone else master-loots): Take all takes what the game lets a raider take: coins, anything under the loot threshold (bind-on-pickup whites included, confirmed for you) and quest items (one for everyone). It no longer tries the master looter's greens.
 - Take all writes what it did with each slot to the debug log, so the problem report shows why a corpse wouldn't loot.
 - A raider's quest items are listed with Take all, not as items to bid on.
