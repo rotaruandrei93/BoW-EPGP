@@ -69,7 +69,25 @@ local function big(link, q)
   return (q or 0) >= 3
 end
 
+-- a quest item (the Qiraji Lord's Insignia: one for everyone, turned in
+-- for reputation)
+local function questItem(link)
+  -- (1.12: name, link, quality, min level, type, sub-type, ...)
+  local _, _, _, _, kind = GetItemInfo(itemString(link) or link or "")
+  return kind ~= nil and (kind == "Quest" or kind == QUEST)
+end
+-- can a raider (not the master looter) click it off the corpse? Coins,
+-- anything under the loot threshold, and quest items (each gets their own)
+local function raiderTakes(link, q, coin)
+  if coin then return true end
+  if not link then return false end
+  local threshold = (GetLootThreshold and GetLootThreshold()) or 2
+  return (q or 0) < threshold or questItem(link)
+end
+LW.raiderTakes = raiderTakes
+
 -- snapshot when it opens; a slot handed out stays listed, greyed, with who got it
+-- (a raider's quest items go below the bid line, with Take all)
 function LW:Read()
   local items, small = {}, {}
   local n = GetNumLootItems() or 0
@@ -81,7 +99,7 @@ function LW:Read()
       table.insert(small, { slot = slot, text = string.gsub(name or "", "\n", " "), coin = true })
     elseif link and LootSlotIsItem(slot) then
       local e = { slot = slot, link = link, tex = tex, qty = qty or 1, quality = q }
-      if big(link, q) then table.insert(items, e) else table.insert(small, e) end
+      if big(link, q) and (isML() or not questItem(link)) then table.insert(items, e) else table.insert(small, e) end
     end
   end
   return items, small
@@ -314,7 +332,14 @@ function LW:TakeAllNow()
     local tex, _, _, q = GetLootSlotInfo(slot)
     local link = GetLootSlotLink(slot)
     local coin = (LootSlotIsCoin and LootSlotIsCoin(slot)) or (tex and not link)
-    if coin or (link and not big(link, q)) then
+    if not ml then
+      -- a raider: what the game lets them take (the rest is the master looter's)
+      if raiderTakes(link, q, coin) then
+        sent = sent + 1
+        self.taking[slot] = GetTime()
+        LootSlot(slot)
+      end
+    elseif coin or (link and not big(link, q)) then
       sent = sent + 1
       if not coin and ml and (q or 0) >= threshold then
         if mine then
@@ -331,7 +356,7 @@ function LW:TakeAllNow()
     end
   end
   if blocked > 0 then say("You can't receive master loot here (not eligible); " .. blocked .. " item(s) left.") end
-  if sent == 0 and blocked == 0 then say("Take all: nothing below the bid line to take.") end
+  if sent == 0 and blocked == 0 then say(ml and "Take all: nothing below the bid line to take." or "Take all: nothing here you can take; the master looter hands out the rest.") end
   -- check in a moment: anything the game wouldn't hand over, the game's window does
   if sent > 0 then self.takeCheck = GetTime() + 1.2 end
 end
@@ -345,7 +370,11 @@ function LW:CheckTaken()
     local tex, _, _, q = GetLootSlotInfo(slot)
     local link = GetLootSlotLink(slot)
     local coin = (LootSlotIsCoin and LootSlotIsCoin(slot)) or (tex and not link)
-    if coin or (link and not big(link, q)) then left = left + 1 end
+    if isML() then
+      if coin or (link and not big(link, q)) then left = left + 1 end
+    elseif raiderTakes(link, q, coin) then
+      left = left + 1
+    end
   end
   if left == 0 then return end
   self.gameWindow = true
@@ -589,7 +618,8 @@ function LW:Frame()
 end
 
 -- Alt+click: call for bids (as on the game's loot window); Shift: link it;
--- Ctrl: try it on; a click (master looter): who to give it to
+-- Ctrl: try it on; a click (master looter): who to give it to; a click
+-- (raider): take it, as on the game's window
 function LW:OnRowClick(row, button)
   local e = row.e
   if not e or row.gone then return end
@@ -605,7 +635,12 @@ function LW:OnRowClick(row, button)
     end
     return
   end
-  if isML() then self:GiveMenu(row.give, e) end
+  if isML() then self:GiveMenu(row.give, e)
+  elseif not self.preview and present(e) then
+    self.taking = self.taking or {}
+    self.taking[e.slot] = GetTime()
+    LootSlot(e.slot)
+  end
 end
 
 ---------------------------------------------------------------------------
@@ -1013,6 +1048,8 @@ ev:SetScript("OnEvent", function()
   elseif event == "LOOT_CLOSED" then LW:OnClosed()
   elseif event == "LOOT_SLOT_CLEARED" then
     if LW:Active() then LW:HideOthers() LW.hideAgain = 2 LW:Refresh() end
+    -- the game's window, opened by Take all: its button for that slot goes
+    if LW.gameWindow and LootFrame and LootFrame:IsShown() and LootFrame_Update then pcall(LootFrame_Update) end
   elseif event == "CHAT_MSG_LOOT" then LW:OnLootMsg(arg1)
   elseif event == "LOOT_BIND_CONFIRM" then LW:OnBindConfirm(arg1)
   end
