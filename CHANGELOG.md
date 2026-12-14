@@ -4,7 +4,7 @@
 - Loot window for raiders (someone else master-loots): Take all takes what the game lets a raider take: coins, anything under the loot threshold, and quest items such as AQ40's Qiraji Lord's Insignia (one for everyone). Before, it tried the master looter's greens and skipped quest items, so nothing was taken and the game's window popped up.
 - A raider's quest items are listed with Take all, not as items to bid on.
 - Raiders can click an item in the loot window to take it, as on the game's window.
-- When the game's window does open (something it wouldn't hand over), a looted item's button goes from it.
+- When the game's window does open (something it wouldn't hand over), a looted item's icon goes from it. With pfUI or another loot addon the game's window got no loot updates of its own and kept showing what you had looted.
 
 ## 5.8.19
 - Soft-reserve sheets only speak up in their own raid. Inside a raid (Molten Core, say), another raid's sheet (Zul'Gurub) no longer shows the "you haven't soft-reserved" reminder, asks to let late joiners pick, goes over raid chat or locks on the first pull. Outside any raid, a sheet counts from 3 hours after its raid started (was 12) to 12 hours before.

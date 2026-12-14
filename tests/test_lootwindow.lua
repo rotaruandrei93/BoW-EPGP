@@ -156,6 +156,31 @@ test("raiders: Take all takes what the game lets them (quest items, under the th
   done()
 end)
 
+test("the game's window, opened when the game kept something: a looted item's button goes from it", function()
+  masterRaid()
+  wow.lootMasterPartyID, wow.lootMasterRaidID = 1, 2   -- Alice loots
+  local INSIGNIA = "|cff1eff00|Hitem:21229:0:0:0|h[Qiraji Lord's Insignia]|h|r"
+  wow.items[21229] = { "Qiraji Lord's Insignia", INSIGNIA, 3, 0, "Quest", "Quest", 1, "", "icon" }
+  local keepFrame, keepUpdate, keepLoot = LootFrame, LootFrame_Update, LootSlot
+  LootFrame = CreateFrame("Frame", "LootFrame", UIParent)
+  local updates = 0
+  LootFrame_Update = function() updates = updates + 1 end
+  LootSlot = function() end   -- the game keeps it
+  local f = open({ HALO, INSIGNIA })
+  click(f.take)
+  wow.advance(1.5)
+  ok(LW.gameWindow and LootFrame:IsShown(), "the game's window opened")
+  eq(LootFrame.numLootItems, 2, "it knows the corpse")
+  ok(updates >= 1, "drawn")
+  -- looted by hand there: its button goes
+  local before = updates
+  wow.loot[2] = false
+  wow.fire("LOOT_SLOT_CLEARED", 2)
+  ok(updates > before, "redrawn after the slot cleared")
+  LootFrame, LootFrame_Update, LootSlot = keepFrame, keepUpdate, keepLoot
+  done()
+end)
+
 test("soft-reserve raids: who reserved it, Roll starts the roll", function()
   masterRaid()
   wow.zone = "Zul'Gurub"

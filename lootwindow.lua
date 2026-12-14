@@ -383,8 +383,10 @@ function LW:CheckTaken()
     -- the game sets its page when it opens the loot itself; with ours open
     -- it never did, and its window breaks on it (LootFrame.lua:166)
     if not LootFrame.page then LootFrame.page = 1 end
+    LootFrame.numLootItems = GetNumLootItems() or 0
     if ShowUIPanel then pcall(ShowUIPanel, LootFrame) end
     if not LootFrame:IsShown() then LootFrame:Show() end
+    if LootFrame_Update then pcall(LootFrame_Update) end
   end
   say("Take all: the game kept " .. left .. " thing(s) on the corpse; its loot window is open, click them there.")
 end
@@ -1048,8 +1050,14 @@ ev:SetScript("OnEvent", function()
   elseif event == "LOOT_CLOSED" then LW:OnClosed()
   elseif event == "LOOT_SLOT_CLEARED" then
     if LW:Active() then LW:HideOthers() LW.hideAgain = 2 LW:Refresh() end
-    -- the game's window, opened by Take all: its button for that slot goes
-    if LW.gameWindow and LootFrame and LootFrame:IsShown() and LootFrame_Update then pcall(LootFrame_Update) end
+    -- the game's window, opened by Take all: its button for that slot goes.
+    -- (With pfUI or another loot addon the game's window gets no loot
+    -- events of its own, so it kept showing what was looted.)
+    if LW.gameWindow and LootFrame and LootFrame:IsShown() and LootFrame_Update then
+      LootFrame.numLootItems = GetNumLootItems() or 0
+      if not LootFrame.page then LootFrame.page = 1 end
+      pcall(LootFrame_Update)
+    end
   elseif event == "CHAT_MSG_LOOT" then LW:OnLootMsg(arg1)
   elseif event == "LOOT_BIND_CONFIRM" then LW:OnBindConfirm(arg1)
   end
