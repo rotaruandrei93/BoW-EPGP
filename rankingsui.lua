@@ -516,10 +516,10 @@ local function pickers(p)
     local out = {}
     for _, r in ipairs(CH:Raids()) do table.insert(out, { text = raidLabel(r), value = r.id }) end
     return out
-  end, function(v) p.raidId = v p.boss = nil p.scope = nil p.offset = 0 p.grow = true p:Refresh() end)
+  end, function(v) p.raidId = v p.boss = nil p.offset = 0 p.grow = true p:Refresh() end)
   p.raidDrop:SetPoint("TOPLEFT", p, "TOPLEFT", 0, -30)
   p.bossDrop = dropdown(p, 176, function()
-    local out = { { text = "All Bosses", value = 0 } }
+    local out = { { text = "Bosses", value = 0 } }
     local r = CH:Raid(p.raidId)
     -- the trash, when WrynnPost sent it (5.8.26 and later; its tanks 5.8.27)
     local tanks = p.metric == "tanks"
@@ -528,11 +528,24 @@ local function pickers(p)
       table.insert(out, { text = "Trash", value = -2 })
     end
     -- (the Tanks view lists the bosses itself)
-    if r and not tanks then for i, b in ipairs(r.b) do table.insert(out, { text = b.n, value = i }) end end
+    if r and not tanks then
+      table.insert(out, { divider = true })
+      for i, b in ipairs(r.b) do table.insert(out, { text = b.n, value = i }) end
+      -- with the wipes or not (WrynnPost 5.8.29 and later; the trash has none)
+      if r.wp then
+        table.insert(out, { divider = true })
+        table.insert(out, { text = "Include Wipes (" .. CH:Wipes(r) .. ")", value = -3, checked = p.wipes })
+      end
+    end
     return out
   end, function(v)
-    p.boss = (v > 0) and v or nil
-    p.scope = (v == -1 and "all") or (v == -2 and "trash") or nil
+    if v == -3 then
+      p.wipes = not p.wipes or nil
+      UI:State().rankWipes = p.wipes
+    else
+      p.boss = (v > 0) and v or nil
+      p.scope = (v == -1 and "all") or (v == -2 and "trash") or nil
+    end
     p.offset = 0 p.grow = true p:Refresh()
   end)
   p.bossDrop:SetPoint("LEFT", p.raidDrop, "RIGHT", 8, 0)
@@ -902,33 +915,36 @@ local function paintRaid(p, grow)
   local boss = p.boss and raid.b[p.boss]
   -- the trash's choices only where the raid has it (a raid from an older WrynnPost hasn't)
   local scope = (not boss and raid.tr) and p.scope or nil
+  -- with the wipes: not on the trash, and only where WrynnPost sent them
+  local wipes = p.wipes and raid.wp and scope ~= "trash" and CH:Wipes(raid, p.boss) > 0 or nil
   local SCOPE = { all = "Bosses + Trash", trash = "Trash" }
-  local shown = boss and boss.n or SCOPE[scope or ""] or "All Bosses"
+  local shown = (boss and boss.n or SCOPE[scope or ""] or "Bosses") .. (wipes and " + Wipes" or "")
   p.bossDrop:SetLabel(shown)
-  local secs = math.floor(CH:Secs(raid, p.boss, scope) + 0.5)
+  local secs = math.floor(CH:Secs(raid, p.boss, scope, wipes) + 0.5)
   p.length:SetText(string.format("%d:%02d in combat", math.floor(secs / 60), math.mod(secs, 60)))
-  local rows = CH:Rows(raid, p.boss, metric, scope)
+  local rows = CH:Rows(raid, p.boss, metric, scope, wipes)
   paintPodium(p.podium, rows, metric, grow)
   local what = (metric == "hps") and "Healing" or "Damage"
   p.right.title:SetText(what .. "  ·  " .. shown)
   local how = scope == "trash" and " (trash, by their time in it)" or scope == "all" and " (bosses and trash, by time)"
-    or " (all bosses, by fight length)"
+    or " (the bosses, by fight length)"
+  if wipes then how = scope == "all" and " (bosses with their wipes and trash, by time)" or " (with the wipes, by time)" end
   local most = (rows[1] and rows[1].value) or 1
   local items = {}
   for i, r in ipairs(rows) do
     table.insert(items, { name = r.name, class = r.class, score = r.score, share = r.value / math.max(1, most),
       num = r.value, unit = METRIC[metric], row = r,
-      tip = { r.name, string.format("%d %s%s", r.value, METRIC[metric], boss and "" or how),
+      tip = { r.name, string.format("%d %s%s", r.value, METRIC[metric], (boss and not wipes) and "" or how),
         r.score and ("Score " .. r.score .. (boss and "" or " (average of the bosses)"))
-          or (scope and "No score: Chronicle scores bosses only" or "No score") } })
+          or (scope and "No score: Chronicle scores bosses only" or wipes and "No score: Chronicle scores kills only" or "No score") } })
   end
-  if p.ext then p.ext:RaidItems(p, raid, items, metric, scope) end
+  if p.ext then p.ext:RaidItems(p, raid, items, metric, scope, wipes) end
   p.items = items
   paintRows(p.rows, items, p.offset, grow)
   startSparkle(p, { p.rows })
   -- the best of the other kind
   local other = (metric == "hps") and "dps" or "hps"
-  local top = CH:Rows(raid, p.boss, other, scope)[1]
+  local top = CH:Rows(raid, p.boss, other, scope, wipes)[1]
   if top then
     p.other:Show()
     p.otherHead:SetText(other == "hps" and "TOP HEALER" or "TOP DAMAGE")
@@ -1118,6 +1134,8 @@ function UI.builders.rankings(p)
   local st = UI:State()
   p.view = st.rankView or "raids"
   p.metric = st.rankMetric or "dps"
+  p.wipes = st.rankWipes or nil -- (with the wipes: kept)
+  p.scope = "all" -- opens on the bosses and trash (just the bosses where a raid has no trash)
   -- (Tanks, Records and Consumes were tabs of their own before)
   if p.view ~= "raids" and p.view ~= "guild" and p.view ~= "you" then
     p.metric = (p.view == "tanks" or p.view == "records" or p.view == "consumes") and p.view or "dps"
@@ -1137,7 +1155,7 @@ function UI.builders.rankings(p)
   -- open a raid on a boss (from the boards, records, your bests)
   function p:Go(raidId, boss, metric)
     if not CH:Raid(raidId) then return end
-    self.view, self.raidId, self.boss, self.scope, self.offset = "raids", raidId, boss, nil, 0
+    self.view, self.raidId, self.boss, self.scope, self.offset = "raids", raidId, boss, (not boss) and "all" or nil, 0
     -- (a fight opens on its damage or healing)
     if not metric and self.metric ~= "dps" and self.metric ~= "hps" then metric = "dps" end
     if metric then self.metric = metric UI:State().rankMetric = metric end
