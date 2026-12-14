@@ -249,13 +249,14 @@ function INV.plan(members)
   return out
 end
 
--- C'Thun: each group takes a spot around the room, so every group gets its
--- share of each role: healers first, then tanks, melee, ranged, each one to
--- the group with the fewest of that role (then the fewest people, then the
--- lowest number). Returns [name] = group.
+-- C'Thun: each group takes a spot around the room, so all 8 spots are used
+-- however many came (a short raid has groups of 1 or 2), and every group
+-- gets its share of each role: healers first, then tanks, melee, ranged,
+-- each one to the group with the fewest of that role (then the fewest
+-- people, then the lowest number). Returns [name] = group.
 function INV.planCthun(members)
   local n = table.getn(members)
-  local G = math.max(1, math.min(8, math.ceil(n / 5)))
+  local G = math.max(1, math.min(8, n))
   local count, has, out = {}, {}, {}
   for g = 1, 8 do count[g] = 0 end
   local by = { Tank = {}, Healer = {}, Melee = {}, Ranged = {}, Other = {} }
@@ -338,10 +339,11 @@ local MARK_NAME = { "Star", "Circle", "Diamond", "Triangle", "Moon", "Square", "
 -- whom to mark in each group: members { {name, role, dps} }, groups
 -- [name] = group. The highest DPS among the damage dealers (no healers or
 -- tanks); with no DPS known, a damage dealer anyway (melee first), else
--- anyone but a healer. Returns [group] = name.
+-- whoever is there (a group of one healer still gets its spot's mark).
+-- Returns [group] = name.
 function INV.cthunMarks(members, groups)
   local pick, rank = {}, {}
-  local ROLE_RANK = { Melee = 3, Ranged = 3, Other = 2, Tank = 1 }
+  local ROLE_RANK = { Melee = 3, Ranged = 3, Other = 2, Tank = 1, Healer = 0.5 }
   for _, m in ipairs(members) do
     local g = groups[m.name]
     local rr = ROLE_RANK[m.role or "Other"] or (m.role ~= "Healer" and 2) or 0

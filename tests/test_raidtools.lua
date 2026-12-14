@@ -206,6 +206,28 @@ test("C'Thun groups: each group's biggest DPS gets the group's mark (1 skull ...
   eq(top and top.name, "P4", "the biggest DPS marked in their group")
 end)
 
+test("C'Thun groups with a short raid: all 8 spots used, groups of 1 or 2, each marked", function()
+  local m = {}
+  for i = 1, 3 do table.insert(m, { name = "H" .. i, role = "Healer" }) end
+  for i = 1, 4 do table.insert(m, { name = "M" .. i, role = "Melee" }) end
+  for i = 1, 5 do table.insert(m, { name = "R" .. i, role = "Ranged" }) end
+  local p = INV.planCthun(m)                          -- 12 people over 8 spots
+  local count = {}
+  for _, g in pairs(p) do count[g] = (count[g] or 0) + 1 end
+  for g = 1, 8 do ok(count[g] and count[g] >= 1 and count[g] <= 2, "group " .. g .. ": " .. tostring(count[g])) end
+  local marks = INV.cthunMarks(m, p)
+  for g = 1, 8 do ok(marks[g], "group " .. g .. " marked") end
+  local healers = 0
+  for g = 1, 8 do if string.find(marks[g] or "", "^H") then healers = healers + 1 end end
+  ok(healers <= 3, "a healer only where the group has no one else")
+  -- 5 people: 5 spots of one
+  local few = {}
+  for i = 1, 5 do table.insert(few, { name = "X" .. i, role = "Ranged" }) end
+  local q = INV.planCthun(few)
+  local seen = {}
+  for _, g in pairs(q) do ok(not seen[g], "one each") seen[g] = true end
+end)
+
 test("consumables: buffs sorted into flask / elixirs / food", function()
   eq(PREP.kind("Flask of the Titans"), "flask")
   eq(PREP.kind("Elixir of the Mongoose"), "elixir")

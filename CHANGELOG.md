@@ -1,8 +1,8 @@
 # Changelog
 
 ## 5.8.20
-- Officer > Raid Prep: a C'Thun Groups button next to Sort Groups. It sorts the raid so every group is alike, for one group per spot around C'Thun: healers first, then tanks, melee and ranged, each spread evenly over all the groups. Roles come from the sign-ups, else the class (like Sort Groups). Raid leader or assistant.
-- C'Thun Groups also marks each group's biggest DPS (Chronicle's 30-day damage board; tanks and healers never) with the group's mark from the usual C'Thun map: 1 Skull, 2 Cross, 3 Square, 4 Moon, 5 Triangle, 6 Diamond, 7 Circle, 8 Star. With no DPS known for a group, one of its damage dealers is marked (melee first). Chat says who got which mark.
+- Officer > Raid Prep: a C'Thun Groups button next to Sort Groups. It sorts the raid so every group is alike, for one group per spot around C'Thun: healers first, then tanks, melee and ranged, each spread evenly over all the groups. All 8 spots are used however many came: a short raid gets groups of 1 or 2. Roles come from the sign-ups, else the class (like Sort Groups). Raid leader or assistant.
+- C'Thun Groups also marks each group's biggest DPS (Chronicle's 30-day damage board; tanks and healers never) with the group's mark from the usual C'Thun map: 1 Skull, 2 Cross, 3 Square, 4 Moon, 5 Triangle, 6 Diamond, 7 Circle, 8 Star. With no DPS known for a group, one of its damage dealers is marked (melee first); a group of only a healer marks the healer, so every spot has its mark. Chat says who got which mark.
 - Loot window for raiders (someone else master-loots): Take all takes what the game lets a raider take: coins, anything under the loot threshold (bind-on-pickup whites included, confirmed for you) and quest items (one for everyone). It no longer tries the master looter's greens.
 - Take all writes what it did with each slot to the debug log, so the problem report shows why a corpse wouldn't loot.
 - A raider's quest items are listed with Take all, not as items to bid on.
