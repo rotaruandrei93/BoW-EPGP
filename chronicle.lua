@@ -40,7 +40,7 @@ CH.KEEP_DAYS = 60
 CH.ASK_GAP = 300        -- at most one ask every 5 minutes
 CH.BOARD_DAYS = 30
 CH.BOARD_MIN = 3        -- boss kills, to be on the guild board
-CH.FORMAT = 9           -- raids older than this are asked for again (3: tanks, wipes, deaths; 4: the tank score; 5: tanks enemy by enemy; 6: only who was tanking; 7: swaps, Buru, cats; 8: every healer, spec per boss; 9: the boss's debuffs, death times right)
+CH.FORMAT = 10          -- raids older than this are asked for again (3: tanks, wipes, deaths; 4: the tank score; 5: tanks enemy by enemy; 6: only who was tanking; 7: swaps, Buru, cats; 8: every healer, spec per boss; 9: the boss's debuffs, death times right; 10: the trash)
 
 local function me() return UnitName("player") end
 local function say(msg) if sepgp and sepgp.defaultPrint then sepgp:defaultPrint(msg) end end
@@ -119,6 +119,11 @@ local function valid(t)
         -- (v9: the % of the fight the boss had its armour, attack power and attack speed debuffs)
         db = type(b.db) == "string" and string.sub(b.db, 1, 20) or nil })
     end
+  end
+  -- (v10: the trash, from Chronicle's own trash records)
+  if type(t.tr) == "table" and tonumber(t.tr.s) then
+    raid.tr = { s = tonumber(t.tr.s), d = type(t.tr.d) == "string" and t.tr.d or "",
+      h = type(t.tr.h) == "string" and t.tr.h or "" }
   end
   return raid
 end
@@ -247,8 +252,96 @@ end
 -- counts as nothing, not left out. Its score, the average of their scores.
 -- The raid's healers are left out of damage and its damage dealers out of
 -- healing.
-function CH:Rows(raid, bossIndex, metric)
+-- the trash's list: { {name, class, value, amount, i} }, kept like a boss's
+local trashParsed = setmetatable({}, { __mode = "k" })
+function CH:TrashEntries(raid, metric)
+  local tr = raid and raid.tr
+  if not tr then return {} end
+  local per = trashParsed[tr]
+  if not per then per = {} trashParsed[tr] = per end
+  local key = (metric == "hps") and "hps" or "dps"
+  if per[key] and per.raid == raid then return per[key] end
+  if per.raid ~= raid then per.dps, per.hps, per.raid = nil, nil, raid end
+  local out = {}
+  for i, v, amount in string.gfind((key == "hps") and tr.h or tr.d, "(%d+):(%d+):(%d+)") do
+    local name, class = who(raid, i)
+    if name then
+      table.insert(out, { name = name, class = class, value = tonumber(v), amount = tonumber(amount), i = tonumber(i),
+        spec = specOf(raid, i), deaths = 0 })
+    end
+  end
+  per[key] = out
+  return out
+end
+
+-- the raid's time in combat: the bosses' (scope nil), the trash's ("trash")
+-- or both ("all"); with bossIndex, that boss's
+function CH:Secs(raid, bossIndex, scope)
+  if not raid then return 0 end
+  if bossIndex then return (raid.b[bossIndex] and raid.b[bossIndex].s) or 0 end
+  local secs = 0
+  if scope ~= "trash" then for _, b in ipairs(raid.b) do secs = secs + (b.s or 0) end end
+  if scope and raid.tr then secs = secs + (raid.tr.s or 0) end
+  return secs
+end
+
+-- the trash alone ("trash": each player's own trash DPS, as Chronicle has it)
+-- or the bosses and the trash together ("all": everything they did over the
+-- bosses' time and the trash's). No scores: Chronicle scores bosses only.
+local function scoped(self, raid, metric, scope)
+  local heal = healers(self, raid)
+  local function mine(e) return (metric == "hps") == (heal[e.name] and true or false) end
+  local rows = {}
+  if scope == "trash" then
+    for _, e in ipairs(self:TrashEntries(raid, metric)) do
+      if mine(e) then
+        table.insert(rows, { name = e.name, class = e.class, value = e.value, i = e.i, spec = e.spec, deaths = 0 })
+      end
+    end
+  else
+    local acc, order = {}, {}
+    local function into(e)
+      local a = acc[e.name]
+      if not a then
+        a = { name = e.name, class = e.class, sum = 0, i = e.i, spec = e.spec, deaths = 0 }
+        acc[e.name] = a
+        table.insert(order, a)
+      end
+      return a
+    end
+    for _, b in ipairs(raid.b) do
+      for _, e in ipairs(self:Entries(raid, b, metric)) do
+        if mine(e) then
+          local a = into(e)
+          a.sum = a.sum + e.value * math.max(1, b.s or 1)
+          a.deaths = a.deaths + (e.deaths or 0)
+        end
+      end
+    end
+    for _, e in ipairs(self:TrashEntries(raid, metric)) do
+      if mine(e) then local a = into(e) a.sum = a.sum + e.amount end
+    end
+    local total = 0
+    for _, b in ipairs(raid.b) do total = total + math.max(1, b.s or 1) end
+    total = total + ((raid.tr and raid.tr.s) or 0)
+    for _, a in ipairs(order) do
+      table.insert(rows, { name = a.name, class = a.class, value = math.floor(a.sum / math.max(1, total) + 0.5),
+        i = a.i, spec = a.spec, deaths = a.deaths })
+    end
+  end
+  table.sort(rows, function(x, y)
+    if x.value ~= y.value then return x.value > y.value end
+    return x.name < y.name
+  end)
+  return rows
+end
+
+function CH:Rows(raid, bossIndex, metric, scope)
   if not raid then return {} end
+  if scope and not bossIndex then
+    if not raid.tr then return {} end
+    return scoped(self, raid, metric, scope)
+  end
   local bosses = bossIndex and { raid.b[bossIndex] } or raid.b
   local acc, order = {}, {}
   local heal = healers(self, raid)
@@ -1091,7 +1184,7 @@ end
 -- than this addon (its raids come in an older format), or nothing
 function CH:BotNote()
   if self.oldBot or (self.botFormat and self.botFormat < self.FORMAT) then
-    return "WrynnPost is an older version: start WrynnPost " .. self.BOT_VERSION .. " for the latest tank numbers"
+    return "WrynnPost is an older version: start WrynnPost " .. self.BOT_VERSION .. " for the latest numbers"
   end
   local t = self.askT
   if t and time() - t >= 20 and (self.okAt or 0) < t and (self:DB().got or 0) < t then
@@ -1102,7 +1195,7 @@ function CH:BotNote()
     return "WrynnPost has no raids yet: it may still be reading Chronicle (Refresh again in a few minutes)"
   end
 end
-CH.BOT_VERSION = "5.8.25"
+CH.BOT_VERSION = "5.8.26"
 
 -- a message from the bot (raidcal.lua checked it is the bot)
 function CH:OnBot(cmd, data)

@@ -1026,6 +1026,7 @@ local function dropdown(parent, width, choices, onPick, onHover, onClose)
   arrow:SetPoint("RIGHT", b, "RIGHT", -3, 0)
   b.arrow = arrow
   function b:SetLabel(t) self.label:SetText(t) end
+  b.choices, b.pick = choices, onPick -- (what it offers, and picking one without the menu)
   b:SetScript("OnClick", function()
     local items = {}
     for _, ch in ipairs(choices()) do

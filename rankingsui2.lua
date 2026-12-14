@@ -139,7 +139,7 @@ function R2:Tip(owner, raid, b, metric, row)
   end
   local pb = boss and CH:PB(row.name, boss.n, metric)
   if pb and pb.id == raid.id then table.insert(notes, "|cffffd100Personal best on " .. boss.n .. "|r") end
-  f.sub:SetText((boss and boss.n or "Whole raid") .. "  ·  " .. row.value .. " " .. METRIC[metric] ..
+  f.sub:SetText((boss and boss.n or "All Bosses") .. "  ·  " .. row.value .. " " .. METRIC[metric] ..
     (row.score and ("  ·  score " .. row.score) or ""))
   local n = 0
   if list then

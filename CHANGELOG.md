@@ -1,5 +1,12 @@
 # Changelog
 
+## 5.8.26
+- Rankings → Last Raids: the fight menu has **All Bosses** (what Whole Raid was), **Bosses + Trash** and **Trash**, above the bosses. Damage and Healing both follow it.
+  - Trash is each player's damage or healing over their own time in trash, as Chronicle counts it.
+  - Bosses + Trash is everything they did over the bosses' time and the trash's together.
+  - Trash has no scores (Chronicle scores bosses only) and no tanks; hovering a player shows details on the bosses and single bosses only.
+- The trash comes from WrynnPost 5.8.26. Raids from an older WrynnPost are asked for again, and until then the menu shows only All Bosses and the bosses.
+
 ## 5.8.25
 - Consumes: icons for Turtle WoW's own consumables too: Concoction of the Dreamwater, Arcane Giant and Emerald Mongoose, Blackroot Brew, Elixir of Greater Nature Power and Potion of Quickness. Every item WrynnPost reports now has an icon.
 - Consumes: Elixir of Rapid Growth is counted (with WrynnPost 5.8.25); the Rapid Deterioration after it is not. Raids WrynnPost read before are asked for once more when you look at them.
