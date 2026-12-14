@@ -960,4 +960,26 @@ test("the same raid uploaded twice is kept once", function()
   ok(CH:Raid("nextweek") and CH:Raid("copybbbb"), "another night of the same instance stays")
 end)
 
+test("whole raid, as on Chronicle: all the bosses' time, a missed boss counts as nothing; healers by the whole raid", function()
+  local raid = { id = "wr", n = "Temple of Ahn'Qiraj", t = time(), pl = { "Axe:WARRIOR", "Mage:MAGE", "Cat:DRUID", "Priest:PRIEST" },
+    b = {
+      { n = "One", s = 100, d = "1:600:,2:400:,3:300:", h = "3:10:,4:500:" },
+      -- Axe missed this one; the feral healed a little more than it hit
+      { n = "Two", s = 300, d = "2:400:,3:20:", h = "3:25:,4:500:" },
+    } }
+  local by = {}
+  for _, r in ipairs(CH:Rows(raid, nil, "dps")) do by[r.name] = r.value end
+  eq(by.Axe, 150, "600 for 100 s over 400 s")
+  eq(by.Mage, 400)
+  eq(by.Cat, 90, "the feral stays a damage dealer: (300*100 + 20*300) / 400")
+  ok(not by.Priest, "the healer isn't on damage")
+  -- one boss: as before
+  local two = {}
+  for _, r in ipairs(CH:Rows(raid, 2, "dps")) do two[r.name] = r.value end
+  eq(two.Cat, 20, "on the boss its healing beat its damage, still listed")
+  local heal = {}
+  for _, r in ipairs(CH:Rows(raid, nil, "hps")) do heal[r.name] = r.value end
+  eq(heal.Priest, 500) ok(not heal.Cat, "the feral isn't on healing")
+end)
+
 runTests()

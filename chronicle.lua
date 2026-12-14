@@ -220,28 +220,42 @@ function CH:Entries(raid, boss, metric)
   return out
 end
 
--- healers on this boss: their healing beats their damage
-local function healers(self, raid, boss)
-  local hv, dv, out = {}, {}, {}
-  for _, e in ipairs(self:Entries(raid, boss, "hps")) do hv[e.name] = e.value end
-  for _, e in ipairs(self:Entries(raid, boss, "dps")) do dv[e.name] = e.value end
+-- the raid's healers: over the whole raid their healing beats their damage
+-- (by boss it swung: a feral on Viscidus, 22 DPS and 23 HPS, went missing
+-- from the damage list)
+local healerSets = setmetatable({}, { __mode = "k" })
+local function healers(self, raid)
+  local out = healerSets[raid]
+  if out then return out end
+  local hv, dv = {}, {}
+  out = {}
+  for _, b in ipairs(raid.b or {}) do
+    local w = math.max(1, b.s or 1)
+    for _, e in ipairs(self:Entries(raid, b, "hps")) do hv[e.name] = (hv[e.name] or 0) + e.value * w end
+    for _, e in ipairs(self:Entries(raid, b, "dps")) do dv[e.name] = (dv[e.name] or 0) + e.value * w end
+  end
   for name, h in pairs(hv) do
     if not dv[name] or h > dv[name] then out[name] = true end
   end
+  healerSets[raid] = out
   return out
 end
 
 -- the list for a boss (bossIndex) or the whole raid (nil): the whole raid's
--- value is each player's average over the bosses, by fight length; its
--- score, the average of their scores. Healers are left out of damage and
--- damage dealers out of healing.
+-- value is, as on Chronicle, each player's damage (or healing) on all the
+-- bosses over all the bosses' time: a boss they missed or did nothing on
+-- counts as nothing, not left out. Its score, the average of their scores.
+-- The raid's healers are left out of damage and its damage dealers out of
+-- healing.
 function CH:Rows(raid, bossIndex, metric)
   if not raid then return {} end
   local bosses = bossIndex and { raid.b[bossIndex] } or raid.b
   local acc, order = {}, {}
+  local heal = healers(self, raid)
+  local total = 0
+  for _, b in ipairs(bosses) do if b then total = total + math.max(1, b.s or 1) end end
   for _, b in ipairs(bosses) do
     if b then
-      local heal = healers(self, raid, b)
       for _, e in ipairs(self:Entries(raid, b, metric)) do
         local isHealer = heal[e.name]
         if (metric == "hps") == (isHealer and true or false) then
@@ -261,7 +275,7 @@ function CH:Rows(raid, bossIndex, metric)
   end
   local rows = {}
   for _, a in ipairs(order) do
-    table.insert(rows, { name = a.name, class = a.class, value = math.floor(a.sum / a.secs + 0.5),
+    table.insert(rows, { name = a.name, class = a.class, value = math.floor(a.sum / math.max(1, total) + 0.5),
       score = a.n > 0 and math.floor(a.scores / a.n + 0.5) or nil, i = a.i, spec = a.spec, deaths = a.deaths })
   end
   table.sort(rows, function(x, y)
