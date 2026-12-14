@@ -516,14 +516,23 @@ local function pickers(p)
     local out = {}
     for _, r in ipairs(CH:Raids()) do table.insert(out, { text = raidLabel(r), value = r.id }) end
     return out
-  end, function(v) p.raidId = v p.boss = nil p.offset = 0 p.grow = true p:Refresh() end)
+  end, function(v) p.raidId = v p.boss = nil p.scope = nil p.offset = 0 p.grow = true p:Refresh() end)
   p.raidDrop:SetPoint("TOPLEFT", p, "TOPLEFT", 0, -30)
   p.bossDrop = dropdown(p, 176, function()
-    local out = { { text = "Whole raid", value = 0 } }
+    local out = { { text = "All Bosses", value = 0 } }
     local r = CH:Raid(p.raidId)
+    -- the trash, when WrynnPost sent it (5.8.26 and later)
+    if r and r.tr then
+      table.insert(out, { text = "Bosses + Trash", value = -1 })
+      table.insert(out, { text = "Trash", value = -2 })
+    end
     if r then for i, b in ipairs(r.b) do table.insert(out, { text = b.n, value = i }) end end
     return out
-  end, function(v) p.boss = (v ~= 0) and v or nil p.offset = 0 p.grow = true p:Refresh() end)
+  end, function(v)
+    p.boss = (v > 0) and v or nil
+    p.scope = (v == -1 and "all") or (v == -2 and "trash") or nil
+    p.offset = 0 p.grow = true p:Refresh()
+  end)
   p.bossDrop:SetPoint("LEFT", p.raidDrop, "RIGHT", 8, 0)
   p.length = text(p, "GameFontHighlightSmall", 0.66, 0.66, 0.66, "RIGHT")
   p.length:SetPoint("TOPRIGHT", p, "TOPRIGHT", 0, -36)
@@ -887,29 +896,35 @@ local function paintRaid(p, grow)
   local metric = (p.metric == "hps") and "hps" or "dps"
   p.raidDrop:SetLabel(raidLabel(raid))
   local boss = p.boss and raid.b[p.boss]
-  p.bossDrop:SetLabel(boss and boss.n or "Whole raid")
-  local secs = 0
-  if boss then secs = boss.s or 0 else for _, b in ipairs(raid.b) do secs = secs + (b.s or 0) end end
+  -- the trash's choices only where the raid has it (a raid from an older WrynnPost hasn't)
+  local scope = (not boss and raid.tr) and p.scope or nil
+  local SCOPE = { all = "Bosses + Trash", trash = "Trash" }
+  local shown = boss and boss.n or SCOPE[scope or ""] or "All Bosses"
+  p.bossDrop:SetLabel(shown)
+  local secs = math.floor(CH:Secs(raid, p.boss, scope) + 0.5)
   p.length:SetText(string.format("%d:%02d in combat", math.floor(secs / 60), math.mod(secs, 60)))
-  local rows = CH:Rows(raid, p.boss, metric)
+  local rows = CH:Rows(raid, p.boss, metric, scope)
   paintPodium(p.podium, rows, metric, grow)
   local what = (metric == "hps") and "Healing" or "Damage"
-  p.right.title:SetText(what .. "  ·  " .. (boss and boss.n or "whole raid"))
+  p.right.title:SetText(what .. "  ·  " .. shown)
+  local how = scope == "trash" and " (trash, by their time in it)" or scope == "all" and " (bosses and trash, by time)"
+    or " (all bosses, by fight length)"
   local most = (rows[1] and rows[1].value) or 1
   local items = {}
   for i, r in ipairs(rows) do
     table.insert(items, { name = r.name, class = r.class, score = r.score, share = r.value / math.max(1, most),
       num = r.value, unit = METRIC[metric], row = r,
-      tip = { r.name, string.format("%d %s%s", r.value, METRIC[metric], boss and "" or " (whole raid, by fight length)"),
-        r.score and ("Score " .. r.score .. (boss and "" or " (average of the bosses)")) or "No score" } })
+      tip = { r.name, string.format("%d %s%s", r.value, METRIC[metric], boss and "" or how),
+        r.score and ("Score " .. r.score .. (boss and "" or " (average of the bosses)"))
+          or (scope and "No score: Chronicle scores bosses only" or "No score") } })
   end
-  if p.ext then p.ext:RaidItems(p, raid, items, metric) end
+  if p.ext and not scope then p.ext:RaidItems(p, raid, items, metric) end
   p.items = items
   paintRows(p.rows, items, p.offset, grow)
   startSparkle(p, { p.rows })
   -- the best of the other kind
   local other = (metric == "hps") and "dps" or "hps"
-  local top = CH:Rows(raid, p.boss, other)[1]
+  local top = CH:Rows(raid, p.boss, other, scope)[1]
   if top then
     p.other:Show()
     p.otherHead:SetText(other == "hps" and "TOP HEALER" or "TOP DAMAGE")
@@ -922,7 +937,9 @@ local function paintRaid(p, grow)
   -- the top tank: on a boss, the best tank score there; on the whole raid,
   -- the raid's tank podium's first
   local tank
-  if p.boss then
+  if scope == "trash" then
+    tank = nil -- (tanks are read on bosses only)
+  elseif p.boss then
     for _, t in ipairs(CH:Tanks(raid, raid.b[p.boss])) do
       local sc = CH:TankScore(raid, p.boss, t.name)
       if sc and (not tank or sc > tank.score) then tank = { name = t.name, class = t.class, score = sc } end
@@ -1116,7 +1133,7 @@ function UI.builders.rankings(p)
   -- open a raid on a boss (from the boards, records, your bests)
   function p:Go(raidId, boss, metric)
     if not CH:Raid(raidId) then return end
-    self.view, self.raidId, self.boss, self.offset = "raids", raidId, boss, 0
+    self.view, self.raidId, self.boss, self.scope, self.offset = "raids", raidId, boss, nil, 0
     -- (a fight opens on its damage or healing)
     if not metric and self.metric ~= "dps" and self.metric ~= "hps" then metric = "dps" end
     if metric then self.metric = metric UI:State().rankMetric = metric end
