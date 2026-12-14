@@ -235,8 +235,15 @@ function UI.builders.raidprep(p)
     if not okS and err then say(err) end
   end)
   sortB:SetPoint("LEFT", announce, "RIGHT", 6, 0)
+  -- C'Thun: every group alike, one group per spot around the room
+  local cthunB = button(p, "C'Thun groups", function()
+    local okS, err = sepgp_invite:SortGroups("cthun")
+    if not okS and err then say(err) end
+  end)
+  cthunB:SetPoint("LEFT", sortB, "RIGHT", 6, 0)
+  p.cthunB = cthunB
   local status = text(p, "GameFontDisableSmall", 0.66, 0.66, 0.66)
-  status:SetPoint("LEFT", sortB, "RIGHT", 10, 0)
+  status:SetPoint("LEFT", cthunB, "RIGHT", 10, 0)
 
   -- the mark resistance: type what the boss needs, lower shows orange
   local need = editbox(p, 46, function() p:Refresh() end)

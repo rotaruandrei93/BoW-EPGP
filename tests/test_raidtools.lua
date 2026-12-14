@@ -122,6 +122,112 @@ test("Sort groups moves raiders, swapping when a group is full", function()
   eq(table.getn(INV:SortGroups()), 0, "already sorted")
 end)
 
+test("C'Thun groups: every group alike, healers, tanks, melee and ranged spread evenly", function()
+  local m = {}
+  for i = 1, 4 do table.insert(m, { name = "T" .. i, role = "Tank" }) end
+  for i = 1, 10 do table.insert(m, { name = "H" .. i, role = "Healer" }) end
+  for i = 1, 12 do table.insert(m, { name = "M" .. i, role = "Melee" }) end
+  for i = 1, 14 do table.insert(m, { name = "R" .. i, role = "Ranged" }) end
+  local p = INV.planCthun(m)                          -- 40 people: 8 groups
+  local per = {}
+  for g = 1, 8 do per[g] = { n = 0, Healer = 0, Tank = 0, Melee = 0, Ranged = 0 } end
+  for _, x in ipairs(m) do
+    local g = p[x.name]
+    ok(g and g >= 1 and g <= 8, x.name .. " placed")
+    per[g].n = per[g].n + 1
+    per[g][x.role] = per[g][x.role] + 1
+  end
+  for g = 1, 8 do
+    eq(per[g].n, 5, "group " .. g .. " full")
+    ok(per[g].Healer >= 1 and per[g].Healer <= 2, "group " .. g .. ": a healer or two")
+    ok(per[g].Melee >= 1 and per[g].Melee <= 2, "group " .. g .. ": melee spread")
+    ok(per[g].Tank <= 1, "group " .. g .. ": at most one tank")
+  end
+  -- in the raid: sorted that way, then nothing more to do
+  fresh()
+  wow.raid = {}
+  local classes = { "Warrior", "Priest", "Rogue", "Mage", "Druid", "Hunter", "Warlock", "Paladin", "Rogue", "Mage" }
+  for i = 1, 20 do
+    table.insert(wow.raid, { name = "P" .. i, class = classes[math.mod(i - 1, 10) + 1], level = 60, online = 1, group = math.ceil(i / 5) })
+  end
+  INV.roles = {}
+  ok(table.getn(INV:SortGroups("cthun")) > 0, "moves made")
+  local heal = {}
+  for _, x in ipairs(wow.raid) do
+    if x.class == "Priest" or x.class == "Druid" or x.class == "Paladin" then heal[x.group] = (heal[x.group] or 0) + 1 end
+  end
+  for g = 1, 4 do ok(heal[g] and heal[g] >= 1 and heal[g] <= 2, "a healer or two in group " .. g) end
+  eq(table.getn(INV:SortGroups("cthun")), 0, "already sorted")
+end)
+
+test("C'Thun groups: each group's biggest DPS gets the group's mark (1 skull ... 8 star)", function()
+  -- the pick: the best DPS among damage dealers, never a healer
+  local members = {
+    { name = "Heal", role = "Healer", dps = 900 }, { name = "Tank", role = "Tank", dps = 800 },
+    { name = "Low", role = "Ranged", dps = 400 }, { name = "High", role = "Melee", dps = 700 },
+    { name = "New", role = "Ranged" },
+    { name = "OnlyHeal", role = "Healer" }, { name = "Hunter", role = "Ranged" }, { name = "Rogue", role = "Melee" },
+  }
+  local groups = { Heal = 1, Tank = 1, Low = 1, High = 1, New = 1, OnlyHeal = 2, Hunter = 2, Rogue = 2 }
+  local p = INV.cthunMarks(members, groups)
+  eq(p[1], "High", "the biggest DPS of group 1")
+  eq(p[2], "Rogue", "no DPS known: a damage dealer, melee first")
+  -- in the raid: sorted and marked
+  fresh()
+  wow.raid = {}
+  local classes = { "Warrior", "Priest", "Rogue", "Mage", "Druid", "Hunter", "Warlock", "Paladin", "Rogue", "Mage" }
+  for i = 1, 20 do
+    table.insert(wow.raid, { name = "P" .. i, class = classes[math.mod(i - 1, 10) + 1], level = 60, online = 1, group = 1 + math.mod(i, 4) })
+  end
+  INV.roles = {}
+  local CH = sepgp_chronicle
+  local board = CH.Board
+  CH.Board = function() return { { name = "P4", value = 1200 }, { name = "P14", value = 1100 }, { name = "P3", value = 900 } } end
+  local marks = {}
+  SetRaidTarget = function(unit, i) marks[unit] = i end
+  INV:SortGroups("cthun")
+  CH.Board = board
+  SetRaidTarget = nil
+  local byIcon = {}
+  for unit, i in pairs(marks) do
+    local _, _, n = string.find(unit, "raid(%d+)")
+    byIcon[i] = wow.raid[tonumber(n)]
+  end
+  for g = 1, 4 do
+    local m = byIcon[INV.CTHUN_MARK[g]]
+    ok(m, "group " .. g .. " marked")
+    if m then
+      eq(m.group, g, "the mark is in its own group")
+      ok(m.class ~= "Priest" and m.class ~= "Druid" and m.class ~= "Paladin", "not a healer: " .. m.name)
+    end
+  end
+  eq(INV.CTHUN_MARK[1], 8, "group 1: skull") eq(INV.CTHUN_MARK[8], 1, "group 8: star")
+  local top = byIcon[INV.CTHUN_MARK[wow.raid[4].group]]
+  eq(top and top.name, "P4", "the biggest DPS marked in their group")
+end)
+
+test("C'Thun groups with a short raid: all 8 spots used, groups of 1 or 2, each marked", function()
+  local m = {}
+  for i = 1, 3 do table.insert(m, { name = "H" .. i, role = "Healer" }) end
+  for i = 1, 4 do table.insert(m, { name = "M" .. i, role = "Melee" }) end
+  for i = 1, 5 do table.insert(m, { name = "R" .. i, role = "Ranged" }) end
+  local p = INV.planCthun(m)                          -- 12 people over 8 spots
+  local count = {}
+  for _, g in pairs(p) do count[g] = (count[g] or 0) + 1 end
+  for g = 1, 8 do ok(count[g] and count[g] >= 1 and count[g] <= 2, "group " .. g .. ": " .. tostring(count[g])) end
+  local marks = INV.cthunMarks(m, p)
+  for g = 1, 8 do ok(marks[g], "group " .. g .. " marked") end
+  local healers = 0
+  for g = 1, 8 do if string.find(marks[g] or "", "^H") then healers = healers + 1 end end
+  ok(healers <= 3, "a healer only where the group has no one else")
+  -- 5 people: 5 spots of one
+  local few = {}
+  for i = 1, 5 do table.insert(few, { name = "X" .. i, role = "Ranged" }) end
+  local q = INV.planCthun(few)
+  local seen = {}
+  for _, g in pairs(q) do ok(not seen[g], "one each") seen[g] = true end
+end)
+
 test("consumables: buffs sorted into flask / elixirs / food", function()
   eq(PREP.kind("Flask of the Titans"), "flask")
   eq(PREP.kind("Elixir of the Mongoose"), "elixir")

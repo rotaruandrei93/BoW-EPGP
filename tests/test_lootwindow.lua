@@ -128,6 +128,81 @@ test("raiders: no buttons, their PR after it and their wishlist", function()
   done()
 end)
 
+test("raiders: Take all takes what the game lets them (quest items, under the threshold), a click takes an item", function()
+  masterRaid()
+  wow.lootMasterPartyID, wow.lootMasterRaidID = 1, 2   -- Alice loots
+  local INSIGNIA = "|cff1eff00|Hitem:21229:0:0:0|h[Qiraji Lord's Insignia]|h|r"
+  local WHITE = "|cffffffff|Hitem:4306:0:0:0|h[Silk Cloth]|h|r"
+  wow.items[21229] = { "Qiraji Lord's Insignia", INSIGNIA, 3, 0, "Quest", "Quest", 1, "", "icon" }
+  local f = open({ HALO, INSIGNIA, WHITE })
+  wow.lootQuality = { [2] = 3, [3] = 1 }
+  LW.items, LW.small = LW:Read()
+  LW:Refresh()
+  eq(table.getn(LW.items), 1, "only the Halo on the bid line")
+  ok(f.take:IsShown(), "Take all")
+  ok(string.find(f.smallText:GetText(), "Insignia"), f.smallText:GetText())
+  wow.looted = {}
+  click(f.take)
+  eq(table.getn(wow.looted), 2, "the insignia and the cloth taken")
+  ok(wow.loot[1], "the Halo left: the master looter's")
+  -- nothing kept back: the game's window isn't opened
+  wow.advance(1.5)
+  ok(not LW.gameWindow, "no game window")
+  -- a click on an item takes it (the game says no to the master looter's)
+  wow.loot = { HALO, false, false }
+  wow.looted = {}
+  click(row(1))
+  eq(wow.looted[1], 1, "clicked: asked for")
+  done()
+end)
+
+test("the game's window, opened when the game kept something: a looted item's button goes from it", function()
+  masterRaid()
+  wow.lootMasterPartyID, wow.lootMasterRaidID = 1, 2   -- Alice loots
+  local INSIGNIA = "|cff1eff00|Hitem:21229:0:0:0|h[Qiraji Lord's Insignia]|h|r"
+  wow.items[21229] = { "Qiraji Lord's Insignia", INSIGNIA, 3, 0, "Quest", "Quest", 1, "", "icon" }
+  local keepFrame, keepUpdate, keepLoot = LootFrame, LootFrame_Update, LootSlot
+  LootFrame = CreateFrame("Frame", "LootFrame", UIParent)
+  local updates = 0
+  LootFrame_Update = function() updates = updates + 1 end
+  LootSlot = function() end   -- the game keeps it
+  local f = open({ HALO, INSIGNIA })
+  click(f.take)
+  wow.advance(1.5)
+  ok(LW.gameWindow and LootFrame:IsShown(), "the game's window opened")
+  eq(LootFrame.numLootItems, 2, "it knows the corpse")
+  ok(updates >= 1, "drawn")
+  -- looted by hand there: its button goes
+  local before = updates
+  wow.loot[2] = false
+  wow.fire("LOOT_SLOT_CLEARED", 2)
+  ok(updates > before, "redrawn after the slot cleared")
+  LootFrame, LootFrame_Update, LootSlot = keepFrame, keepUpdate, keepLoot
+  done()
+end)
+
+test("raiders: a bind-on-pickup white (one for everyone) is taken by Take all and confirmed; the debug log says so", function()
+  masterRaid()
+  wow.lootMasterPartyID, wow.lootMasterRaidID = 1, 2   -- Alice loots
+  local IDOL = "|cffffffff|Hitem:20876:0:0:0|h[Idol of Death]|h|r"
+  local f = open({ HALO, IDOL })
+  wow.lootQuality = { [2] = 1 }
+  LW.items, LW.small = LW:Read()
+  LW:Refresh()
+  local confirmed
+  ConfirmLootSlot = function(slot) confirmed = slot end
+  SEPGP_DEBUG_LOG = {}
+  wow.looted = {}
+  click(f.take)
+  eq(wow.looted[1], 2, "the white taken")
+  wow.fire("LOOT_BIND_CONFIRM", 2)
+  eq(confirmed, 2, "bind on pickup confirmed")
+  ConfirmLootSlot = nil
+  local log = table.concat(SEPGP_DEBUG_LOG, "\n")
+  ok(string.find(log, "take all: raider") and string.find(log, "Idol of Death q1") and string.find(log, "confirmed"), log)
+  done()
+end)
+
 test("soft-reserve raids: who reserved it, Roll starts the roll", function()
   masterRaid()
   wow.zone = "Zul'Gurub"

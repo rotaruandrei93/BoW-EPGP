@@ -9,6 +9,12 @@
 --     whisper: "whisper me inv". Anyone on the list who whispers inv is invited
 --   * Sort groups: tanks in group 1, healers spread over the groups, then
 --     melee, then ranged
+--   * C'Thun groups: every group alike, for the spots around C'Thun
+--     (Eye Beam jumps between players close together): healers, tanks,
+--     melee and ranged each spread evenly over all the groups; each group's
+--     biggest DPS (Chronicle's 30-day board) gets the group's mark, as on
+--     the usual C'Thun map: 1 skull, 2 cross, 3 square, 4 moon, 5 triangle,
+--     6 diamond, 7 circle, 8 star
 -- WoW 1.12 / Lua 5.0 compatible.
 
 local INV = {}
@@ -243,6 +249,34 @@ function INV.plan(members)
   return out
 end
 
+-- C'Thun: each group takes a spot around the room, so all 8 spots are used
+-- however many came (a short raid has groups of 1 or 2), and every group
+-- gets its share of each role: healers first, then tanks, melee, ranged,
+-- each one to the group with the fewest of that role (then the fewest
+-- people, then the lowest number). Returns [name] = group.
+function INV.planCthun(members)
+  local n = table.getn(members)
+  local G = math.max(1, math.min(8, n))
+  local count, has, out = {}, {}, {}
+  for g = 1, 8 do count[g] = 0 end
+  local by = { Tank = {}, Healer = {}, Melee = {}, Ranged = {}, Other = {} }
+  for _, m in ipairs(members) do table.insert(by[by[m.role or ""] and m.role or "Other"], m.name) end
+  for _, key in ipairs({ "Healer", "Tank", "Melee", "Ranged", "Other" }) do
+    for g = 1, 8 do has[g] = 0 end
+    for _, name in ipairs(by[key]) do
+      local best
+      for g = 1, G do
+        if count[g] < 5 and (not best or has[g] < has[best] or (has[g] == has[best] and count[g] < count[best])) then best = g end
+      end
+      if not best then for g = 1, 8 do if count[g] < 5 then best = g break end end end
+      out[name] = best
+      count[best] = count[best] + 1
+      has[best] = has[best] + 1
+    end
+  end
+  return out
+end
+
 -- the moves to get from the groups now to the plan: SetRaidSubgroup into
 -- a group with room, else a swap with someone who doesn't belong there.
 -- cur: [name] = {index, group}; want: [name] = group.
@@ -297,7 +331,68 @@ function INV:RoleOf(name, class)
   return ROLE_OF_CLASS[class or ""]
 end
 
-function INV:SortGroups()
+-- the C'Thun map's marks by group (the game's numbers: 1 star, 2 circle,
+-- 3 diamond, 4 triangle, 5 moon, 6 square, 7 cross, 8 skull)
+INV.CTHUN_MARK = { 8, 7, 6, 5, 4, 3, 2, 1 }
+local MARK_NAME = { "Star", "Circle", "Diamond", "Triangle", "Moon", "Square", "Cross", "Skull" }
+
+-- whom to mark in each group: members { {name, role, dps} }, groups
+-- [name] = group. The highest DPS among the damage dealers (no healers or
+-- tanks); with no DPS known, a damage dealer anyway (melee first), else
+-- whoever is there (a group of one healer still gets its spot's mark).
+-- Returns [group] = name.
+function INV.cthunMarks(members, groups)
+  local pick, rank = {}, {}
+  local ROLE_RANK = { Melee = 3, Ranged = 3, Other = 2, Tank = 1, Healer = 0.5 }
+  for _, m in ipairs(members) do
+    local g = groups[m.name]
+    local rr = ROLE_RANK[m.role or "Other"] or (m.role ~= "Healer" and 2) or 0
+    if g and rr > 0 then
+      local key = { rr >= 3 and 1 or 0, m.dps or -1, rr, m.role == "Melee" and 1 or 0 }
+      local cur = rank[g]
+      local better = not cur
+      if cur then
+        for k = 1, 4 do
+          if key[k] ~= cur[k] then better = key[k] > cur[k] break end
+        end
+      end
+      if better then pick[g], rank[g] = m.name, key end
+    end
+  end
+  return pick
+end
+
+-- the marks on the raid (raid leader or assistant): for groups [name] = group
+function INV:MarkCthun(groups)
+  if not SetRaidTarget then return 0 end
+  local CH = sepgp_chronicle
+  local dps = {}
+  if CH and CH.Board then
+    local okB, rows = pcall(function() return CH:Board("dps") end)
+    if okB and type(rows) == "table" then for _, r in ipairs(rows) do dps[r.name] = r.value end end
+  end
+  local members, unit = {}, {}
+  for i = 1, GetNumRaidMembers() or 0 do
+    local name, _, group, _, class = GetRaidRosterInfo(i)
+    if name then
+      table.insert(members, { name = name, role = self:RoleOf(name, class), dps = dps[name] })
+      unit[name] = "raid" .. i
+    end
+  end
+  local picks, said = INV.cthunMarks(members, groups), {}
+  for g = 1, 8 do
+    local name = picks[g]
+    if name and unit[name] then
+      SetRaidTarget(unit[name], INV.CTHUN_MARK[g])
+      table.insert(said, string.format("%d %s %s", g, MARK_NAME[INV.CTHUN_MARK[g]], name))
+    end
+  end
+  if table.getn(said) > 0 then say("C'Thun marks: " .. table.concat(said, ", ") .. ".") end
+  return table.getn(said)
+end
+
+-- how: nil (tanks in group 1) or "cthun" (every group alike, and marked)
+function INV:SortGroups(how)
   if not self:MayRun(self.event) then return nil, "Only officers, the raid's SR sheet opener or its leader can sort it." end
   local n = GetNumRaidMembers() or 0
   if n == 0 then return nil, "You're not in a raid." end
@@ -311,12 +406,17 @@ function INV:SortGroups()
       cur[name] = { index = i, group = group or 1 }
     end
   end
-  local moves = INV.moves(cur, INV.plan(members))
+  local want = (how == "cthun" and INV.planCthun or INV.plan)(members)
+  local moves = INV.moves(cur, want)
   for _, m in ipairs(moves) do
     if m[1] == "set" then SetRaidSubgroup(m[2], m[3]) else SwapRaidSubgroup(m[2], m[3]) end
   end
+  local what = (how == "cthun") and "for C'Thun: healers, tanks, melee and ranged spread evenly, one group per spot"
+    or "tanks in group 1, healers spread out"
   say(table.getn(moves) == 0 and "The groups are already sorted." or
-    string.format("Groups sorted: tanks in group 1, healers spread out (%d moves).", table.getn(moves)))
+    string.format("Groups sorted %s (%d moves).", what, table.getn(moves)))
+  -- (marked by the plan: the moves reach the roster a moment later)
+  if how == "cthun" then self:MarkCthun(want) end
   return moves
 end
 
