@@ -160,6 +160,52 @@ test("C'Thun groups: every group alike, healers, tanks, melee and ranged spread 
   eq(table.getn(INV:SortGroups("cthun")), 0, "already sorted")
 end)
 
+test("C'Thun groups: each group's biggest DPS gets the group's mark (1 skull ... 8 star)", function()
+  -- the pick: the best DPS among damage dealers, never a healer
+  local members = {
+    { name = "Heal", role = "Healer", dps = 900 }, { name = "Tank", role = "Tank", dps = 800 },
+    { name = "Low", role = "Ranged", dps = 400 }, { name = "High", role = "Melee", dps = 700 },
+    { name = "New", role = "Ranged" },
+    { name = "OnlyHeal", role = "Healer" }, { name = "Hunter", role = "Ranged" }, { name = "Rogue", role = "Melee" },
+  }
+  local groups = { Heal = 1, Tank = 1, Low = 1, High = 1, New = 1, OnlyHeal = 2, Hunter = 2, Rogue = 2 }
+  local p = INV.cthunMarks(members, groups)
+  eq(p[1], "High", "the biggest DPS of group 1")
+  eq(p[2], "Rogue", "no DPS known: a damage dealer, melee first")
+  -- in the raid: sorted and marked
+  fresh()
+  wow.raid = {}
+  local classes = { "Warrior", "Priest", "Rogue", "Mage", "Druid", "Hunter", "Warlock", "Paladin", "Rogue", "Mage" }
+  for i = 1, 20 do
+    table.insert(wow.raid, { name = "P" .. i, class = classes[math.mod(i - 1, 10) + 1], level = 60, online = 1, group = 1 + math.mod(i, 4) })
+  end
+  INV.roles = {}
+  local CH = sepgp_chronicle
+  local board = CH.Board
+  CH.Board = function() return { { name = "P4", value = 1200 }, { name = "P14", value = 1100 }, { name = "P3", value = 900 } } end
+  local marks = {}
+  SetRaidTarget = function(unit, i) marks[unit] = i end
+  INV:SortGroups("cthun")
+  CH.Board = board
+  SetRaidTarget = nil
+  local byIcon = {}
+  for unit, i in pairs(marks) do
+    local _, _, n = string.find(unit, "raid(%d+)")
+    byIcon[i] = wow.raid[tonumber(n)]
+  end
+  for g = 1, 4 do
+    local m = byIcon[INV.CTHUN_MARK[g]]
+    ok(m, "group " .. g .. " marked")
+    if m then
+      eq(m.group, g, "the mark is in its own group")
+      ok(m.class ~= "Priest" and m.class ~= "Druid" and m.class ~= "Paladin", "not a healer: " .. m.name)
+    end
+  end
+  eq(INV.CTHUN_MARK[1], 8, "group 1: skull") eq(INV.CTHUN_MARK[8], 1, "group 8: star")
+  local top = byIcon[INV.CTHUN_MARK[wow.raid[4].group]]
+  eq(top and top.name, "P4", "the biggest DPS marked in their group")
+end)
+
 test("consumables: buffs sorted into flask / elixirs / food", function()
   eq(PREP.kind("Flask of the Titans"), "flask")
   eq(PREP.kind("Elixir of the Mongoose"), "elixir")
