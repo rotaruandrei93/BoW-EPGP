@@ -982,4 +982,25 @@ test("whole raid, as on Chronicle: all the bosses' time, a missed boss counts as
   eq(heal.Priest, 500) ok(not heal.Cat, "the feral isn't on healing")
 end)
 
+test("details from an older bot are asked for once more (protection potions came in by spell)", function()
+  local raid = { id = "dv1", n = "Temple of Ahn'Qiraj", t = time(), pl = { "Axe:WARRIOR" }, b = { { n = "One", s = 100, d = "1:600:" } } }
+  CH:DB().raids[raid.id] = raid
+  local bot = CH.Bot
+  CH.Bot = function() return "Calbot" end
+  CH:StoreDetails({ id = "dv1", b = 0, s = 100, d = "", h = "", c = "Axe:Gift of Arthas=1/1" })
+  eq(CH:Details(raid, 0).v, 1, "an older bot's: version 1")
+  wow.addon = {}
+  ok(CH:AskDetails(raid, 0), "asked again")
+  ok(CH:Details(raid, 0), "still shown meanwhile")
+  wow.advance(60)
+  ok(not CH:AskDetails(raid, 0), "once only")
+  CH:StoreDetails({ id = "dv1", v = 2, b = 0, s = 100, d = "", h = "" })
+  eq(CH:Details(raid, 0).v, 2)
+  CH.detRedo = {}
+  wow.advance(60)
+  ok(not CH:AskDetails(raid, 0), "up to date: not asked")
+  CH.Bot = bot
+  CH:DB().raids[raid.id] = nil
+end)
+
 runTests()
