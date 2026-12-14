@@ -1,5 +1,15 @@
 # Changelog
 
+## 5.8.29
+- Rankings → Last Raids: an **Include Wipes** tick at the bottom of the fight menu, as on Chronicle (Damage and Healing).
+  - With it on, a boss's number is everything a player did on the kill and the wipes, over the time of both. On Bosses, that includes bosses wiped on but never killed.
+  - The menu shows how many wipes the raid had. Your choice is kept.
+  - The kills' numbers are Chronicle's own; the wipes' come from the log (Chronicle ranks kills only). Scores stay the kills'.
+  - Hovering a player shows their abilities with the wipes too.
+- The fight menu has dividers: one between Bosses / Bosses + Trash / Trash and the bosses, one before Include Wipes.
+- "All Bosses" is now "Bosses". The page opens on **Bosses + Trash** (just Bosses for a raid with no trash data) and keeps your choice as you change raids.
+- Needs WrynnPost 5.8.29 for the wipes. Raids from an older WrynnPost are asked for again; until then the tick doesn't show.
+
 ## 5.8.28
 - Tanks on Trash: only the raid's boss tanks count. Trash often turns on a damage dealer or a healer for long enough to look like tanking, so a DPS warrior could top the Bosses + Trash podium. This works on raids you already have, with no new WrynnPost needed. WrynnPost 5.8.28 also leaves them out of its trash numbers (aggro lost, the others' top threat).
 

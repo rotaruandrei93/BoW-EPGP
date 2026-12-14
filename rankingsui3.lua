@@ -321,7 +321,7 @@ function R3:PaintTanks(p, grow)
   -- all the bosses, the bosses and trash, or the trash (its fights together)
   local scope = perRaid and CH:TrashBoss(raid) and p.scope or nil
   local SCOPE = { all = "Bosses + Trash", trash = "Trash" }
-  if perRaid then p.bossDrop:SetLabel(SCOPE[scope or ""] or "All Bosses") end
+  if perRaid then p.bossDrop:SetLabel(SCOPE[scope or ""] or "Bosses") end
   local rows = perRaid and CH:TankBoard(nil, raid, scope) or CH:TankBoard()
   local most = rows[1] and rows[1].score or 1
   local items = {}

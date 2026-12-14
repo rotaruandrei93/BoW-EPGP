@@ -875,6 +875,7 @@ end
 -- items = { {text=, checked=, title=, func=} , ... }
 ---------------------------------------------------------------------------
 local MENU_ROW = 18
+local MENU_DIV = 7 -- a divider's row
 local menu
 local function menuFrame()
   if menu then return menu end
@@ -951,12 +952,22 @@ function UI:OpenMenu(owner, items, width, atCursor, onClose)
       end)
       m.rows[i] = r
     end
-    r.func, r.isTitle, r.hover = it.func, it.title, it.hover
-    r.label:SetText(it.text or "")
+    r.func, r.isTitle, r.hover = it.func, it.title or it.divider, it.hover
+    -- a divider: a thin line across, a short row
+    if it.divider and not r.line then
+      r.line = r:CreateTexture(nil, "ARTWORK")
+      r.line:SetTexture(0.42, 0.35, 0.12, 0.9)
+      r.line:SetHeight(1)
+      r.line:SetPoint("LEFT", r, "LEFT", 6, 0)
+      r.line:SetPoint("RIGHT", r, "RIGHT", -6, 0)
+    end
+    if r.line then if it.divider then r.line:Show() else r.line:Hide() end end
+    r:SetHeight(it.divider and MENU_DIV or MENU_ROW)
+    r.label:SetText(it.divider and "" or it.text or "")
     local tc = it.color or (it.title and { 1, 0.82, 0 }) or { 0.93, 0.93, 0.93 }
     r.label:SetTextColor(tc[1], tc[2], tc[3])
     if it.checked then r.check:Show() else r.check:Hide() end
-    if it.title then r:Disable() else r:Enable() end
+    if it.title or it.divider then r:Disable() else r:Enable() end
     r:Show()
   end
   for i = table.getn(items) + 1, table.getn(m.rows) do m.rows[i]:Hide() end
@@ -976,13 +987,13 @@ function UI:OpenMenu(owner, items, width, atCursor, onClose)
     end
   end
   -- columns: an item with newColumn starts one; each as wide as its widest
-  local colOf, rowOf, colW, rowsMost = {}, {}, {}, 0
-  local col, row = 1, 0
+  local colOf, yOf, colW, tallest = {}, {}, {}, 0
+  local col, y = 1, 0
   for i, it in ipairs(items) do
-    if it.newColumn and i > 1 then col, row = col + 1, 0 end
-    row = row + 1
-    colOf[i], rowOf[i] = col, row
-    rowsMost = math.max(rowsMost, row)
+    if it.newColumn and i > 1 then col, y = col + 1, 0 end
+    colOf[i], yOf[i] = col, y
+    y = y + (it.divider and MENU_DIV or MENU_ROW)
+    tallest = math.max(tallest, y)
     colW[col] = math.max(colW[col] or 0, (m.rows[i].label:GetStringWidth() or 60) + 34)
   end
   if col == 1 then colW[1] = math.max(colW[1] or 0, widest) end
@@ -991,11 +1002,11 @@ function UI:OpenMenu(owner, items, width, atCursor, onClose)
   for i = 1, table.getn(items) do
     local r = m.rows[i]
     r:ClearAllPoints()
-    r:SetPoint("TOPLEFT", m, "TOPLEFT", colX[colOf[i]], -3 - (rowOf[i] - 1) * MENU_ROW)
+    r:SetPoint("TOPLEFT", m, "TOPLEFT", colX[colOf[i]], -3 - yOf[i])
     r:SetWidth(colW[colOf[i]] - (col == 1 and 2 or 0))
   end
   m:SetWidth(x + 1)
-  m:SetHeight(rowsMost * MENU_ROW + 6)
+  m:SetHeight(tallest + 6)
   m:ClearAllPoints()
   if owner and not atCursor then
     m:SetPoint("TOPLEFT", owner, "BOTTOMLEFT", 0, -2)
@@ -1031,7 +1042,7 @@ local function dropdown(parent, width, choices, onPick, onHover, onClose)
     local items = {}
     for _, ch in ipairs(choices()) do
       local value = ch.value
-      table.insert(items, { text = ch.text, checked = ch.checked, title = ch.title, newColumn = ch.newColumn, color = ch.color,
+      table.insert(items, { text = ch.text, checked = ch.checked, title = ch.title, divider = ch.divider, newColumn = ch.newColumn, color = ch.color,
         func = not ch.title and function() onPick(value) end or nil,
         hover = onHover and not ch.title and function() onHover(value) end or nil })
     end

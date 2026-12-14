@@ -40,7 +40,7 @@ CH.KEEP_DAYS = 60
 CH.ASK_GAP = 300        -- at most one ask every 5 minutes
 CH.BOARD_DAYS = 30
 CH.BOARD_MIN = 3        -- boss kills, to be on the guild board
-CH.FORMAT = 11          -- raids older than this are asked for again (3: tanks, wipes, deaths; 4: the tank score; 5: tanks enemy by enemy; 6: only who was tanking; 7: swaps, Buru, cats; 8: every healer, spec per boss; 9: the boss's debuffs, death times right; 10: the trash; 11: the trash's tanks)
+CH.FORMAT = 12          -- raids older than this are asked for again (3: tanks, wipes, deaths; 4: the tank score; 5: tanks enemy by enemy; 6: only who was tanking; 7: swaps, Buru, cats; 8: every healer, spec per boss; 9: the boss's debuffs, death times right; 10: the trash; 11: the trash's tanks; 12: the wipes)
 
 local function me() return UnitName("player") end
 local function say(msg) if sepgp and sepgp.defaultPrint then sepgp:defaultPrint(msg) end end
@@ -119,6 +119,17 @@ local function valid(t)
         -- (v9: the % of the fight the boss had its armour, attack power and attack speed debuffs)
         db = type(b.db) == "string" and string.sub(b.db, 1, 20) or nil })
     end
+  end
+  -- (v12: the wipes, boss by boss, from the log: { n, s = seconds, c = wipes, d, h = "i:amount,..." })
+  if type(t.wp) == "table" then
+    raid.wp = {}
+    for _, w in ipairs(t.wp) do
+      if type(w) == "table" and type(w.n) == "string" and tonumber(w.s) then
+        table.insert(raid.wp, { n = string.sub(w.n, 1, 60), s = tonumber(w.s), c = tonumber(w.c) or 1,
+          d = type(w.d) == "string" and w.d or "", h = type(w.h) == "string" and w.h or "" })
+      end
+    end
+    if table.getn(raid.wp) == 0 then raid.wp = nil end
   end
   -- (v10: the trash, from Chronicle's own trash records)
   if type(t.tr) == "table" and tonumber(t.tr.s) then
@@ -279,56 +290,105 @@ end
 
 -- the raid's time in combat: the bosses' (scope nil), the trash's ("trash")
 -- or both ("all"); with bossIndex, that boss's
-function CH:Secs(raid, bossIndex, scope)
+function CH:Secs(raid, bossIndex, scope, wipes)
   if not raid then return 0 end
-  if bossIndex then return (raid.b[bossIndex] and raid.b[bossIndex].s) or 0 end
   local secs = 0
-  if scope ~= "trash" then for _, b in ipairs(raid.b) do secs = secs + (b.s or 0) end end
+  if bossIndex then
+    local b = raid.b[bossIndex]
+    if not b then return 0 end
+    secs = b.s or 0
+    if wipes then for _, w in ipairs(raid.wp or {}) do if w.n == b.n then secs = secs + w.s end end end
+    return secs
+  end
+  if scope ~= "trash" then
+    for _, b in ipairs(raid.b) do secs = secs + (b.s or 0) end
+    if wipes then for _, w in ipairs(raid.wp or {}) do secs = secs + w.s end end
+  end
   if scope and raid.tr then secs = secs + (raid.tr.s or 0) end
   return secs
 end
 
--- the trash alone ("trash": each player's own trash DPS, as Chronicle has it)
--- or the bosses and the trash together ("all": everything they did over the
--- bosses' time and the trash's). No scores: Chronicle scores bosses only.
-local function scoped(self, raid, metric, scope)
+-- how many wipes the raid had (or on a boss), from WrynnPost 5.8.29
+function CH:Wipes(raid, bossIndex)
+  local n = 0
+  local b = bossIndex and raid.b[bossIndex]
+  for _, w in ipairs(raid and raid.wp or {}) do
+    if not bossIndex or (b and w.n == b.n) then n = n + (w.c or 1) end
+  end
+  return n
+end
+
+-- the trash alone ("trash": each player's own trash DPS, as Chronicle has it);
+-- or, adding up amounts over time, the bosses (one, bossIndex, or all) with
+-- their wipes (wipes), the trash too ("all"): everything they did over all
+-- that time, as Chronicle counts a report with its wipes. Scores and deaths:
+-- from the kills (Chronicle scores kills only).
+local function wipeAmounts(raid, w, metric)
+  local out = {}
+  for i, amt in string.gfind((metric == "hps") and w.h or w.d, "(%d+):(%d+)") do out[tonumber(i)] = tonumber(amt) end
+  return out
+end
+local function scoped(self, raid, bossIndex, metric, scope, wipes)
   local heal = healers(self, raid)
-  local function mine(e) return (metric == "hps") == (heal[e.name] and true or false) end
+  local function mine(name) return (metric == "hps") == (heal[name] and true or false) end
   local rows = {}
   if scope == "trash" then
     for _, e in ipairs(self:TrashEntries(raid, metric)) do
-      if mine(e) then
+      if mine(e.name) then
         table.insert(rows, { name = e.name, class = e.class, value = e.value, i = e.i, spec = e.spec, deaths = 0 })
       end
     end
   else
     local acc, order = {}, {}
-    local function into(e)
-      local a = acc[e.name]
+    local function into(i)
+      local a = acc[i]
       if not a then
-        a = { name = e.name, class = e.class, sum = 0, i = e.i, spec = e.spec, deaths = 0 }
-        acc[e.name] = a
+        local name, class = who(raid, i)
+        if not name or not mine(name) then return nil end
+        a = { name = name, class = class, sum = 0, i = i, spec = specOf(raid, i), deaths = 0, scores = 0, n = 0 }
+        acc[i] = a
         table.insert(order, a)
       end
       return a
     end
-    for _, b in ipairs(raid.b) do
+    local bosses = bossIndex and { raid.b[bossIndex] } or raid.b
+    local names = {}
+    for _, b in ipairs(bosses) do
+      names[b.n] = true
       for _, e in ipairs(self:Entries(raid, b, metric)) do
-        if mine(e) then
-          local a = into(e)
+        local a = into(e.i)
+        if a then
           a.sum = a.sum + e.value * math.max(1, b.s or 1)
           a.deaths = a.deaths + (e.deaths or 0)
+          if e.score then a.scores, a.n = a.scores + e.score, a.n + 1 end
         end
       end
     end
-    for _, e in ipairs(self:TrashEntries(raid, metric)) do
-      if mine(e) then local a = into(e) a.sum = a.sum + e.amount end
+    if wipes then
+      for _, w in ipairs(raid.wp or {}) do
+        if not bossIndex or names[w.n] then
+          for i, amt in pairs(wipeAmounts(raid, w, metric)) do
+            local a = into(i)
+            if a then a.sum = a.sum + amt end
+          end
+        end
+      end
+    end
+    if scope == "all" then
+      for _, e in ipairs(self:TrashEntries(raid, metric)) do
+        local a = into(e.i)
+        if a then a.sum = a.sum + e.amount end
+      end
     end
     local total = 0
-    for _, b in ipairs(raid.b) do total = total + math.max(1, b.s or 1) end
-    total = total + ((raid.tr and raid.tr.s) or 0)
+    for _, b in ipairs(bosses) do total = total + math.max(1, b.s or 1) end
+    if wipes then
+      for _, w in ipairs(raid.wp or {}) do if not bossIndex or names[w.n] then total = total + w.s end end
+    end
+    if scope == "all" then total = total + ((raid.tr and raid.tr.s) or 0) end
     for _, a in ipairs(order) do
       table.insert(rows, { name = a.name, class = a.class, value = math.floor(a.sum / math.max(1, total) + 0.5),
+        score = (not scope and a.n > 0) and math.floor(a.scores / a.n + 0.5) or nil,
         i = a.i, spec = a.spec, deaths = a.deaths })
     end
   end
@@ -339,12 +399,12 @@ local function scoped(self, raid, metric, scope)
   return rows
 end
 
-function CH:Rows(raid, bossIndex, metric, scope)
+function CH:Rows(raid, bossIndex, metric, scope, wipes)
   if not raid then return {} end
-  if scope and not bossIndex then
-    if not raid.tr then return {} end
-    return scoped(self, raid, metric, scope)
-  end
+  if bossIndex then scope = nil end
+  if scope and not raid.tr then return {} end
+  if wipes and not raid.wp then wipes = nil end
+  if scope or wipes then return scoped(self, raid, bossIndex, metric, scope, wipes) end
   local bosses = bossIndex and { raid.b[bossIndex] } or raid.b
   local acc, order = {}, {}
   local heal = healers(self, raid)
@@ -1032,9 +1092,13 @@ CH.DETAIL_V = 3         -- details older than this are asked for once more (2: p
 -- the details' number for the trash and for the bosses and trash together
 -- (a boss is its place from 1, all the bosses 0)
 CH.TRASH_B, CH.ALL_B = 900, 901
-function CH.ScopeB(scope, boss)
-  if scope == "trash" then return CH.TRASH_B elseif scope == "all" then return CH.ALL_B end
-  return boss or 0
+-- (+ 1000: with the wipes; the trash has none)
+CH.WIPES_B = 1000
+function CH.ScopeB(scope, boss, wipes)
+  if scope == "trash" then return CH.TRASH_B end
+  local b = (scope == "all") and CH.ALL_B or (boss or 0)
+  if wipes then b = b + CH.WIPES_B end
+  return b
 end
 
 function CH:Details(raid, b)
@@ -1064,7 +1128,9 @@ function CH:StoreDetails(t)
   if type(t) ~= "table" or type(t.id) ~= "string" then return end
   local raid = self:Raid(t.id)
   local b = tonumber(t.b)
-  if not raid or not b or b < 0 or (b > table.getn(raid.b) and b ~= self.TRASH_B and b ~= self.ALL_B) then return end
+  local base = b and math.mod(b, self.WIPES_B)
+  if not raid or not b or b < 0 or b >= 2 * self.WIPES_B
+    or (base > table.getn(raid.b) and base ~= self.TRASH_B and base ~= self.ALL_B) then return end
   local d = self:DB()
   d.det = d.det or {}
   d.det[raid.id] = d.det[raid.id] or {}
@@ -1247,7 +1313,7 @@ function CH:BotNote()
     return "WrynnPost has no raids yet: it may still be reading Chronicle (Refresh again in a few minutes)"
   end
 end
-CH.BOT_VERSION = "5.8.27"
+CH.BOT_VERSION = "5.8.29"
 
 -- a message from the bot (raidcal.lua checked it is the bot)
 function CH:OnBot(cmd, data)
@@ -1356,14 +1422,14 @@ end
 
 local function keep(name)
   local raw = CH[name]
-  CH[name] = function(self, a, b, c, d)
+  CH[name] = function(self, a, b, c, d, e)
     local db, now = self:DB(), time()
     -- (the boards' 30 days move with the clock: worked out again each hour)
     if db ~= keptDb or now - keptAt > 3600 or now < keptAt then kept, keptDb, keptAt = {}, db, now end
-    local k = name .. "|" .. keyOf(a) .. "|" .. keyOf(b) .. "|" .. keyOf(c) .. "|" .. keyOf(d)
+    local k = name .. "|" .. keyOf(a) .. "|" .. keyOf(b) .. "|" .. keyOf(c) .. "|" .. keyOf(d) .. "|" .. keyOf(e)
     local v = kept[k]
     if v == nil then
-      v = raw(self, a, b, c, d)
+      v = raw(self, a, b, c, d, e)
       kept[k] = (v == nil) and false or v
     end
     if v == false then return nil end
