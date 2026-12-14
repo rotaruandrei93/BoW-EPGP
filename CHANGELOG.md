@@ -1,5 +1,13 @@
 # Changelog
 
+## 5.8.30
+- Rankings → Last Raids: the fight menu starts with **Bosses + Trash**, then Bosses and Trash, then the bosses.
+- **Wipes** is now a tick beside the fight menu, not in it. It shows how many wipes the fight on screen had: the boss's own on a boss, the raid's on Bosses and Bosses + Trash. It doesn't show on Trash.
+- Bosses you wiped on but never killed (C'Thun, say) are in the fight menu now, marked "(not killed)". Picking one shows what everyone did over those wipes.
+- A new **pull picker** beside the tick, on a boss with wipes: All Pulls, the Kill, or one wipe on its own ("Wipe 2 · 1:00"). On a boss never killed: All Wipes or one wipe. Hovering a player shows their abilities for that pull.
+- The time in combat moved to the top right of the list.
+- Needs WrynnPost 5.8.30 for one wipe on its own and each wipe's time. Raids from an older WrynnPost are asked for again.
+
 ## 5.8.29
 - Rankings → Last Raids: an **Include Wipes** tick at the bottom of the fight menu, as on Chronicle (Damage and Healing).
   - With it on, a boss's number is everything a player did on the kill and the wipes, over the time of both. On Bosses, that includes bosses wiped on but never killed.

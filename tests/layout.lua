@@ -581,6 +581,15 @@ pcall(function()
   rp:Refresh() this = rp.rows[4] rp.rows[4].__scripts.OnEnter() pcall(shot, "rankings-raid") rp.rows[4].__scripts.OnLeave()
   rp.boss, rp.metric = 1, "hps"
   rp:Refresh() pcall(shot, "rankings-boss-healing")
+  -- the wipes: two on the first boss, three on one never killed (made up)
+  local r1 = CH:Raid("bw1x")
+  r1.wp = { { n = r1.b[1].n, s = 150, c = 2, a = { 70, 80 }, d = r1.b[1].d, h = r1.b[1].h },
+    { n = "The Prophet of Old", s = 240, c = 3, a = { 60, 90, 90 }, d = r1.b[1].d, h = r1.b[1].h } }
+  rp.boss, rp.metric, rp.wipes = 1, "dps", true
+  rp:Refresh() pcall(shot, "rankings-boss-wipes")
+  rp.boss, rp.wipeK = nil, 2
+  rp:Refresh() pcall(shot, "rankings-wiped-only")
+  rp.wipeK, rp.wipes = nil, nil
   rp.view, rp.boss = "guild", nil
   rp:Refresh() pcall(shot, "rankings-guild")
   rp.metric = "dps"

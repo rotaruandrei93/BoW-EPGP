@@ -40,7 +40,7 @@ CH.KEEP_DAYS = 60
 CH.ASK_GAP = 300        -- at most one ask every 5 minutes
 CH.BOARD_DAYS = 30
 CH.BOARD_MIN = 3        -- boss kills, to be on the guild board
-CH.FORMAT = 12          -- raids older than this are asked for again (3: tanks, wipes, deaths; 4: the tank score; 5: tanks enemy by enemy; 6: only who was tanking; 7: swaps, Buru, cats; 8: every healer, spec per boss; 9: the boss's debuffs, death times right; 10: the trash; 11: the trash's tanks; 12: the wipes)
+CH.FORMAT = 13          -- raids older than this are asked for again (3: tanks, wipes, deaths; 4: the tank score; 5: tanks enemy by enemy; 6: only who was tanking; 7: swaps, Buru, cats; 8: every healer, spec per boss; 9: the boss's debuffs, death times right; 10: the trash; 11: the trash's tanks; 12: the wipes; 13: each wipe's time)
 
 local function me() return UnitName("player") end
 local function say(msg) if sepgp and sepgp.defaultPrint then sepgp:defaultPrint(msg) end end
@@ -125,7 +125,12 @@ local function valid(t)
     raid.wp = {}
     for _, w in ipairs(t.wp) do
       if type(w) == "table" and type(w.n) == "string" and tonumber(w.s) then
-        table.insert(raid.wp, { n = string.sub(w.n, 1, 60), s = tonumber(w.s), c = tonumber(w.c) or 1,
+        -- (a: each wipe's seconds, in order, WrynnPost 5.8.30)
+        local each = {}
+        for x in string.gfind(type(w.a) == "string" and w.a or "", "%d+") do
+          if table.getn(each) < 49 then table.insert(each, tonumber(x)) end
+        end
+        table.insert(raid.wp, { n = string.sub(w.n, 1, 60), s = tonumber(w.s), c = tonumber(w.c) or 1, a = each,
           d = type(w.d) == "string" and w.d or "", h = type(w.h) == "string" and w.h or "" })
       end
     end
@@ -306,6 +311,80 @@ function CH:Secs(raid, bossIndex, scope, wipes)
   end
   if scope and raid.tr then secs = secs + (raid.tr.s or 0) end
   return secs
+end
+
+-- the bosses wiped on and never killed: { {k = place in wp, n = name, c = wipes} }
+function CH:WipedOnly(raid)
+  local out, killed = {}, {}
+  for _, b in ipairs(raid and raid.b or {}) do killed[b.n] = true end
+  for k, w in ipairs(raid and raid.wp or {}) do
+    if not killed[w.n] then table.insert(out, { k = k, n = w.n, c = w.c or 1 }) end
+  end
+  return out
+end
+
+-- the list for a boss wiped on only (k: its place in wp): what each did over its wipes
+function CH:WipeRows(raid, k, metric)
+  local w = raid and raid.wp and raid.wp[k]
+  if not w then return {} end
+  local heal = healers(self, raid)
+  local dealt = {}
+  for i in string.gfind(w.d, "(%d+):%d+") do dealt[tonumber(i)] = true end
+  local rows = {}
+  for i, amt in string.gfind((metric == "hps") and w.h or w.d, "(%d+):(%d+)") do
+    local name, class = who(raid, i)
+    -- (healers by the raid's kills; someone who only healed here, on healing)
+    if name and ((metric == "hps") == (heal[name] and true or false) or (metric == "hps" and not dealt[tonumber(i)])) then
+      table.insert(rows, { name = name, class = class, value = math.floor(tonumber(amt) / math.max(1, w.s) + 0.5),
+        i = tonumber(i), spec = specOf(raid, i), deaths = 0 })
+    end
+  end
+  table.sort(rows, function(x, y)
+    if x.value ~= y.value then return x.value > y.value end
+    return x.name < y.name
+  end)
+  return rows
+end
+
+-- a killed boss's place in wp (nil: no wipes on it)
+function CH:WipeK(raid, bossIndex)
+  local b = raid and bossIndex and raid.b[bossIndex]
+  for k, w in ipairs(b and raid.wp or {}) do if w.n == b.n then return k end end
+end
+
+-- one wipe on its own (the m-th wipe on the k-th boss of wp), from the
+-- details WrynnPost sends for it: what each did over that wipe; nil when the
+-- details aren't here yet
+function CH:AttemptRows(raid, k, m, metric)
+  local det = self:Details(raid, self.AttemptB(k, m))
+  if not det then return end
+  local heal = healers(self, raid)
+  local function sums(s)
+    local out = {}
+    for entry in string.gfind(s or "", "[^;]+") do
+      local _, _, i, rest = string.find(entry, "^(%d+)~(.*)$")
+      if i then
+        local t = 0
+        for amt in string.gfind(rest, "[^~%^]+~(%d+)~%d+~%d+") do t = t + tonumber(amt) end
+        out[tonumber(i)] = t
+      end
+    end
+    return out
+  end
+  local dealt = sums(det.d)
+  local rows = {}
+  local secs = math.max(1, det.s or 1)
+  for i, amt in pairs((metric == "hps") and sums(det.h) or dealt) do
+    local name, class = who(raid, i)
+    if name and amt > 0 and ((metric == "hps") == (heal[name] and true or false) or (metric == "hps" and not dealt[i])) then
+      table.insert(rows, { name = name, class = class, value = math.floor(amt / secs + 0.5), i = i, spec = specOf(raid, i), deaths = 0 })
+    end
+  end
+  table.sort(rows, function(x, y)
+    if x.value ~= y.value then return x.value > y.value end
+    return x.name < y.name
+  end)
+  return rows
 end
 
 -- how many wipes the raid had (or on a boss), from WrynnPost 5.8.29
@@ -1094,6 +1173,56 @@ CH.DETAIL_V = 3         -- details older than this are asked for once more (2: p
 CH.TRASH_B, CH.ALL_B = 900, 901
 -- (+ 1000: with the wipes; the trash has none)
 CH.WIPES_B = 1000
+CH.WIPED_B = 500 -- (+ k: the k-th boss of the wipes, never killed; always with the wipes)
+-- (3000 + (k - 1) * 50 + m: the m-th wipe on the k-th boss of the wipes, on its own)
+CH.ATTEMPT_B = 3000
+function CH.AttemptB(k, m) return CH.ATTEMPT_B + (k - 1) * 50 + m end
+
+-- what a details number shows: { boss = index, scope, wipes, k = place in wp,
+-- m = the one wipe, label }
+function CH:Picked(raid, b)
+  local v = {}
+  if b > self.ATTEMPT_B then
+    v.k, v.m = math.floor((b - self.ATTEMPT_B - 1) / 50) + 1, math.mod(b - self.ATTEMPT_B - 1, 50) + 1
+  else
+    v.wipes = b >= self.WIPES_B or nil
+    local base = math.mod(b, self.WIPES_B)
+    if base > self.WIPED_B and base < self.TRASH_B then v.k = base - self.WIPED_B
+    elseif base == self.TRASH_B then v.scope = "trash"
+    elseif base == self.ALL_B then v.scope = "all"
+    elseif base > 0 then v.boss = base end
+  end
+  local w = v.k and raid.wp and raid.wp[v.k]
+  if v.k and w then
+    for i, x in ipairs(raid.b) do if x.n == w.n then v.boss = i end end
+    if not v.m then v.wipes = true end
+  end
+  local name = (w and w.n) or (v.boss and raid.b[v.boss] and raid.b[v.boss].n)
+  v.label = (v.m and (name .. "  ·  Wipe " .. v.m)) or (v.k and (name .. "  ·  Wipes"))
+    or ((name or (v.scope == "trash" and "Trash") or (v.scope == "all" and "Bosses + Trash") or "Bosses")
+      .. (v.wipes and " + Wipes" or ""))
+  return v
+end
+
+-- the list for what a details number shows (nil: a wipe's details not here yet)
+function CH:PickedRows(raid, b, metric)
+  local v = self:Picked(raid, b)
+  if v.m then return self:AttemptRows(raid, v.k, v.m, metric) end
+  if v.k and not v.boss then return self:WipeRows(raid, v.k, metric) end
+  return self:Rows(raid, v.boss, metric, v.scope, v.wipes)
+end
+
+-- its time in combat
+function CH:PickedSecs(raid, b)
+  local v = self:Picked(raid, b)
+  local w = v.k and raid.wp and raid.wp[v.k]
+  if v.m then
+    local det = self:Details(raid, b)
+    return (w and w.a and w.a[v.m]) or (det and det.s) or 0
+  end
+  if v.k and not v.boss then return w and w.s or 0 end
+  return self:Secs(raid, v.boss, v.scope, v.wipes)
+end
 function CH.ScopeB(scope, boss, wipes)
   if scope == "trash" then return CH.TRASH_B end
   local b = (scope == "all") and CH.ALL_B or (boss or 0)
@@ -1129,8 +1258,18 @@ function CH:StoreDetails(t)
   local raid = self:Raid(t.id)
   local b = tonumber(t.b)
   local base = b and math.mod(b, self.WIPES_B)
-  if not raid or not b or b < 0 or b >= 2 * self.WIPES_B
-    or (base > table.getn(raid.b) and base ~= self.TRASH_B and base ~= self.ALL_B) then return end
+  local wipedOnly = base and base > self.WIPED_B and base < self.TRASH_B and b >= self.WIPES_B
+    and raid and raid.wp and raid.wp[base - self.WIPED_B]
+  -- (one wipe on its own: 3000 + (k - 1) * 50 + m)
+  local attempt
+  if raid and b and b > self.ATTEMPT_B then
+    local k, m = math.floor((b - self.ATTEMPT_B - 1) / 50) + 1, math.mod(b - self.ATTEMPT_B - 1, 50) + 1
+    local w = raid.wp and raid.wp[k]
+    attempt = w and m <= (w.c or 1)
+    if not attempt then return end
+  end
+  if not raid or not b or b < 0 or (b >= 2 * self.WIPES_B and not attempt)
+    or (not attempt and base > table.getn(raid.b) and base ~= self.TRASH_B and base ~= self.ALL_B and not wipedOnly) then return end
   local d = self:DB()
   d.det = d.det or {}
   d.det[raid.id] = d.det[raid.id] or {}
@@ -1313,7 +1452,7 @@ function CH:BotNote()
     return "WrynnPost has no raids yet: it may still be reading Chronicle (Refresh again in a few minutes)"
   end
 end
-CH.BOT_VERSION = "5.8.29"
+CH.BOT_VERSION = "5.8.30"
 
 -- a message from the bot (raidcal.lua checked it is the bot)
 function CH:OnBot(cmd, data)
