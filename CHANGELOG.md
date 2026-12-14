@@ -1,5 +1,9 @@
 # Changelog
 
+## 5.8.23
+- Consumes: protection potions show up (with WrynnPost 5.8.23). Greater Nature, Shadow, Fire, Frost, Arcane and Holy Protection Potions were never counted: Chronicle's log names their buffs with a space after ("Nature Protection "), so the bot never matched them. It now reads them by their spell, and a priest's Shadow Protection buff is no longer taken for a potion.
+- A raid's consumables kept from an older WrynnPost are asked for once more when you look at them, so last raids get the potions too.
+
 ## 5.8.22
 - Officer > Raid Prep: Undo C'Thun. Everyone goes back to the group they were in before C'Thun Groups (players who joined since stay where they are), and the 8 C'Thun marks come off (a mark someone changed since is left alone). Raid leader or assistant.
 

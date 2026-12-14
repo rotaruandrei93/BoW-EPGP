@@ -890,6 +890,7 @@ end
 ---------------------------------------------------------------------------
 CH.DETAIL_RAIDS = 14    -- details kept for the raids looked at last
 CH.DETAIL_GAP = 30      -- seconds between asks for the same thing
+CH.DETAIL_V = 2         -- details older than this are asked for once more (2: protection potions by spell)
 
 function CH:Details(raid, b)
   local det = raid and self:DB().det
@@ -899,13 +900,18 @@ end
 -- ask the bot (once in a while); false when we have it or can't ask
 function CH:AskDetails(raid, b)
   b = b or 0
-  if not raid or self:Details(raid, b) then return false end
+  if not raid then return false end
+  local have = self:Details(raid, b)
+  local k = raid.id .. "#" .. b
+  -- (kept from an older bot: asked once more this session, still shown meanwhile)
+  self.detRedo = self.detRedo or {}
+  if have and ((have.v or 1) >= self.DETAIL_V or self.detRedo[k]) then return false end
   local RC = sepgp_raidcal
   if not (RC and self:Bot()) then return false end
   self.detAsked = self.detAsked or {}
-  local k = raid.id .. "#" .. b
   if self.detAsked[k] and GetTime() - self.detAsked[k] < self.DETAIL_GAP then return false end
   self.detAsked[k] = GetTime()
+  if have then self.detRedo[k] = true end
   return RC:Send("RCHROND", { id = raid.id, b = b })
 end
 
@@ -918,7 +924,7 @@ function CH:StoreDetails(t)
   d.det = d.det or {}
   d.det[raid.id] = d.det[raid.id] or {}
   d.det[raid.id][b] = { s = tonumber(t.s) or 0, d = type(t.d) == "string" and t.d or "", h = type(t.h) == "string" and t.h or "",
-    t = type(t.t) == "string" and t.t or nil }
+    t = type(t.t) == "string" and t.t or nil, v = tonumber(t.v) or 1 }
   if b == 0 and type(t.c) == "string" then d.det[raid.id].c = t.c end
   if b == 0 and type(t.g) == "string" then d.det[raid.id].g = t.g end
   -- the details of the raids looked at last are kept (it kept the 8
@@ -1096,7 +1102,7 @@ function CH:BotNote()
     return "WrynnPost has no raids yet: it may still be reading Chronicle (Refresh again in a few minutes)"
   end
 end
-CH.BOT_VERSION = "5.8.13"
+CH.BOT_VERSION = "5.8.23"
 
 -- a message from the bot (raidcal.lua checked it is the bot)
 function CH:OnBot(cmd, data)
