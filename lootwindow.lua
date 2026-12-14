@@ -86,6 +86,18 @@ local function raiderTakes(link, q, coin)
 end
 LW.raiderTakes = raiderTakes
 
+-- a line in the debug log (the problem report shows the last ones): what
+-- Take all did with each slot, so a corpse that wouldn't loot can be told
+local function trace(fmt, a1, a2, a3, a4, a5)
+  if sepgp and sepgp.writeDebugLog then
+    pcall(function() sepgp:writeDebugLog("LOOTWIN | " .. string.format(fmt, a1, a2, a3, a4, a5)) end)
+  end
+end
+local function nameOfLink(link)
+  local _, _, n = string.find(link or "", "%[(.-)%]")
+  return n or "?"
+end
+
 -- snapshot when it opens; a slot handed out stays listed, greyed, with who got it
 -- (a raider's quest items go below the bid line, with Take all)
 function LW:Read()
@@ -328,10 +340,12 @@ function LW:TakeAllNow()
   self.taking = {}
   self.givenTo = self.givenTo or {}
   local blocked, sent = 0, 0
+  trace("take all: %s, %d slots, threshold %d", ml and "master looter" or "raider", GetNumLootItems() or 0, threshold)
   for slot = (GetNumLootItems() or 0), 1, -1 do
     local tex, _, _, q = GetLootSlotInfo(slot)
     local link = GetLootSlotLink(slot)
     local coin = (LootSlotIsCoin and LootSlotIsCoin(slot)) or (tex and not link)
+    trace("slot %d: %s q%s%s", slot, coin and "coins" or nameOfLink(link), tostring(q), (link and questItem(link)) and " quest" or "")
     if not ml then
       -- a raider: what the game lets them take (the rest is the master looter's)
       if raiderTakes(link, q, coin) then
@@ -375,6 +389,7 @@ function LW:CheckTaken()
     elseif raiderTakes(link, q, coin) then
       left = left + 1
     end
+    if left > 0 and (coin or link) then trace("kept by the game: slot %d %s q%s", slot, coin and "coins" or nameOfLink(link), tostring(q)) end
   end
   if left == 0 then return end
   self.gameWindow = true
@@ -392,6 +407,7 @@ function LW:CheckTaken()
 end
 function LW:OnBindConfirm(slot)
   local t = self.taking and self.taking[slot]
+  trace("bind on pickup asked: slot %s, %s", tostring(slot), (t and GetTime() - t < 5) and "confirmed" or "left to you")
   if t and GetTime() - t < 5 and ConfirmLootSlot then
     self.taking[slot] = nil
     ConfirmLootSlot(slot)

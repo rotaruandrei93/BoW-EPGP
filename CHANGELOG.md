@@ -1,7 +1,8 @@
 # Changelog
 
 ## 5.8.20
-- Loot window for raiders (someone else master-loots): Take all takes what the game lets a raider take: coins, anything under the loot threshold, and quest items such as AQ40's Qiraji Lord's Insignia (one for everyone). Before, it tried the master looter's greens and skipped quest items, so nothing was taken and the game's window popped up.
+- Loot window for raiders (someone else master-loots): Take all takes what the game lets a raider take: coins, anything under the loot threshold (bind-on-pickup whites included, confirmed for you) and quest items (one for everyone). It no longer tries the master looter's greens.
+- Take all writes what it did with each slot to the debug log, so the problem report shows why a corpse wouldn't loot.
 - A raider's quest items are listed with Take all, not as items to bid on.
 - Raiders can click an item in the loot window to take it, as on the game's window.
 - When the game's window does open (something it wouldn't hand over), a looted item's icon goes from it. With pfUI or another loot addon the game's window got no loot updates of its own and kept showing what you had looted.

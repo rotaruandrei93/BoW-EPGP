@@ -181,6 +181,28 @@ test("the game's window, opened when the game kept something: a looted item's bu
   done()
 end)
 
+test("raiders: a bind-on-pickup white (one for everyone) is taken by Take all and confirmed; the debug log says so", function()
+  masterRaid()
+  wow.lootMasterPartyID, wow.lootMasterRaidID = 1, 2   -- Alice loots
+  local IDOL = "|cffffffff|Hitem:20876:0:0:0|h[Idol of Death]|h|r"
+  local f = open({ HALO, IDOL })
+  wow.lootQuality = { [2] = 1 }
+  LW.items, LW.small = LW:Read()
+  LW:Refresh()
+  local confirmed
+  ConfirmLootSlot = function(slot) confirmed = slot end
+  SEPGP_DEBUG_LOG = {}
+  wow.looted = {}
+  click(f.take)
+  eq(wow.looted[1], 2, "the white taken")
+  wow.fire("LOOT_BIND_CONFIRM", 2)
+  eq(confirmed, 2, "bind on pickup confirmed")
+  ConfirmLootSlot = nil
+  local log = table.concat(SEPGP_DEBUG_LOG, "\n")
+  ok(string.find(log, "take all: raider") and string.find(log, "Idol of Death q1") and string.find(log, "confirmed"), log)
+  done()
+end)
+
 test("soft-reserve raids: who reserved it, Roll starts the roll", function()
   masterRaid()
   wow.zone = "Zul'Gurub"
