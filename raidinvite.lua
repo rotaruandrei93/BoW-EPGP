@@ -380,10 +380,12 @@ function INV:MarkCthun(groups)
     end
   end
   local picks, said = INV.cthunMarks(members, groups), {}
+  self.cthunMarked = {}
   for g = 1, 8 do
     local name = picks[g]
     if name and unit[name] then
       SetRaidTarget(unit[name], INV.CTHUN_MARK[g])
+      self.cthunMarked[name] = INV.CTHUN_MARK[g]
       table.insert(said, string.format("%d %s %s", g, MARK_NAME[INV.CTHUN_MARK[g]], name))
     end
   end
@@ -407,6 +409,12 @@ function INV:SortGroups(how)
     end
   end
   local want = (how == "cthun" and INV.planCthun or INV.plan)(members)
+  -- C'Thun: the groups as they were, for Undo C'Thun (the first sort's,
+  -- when it's pressed again)
+  if how == "cthun" and not self.beforeCthun then
+    self.beforeCthun = {}
+    for name, c in pairs(cur) do self.beforeCthun[name] = c.group end
+  end
   local moves = INV.moves(cur, want)
   for _, m in ipairs(moves) do
     if m[1] == "set" then SetRaidSubgroup(m[2], m[3]) else SwapRaidSubgroup(m[2], m[3]) end
@@ -417,6 +425,43 @@ function INV:SortGroups(how)
     string.format("Groups sorted %s (%d moves).", what, table.getn(moves)))
   -- (marked by the plan: the moves reach the roster a moment later)
   if how == "cthun" then self:MarkCthun(want) end
+  return moves
+end
+
+-- C'Thun is over: everyone back in the group they were in before C'Thun
+-- Groups (those who joined since stay where they are), and its marks off
+function INV:UndoCthun()
+  local before = self.beforeCthun
+  if not before then return nil, "Nothing to undo: C'Thun Groups wasn't used (since the last undo)." end
+  local n = GetNumRaidMembers() or 0
+  if n == 0 then return nil, "You're not in a raid." end
+  if not (IsRaidLeader() or IsRaidOfficer()) then return nil, "You need to lead the raid, or be an assistant." end
+  local cur, want, unit = {}, {}, {}
+  for i = 1, n do
+    local name, _, group = GetRaidRosterInfo(i)
+    if name then
+      cur[name] = { index = i, group = group or 1 }
+      want[name] = before[name] or group or 1
+      unit[name] = "raid" .. i
+    end
+  end
+  local moves = INV.moves(cur, want)
+  for _, m in ipairs(moves) do
+    if m[1] == "set" then SetRaidSubgroup(m[2], m[3]) else SwapRaidSubgroup(m[2], m[3]) end
+  end
+  -- the marks C'Thun Groups set, if they're still the ones on those players
+  local cleared = 0
+  if SetRaidTarget then
+    for name, icon in pairs(self.cthunMarked or {}) do
+      local u = unit[name]
+      if u and (not GetRaidTargetIndex or GetRaidTargetIndex(u) == icon) then
+        SetRaidTarget(u, 0)
+        cleared = cleared + 1
+      end
+    end
+  end
+  self.beforeCthun, self.cthunMarked = nil, nil
+  say(string.format("C'Thun undone: groups as before (%d moves), %d marks off.", table.getn(moves), cleared))
   return moves
 end
 

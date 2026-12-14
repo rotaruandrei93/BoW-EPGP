@@ -228,6 +228,38 @@ test("C'Thun groups with a short raid: all 8 spots used, groups of 1 or 2, each 
   for _, g in pairs(q) do ok(not seen[g], "one each") seen[g] = true end
 end)
 
+test("Undo C'Thun: everyone back in their group, the C'Thun marks off", function()
+  fresh()
+  wow.raid = {}
+  local classes = { "Warrior", "Priest", "Rogue", "Mage", "Druid", "Hunter", "Warlock", "Paladin", "Rogue", "Mage" }
+  for i = 1, 20 do
+    table.insert(wow.raid, { name = "P" .. i, class = classes[math.mod(i - 1, 10) + 1], level = 60, online = 1, group = math.ceil(i / 5) })
+  end
+  local was = {}
+  for _, m in ipairs(wow.raid) do was[m.name] = m.group end
+  INV.roles, INV.beforeCthun, INV.cthunMarked = {}, nil, nil
+  local marks = {}
+  SetRaidTarget = function(unit, i) marks[unit] = (i ~= 0) and i or nil end
+  GetRaidTargetIndex = function(unit) return marks[unit] end
+  ok(INV:SortGroups("cthun"), "sorted")
+  local moved = false
+  for _, m in ipairs(wow.raid) do if m.group ~= was[m.name] then moved = true end end
+  ok(moved, "C'Thun moved people")
+  local n = 0
+  for _ in pairs(marks) do n = n + 1 end
+  eq(n, 8, "8 marks")
+  -- someone else's skull on one of them stays
+  marks["raid1"] = marks["raid1"] and 8 or marks["raid1"]
+  ok(INV:UndoCthun(), "undone")
+  for _, m in ipairs(wow.raid) do eq(m.group, was[m.name], m.name .. " back in group " .. was[m.name]) end
+  n = 0
+  for _ in pairs(marks) do n = n + 1 end
+  ok(n <= 1, "the marks off")
+  local okU, err = INV:UndoCthun()
+  ok(not okU and string.find(err, "Nothing to undo"), tostring(err))
+  SetRaidTarget, GetRaidTargetIndex = nil, nil
+end)
+
 test("consumables: buffs sorted into flask / elixirs / food", function()
   eq(PREP.kind("Flask of the Titans"), "flask")
   eq(PREP.kind("Elixir of the Mongoose"), "elixir")

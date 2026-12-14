@@ -1,5 +1,8 @@
 # Changelog
 
+## 5.8.22
+- Officer > Raid Prep: Undo C'Thun. Everyone goes back to the group they were in before C'Thun Groups (players who joined since stay where they are), and the 8 C'Thun marks come off (a mark someone changed since is left alone). Raid leader or assistant.
+
 ## 5.8.21
 - Rankings, Whole Raid: worked out as Chronicle does: a player's damage (or healing) on all the bosses over all the bosses' time. A boss they missed or did nothing on counts as nothing; before, it was left out of their average, so someone out for the longest fight came out on top.
 - Who counts as a healer is decided over the whole raid, not boss by boss: a feral who healed a little more than they hit on one boss no longer drops off that boss's damage (or out of the raid's average).
