@@ -301,23 +301,40 @@ function R3:PaintRest(p, grow)
   L.bar:Update(p.tkRest or 0, math.max(0, table.getn(items) - 3), table.getn(L.rows))
 end
 
+-- open a fight from the tanks: a boss (bi from 1), or the trash (0)
+function R3.Open(p, rid, bi)
+  if bi == 0 then
+    p:Go(rid, nil, "dps")
+    p.scope = "trash"
+    p:Refresh()
+  else
+    p:Go(rid, bi, "dps")
+  end
+end
+
 function R3:PaintTanks(p, grow)
   local raid = CH:Raid(p.raidId)
   p.raidDrop:SetLabel(RK.raidLabel(raid))
   -- the 30-day board; Last raids: that raid's tanks
   local L = p.tLeft
   local perRaid = p.view == "raids" and p.shown ~= "youtanks" and raid
-  local rows = perRaid and CH:TankBoard(nil, raid) or CH:TankBoard()
+  -- all the bosses, the bosses and trash, or the trash (its fights together)
+  local scope = perRaid and CH:TrashBoss(raid) and p.scope or nil
+  local SCOPE = { all = "Bosses + Trash", trash = "Trash" }
+  if perRaid then p.bossDrop:SetLabel(SCOPE[scope or ""] or "All Bosses") end
+  local rows = perRaid and CH:TankBoard(nil, raid, scope) or CH:TankBoard()
   local most = rows[1] and rows[1].score or 1
   local items = {}
   for _, r in ipairs(rows) do
     local place = r.style and (RK.ord(r.stylePlace) .. " of " .. r.styleOf .. " " .. r.style .. " tanks") or nil
     table.insert(items, { name = r.name, class = r.class, row = r, share = r.score / math.max(1, most),
       label = tostring(r.score), noScore = true,
-      tip = tankTip(r.name, r, { r.n .. " boss kills tanked" .. (place and ("  ·  " .. place) or "")
+      tip = tankTip(r.name, r, { (scope == "trash" and "The trash, all its fights together"
+          or scope == "all" and (r.n .. " tanked: the bosses, the trash as one")
+          or (r.n .. " boss kills tanked")) .. (place and ("  ·  " .. place) or "")
         .. (perRaid and "  ·  this raid" or ""),
         "|cff999999Click: open their best fight|r" }),
-      go = r.bestRaid and function() p:Go(r.bestRaid, r.bestBoss, "dps") end or nil })
+      go = r.bestRaid and function() R3.Open(p, r.bestRaid, r.bestBoss) end or nil })
   end
   self:Filter(p, items)
   -- the podium: their threat a second (or, from an older bot, the share
@@ -337,7 +354,7 @@ function R3:PaintTanks(p, grow)
   for _, c in ipairs(L.strip) do
     local best
     if not mine and L.stripFits then
-      if perRaid then best = CH:Rows(raid, nil, c.kind)[1] else best = CH:Board(c.kind)[1] end
+      if perRaid then best = CH:Rows(raid, nil, c.kind, scope)[1] else best = CH:Board(c.kind)[1] end
     end
     if best then
       c.icon:SetTexture(RK.classIcon(best.class))
@@ -356,7 +373,7 @@ function R3:PaintTanks(p, grow)
     self:PaintYou(p, rows, grow)
   else
     L.you:Hide()
-    L.title:SetText(perRaid and ("Tanks  ·  " .. RK.shortName(raid.n) .. "  ·  Tank Score")
+    L.title:SetText(perRaid and ("Tanks  ·  " .. RK.shortName(raid.n) .. (scope and ("  ·  " .. SCOPE[scope]) or "") .. "  ·  Tank Score")
       or ("Tanks  ·  " .. CH.BOARD_DAYS .. " Days  ·  Tank Score"))
   end
   if mine then
@@ -397,7 +414,7 @@ function R3:PaintTanks(p, grow)
     local groups, order = {}, {}
     for _, e in ipairs(CH:TankEntries()) do
       if e.boss.tk and e.boss.tk ~= "" then any = true end
-      if not p.classFilter or e.t.class == p.classFilter then
+      if not e.trash and (not p.classFilter or e.t.class == p.classFilter) then
         local g = groups[e.boss.n]
         if not g then g = {} groups[e.boss.n] = g table.insert(order, e.boss.n) end
         table.insert(g, e)
@@ -416,7 +433,11 @@ function R3:PaintTanks(p, grow)
     -- the raid's tanks, boss by boss
     R.title:SetText("Tanks  ·  " .. (raid and raid.n or ""))
     R.heads[2]:SetText("Tank")
-    for bi, b in ipairs(raid and raid.b or {}) do
+    local fights = {}
+    if scope ~= "trash" then for bi, b in ipairs(raid and raid.b or {}) do table.insert(fights, { bi, b }) end end
+    if scope then table.insert(fights, { 0, CH:TrashBoss(raid) }) end
+    for _, f in ipairs(fights) do
+      local bi, b = f[1], f[2]
       if b.tk and b.tk ~= "" then any = true end
       local tanks = CH:Tanks(raid, b)
       for k, t in ipairs(tanks) do
@@ -451,7 +472,7 @@ function R3:PaintTanks(p, grow)
       r.cells[6]:SetText(t.dtps)
       r.tip = tankTip(t.name .. "  ·  " .. e.bossName, t, e.when and { e.when, "|cff999999Click: open the fight|r" } or { "|cff999999Click: open the fight|r" }, se)
       local bi, rid = e.bi, e.raid.id
-      r.go = function() p:Go(rid, bi, "dps") end
+      r.go = function() R3.Open(p, rid, bi) end
     end
   end
   if p.tkCount == 0 then

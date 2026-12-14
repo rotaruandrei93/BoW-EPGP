@@ -521,12 +521,14 @@ local function pickers(p)
   p.bossDrop = dropdown(p, 176, function()
     local out = { { text = "All Bosses", value = 0 } }
     local r = CH:Raid(p.raidId)
-    -- the trash, when WrynnPost sent it (5.8.26 and later)
-    if r and r.tr then
+    -- the trash, when WrynnPost sent it (5.8.26 and later; its tanks 5.8.27)
+    local tanks = p.metric == "tanks"
+    if r and r.tr and (not tanks or CH:TrashBoss(r)) then
       table.insert(out, { text = "Bosses + Trash", value = -1 })
       table.insert(out, { text = "Trash", value = -2 })
     end
-    if r then for i, b in ipairs(r.b) do table.insert(out, { text = b.n, value = i }) end end
+    -- (the Tanks view lists the bosses itself)
+    if r and not tanks then for i, b in ipairs(r.b) do table.insert(out, { text = b.n, value = i }) end end
     return out
   end, function(v)
     p.boss = (v > 0) and v or nil
@@ -690,6 +692,7 @@ local function tankTops(class)
   local best, order, kills = {}, {}, {}
   local fights = 0
   for _, e in ipairs(CH:TankEntries()) do
+   if not e.trash then -- (boss kills only)
     local key = e.raid.id .. ":" .. e.bi
     if not kills[key] then kills[key] = true fights = fights + 1 end
     if not class or e.t.class == class then
@@ -700,6 +703,7 @@ local function tankTops(class)
         best[bn] = { boss = bn, name = e.t.name, class = e.t.class, value = e.score or 0, raid = e.raid.id, b = e.bi }
       end
     end
+   end
   end
   local out = {}
   for _, bn in ipairs(order) do table.insert(out, best[bn]) end
@@ -918,7 +922,7 @@ local function paintRaid(p, grow)
         r.score and ("Score " .. r.score .. (boss and "" or " (average of the bosses)"))
           or (scope and "No score: Chronicle scores bosses only" or "No score") } })
   end
-  if p.ext and not scope then p.ext:RaidItems(p, raid, items, metric) end
+  if p.ext then p.ext:RaidItems(p, raid, items, metric, scope) end
   p.items = items
   paintRows(p.rows, items, p.offset, grow)
   startSparkle(p, { p.rows })
@@ -937,8 +941,8 @@ local function paintRaid(p, grow)
   -- the top tank: on a boss, the best tank score there; on the whole raid,
   -- the raid's tank podium's first
   local tank
-  if scope == "trash" then
-    tank = nil -- (tanks are read on bosses only)
+  if scope then
+    tank = CH:TankBoard(nil, raid, scope)[1]
   elseif p.boss then
     for _, t in ipairs(CH:Tanks(raid, raid.b[p.boss])) do
       local sc = CH:TankScore(raid, p.boss, t.name)
@@ -1099,7 +1103,7 @@ end
 
 local function showOnly(p, view)
   local function vis(o, on) if on then o:Show() else o:Hide() end end
-  vis(p.raidDrop, view == "raids" or (view == "consumes" and p.cScope == "raid") or (view == "tanks" and p.view ~= "guild")) vis(p.bossDrop, view == "raids") vis(p.length, view == "raids")
+  vis(p.raidDrop, view == "raids" or (view == "consumes" and p.cScope == "raid") or (view == "tanks" and p.view ~= "guild")) vis(p.bossDrop, view == "raids" or view == "tanks") vis(p.length, view == "raids")
   vis(p.left, view == "raids") vis(p.right, view == "raids")
   local picked = pickedBoard(p)
   for m, c in pairs(p.board) do vis(c, view == "guild" and m == picked) end

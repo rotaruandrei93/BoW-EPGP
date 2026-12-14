@@ -106,6 +106,8 @@ function R2:Tip(owner, raid, b, metric, row)
   f.name:SetText(K.classText(row.name, row.class))
   f.spec:SetText(string.upper(((row.spec and (row.spec .. " ")) or "") .. (row.class or "")))
   local boss = b > 0 and raid.b[b]
+  -- the trash, or the bosses and trash together
+  local scope = (b == CH.TRASH_B and "trash") or (b == CH.ALL_B and "all") or nil
   f.heads[2]:SetText(METRIC[metric])
   local list, secs, total = CH:Abilities(raid, b, metric, row.i)
   local notes = {}
@@ -128,7 +130,7 @@ function R2:Tip(owner, raid, b, metric, row)
   end
   -- the best of their class in this fight
   if row.class then
-    for _, o in ipairs(CH:Rows(raid, b > 0 and b or nil, metric)) do
+    for _, o in ipairs(CH:Rows(raid, boss and b or nil, metric, scope)) do
       if o.class == row.class then
         if o.name ~= row.name then
           table.insert(notes, string.format("Top %s here: %s %d (%d)", row.class, o.name, o.value, row.value - o.value))
@@ -139,7 +141,7 @@ function R2:Tip(owner, raid, b, metric, row)
   end
   local pb = boss and CH:PB(row.name, boss.n, metric)
   if pb and pb.id == raid.id then table.insert(notes, "|cffffd100Personal best on " .. boss.n .. "|r") end
-  f.sub:SetText((boss and boss.n or "All Bosses") .. "  ·  " .. row.value .. " " .. METRIC[metric] ..
+  f.sub:SetText((boss and boss.n or (scope == "trash" and "Trash") or (scope == "all" and "Bosses + Trash") or "All Bosses") .. "  ·  " .. row.value .. " " .. METRIC[metric] ..
     (row.score and ("  ·  score " .. row.score) or ""))
   local n = 0
   if list then
@@ -148,10 +150,13 @@ function R2:Tip(owner, raid, b, metric, row)
     -- so they add up to it where the log reads a little differently
     -- (Razorgore's healing, a pet the log doesn't tie to its owner)
     local per = total / secs
-    if b > 0 and total > 0 and (row.value or 0) > 0 and math.abs(per - row.value) > row.value * 0.02 then
+    if boss and total > 0 and (row.value or 0) > 0 and math.abs(per - row.value) > row.value * 0.02 then
       total = row.value * secs
       for _, a in ipairs(list) do a.amount = a.share * total end
     end
+    -- the trash: Chronicle counts each player's own time in it, the log
+    -- every trash fight's; the amounts are the log's, a second as on the meter
+    if scope and total > 0 and (row.value or 0) > 0 then secs = total / row.value end
     f.total:SetText("Total: " .. short(total))
     local cr, cg, cb = RK.classRGB(row.class)
     -- (the biggest row sets the full width: "Other" can be bigger than the top ability)
@@ -237,8 +242,8 @@ end
 -- Hooks from rankingsui.lua
 ---------------------------------------------------------------------------
 -- the raid view's rows: the details card on hover
-function R2:RaidItems(p, raid, items, metric)
-  local b = p.boss or 0
+function R2:RaidItems(p, raid, items, metric, scope)
+  local b = CH.ScopeB(scope, p.boss)
   for _, it in ipairs(items) do
     local row = it.row
     if row and row.i then
@@ -324,7 +329,10 @@ function R2:After(p)
   -- the details of the raid on screen, asked ahead so hovering is quick
   if view == "raids" or (view == "consumes" and p.cScope == "raid") then
     local raid = CH:Raid(p.raidId)
-    if raid then CH:AskDetails(raid, view == "raids" and (p.boss or 0) or 0) end
+    if raid then
+      local scope = (view == "raids" and not p.boss and raid.tr) and p.scope or nil
+      CH:AskDetails(raid, view == "raids" and CH.ScopeB(scope, p.boss) or 0)
+    end
   end
   local raid = CH:Raid(p.raidId)
   vis(p.linkBtn, raid and (view == "raids" or (view == "consumes" and p.cScope == "raid")))

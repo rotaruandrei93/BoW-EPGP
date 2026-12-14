@@ -1,5 +1,14 @@
 # Changelog
 
+## 5.8.27
+- Rankings → Tanks: the same choice, **All Bosses**, **Bosses + Trash** or **Trash**, next to the raid.
+  - Trash is all the raid's trash fights together, as one fight: each tank's swings taken, avoided, threat and damage a second.
+  - Its tank score is measured against other raids' trash only.
+  - Boss scores and the guild's 30-day tank board stay bosses only, as before.
+- Damage and Healing: hovering a player on Bosses + Trash or Trash shows their abilities too. Each ability's share comes from the log, and its per-second number is scaled to match the meter (Chronicle counts each player's own time in trash).
+- On Damage and Healing, Trash and Bosses + Trash now show a top tank too.
+- Needs WrynnPost 5.8.27. Raids from an older WrynnPost are asked for again.
+
 ## 5.8.26
 - Rankings → Last Raids: the fight menu has **All Bosses** (what Whole Raid was), **Bosses + Trash** and **Trash**, above the bosses. Damage and Healing both follow it.
   - Trash is each player's damage or healing over their own time in trash, as Chronicle counts it.
