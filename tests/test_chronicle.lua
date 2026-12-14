@@ -1074,7 +1074,9 @@ test("the trash's tanks (WrynnPost 5.8.27): scored against trash only, boss scor
   local r = CH:Raid("tnkt0001")
   local tb = CH:TrashBoss(r)
   ok(tb and tb.trash, "the trash as a fight") eq(tb.s, 900)
-  eq(table.getn(CH:Tanks(r, tb)), 2, "two trash tanks")
+  local tt = CH:Tanks(r, tb)
+  eq(table.getn(tt), 1, "Carl held trash but tanked no boss: not a trash tank")
+  eq(tt[1].name, "Officer")
   eq(CH:TankScore(r, 3, "Officer"), bossScore, "the boss's score unchanged")
   ok(CH:TankScore(r, 0, "Officer"), "a trash score")
   -- the boards: bosses alone by default; the trash on its own; both
@@ -1084,7 +1086,7 @@ test("the trash's tanks (WrynnPost 5.8.27): scored against trash only, boss scor
   local all = CH:TankBoard(nil, r, "all")
   local function find(rows, n) for _, x in ipairs(rows) do if x.name == n then return x end end end
   ok(not find(bosses, "Carl"), "Carl tanked trash only: not on the bosses' board")
-  ok(find(trash, "Carl"), "on the trash's") eq(find(trash, "Officer").n, 1)
+  ok(not find(trash, "Carl"), "nor on the trash's") eq(find(trash, "Officer").n, 1)
   eq(find(all, "Officer").n, find(bosses, "Officer").n + 1, "bosses and the trash as one more")
   -- the page: the Tanks view offers the choices; Trash lists the trash's tanks
   UI:Open("rankings")

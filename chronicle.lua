@@ -567,14 +567,30 @@ end
 
 -- a boss's tanks (whoever took a quarter or more of its melee):
 -- { {name, class, i, swings, avoided, blocked, crits, dtps, avoid (0..1)} }
+-- the raid's boss tanks: whoever tanked a boss of it (by their place in pl)
+local bossTankers = setmetatable({}, { __mode = "k" })
+local function tankedABoss(raid)
+  local set = bossTankers[raid]
+  if set then return set end
+  set = {}
+  for _, b in ipairs(raid.b or {}) do
+    for i in string.gfind(b.tk or "", "(%d+):[^,]*") do set[tonumber(i)] = true end
+  end
+  bossTankers[raid] = set
+  return set
+end
+
 function CH:Tanks(raid, boss)
   local out = {}
+  -- on the trash, only the raid's boss tanks: trash turns on a damage
+  -- dealer or a healer often enough to look like tanking
+  local only = boss and boss.trash and tankedABoss(raid)
   for entry in string.gfind(boss and boss.tk or "", "[^,]+") do
     local _, _, i, n, a, bl, c, dt, rest = string.find(entry, "^(%d+):(%d+):(%d+):(%d+):(%d+):(%d+):?(.*)$")
     local name, class
     if i then name, class = who(raid, i) end
     n = tonumber(n or 0)
-    if name and n > 0 then
+    if name and n > 0 and (not only or only[tonumber(i)]) then
       -- (v4: estimated threat a second and the build)
       local _, _, tps, style = string.find(rest or "", "^(%d*):?(%a*)")
       table.insert(out, { name = name, class = class, i = tonumber(i), swings = n, avoided = tonumber(a),

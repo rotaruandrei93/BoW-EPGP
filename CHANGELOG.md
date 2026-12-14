@@ -1,5 +1,8 @@
 # Changelog
 
+## 5.8.28
+- Tanks on Trash: only the raid's boss tanks count. Trash often turns on a damage dealer or a healer for long enough to look like tanking, so a DPS warrior could top the Bosses + Trash podium. This works on raids you already have, with no new WrynnPost needed. WrynnPost 5.8.28 also leaves them out of its trash numbers (aggro lost, the others' top threat).
+
 ## 5.8.27
 - Rankings → Tanks: the same choice, **All Bosses**, **Bosses + Trash** or **Trash**, next to the raid.
   - Trash is all the raid's trash fights together, as one fight: each tank's swings taken, avoided, threat and damage a second.
