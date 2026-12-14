@@ -105,12 +105,12 @@ function R2:Tip(owner, raid, b, metric, row)
   f.icon:SetTexture(RK.classIcon(row.class))
   f.name:SetText(K.classText(row.name, row.class))
   f.spec:SetText(string.upper(((row.spec and (row.spec .. " ")) or "") .. (row.class or "")))
-  -- (+ 1000: with the wipes)
-  local wipes = b >= CH.WIPES_B
-  local base = math.mod(b, CH.WIPES_B)
-  local boss = base > 0 and raid.b[base]
-  -- the trash, or the bosses and trash together
-  local scope = (base == CH.TRASH_B and "trash") or (base == CH.ALL_B and "all") or nil
+  -- what the number shows: a boss, the bosses, the trash, with the wipes,
+  -- a boss wiped on only, one wipe (chronicle.lua: CH:Picked)
+  local v = CH:Picked(raid, b)
+  local wipes = v.wipes or v.m
+  local boss = (not v.m) and v.boss and raid.b[v.boss]
+  local scope = v.scope
   f.heads[2]:SetText(METRIC[metric])
   local list, secs, total = CH:Abilities(raid, b, metric, row.i)
   local notes = {}
@@ -133,7 +133,7 @@ function R2:Tip(owner, raid, b, metric, row)
   end
   -- the best of their class in this fight
   if row.class then
-    for _, o in ipairs(CH:Rows(raid, boss and base or nil, metric, scope, wipes)) do
+    for _, o in ipairs(CH:PickedRows(raid, b, metric) or {}) do
       if o.class == row.class then
         if o.name ~= row.name then
           table.insert(notes, string.format("Top %s here: %s %d (%d)", row.class, o.name, o.value, row.value - o.value))
@@ -142,10 +142,9 @@ function R2:Tip(owner, raid, b, metric, row)
       end
     end
   end
-  local pb = boss and CH:PB(row.name, boss.n, metric)
+  local pb = boss and not wipes and CH:PB(row.name, boss.n, metric)
   if pb and pb.id == raid.id then table.insert(notes, "|cffffd100Personal best on " .. boss.n .. "|r") end
-  f.sub:SetText((boss and boss.n or (scope == "trash" and "Trash") or (scope == "all" and "Bosses + Trash") or "Bosses") ..
-    (wipes and " + Wipes" or "") .. "  ·  " .. row.value .. " " .. METRIC[metric] ..
+  f.sub:SetText(v.label .. "  ·  " .. row.value .. " " .. METRIC[metric] ..
     (row.score and ("  ·  score " .. row.score) or ""))
   local n = 0
   if list then
@@ -247,8 +246,7 @@ end
 -- Hooks from rankingsui.lua
 ---------------------------------------------------------------------------
 -- the raid view's rows: the details card on hover
-function R2:RaidItems(p, raid, items, metric, scope, wipes)
-  local b = CH.ScopeB(scope, p.boss, wipes)
+function R2:RaidItems(p, raid, items, metric, b)
   for _, it in ipairs(items) do
     local row = it.row
     if row and row.i then
@@ -335,9 +333,7 @@ function R2:After(p)
   if view == "raids" or (view == "consumes" and p.cScope == "raid") then
     local raid = CH:Raid(p.raidId)
     if raid then
-      local scope = (view == "raids" and not p.boss and raid.tr) and p.scope or nil
-      local wipes = p.wipes and raid.wp and scope ~= "trash" and CH:Wipes(raid, p.boss) > 0 or nil
-      CH:AskDetails(raid, view == "raids" and CH.ScopeB(scope, p.boss, wipes) or 0)
+      CH:AskDetails(raid, view == "raids" and RK.pickedB(p, raid) or 0)
     end
   end
   local raid = CH:Raid(p.raidId)
@@ -360,7 +356,7 @@ function R2:ShowOnly(p, view)
   -- the link sits by the boss picker, or by the raid picker where that's alone
   p.linkBtn:ClearAllPoints()
   if view == "consumes" then p.linkBtn:SetPoint("LEFT", p.raidDrop, "RIGHT", 8, 0)
-  else p.linkBtn:SetPoint("LEFT", p.bossDrop, "RIGHT", 8, 0) end
+  else p.linkBtn:SetPoint("LEFT", p.afterWipes or p.bossDrop, "RIGHT", 8, 0) end
   vis(p.records, view == "records")
   vis(p.cLeft, view == "consumes") vis(p.cRight, view == "consumes")
   if view ~= "raids" and not (view == "consumes" and p.cScope == "raid") then vis(p.linkBtn, false) vis(p.checkBtn, false) end

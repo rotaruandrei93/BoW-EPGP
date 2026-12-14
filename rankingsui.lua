@@ -511,46 +511,127 @@ local function viewTabs(p)
   for _, b in pairs(p.metrics) do b:SetWidth(math.max(56, math.floor(w + 0.5))) end
 end
 
+-- what the raid view shows, as the details' number (chronicle.lua: CH:Picked):
+-- a boss (p.boss), the bosses with or without the trash (p.scope), with the
+-- wipes (the Wipes tick), a boss wiped on and never killed (p.wipeK), one
+-- pull on its own (p.attempt: -1 the kill, m the m-th wipe)
+local function pickedB(p, raid)
+  if p.wipeK and raid.wp and raid.wp[p.wipeK] then
+    if p.attempt and p.attempt > 0 then return CH.AttemptB(p.wipeK, p.attempt) end
+    return CH.WIPES_B + CH.WIPED_B + p.wipeK
+  end
+  local boss = p.boss and raid.b[p.boss] and p.boss
+  local scope = (not boss and raid.tr) and p.scope or nil
+  local k = boss and CH:WipeK(raid, boss)
+  if k and p.attempt and p.attempt > 0 then return CH.AttemptB(k, p.attempt) end
+  local wipes = p.wipes and raid.wp and scope ~= "trash" and not (p.attempt == -1) and CH:Wipes(raid, boss) > 0 or nil
+  return CH.ScopeB(scope, boss, wipes)
+end
+
+local function mmss(secs)
+  secs = math.floor((secs or 0) + 0.5)
+  return string.format("%d:%02d", math.floor(secs / 60), math.mod(secs, 60))
+end
+
 local function pickers(p)
-  p.raidDrop = dropdown(p, 300, function()
+  p.raidDrop = dropdown(p, 222, function()
     local out = {}
     for _, r in ipairs(CH:Raids()) do table.insert(out, { text = raidLabel(r), value = r.id }) end
     return out
-  end, function(v) p.raidId = v p.boss = nil p.offset = 0 p.grow = true p:Refresh() end)
+  end, function(v) p.raidId = v p.boss = nil p.wipeK = nil p.attempt = nil p.offset = 0 p.grow = true p:Refresh() end)
   p.raidDrop:SetPoint("TOPLEFT", p, "TOPLEFT", 0, -30)
-  p.bossDrop = dropdown(p, 176, function()
-    local out = { { text = "Bosses", value = 0 } }
+  p.bossDrop = dropdown(p, 156, function()
+    local out = {}
     local r = CH:Raid(p.raidId)
     -- the trash, when WrynnPost sent it (5.8.26 and later; its tanks 5.8.27)
     local tanks = p.metric == "tanks"
-    if r and r.tr and (not tanks or CH:TrashBoss(r)) then
-      table.insert(out, { text = "Bosses + Trash", value = -1 })
-      table.insert(out, { text = "Trash", value = -2 })
-    end
+    local trash = r and r.tr and (not tanks or CH:TrashBoss(r))
+    if trash then table.insert(out, { text = "Bosses + Trash", value = -1 }) end
+    table.insert(out, { text = "Bosses", value = 0 })
+    if trash then table.insert(out, { text = "Trash", value = -2 }) end
     -- (the Tanks view lists the bosses itself)
     if r and not tanks then
       table.insert(out, { divider = true })
       for i, b in ipairs(r.b) do table.insert(out, { text = b.n, value = i }) end
-      -- with the wipes or not (WrynnPost 5.8.29 and later; the trash has none)
-      if r.wp then
-        table.insert(out, { divider = true })
-        table.insert(out, { text = "Include Wipes (" .. CH:Wipes(r) .. ")", value = -3, checked = p.wipes })
+      -- the bosses wiped on and never killed (WrynnPost 5.8.29 and later)
+      for _, w in ipairs(CH:WipedOnly(r)) do
+        table.insert(out, { text = w.n .. " |cff999999(not killed)|r", value = CH.WIPED_B + w.k })
       end
     end
     return out
   end, function(v)
-    if v == -3 then
-      p.wipes = not p.wipes or nil
-      UI:State().rankWipes = p.wipes
-    else
-      p.boss = (v > 0) and v or nil
-      p.scope = (v == -1 and "all") or (v == -2 and "trash") or nil
-    end
+    p.wipeK = (v > CH.WIPED_B) and (v - CH.WIPED_B) or nil
+    p.boss = (v > 0 and v < CH.WIPED_B) and v or nil
+    p.scope = (v == -1 and "all") or (v == -2 and "trash") or nil
+    p.attempt = nil
     p.offset = 0 p.grow = true p:Refresh()
   end)
   p.bossDrop:SetPoint("LEFT", p.raidDrop, "RIGHT", 8, 0)
-  p.length = text(p, "GameFontHighlightSmall", 0.66, 0.66, 0.66, "RIGHT")
-  p.length:SetPoint("TOPRIGHT", p, "TOPRIGHT", 0, -36)
+  -- with the wipes or not (WrynnPost 5.8.29 and later; the trash has none):
+  -- the count is the boss's on a boss, the raid's on the bosses
+  p.wipeCheck = K.checkbox(p, "Wipes", function(_, on)
+    p.wipes = on or nil
+    UI:State().rankWipes = p.wipes
+    p.offset = 0 p.grow = true p:Refresh()
+  end)
+  p.wipeCheck:SetPoint("LEFT", p.bossDrop, "RIGHT", 6, 0)
+  -- one pull on its own: the kill, or a wipe (on a boss with wipes)
+  p.tryDrop = dropdown(p, 104, function()
+    local out = {}
+    local r = CH:Raid(p.raidId)
+    local k = r and (p.wipeK or CH:WipeK(r, p.boss))
+    local w = k and r.wp and r.wp[k]
+    if not w then return out end
+    local b = p.boss and r.b[p.boss]
+    table.insert(out, { text = b and "All Pulls" or "All Wipes", value = 0 })
+    if b then table.insert(out, { text = "Kill  ·  " .. mmss(b.s), value = -1 }) end
+    for m = 1, math.min(w.c or 1, 49) do
+      local secs = w.a and w.a[m]
+      table.insert(out, { text = "Wipe " .. m .. (secs and ("  ·  " .. mmss(secs)) or ""), value = m })
+    end
+    return out
+  end, function(v)
+    p.attempt = (v ~= 0) and v or nil
+    p.offset = 0 p.grow = true p:Refresh()
+  end)
+end
+
+-- the Wipes tick and the pull picker, as the raid view stands
+local function placeWipes(p, raid, show)
+  local function vis(o, on) if on then o:Show() else o:Hide() end end
+  local boss = raid and p.boss and raid.b[p.boss]
+  local k = raid and (p.wipeK or (boss and CH:WipeK(raid, p.boss)))
+  local scope = raid and not boss and not p.wipeK and raid.tr and p.scope or nil
+  local n = 0
+  if raid and raid.wp and scope ~= "trash" then
+    n = p.wipeK and (raid.wp[p.wipeK] and raid.wp[p.wipeK].c or 0) or CH:Wipes(raid, boss and p.boss or nil)
+  end
+  local tick = show and raid and raid.wp and scope ~= "trash" and true or false
+  vis(p.wipeCheck, tick)
+  p.wipeCheck.labelText:SetText("Wipes (" .. n .. ")")
+  -- (wiped on only: always with them; one pull: the tick doesn't apply)
+  local on = p.wipeK and true or (p.attempt and p.attempt > 0) or (p.attempt ~= -1 and p.wipes and n > 0)
+  p.wipeCheck:SetChecked(on and true or nil)
+  if p.wipeK or p.attempt or n == 0 then
+    p.wipeCheck:Disable() p.wipeCheck.labelText:SetAlpha(0.45)
+  else
+    p.wipeCheck:Enable() p.wipeCheck.labelText:SetAlpha(1)
+  end
+  local tries = show and k and true or false
+  vis(p.tryDrop, tries)
+  p.tryDrop:ClearAllPoints()
+  p.tryDrop:SetPoint("LEFT", p.wipeCheck.labelText, "RIGHT", 8, 0)
+  if tries then
+    local w = raid.wp[k]
+    p.tryDrop:SetLabel((p.attempt == -1 and "Kill") or (p.attempt and ("Wipe " .. p.attempt .. " of " .. (w.c or 1)))
+      or (boss and "All Pulls") or "All Wipes")
+  end
+  -- what comes after them (the link button) sits after the last one shown
+  p.afterWipes = (tries and p.tryDrop) or (tick and p.wipeCheck.labelText) or p.bossDrop
+  if show and p.linkBtn then
+    p.linkBtn:ClearAllPoints()
+    p.linkBtn:SetPoint("LEFT", p.afterWipes, "RIGHT", 8, 0)
+  end
 end
 
 local function raidCards(p)
@@ -599,6 +680,9 @@ local function raidCards(p)
   R:EnableMouseWheel(true)
   R:SetScript("OnMouseWheel", function() scrollTo((p.offset or 0) - arg1 * 3) end)
   p.right = R
+  -- the time in combat, on the card's head, right
+  p.length = text(R, "GameFontHighlightSmall", 0.66, 0.66, 0.66, "RIGHT")
+  p.length:SetPoint("TOPRIGHT", R, "TOPRIGHT", -14, -14)
 end
 
 local GX_ROW = 17
@@ -912,39 +996,48 @@ local function paintRaid(p, grow)
   local raid = CH:Raid(p.raidId)
   local metric = (p.metric == "hps") and "hps" or "dps"
   p.raidDrop:SetLabel(raidLabel(raid))
-  local boss = p.boss and raid.b[p.boss]
-  -- the trash's choices only where the raid has it (a raid from an older WrynnPost hasn't)
-  local scope = (not boss and raid.tr) and p.scope or nil
-  -- with the wipes: not on the trash, and only where WrynnPost sent them
-  local wipes = p.wipes and raid.wp and scope ~= "trash" and CH:Wipes(raid, p.boss) > 0 or nil
+  if p.boss and not raid.b[p.boss] then p.boss = nil end
+  if p.wipeK and not (raid.wp and raid.wp[p.wipeK]) then p.wipeK = nil end
+  local b = pickedB(p, raid)
+  local v = CH:Picked(raid, b)
+  local boss = v.boss and raid.b[v.boss]
+  local scope, wipes = v.scope, v.wipes
   local SCOPE = { all = "Bosses + Trash", trash = "Trash" }
-  local shown = (boss and boss.n or SCOPE[scope or ""] or "Bosses") .. (wipes and " + Wipes" or "")
-  p.bossDrop:SetLabel(shown)
-  local secs = math.floor(CH:Secs(raid, p.boss, scope, wipes) + 0.5)
-  p.length:SetText(string.format("%d:%02d in combat", math.floor(secs / 60), math.mod(secs, 60)))
-  local rows = CH:Rows(raid, p.boss, metric, scope, wipes)
+  -- (the picker names the boss; the tick and the pull picker the rest)
+  local name = (v.k and raid.wp[v.k].n) or (boss and boss.n)
+  p.bossDrop:SetLabel(name or SCOPE[scope or ""] or "Bosses")
+  placeWipes(p, raid, true)
+  local shown = v.label
+  local secs = CH:PickedSecs(raid, b)
+  p.length:SetText(mmss(secs) .. " in combat")
+  local rows = CH:PickedRows(raid, b, metric)
+  local waiting = not rows
+  if waiting then CH:AskDetails(raid, b) rows = {} end
   paintPodium(p.podium, rows, metric, grow)
   local what = (metric == "hps") and "Healing" or "Damage"
-  p.right.title:SetText(what .. "  ·  " .. shown)
+  p.right.title:SetText(what .. "  ·  " .. shown .. (waiting and ("  |cff999999" ..
+    (CH:Bot() and "(asking WrynnPost...)" or "(WrynnPost is offline)") .. "|r") or ""))
   local how = scope == "trash" and " (trash, by their time in it)" or scope == "all" and " (bosses and trash, by time)"
     or " (the bosses, by fight length)"
   if wipes then how = scope == "all" and " (bosses with their wipes and trash, by time)" or " (with the wipes, by time)" end
+  if v.m then how = " (this wipe, from the log)" elseif v.k and not boss then how = " (over the wipes, from the log)" end
+  local plain = boss and not wipes and not v.m
   local most = (rows[1] and rows[1].value) or 1
   local items = {}
   for i, r in ipairs(rows) do
     table.insert(items, { name = r.name, class = r.class, score = r.score, share = r.value / math.max(1, most),
       num = r.value, unit = METRIC[metric], row = r,
-      tip = { r.name, string.format("%d %s%s", r.value, METRIC[metric], (boss and not wipes) and "" or how),
+      tip = { r.name, string.format("%d %s%s", r.value, METRIC[metric], plain and "" or how),
         r.score and ("Score " .. r.score .. (boss and "" or " (average of the bosses)"))
-          or (scope and "No score: Chronicle scores bosses only" or wipes and "No score: Chronicle scores kills only" or "No score") } })
+          or (scope and "No score: Chronicle scores bosses only" or (wipes or v.k) and "No score: Chronicle scores kills only" or "No score") } })
   end
-  if p.ext then p.ext:RaidItems(p, raid, items, metric, scope, wipes) end
+  if p.ext then p.ext:RaidItems(p, raid, items, metric, b) end
   p.items = items
   paintRows(p.rows, items, p.offset, grow)
   startSparkle(p, { p.rows })
   -- the best of the other kind
   local other = (metric == "hps") and "dps" or "hps"
-  local top = CH:Rows(raid, p.boss, other, scope, wipes)[1]
+  local top = (CH:PickedRows(raid, b, other) or {})[1]
   if top then
     p.other:Show()
     p.otherHead:SetText(other == "hps" and "TOP HEALER" or "TOP DAMAGE")
@@ -957,11 +1050,13 @@ local function paintRaid(p, grow)
   -- the top tank: on a boss, the best tank score there; on the whole raid,
   -- the raid's tank podium's first
   local tank
-  if scope then
+  if v.k and not (boss and not v.m) then
+    tank = nil -- (tank scores: kills only)
+  elseif scope then
     tank = CH:TankBoard(nil, raid, scope)[1]
-  elseif p.boss then
-    for _, t in ipairs(CH:Tanks(raid, raid.b[p.boss])) do
-      local sc = CH:TankScore(raid, p.boss, t.name)
+  elseif boss then
+    for _, t in ipairs(CH:Tanks(raid, boss)) do
+      local sc = CH:TankScore(raid, v.boss, t.name)
       if sc and (not tank or sc > tank.score) then tank = { name = t.name, class = t.class, score = sc } end
     end
   else
@@ -1120,6 +1215,9 @@ end
 local function showOnly(p, view)
   local function vis(o, on) if on then o:Show() else o:Hide() end end
   vis(p.raidDrop, view == "raids" or (view == "consumes" and p.cScope == "raid") or (view == "tanks" and p.view ~= "guild")) vis(p.bossDrop, view == "raids" or view == "tanks") vis(p.length, view == "raids")
+  -- (the wipes: the raid view's; the Tanks view's scores are kills only)
+  local raid = CH:Raid(p.raidId)
+  placeWipes(p, raid, view == "raids" and raid and true or false)
   vis(p.left, view == "raids") vis(p.right, view == "raids")
   local picked = pickedBoard(p)
   for m, c in pairs(p.board) do vis(c, view == "guild" and m == picked) end
@@ -1156,6 +1254,7 @@ function UI.builders.rankings(p)
   function p:Go(raidId, boss, metric)
     if not CH:Raid(raidId) then return end
     self.view, self.raidId, self.boss, self.scope, self.offset = "raids", raidId, boss, (not boss) and "all" or nil, 0
+    self.wipeK, self.attempt = nil, nil
     -- (a fight opens on its damage or healing)
     if not metric and self.metric ~= "dps" and self.metric ~= "hps" then metric = "dps" end
     if metric then self.metric = metric UI:State().rankMetric = metric end
@@ -1238,7 +1337,7 @@ end
 -- what rankingsui2.lua builds with
 sepgp_rankkit = { tex = tex, soft = soft, iconBox = iconBox, classIcon = classIcon, classRGB = classRGB,
   barList = barList, paintRows = paintRows, play = play, settle = settle, scoreText = scoreText,
-  raidLabel = raidLabel, ord = ord, METRIC = METRIC, W = W, LEFT_W = LEFT_W, RIGHT_W = RIGHT_W, ROW = ROW, GROW = GROW, MORE = MORE,
+  raidLabel = raidLabel, ord = ord, pickedB = pickedB, mmss = mmss, METRIC = METRIC, W = W, LEFT_W = LEFT_W, RIGHT_W = RIGHT_W, ROW = ROW, GROW = GROW, MORE = MORE,
   ICONS = ICONS, TEX = TEX, WHITE = WHITE, PLACE = PLACE, podium = podium, paintPodium = paintPodium,
   shortName = shortName, layoutRows = layoutRows }
 
