@@ -40,7 +40,7 @@ CH.KEEP_DAYS = 60
 CH.ASK_GAP = 300        -- at most one ask every 5 minutes
 CH.BOARD_DAYS = 30
 CH.BOARD_MIN = 3        -- boss kills, to be on the guild board
-CH.FORMAT = 13          -- raids older than this are asked for again (3: tanks, wipes, deaths; 4: the tank score; 5: tanks enemy by enemy; 6: only who was tanking; 7: swaps, Buru, cats; 8: every healer, spec per boss; 9: the boss's debuffs, death times right; 10: the trash; 11: the trash's tanks; 12: the wipes; 13: each wipe's time)
+CH.FORMAT = 14          -- raids older than this are asked for again (3: tanks, wipes, deaths; 4: the tank score; 5: tanks enemy by enemy; 6: only who was tanking; 7: swaps, Buru, cats; 8: every healer, spec per boss; 9: the boss's debuffs, death times right; 10: the trash; 11: the trash's tanks; 12: the wipes; 13: each wipe's time; 14: each wipe's tanks)
 
 local function me() return UnitName("player") end
 local function say(msg) if sepgp and sepgp.defaultPrint then sepgp:defaultPrint(msg) end end
@@ -130,7 +130,15 @@ local function valid(t)
         for x in string.gfind(type(w.a) == "string" and w.a or "", "%d+") do
           if table.getn(each) < 49 then table.insert(each, tonumber(x)) end
         end
-        table.insert(raid.wp, { n = string.sub(w.n, 1, 60), s = tonumber(w.s), c = tonumber(w.c) or 1, a = each,
+        -- (t: each wipe's tanks, "aggro lost:cleaves:others' threat|tank line;...", WrynnPost 5.8.31)
+        local tanks = {}
+        for one in string.gfind(type(w.t) == "string" and w.t or "", "[^;]+") do
+          local _, _, pu, cl, tp, tk = string.find(one, "^(%d+):(%d+):(%d+)|(.*)$")
+          if table.getn(tanks) < 49 then
+            table.insert(tanks, pu and { pu = tonumber(pu), cl = tonumber(cl), tp = tonumber(tp), tk = tk } or { tk = "" })
+          end
+        end
+        table.insert(raid.wp, { n = string.sub(w.n, 1, 60), s = tonumber(w.s), c = tonumber(w.c) or 1, a = each, t = tanks,
           d = type(w.d) == "string" and w.d or "", h = type(w.h) == "string" and w.h or "" })
       end
     end
@@ -870,6 +878,27 @@ function CH:TrashBoss(raid)
   return b
 end
 
+-- each wipe as a fight of its own, for the tanks: { n, s, tk, pu, cl, tp,
+-- wipe = m, k = its boss's place in wp, bi = its details number }
+local wipeFights = setmetatable({}, { __mode = "k" })
+function CH:WipeFights(raid)
+  local wp = raid and raid.wp
+  if not wp then return {} end
+  local out = wipeFights[wp]
+  if out then return out end
+  out = {}
+  for k, w in ipairs(wp) do
+    for m, t in ipairs(w.t or {}) do
+      if t.tk and t.tk ~= "" then
+        table.insert(out, { n = w.n, s = (w.a and w.a[m]) or math.floor(w.s / math.max(1, w.c or 1)), tk = t.tk,
+          pu = t.pu, cl = t.cl, tp = t.tp, wipe = m, k = k, bi = self.AttemptB(k, m) })
+      end
+    end
+  end
+  wipeFights[wp] = out
+  return out
+end
+
 function CH:TankEntries(days)
   local cut = time() - (days or self.BOARD_DAYS) * 86400
   -- (kept until a raid comes in or goes: CH:Touch)
@@ -883,9 +912,13 @@ function CH:TankEntries(days)
       for bi, b in ipairs(raid.b) do fights[bi] = b end
       local tb = self:TrashBoss(raid)
       if tb then fights[0] = tb end
-      for bi = (tb and 0 or 1), table.getn(raid.b) do
-        local b = fights[bi]
-        local tks, live = self:Tanks(raid, b), (not b.trash) and self:Live(raid, b) or nil
+      -- (and each wipe: bi its details number; scored against wipes on the same boss)
+      local order = {}
+      for bi = (tb and 0 or 1), table.getn(raid.b) do table.insert(order, { bi, fights[bi] }) end
+      for _, f in ipairs(self:WipeFights(raid)) do table.insert(order, { f.bi, f }) end
+      for _, o in ipairs(order) do
+        local bi, b = o[1], o[2]
+        local tks, live = self:Tanks(raid, b), (not b.trash and not b.wipe) and self:Live(raid, b) or nil
         local tankSet, most = {}, 0
         for _, t in ipairs(tks) do tankSet[t.name] = true; most = math.max(most, t.swings) end
         -- the first death of each (v9: the seconds are right)
@@ -896,7 +929,7 @@ function CH:TankEntries(days)
           end
         end
         for _, t in ipairs(tks) do
-          local e = { raid = raid, bi = bi, boss = b, t = t, trash = b.trash,
+          local e = { raid = raid, bi = bi, boss = b, t = t, trash = b.trash, wipe = b.wipe,
             role = (t.swings < most * self.OFF_TANK) and "off" or "main", died = firstDeath[t.name] }
           local mins = math.max(1, b.s or 60) / 60
           e.v = {
@@ -916,8 +949,9 @@ function CH:TankEntries(days)
             e.v.pulls = m.pulls / mins
           end
           table.insert(list, e)
-          byBoss[b.n] = byBoss[b.n] or {}
-          table.insert(byBoss[b.n], e)
+          local group = b.wipe and ("wipe|" .. b.n) or b.n
+          byBoss[group] = byBoss[group] or {}
+          table.insert(byBoss[group], e)
         end
       end
     end
@@ -941,7 +975,7 @@ function CH:TankEntries(days)
   -- every boss tanking's values, for the parts that don't depend on the boss
   -- (the trash's left out: boss scores stay as they were)
   local bossOnly = {}
-  for _, e in ipairs(list) do if not e.trash then table.insert(bossOnly, e) end end
+  for _, e in ipairs(list) do if not e.trash and not e.wipe then table.insert(bossOnly, e) end end
   local all = columns(bossOnly)
   -- the values to compare e's part k with: the same boss's, of the same kind
   -- when there are 3 or more; else every boss's (for what doesn't depend on it)
@@ -998,13 +1032,28 @@ end
 -- blocks, crits taken, damage and threat a second, deaths, their build and
 -- the average of each part of the score. best: their best-scored fight.
 -- With raid: that raid's tanks only (a boss is enough to be on it).
-function CH:TankBoard(days, raid, scope)
+-- Wipes: with each wipe's tanking too (a raid's, WrynnPost 5.8.31). pick: one
+-- boss, "Name" (its kill, and its wipes with wipes), "Name#0" (the kill),
+-- "Name#m" (its m-th wipe)
+function CH.TankFits(e, scope, wipes, pick)
+  if pick then
+    local _, _, n, m = string.find(pick, "^(.-)#(%d+)$")
+    n, m = n or pick, tonumber(m)
+    if e.trash or e.boss.n ~= n then return false end
+    if m then return (m == 0 and not e.wipe) or (m > 0 and e.boss.wipe == m) end
+    return not e.wipe or (wipes and true or false)
+  end
+  if e.wipe then return (wipes and scope ~= "trash") and true or false end
+  -- the bosses (scope nil), the trash ("trash") or both ("all")
+  return (scope == "all") or ((scope == "trash") == (e.trash and true or false))
+end
+
+function CH:TankBoard(days, raid, scope, wipes, pick)
   local acc, order = {}, {}
   if raid and not days then days = self:TankDays(raid) end
+  if not raid then wipes, pick = nil, nil end
   for _, e in ipairs(self:TankEntries(days)) do
-   -- the bosses (scope nil), the trash ("trash") or both ("all")
-   local fits = (scope == "all") or ((scope == "trash") == (e.trash and true or false))
-   if fits and (not raid or e.raid == raid) then
+   if (not raid or e.raid == raid) and CH.TankFits(e, scope, wipes, pick) then
     local t = e.t
     local a = acc[t.name]
     if not a then
@@ -1452,7 +1501,7 @@ function CH:BotNote()
     return "WrynnPost has no raids yet: it may still be reading Chronicle (Refresh again in a few minutes)"
   end
 end
-CH.BOT_VERSION = "5.8.30"
+CH.BOT_VERSION = "5.8.31"
 
 -- a message from the bot (raidcal.lua checked it is the bot)
 function CH:OnBot(cmd, data)

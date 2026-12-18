@@ -301,9 +301,17 @@ function R3:PaintRest(p, grow)
   L.bar:Update(p.tkRest or 0, math.max(0, table.getn(items) - 3), table.getn(L.rows))
 end
 
--- open a fight from the tanks: a boss (bi from 1), or the trash (0)
+-- open a fight from the tanks: a boss (bi from 1), the trash (0), or a
+-- wipe (bi its details number, above CH.ATTEMPT_B)
 function R3.Open(p, rid, bi)
-  if bi == 0 then
+  local raid = CH:Raid(rid)
+  if raid and bi and bi > CH.ATTEMPT_B then
+    local v = CH:Picked(raid, bi)
+    p:Go(rid, v.boss, "dps")
+    if not v.boss then p.wipeK = v.k end
+    p.attempt = v.m
+    p:Refresh()
+  elseif bi == 0 then
     p:Go(rid, nil, "dps")
     p.scope = "trash"
     p:Refresh()
@@ -318,11 +326,20 @@ function R3:PaintTanks(p, grow)
   -- the 30-day board; Last raids: that raid's tanks
   local L = p.tLeft
   local perRaid = p.view == "raids" and p.shown ~= "youtanks" and raid
-  -- all the bosses, the bosses and trash, or the trash (its fights together)
-  local scope = perRaid and CH:TrashBoss(raid) and p.scope or nil
+  -- all the bosses, the bosses and trash, or the trash (its fights together);
+  -- with the wipes; or one boss (its kill, its wipes, one pull)
+  local scope, wipes, pick
+  if perRaid then scope, wipes, pick = RK.tankPick(p, raid) end
+  local pickName = pick and string.gsub(pick, "#%d+$", "")
   local SCOPE = { all = "Bosses + Trash", trash = "Trash" }
-  if perRaid then p.bossDrop:SetLabel(SCOPE[scope or ""] or "Bosses") end
-  local rows = perRaid and CH:TankBoard(nil, raid, scope) or CH:TankBoard()
+  local shown = pickName or SCOPE[scope or ""] or "Bosses"
+  if perRaid then p.bossDrop:SetLabel(shown) end
+  local _, _, pickM = string.find(pick or "", "#(%d+)$")
+  pickM = tonumber(pickM)
+  local what = (pickM and pickM > 0 and ("Wipe " .. pickM)) or (pickM == 0 and "Kill") or (pick and wipes and "All Pulls")
+    or (wipes and "+ Wipes") or nil
+  if what then shown = shown .. (string.sub(what, 1, 1) == "+" and " " or "  ·  ") .. what end
+  local rows = perRaid and CH:TankBoard(nil, raid, scope, wipes, pick) or CH:TankBoard()
   local most = rows[1] and rows[1].score or 1
   local items = {}
   for _, r in ipairs(rows) do
@@ -331,6 +348,8 @@ function R3:PaintTanks(p, grow)
       label = tostring(r.score), noScore = true,
       tip = tankTip(r.name, r, { (scope == "trash" and "The trash, all its fights together"
           or scope == "all" and (r.n .. " tanked: the bosses, the trash as one")
+          or wipes and (r.n .. " pulls tanked, kills and wipes")
+          or pick and (r.n == 1 and "1 pull tanked" or (r.n .. " pulls tanked"))
           or (r.n .. " boss kills tanked")) .. (place and ("  ·  " .. place) or "")
         .. (perRaid and "  ·  this raid" or ""),
         "|cff999999Click: open their best fight|r" }),
@@ -354,7 +373,7 @@ function R3:PaintTanks(p, grow)
   for _, c in ipairs(L.strip) do
     local best
     if not mine and L.stripFits then
-      if perRaid then best = CH:Rows(raid, nil, c.kind, scope)[1] else best = CH:Board(c.kind)[1] end
+      if perRaid then best = (CH:PickedRows(raid, RK.pickedB(p, raid), c.kind) or {})[1] else best = CH:Board(c.kind)[1] end
     end
     if best then
       c.icon:SetTexture(RK.classIcon(best.class))
@@ -373,7 +392,7 @@ function R3:PaintTanks(p, grow)
     self:PaintYou(p, rows, grow)
   else
     L.you:Hide()
-    L.title:SetText(perRaid and ("Tanks  ·  " .. RK.shortName(raid.n) .. (scope and ("  ·  " .. SCOPE[scope]) or "") .. "  ·  Tank Score")
+    L.title:SetText(perRaid and ("Tanks  ·  " .. RK.shortName(raid.n) .. ((pick or scope or wipes) and ("  ·  " .. shown) or "") .. "  ·  Tank Score")
       or ("Tanks  ·  " .. CH.BOARD_DAYS .. " Days  ·  Tank Score"))
   end
   if mine then
@@ -414,7 +433,7 @@ function R3:PaintTanks(p, grow)
     local groups, order = {}, {}
     for _, e in ipairs(CH:TankEntries()) do
       if e.boss.tk and e.boss.tk ~= "" then any = true end
-      if not e.trash and (not p.classFilter or e.t.class == p.classFilter) then
+      if not e.trash and not e.wipe and (not p.classFilter or e.t.class == p.classFilter) then
         local g = groups[e.boss.n]
         if not g then g = {} groups[e.boss.n] = g table.insert(order, e.boss.n) end
         table.insert(g, e)
@@ -433,15 +452,54 @@ function R3:PaintTanks(p, grow)
     -- the raid's tanks, boss by boss
     R.title:SetText("Tanks  ·  " .. (raid and raid.n or ""))
     R.heads[2]:SetText("Tank")
-    local fights = {}
-    if scope ~= "trash" then for bi, b in ipairs(raid and raid.b or {}) do table.insert(fights, { bi, b }) end end
-    if scope then table.insert(fights, { 0, CH:TrashBoss(raid) }) end
+    -- (each wipe after its boss's kill; a boss never killed after the kills)
+    local fights, wiped = {}, {}
+    for _, f in ipairs(CH:WipeFights(raid)) do
+      wiped[f.n] = wiped[f.n] or {}
+      table.insert(wiped[f.n], f)
+    end
+    local function fits(b)
+      if b.trash then return scope and not pick end
+      if pick then
+        if b.n ~= pickName then return false end
+        if pickM then return (pickM == 0 and not b.wipe) or (pickM > 0 and b.wipe == pickM) end
+        return not b.wipe or wipes
+      end
+      if b.wipe then return wipes and scope ~= "trash" end
+      return scope ~= "trash"
+    end
+    local killed = {}
+    for bi, b in ipairs(raid and raid.b or {}) do
+      killed[b.n] = true
+      table.insert(fights, { bi, b })
+      for _, f in ipairs(wiped[b.n] or {}) do table.insert(fights, { f.bi, f }) end
+    end
+    for _, w in ipairs(raid and raid.wp or {}) do
+      if not killed[w.n] then
+        killed[w.n] = true
+        for _, f in ipairs(wiped[w.n] or {}) do table.insert(fights, { f.bi, f }) end
+      end
+    end
+    local tb = CH:TrashBoss(raid)
+    if tb then table.insert(fights, { 0, tb }) end
+    local kills, lastName = {}, nil
+    for _, b in ipairs(raid and raid.b or {}) do kills[b.n] = true end
     for _, f in ipairs(fights) do
       local bi, b = f[1], f[2]
-      if b.tk and b.tk ~= "" then any = true end
-      local tanks = CH:Tanks(raid, b)
-      for k, t in ipairs(tanks) do
-        table.insert(list, { boss = k == 1 and b.n or "", t = t, bi = bi, bossName = b.n, raid = raid })
+      if fits(b) then
+        if b.tk and b.tk ~= "" then any = true end
+        local tanks = CH:Tanks(raid, b)
+        -- (a wipe follows its boss's kill: "Wipe 2 · 1:00"; a boss never
+        -- killed is named on its first)
+        local label = b.n
+        if b.wipe then
+          label = "Wipe " .. b.wipe .. "  ·  " .. RK.mmss(b.s)
+          if not kills[b.n] and b.n ~= lastName then label = b.n .. "  ·  Wipe " .. b.wipe end
+        end
+        lastName = b.n
+        for k, t in ipairs(tanks) do
+          table.insert(list, { boss = k == 1 and label or "", t = t, bi = bi, bossName = label, raid = raid })
+        end
       end
     end
   end

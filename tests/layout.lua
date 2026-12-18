@@ -583,13 +583,18 @@ pcall(function()
   rp:Refresh() pcall(shot, "rankings-boss-healing")
   -- the wipes: two on the first boss, three on one never killed (made up)
   local r1 = CH:Raid("bw1x")
-  r1.wp = { { n = r1.b[1].n, s = 150, c = 2, a = { 70, 80 }, d = r1.b[1].d, h = r1.b[1].h },
-    { n = "The Prophet of Old", s = 240, c = 3, a = { 60, 90, 90 }, d = r1.b[1].d, h = r1.b[1].h } }
+  r1.wp = { { n = r1.b[1].n, s = 150, c = 2, a = { 70, 80 }, d = r1.b[1].d, h = r1.b[1].h,
+      t = { { pu = 3, cl = 0, tp = 300, tk = "1:50:15:4:2:320:520:D" }, { pu = 6, cl = 1, tp = 320, tk = "1:20:5:1:1:350:480:D,10:30:9:0:3:300:410:F" } } },
+    { n = "The Prophet of Old", s = 240, c = 3, a = { 60, 90, 90 }, d = r1.b[1].d, h = r1.b[1].h,
+      t = { { tk = "" }, { pu = 2, cl = 0, tp = 280, tk = "10:40:12:0:2:260:430:F" }, { tk = "" } } } }
+  CH:Touch()
   rp.boss, rp.metric, rp.wipes = 1, "dps", true
   rp:Refresh() pcall(shot, "rankings-boss-wipes")
   rp.boss, rp.wipeK = nil, 2
   rp:Refresh() pcall(shot, "rankings-wiped-only")
-  rp.wipeK, rp.wipes = nil, nil
+  rp.metric, rp.wipeK, rp.boss, rp.scope = "tanks", nil, nil, "all"
+  rp:Refresh() pcall(shot, "rankings-tanks-wipes")
+  rp.metric, rp.wipeK, rp.wipes = "dps", nil, nil
   rp.view, rp.boss = "guild", nil
   rp:Refresh() pcall(shot, "rankings-guild")
   rp.metric = "dps"

@@ -528,6 +528,21 @@ local function pickedB(p, raid)
   return CH.ScopeB(scope, boss, wipes)
 end
 
+-- the same for the tanks: the scope, the wipes and the boss picked (CH:TankBoard's pick)
+local function tankPick(p, raid)
+  local w = p.wipeK and raid.wp and raid.wp[p.wipeK]
+  local boss = p.boss and raid.b[p.boss]
+  local name = (w and w.n) or (boss and boss.n)
+  if not name then
+    local scope = CH:TrashBoss(raid) and p.scope or nil
+    return scope, (p.wipes and raid.wp and scope ~= "trash") and true or nil, nil
+  end
+  local wipes = (w or p.wipes) and raid.wp and true or nil
+  if p.attempt and p.attempt > 0 then return nil, true, name .. "#" .. p.attempt end
+  if p.attempt == -1 then return nil, nil, name .. "#0" end
+  return nil, wipes, name
+end
+
 local function mmss(secs)
   secs = math.floor((secs or 0) + 0.5)
   return string.format("%d:%02d", math.floor(secs / 60), math.mod(secs, 60))
@@ -549,8 +564,7 @@ local function pickers(p)
     if trash then table.insert(out, { text = "Bosses + Trash", value = -1 }) end
     table.insert(out, { text = "Bosses", value = 0 })
     if trash then table.insert(out, { text = "Trash", value = -2 }) end
-    -- (the Tanks view lists the bosses itself)
-    if r and not tanks then
+    if r then
       table.insert(out, { divider = true })
       for i, b in ipairs(r.b) do table.insert(out, { text = b.n, value = i }) end
       -- the bosses wiped on and never killed (WrynnPost 5.8.29 and later)
@@ -789,7 +803,7 @@ local function tankTops(class)
   local best, order, kills = {}, {}, {}
   local fights = 0
   for _, e in ipairs(CH:TankEntries()) do
-   if not e.trash then -- (boss kills only)
+   if not e.trash and not e.wipe then -- (boss kills only)
     local key = e.raid.id .. ":" .. e.bi
     if not kills[key] then kills[key] = true fights = fights + 1 end
     if not class or e.t.class == class then
@@ -1050,17 +1064,16 @@ local function paintRaid(p, grow)
   -- the top tank: on a boss, the best tank score there; on the whole raid,
   -- the raid's tank podium's first
   local tank
-  if v.k and not (boss and not v.m) then
-    tank = nil -- (tank scores: kills only)
-  elseif scope then
-    tank = CH:TankBoard(nil, raid, scope)[1]
-  elseif boss then
-    for _, t in ipairs(CH:Tanks(raid, boss)) do
-      local sc = CH:TankScore(raid, v.boss, t.name)
-      if sc and (not tank or sc > tank.score) then tank = { name = t.name, class = t.class, score = sc } end
+  local tScope, tWipes, tPick = tankPick(p, raid)
+  if tPick then
+    -- one boss: the best tank score on what's picked (the kill, its wipes)
+    for _, e in ipairs(CH:TankEntries(CH:TankDays(raid))) do
+      if e.raid == raid and CH.TankFits(e, nil, tWipes, tPick) and e.score and (not tank or e.score > tank.score) then
+        tank = { name = e.t.name, class = e.t.class, score = e.score }
+      end
     end
   else
-    tank = CH:TankBoard(nil, raid)[1]
+    tank = CH:TankBoard(nil, raid, tScope, tWipes)[1]
   end
   if tank then
     p.topTank:Show()
@@ -1217,7 +1230,7 @@ local function showOnly(p, view)
   vis(p.raidDrop, view == "raids" or (view == "consumes" and p.cScope == "raid") or (view == "tanks" and p.view ~= "guild")) vis(p.bossDrop, view == "raids" or view == "tanks") vis(p.length, view == "raids")
   -- (the wipes: the raid view's; the Tanks view's scores are kills only)
   local raid = CH:Raid(p.raidId)
-  placeWipes(p, raid, view == "raids" and raid and true or false)
+  placeWipes(p, raid, (view == "raids" or (view == "tanks" and p.view == "raids")) and raid and true or false)
   vis(p.left, view == "raids") vis(p.right, view == "raids")
   local picked = pickedBoard(p)
   for m, c in pairs(p.board) do vis(c, view == "guild" and m == picked) end
@@ -1337,7 +1350,7 @@ end
 -- what rankingsui2.lua builds with
 sepgp_rankkit = { tex = tex, soft = soft, iconBox = iconBox, classIcon = classIcon, classRGB = classRGB,
   barList = barList, paintRows = paintRows, play = play, settle = settle, scoreText = scoreText,
-  raidLabel = raidLabel, ord = ord, pickedB = pickedB, mmss = mmss, METRIC = METRIC, W = W, LEFT_W = LEFT_W, RIGHT_W = RIGHT_W, ROW = ROW, GROW = GROW, MORE = MORE,
+  raidLabel = raidLabel, ord = ord, pickedB = pickedB, mmss = mmss, tankPick = tankPick, placeWipes = placeWipes, METRIC = METRIC, W = W, LEFT_W = LEFT_W, RIGHT_W = RIGHT_W, ROW = ROW, GROW = GROW, MORE = MORE,
   ICONS = ICONS, TEX = TEX, WHITE = WHITE, PLACE = PLACE, podium = podium, paintPodium = paintPodium,
   shortName = shortName, layoutRows = layoutRows }
 

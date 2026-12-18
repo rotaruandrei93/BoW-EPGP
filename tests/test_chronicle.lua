@@ -18,7 +18,7 @@ local function click(b)
 end
 -- a raid as the bot sends it (in 240-letter pieces)
 local function raidMsg(id, t, extra, v)
-  return 'CHRONR::{id="' .. id .. '",v=' .. (v or 13) .. ',n="Blackwing Lair",t=' .. t .. ',k=2,site="https://capy.chronicleclassic.com",' ..
+  return 'CHRONR::{id="' .. id .. '",v=' .. (v or 14) .. ',n="Blackwing Lair",t=' .. t .. ',k=2,site="https://capy.chronicleclassic.com",' ..
     'pl={"Officer:WARRIOR","Alice:PRIEST","Bob:ROGUE","Carl:MAGE"},' ..
     'b={{n="Razorgore the Untamed",s=120,d="1:900:96,3:850:80,4:700:40,2:100:",h="2:800:99,1:20:"},' ..
     '{n="Vaelastrasz the Corrupt",s=60,d="3:1200:99,1:1000:70,4:900:50",h="2:1500:90"}' .. (extra or "") .. '}}'
@@ -109,9 +109,9 @@ test("a raid from the old bot (numbers out of step) is asked for again, then rep
   ok(CH:Ask(true))
   ok(not sent("RaidCal", 'have.-oldv'), "not counted as had")
   local banners = table.getn(fired)
-  send('CHRONR::{id="oldv1234",v=13,n="Zul\'Gurub",t=' .. (time() - 3600) .. ',k=1,pl={"Donzill:SHAMAN","Farmr:HUNTER"},' ..
+  send('CHRONR::{id="oldv1234",v=14,n="Zul\'Gurub",t=' .. (time() - 3600) .. ',k=1,pl={"Donzill:SHAMAN","Farmr:HUNTER"},' ..
     'b={{n="Hakkar",s=75,d="2:500:50",h="1:600:92",tk="2:40:16:3:1:250"}}}')
-  eq(CH:Raid("oldv1234").v, 13)
+  eq(CH:Raid("oldv1234").v, 14)
   eq(CH:Rows(CH:Raid("oldv1234"), 1, "hps")[1].name, "Donzill", "the healer is the healer")
   eq(table.getn(fired), banners, "no new-raid banner for a replacement")
   wow.reset()
@@ -231,7 +231,7 @@ test("with animations on: everything rises, counts up and ends on the real numbe
   for _ = 1, 200 do A:Step(0.02) end
   eq(r1.__alpha, 1, "the row ends shown") eq(sp.__h, sp.h, "the column at its height")
   -- You · Tanks: the score counts up, the lines fade in
-  send('CHRONR::{id="youtank1",v=13,n="Zul\'Gurub",t=' .. (time() - 1800) .. ',k=3,pl={"Officer:WARRIOR","Alice:PRIEST"},' ..
+  send('CHRONR::{id="youtank1",v=14,n="Zul\'Gurub",t=' .. (time() - 1800) .. ',k=3,pl={"Officer:WARRIOR","Alice:PRIEST"},' ..
     'b={{n="Hakkar",s=100,d="1:300:50",h="2:700:80",x="",w=0,dl="",tk="1:40:12:2:1:300:500:D",pu=0,cl=0,tp=800},' ..
     '{n="Jin\'do the Hexxer",s=100,d="1:300:50",h="2:700:80",x="",w=0,dl="",tk="1:40:12:2:1:300:500:D",pu=0,cl=0,tp=800},' ..
     '{n="Bloodlord Mandokir",s=100,d="1:300:50",h="2:700:80",x="",w=0,dl="",tk="1:40:12:2:1:300:500:D",pu=0,cl=0,tp=800}}}')
@@ -541,7 +541,7 @@ test("the tank score: threat, damage taken, cleaves, deaths against the others o
   fresh()
   -- the same boss twice: Carl (deep prot) with more threat, less damage taken and no cleaves, then Officer (fury-prot)
   local function raid(id, t, tk, pu, cl)
-    return 'CHRONR::{id="' .. id .. '",v=13,n="Zul\'Gurub",t=' .. t .. ',k=1,pl={"Officer:WARRIOR","Alice:PRIEST","Bob:ROGUE","Carl:WARRIOR"},' ..
+    return 'CHRONR::{id="' .. id .. '",v=14,n="Zul\'Gurub",t=' .. t .. ',k=1,pl={"Officer:WARRIOR","Alice:PRIEST","Bob:ROGUE","Carl:WARRIOR"},' ..
       'b={{n="Hakkar",s=100,d="3:900:90,1:800:70,4:300:10",h="2:700:80",x="",w=0,dl="",tk="' .. tk .. '",pu=' .. pu .. ',cl=' .. cl .. ',tp=800}}}'
   end
   send(raid("score001", time() - 3600, "4:40:16:3:1:250:700:D", 2, 0))
@@ -561,7 +561,7 @@ test("the tank score: damage per landed hit, not a second; few fights lean towar
   eq(CH.PerHit({ swings = 10, avoided = 10, dtps = 50 }, { s = 100 }), nil, "nothing landed: middling")
   eq(CH.PerHit({ swings = 10, avoided = 0, dtps = 50 }, { s = 0 }), nil, "no fight length: middling")
   -- two tanks on one boss: Carl held the hard hitter (more a second, less a hit)
-  send('CHRONR::{id="hit00001",v=13,n="Zul\'Gurub",t=' .. (time() - 3600) .. ',k=1,pl={"Officer:WARRIOR","Alice:PRIEST","Bob:ROGUE","Carl:WARRIOR"},' ..
+  send('CHRONR::{id="hit00001",v=14,n="Zul\'Gurub",t=' .. (time() - 3600) .. ',k=1,pl={"Officer:WARRIOR","Alice:PRIEST","Bob:ROGUE","Carl:WARRIOR"},' ..
     'b={{n="Hakkar",s=100,d="3:900:90",h="2:700:80",x="",w=0,dl="",tk="4:60:20:3:1:400:600:D,1:20:4:1:1:200:300:D",pu=0,cl=0,tp=800}}}')
   local _, carl = CH:TankScore(CH:Raid("hit00001"), 1, "Carl")
   local _, off = CH:TankScore(CH:Raid("hit00001"), 1, "Officer")
@@ -585,7 +585,7 @@ test("the tank score: Chronicle's rank for the threat; alone on a boss, compared
   fresh()
   -- Hakkar: Carl alone (rank 96); Mandokir: Carl and Officer
   local function raid(id, t, d, tk, b, x)
-    send('CHRONR::{id="' .. id .. '",v=13,n="Zul\'Gurub",t=' .. t .. ',k=1,pl={"Officer:WARRIOR","Alice:PRIEST","Bob:ROGUE","Carl:WARRIOR"},' ..
+    send('CHRONR::{id="' .. id .. '",v=14,n="Zul\'Gurub",t=' .. t .. ',k=1,pl={"Officer:WARRIOR","Alice:PRIEST","Bob:ROGUE","Carl:WARRIOR"},' ..
       'b={{n="' .. b .. '",s=120,d="' .. d .. '",h="2:700:80",x="' .. (x or "") .. '",w=0,dl="",tk="' .. tk .. '",pu=0,cl=0,tp=800}}}')
   end
   raid("solo0001", time() - 3600, "3:900:90,4:300:96", "4:60:30:6:1:250:700:D", "Hakkar")
@@ -611,7 +611,7 @@ test("the tank score: deaths shrink the whole score, by how long they lived", fu
   fresh()
   -- the same two tanks twice; Officer dies 20 s into a 100 s fight the second time
   local function raid(id, t, x, dl)
-    send('CHRONR::{id="' .. id .. '",v=13,n="Zul\'Gurub",t=' .. t .. ',k=1,pl={"Officer:WARRIOR","Alice:PRIEST","Bob:ROGUE","Carl:WARRIOR"},' ..
+    send('CHRONR::{id="' .. id .. '",v=14,n="Zul\'Gurub",t=' .. t .. ',k=1,pl={"Officer:WARRIOR","Alice:PRIEST","Bob:ROGUE","Carl:WARRIOR"},' ..
       'b={{n="Hakkar",s=100,d="3:900:90,4:300:50,1:300:50",h="2:700:80",x="' .. x .. '",w=0,dl="' .. dl .. '",' ..
       'tk="4:40:12:2:1:300:500:D,1:40:12:2:1:300:500:D",pu=0,cl=0,tp=800}}}')
   end
@@ -637,7 +637,7 @@ test("the tank score: the boss's debuffs; main tanks and off-tanks compared apar
   -- the debuffs better each time; the off-tank's damage a hit always worse
   local db = { "20:0:0", "40:20:20", "60:40:40", "100:80:80" }
   for k = 1, 4 do
-    send('CHRONR::{id="rol0000' .. k .. '",v=13,n="Zul\'Gurub",t=' .. (time() - k * 3600) .. ',k=1,pl={"Officer:WARRIOR","Alice:PRIEST","Bob:ROGUE","Carl:WARRIOR"},' ..
+    send('CHRONR::{id="rol0000' .. k .. '",v=14,n="Zul\'Gurub",t=' .. (time() - k * 3600) .. ',k=1,pl={"Officer:WARRIOR","Alice:PRIEST","Bob:ROGUE","Carl:WARRIOR"},' ..
       'b={{n="Hakkar",s=100,d="3:900:90,4:300:50,1:300:50",h="2:700:80",x="",w=0,dl="",' ..
       'tk="1:60:20:4:1:' .. (400 + k) .. ':500:D,4:20:5:1:1:' .. (300 + 10 * k) .. ':300:D",pu=0,cl=0,tp=800,db="' .. db[k] .. '"}}}')
   end
@@ -659,7 +659,7 @@ test("live threat from the server: read, kept, shared, and used by the tank scor
   fresh()
   local L = sepgp_livelog
   local t0 = time() - 3600
-  send('CHRONR::{id="live0001",v=13,n="Zul\'Gurub",t=' .. t0 .. ',k=1,pl={"Officer:WARRIOR","Alice:PRIEST","Bob:ROGUE","Carl:WARRIOR"},' ..
+  send('CHRONR::{id="live0001",v=14,n="Zul\'Gurub",t=' .. t0 .. ',k=1,pl={"Officer:WARRIOR","Alice:PRIEST","Bob:ROGUE","Carl:WARRIOR"},' ..
     'b={{n="Hakkar",s=100,d="3:900:90,1:800:70,4:300:10",h="2:700:80",x="",w=0,dl="",tk="4:40:16:3:1:250:700:D",pu=5,cl=0,tp=800}}}')
   -- the server's answers while Carl tanks Hakkar; Bob pulls it once
   local target = L.Target
@@ -703,13 +703,13 @@ test("the footer says when WrynnPost didn't answer, or is older than the addon",
   CH.oldBot, CH.botFormat, CH.okAt = nil, nil, nil
   CH.askT = time() - 30
   ok(string.find(CH:BotNote() or "", "didn't answer"), "asked 30 s ago, nothing heard")
-  fromBot("CHRONOK::{n=12,s=0,f=13}")
-  eq(CH:BotNote(), nil, "it answered: nothing to say") eq(CH.botFormat, 13)
+  fromBot("CHRONOK::{n=12,s=0,f=14}")
+  eq(CH:BotNote(), nil, "it answered: nothing to say") eq(CH.botFormat, 14)
   fromBot("CHRONOK::{n=12,s=0,f=7}")
   ok(string.find(CH:BotNote() or "", "older version"), "a WrynnPost sending format 7: older than the addon")
-  fromBot("CHRONOK::{n=0,s=0,f=13}")
+  fromBot("CHRONOK::{n=0,s=0,f=14}")
   ok(string.find(CH:BotNote() or "", "no raids yet"), "it answered with no raids: still reading Chronicle")
-  fromBot("CHRONOK::{n=12,s=0,f=13}")
+  fromBot("CHRONOK::{n=12,s=0,f=14}")
   send(raidMsg("old00009", time() - 3600, nil, 3))
   ok(string.find(CH:BotNote() or "", "older version"), "a raid in the old format: an old bot")
   send(raidMsg("new00009", time() - 3600))
@@ -752,6 +752,8 @@ test("the Tanks view, the class filter, death and damage-taken notes, you agains
   ok(string.find(p.gx.title:GetText(), "Healing") and string.find(p.gx.bosses[1].name:GetText(), "Alice"), "and the healing beside it")
   ok(string.find(p.gx.classes[1].name:GetText(), "Alice"), "the best priest")
   click(p.views.raids) click(p.metrics.tanks)
+  ok(string.find(p.tLeft.title:GetText(), "Hakkar"), "the boss opened stays picked on Tanks (5.8.31)")
+  p.bossDrop.pick(0)
   ok(string.find(p.tLeft.title:GetText(), "Tank Score") and not string.find(p.tLeft.title:GetText(), "Days"),
     "Last raids: the podium is that raid's tanks")
   eq(CH:TankBoard(nil, CH:Raid("tank0001"))[1].n, table.getn(CH:Raid("tank0001").b) > 0 and CH:TankBoard(nil, CH:Raid("tank0001"))[1].n or 0)
@@ -926,7 +928,7 @@ test("v8: the spec per boss; a tank's damage stays off the guild board; every he
   fresh()
   -- Carl: Protection for the raid, Fury on Jeklik (a dps night) and Fury on
   -- Hakkar too, but he tanked Hakkar (fury-prot): only Jeklik counts on the board
-  send('CHRONR::{id="spec0001",v=13,n="Zul\'Gurub",t=' .. (time() - 3600) .. ',k=3,pl={"Officer:WARRIOR","Alice:PRIEST","Bob:ROGUE","Carl:WARRIOR"},' ..
+  send('CHRONR::{id="spec0001",v=14,n="Zul\'Gurub",t=' .. (time() - 3600) .. ',k=3,pl={"Officer:WARRIOR","Alice:PRIEST","Bob:ROGUE","Carl:WARRIOR"},' ..
     'sp={"Arms","Holy","Combat","Protection"},' ..
     'b={{n="High Priestess Jeklik",s=60,d="4:700:90,3:600:80,1:500:70",h="2:500:80,1:3:",x="",w=0,dl="",tk="1:30:10:2:1:200:400:A",pu=0,cl=0,tp=0,ps="4:Fury"},' ..
     '{n="Hakkar",s=100,d="3:650:85,4:640:60,1:550:75",h="2:3:",x="",w=0,dl="",tk="4:40:12:3:1:300:500:F",pu=0,cl=0,tp=0,ps="4:Fury"},' ..
@@ -1099,7 +1101,7 @@ test("the trash's tanks (WrynnPost 5.8.27): scored against trash only, boss scor
   local seen = {}
   for _, o in ipairs(p.bossDrop.choices()) do if o.text then seen[o.text] = true end end
   ok(seen["Trash"] and seen["Bosses + Trash"] and seen["Bosses"], "the three")
-  ok(not seen["Nefarian"], "no bosses in it on Tanks")
+  ok(seen["Nefarian"], "the bosses too, as on Damage (5.8.31)")
   p.bossDrop.pick(-2)
   ok(string.find(p.tLeft.title:GetText(), "Trash"), "the title says trash")
   ok(string.find(p.tRight.rows[1].cells[1]:GetText(), "Trash"), "the right lists the trash")
@@ -1207,6 +1209,55 @@ test("with the wipes or not (WrynnPost 5.8.29); the Wipes tick; a boss never kil
   send(raidMsg("nowp0001", time() - 7200))
   p:Go("nowp0001", nil, "dps")
   ok(not p.wipeCheck:IsShown(), "no tick")
+end)
+
+test("the Tanks view has the fight menu, the Wipes tick and the pull picker; each wipe's tanks (WrynnPost 5.8.31)", function()
+  fresh()
+  -- Razorgore killed (Officer tanks), wiped twice: Officer tanked the 1st, Carl the 2nd; Nefarian wiped once, Officer
+  local tk = "1:60:20:5:2:300:500:D"
+  local msg = raidMsg("wtnk0001", time() - 3600):gsub("{n=\"Razorgore the Untamed\",s=120,", "{n=\"Razorgore the Untamed\",s=120,tk=\"" .. tk .. "\",pu=2,cl=0,tp=300,")
+  msg = msg:gsub("}}$", "},wp={{n=\"Razorgore the Untamed\",s=100,c=2,a=\"40,60\",d=\"3:6000\",h=\"\",t=\"1:0:200|1:30:9:2:1:250:450:D;0:0:200|4:40:12:0:2:280:400:F\"},"
+    .. "{n=\"Nefarian\",s=50,c=1,a=\"50\",d=\"3:2000\",h=\"\",t=\"0:0:150|1:25:8:1:0:200:420:D\"}}}")
+  send(msg)
+  local r = CH:Raid("wtnk0001")
+  eq(table.getn(r.wp[1].t), 2, "each wipe's tanks kept")
+  local wf = CH:WipeFights(r)
+  eq(table.getn(wf), 3) eq(wf[2].wipe, 2) eq(wf[2].bi, CH.AttemptB(1, 2)) eq(wf[2].s, 60)
+  -- the kills alone: as before; with the wipes, Carl (who only tanked a wipe) too
+  local function find(rows, n) for _, x in ipairs(rows) do if x.name == n then return x end end end
+  ok(not find(CH:TankBoard(nil, r), "Carl"), "kills only: not Carl")
+  ok(find(CH:TankBoard(nil, r, nil, true), "Carl"), "with the wipes: Carl")
+  eq(find(CH:TankBoard(nil, r, nil, true), "Officer").n, 3, "Officer: the kill and two wipes")
+  eq(find(CH:TankBoard(nil, r, nil, nil, "Razorgore the Untamed#2"), "Carl").n, 1, "one wipe on its own")
+  ok(not find(CH:TankBoard(nil, r, nil, nil, "Razorgore the Untamed#0"), "Carl"), "the kill alone")
+  ok(not find(CH:TankBoard(), "Carl"), "wipes stay off the guild board")
+  ok(CH:TankScore(r, CH.AttemptB(1, 2), "Carl"), "a wipe's tanking has a score")
+  -- the page
+  UI:Open("rankings")
+  local p = UI.pages.rankings
+  p:Go("wtnk0001", nil, "dps")
+  click(p.metrics.tanks)
+  local seen = {}
+  for _, o in ipairs(p.bossDrop.choices()) do if o.text then seen[o.text] = o end end
+  ok(seen["Razorgore the Untamed"] and seen["Nefarian |cff999999(not killed)|r"], "the bosses, and the one never killed")
+  ok(p.wipeCheck:IsShown(), "the Wipes tick on Tanks") eq(p.wipeCheck.labelText:GetText(), "Wipes (3)")
+  p.wipeCheck:SetChecked(true) this = p.wipeCheck p.wipeCheck.__scripts.OnClick()
+  local labels = {}
+  for _, row in ipairs(p.tRight.rows) do if row:IsShown() then table.insert(labels, row.cells[1]:GetText()) end end
+  local all = table.concat(labels, "|")
+  ok(string.find(all, "Wipe 1  ·  0:40") and string.find(all, "Wipe 2  ·  1:00"), "each wipe after its boss: " .. all)
+  ok(string.find(all, "Nefarian  ·  Wipe 1"), "the one never killed, named")
+  -- one boss, one pull
+  p.bossDrop.pick(1)
+  ok(p.tryDrop:IsShown(), "the pull picker on Tanks")
+  p.tryDrop.pick(2)
+  ok(string.find(p.tLeft.title:GetText(), "Wipe 2"), "the title: " .. p.tLeft.title:GetText())
+  ok(string.find(p.tkPodium[1].name:GetText(), "Carl"), "Carl tanked that one")
+  ok(string.find(p.tRight.rows[1].cells[1]:GetText(), "Wipe 2"))
+  -- clicking that row opens Damage on that wipe
+  p.tRight.rows[1].go()
+  eq(p.metric, "dps") eq(p.boss, 1) eq(p.attempt, 2)
+  p.wipes = nil UI:State().rankWipes = nil
 end)
 
 runTests()

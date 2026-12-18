@@ -1,5 +1,15 @@
 # Changelog
 
+## 5.8.31
+- Rankings → Tanks gets what Damage and Healing got in 5.8.30:
+  - The same fight menu: Bosses + Trash, Bosses, Trash, then each boss, and the bosses wiped on but never killed. Picking a boss shows only its tanks.
+  - The **Wipes** tick: each wipe's tanking counts too, scored against wipes on the same boss (boss kills' scores stay as they were). In the list, each wipe sits under its boss ("Wipe 2 · 1:00").
+  - The **pull picker** on a boss: All Pulls, the Kill, or one wipe on its own.
+  - Clicking a wipe's row opens Damage on that wipe.
+- Wipes stay off the 30-day guild tank board, which is boss kills only.
+- A boss opened from elsewhere stays picked when you switch to Tanks.
+- Needs WrynnPost 5.8.31 for the wipes' tanks. Raids from an older WrynnPost are asked for again.
+
 ## 5.8.30
 - Rankings → Last Raids: the fight menu starts with **Bosses + Trash**, then Bosses and Trash, then the bosses.
 - **Wipes** is now a tick beside the fight menu, not in it. It shows how many wipes the fight on screen had: the boss's own on a boss, the raid's on Bosses and Bosses + Trash. It doesn't show on Trash.
