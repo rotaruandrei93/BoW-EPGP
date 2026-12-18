@@ -659,11 +659,12 @@ end
 local COLTAB = "Interface\\FriendsFrame\\WhoFrame-ColumnTabs"
 function UI.BlizzColumn(hb, w, label)
   hb.blz = true
-  hb:SetWidth(w) hb:SetHeight(20)
+  -- (the Who list's own size: 24 high, its art unsquashed)
+  hb:SetWidth(w) hb:SetHeight(24)
   local p, rel, rp, x, y = hb:GetPoint(1)
-  if p then hb:ClearAllPoints() hb:SetPoint(p, rel, rp, (x or 0) - 4, (y or 0) + 3) end
+  if p then hb:ClearAllPoints() hb:SetPoint(p, rel, rp, (x or 0) - 4, (y or 0) + 5) end
   local l, m, r = hb:CreateTexture(nil, "BACKGROUND"), hb:CreateTexture(nil, "BACKGROUND"), hb:CreateTexture(nil, "BACKGROUND")
-  for _, t in ipairs({ l, m, r }) do t:SetTexture(COLTAB) t:SetHeight(20) end
+  for _, t in ipairs({ l, m, r }) do t:SetTexture(COLTAB) t:SetHeight(24) end
   l:SetWidth(5) l:SetTexCoord(0, 0.078125, 0, 0.75) l:SetPoint("TOPLEFT", hb, "TOPLEFT", 0, 0)
   r:SetWidth(4) r:SetTexCoord(0.90625, 0.96875, 0, 0.75) r:SetPoint("TOPRIGHT", hb, "TOPRIGHT", 0, 0)
   m:SetTexCoord(0.078125, 0.90625, 0, 0.75)
@@ -2332,7 +2333,7 @@ local function list(parent, columns, nrows, decorate)
   local x = 6 + (columns.indent or 0)
   L.headers = {}
   -- (the Blizzard look's column tabs are taller: the rows start a little lower)
-  if blz then L.headH = 21 end
+  if blz then L.headH = 22 end
   for i, col in ipairs(columns) do
     -- a header is a button: L.onHeaderClick(i), when set, sorts by it
     local hb = CreateFrame("Button", nil, L)
@@ -2365,6 +2366,13 @@ local function list(parent, columns, nrows, decorate)
     L.headers[i] = hb
     col.x = x
     x = x + col.width + 8
+  end
+  -- (the Blizzard look: the last tab runs on to the list's right edge, over
+  -- the scroll bar, as the Who list's)
+  local last = L.headers[table.getn(L.headers)]
+  if blz and last then
+    local p1, rel1, rp1, x1, y1 = last:GetPoint(1)
+    last:SetPoint("TOPRIGHT", L, "TOPRIGHT", 0, y1)
   end
   -- mark the sorted column with an arrow, by its title
   function L:MarkSorted(i, desc)
