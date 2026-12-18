@@ -749,8 +749,10 @@ function P.scenes.anim:update(t)
   local b = self.btn
   put(b, s, 168, 30, 62, 20)
   local hov = seg(t, 2.0, 2.0 + dur("hover", 0.12)) * (1 - seg(t, 3.2, 3.2 + dur("hover", 0.2)))
-  b:SetBackdropColor(0.16 + 0.08 * hov, 0.14 + 0.06 * hov, 0.06 + 0.03 * hov, 1)
-  b:SetBackdropBorderColor(0.42, 0.35, 0.12, 1)
+  -- (the accent's button colours, lighter toward the accent on hover)
+  local at, abg, abd = sepgp_ui:Accent()
+  b:SetBackdropColor(abg[1] + (0.04 + at[1] * 0.07) * hov, abg[2] + (0.04 + at[2] * 0.07) * hov, abg[3] + (0.04 + at[3] * 0.07) * hov, 1)
+  b:SetBackdropBorderColor(abd[1], abd[2], abd[3], 1)
   local pressed = A:On("press") and t >= 2.5 and t < 2.7
   b.label:ClearAllPoints()
   b.label:SetPoint("CENTER", b, "CENTER", pressed and 1 or 0, pressed and -1 or 0)

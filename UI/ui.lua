@@ -853,8 +853,9 @@ local function button(parent, label, onClick, danger)
   -- hover eases the colour in and out; a press sinks the text 1 px
   b:SetScript("OnEnter", function()
     if this.enabledState == false then return end
-    local c = this.bgColor
-    UI.FadeBg(this, { math.min(1, c[1] + 0.08), math.min(1, c[2] + 0.06), math.min(1, c[3] + 0.03) }, 0.12)
+    -- (lighter toward the accent: a fixed warm tint read brown on a blue one)
+    local c, t = this.bgColor, UI:Accent()
+    UI.FadeBg(this, { math.min(1, c[1] + 0.04 + t[1] * 0.07), math.min(1, c[2] + 0.04 + t[2] * 0.07), math.min(1, c[3] + 0.04 + t[3] * 0.07) }, 0.12)
   end)
   b:SetScript("OnLeave", function()
     UI.FadeBg(this, this.bgColor, 0.2)

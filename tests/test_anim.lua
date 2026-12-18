@@ -216,9 +216,11 @@ test("dialogs fade in; buttons ease their hover colour and sink when pressed", f
   local c0 = b.bgColor
   fire(b, "OnEnter")
   wow.advance(0.05)
-  ok(b.curBg[1] > c0[1] and b.curBg[1] < c0[1] + 0.08, "on its way")
+  -- (lighter toward the accent)
+  local d = 0.04 + UI:Accent()[1] * 0.07
+  ok(b.curBg[1] > c0[1] and b.curBg[1] < c0[1] + d, "on its way")
   wow.advance(0.2)
-  ok(near(b.curBg[1], c0[1] + 0.08), "hover colour")
+  ok(near(b.curBg[1], c0[1] + d), "hover colour")
   local _, _, _, x0, y0 = b.label:GetPoint()
   fire(b, "OnMouseDown")
   local _, _, _, x, y = b.label:GetPoint()
