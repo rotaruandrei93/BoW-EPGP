@@ -664,7 +664,8 @@ function UI.BlizzColumn(hb, w, label)
   hb:SetWidth(w) hb:SetHeight(24)
   local p, rel, rp, x, y = hb:GetPoint(1)
   if p then hb:ClearAllPoints() hb:SetPoint(p, rel, rp, (x or 0) - 4, (y or 0) + 5) end
-  local l, m, r = hb:CreateTexture(nil, "BACKGROUND"), hb:CreateTexture(nil, "BACKGROUND"), hb:CreateTexture(nil, "BACKGROUND")
+  -- (on the BORDER layer: a dark fill can go under it)
+  local l, m, r = hb:CreateTexture(nil, "BORDER"), hb:CreateTexture(nil, "BORDER"), hb:CreateTexture(nil, "BORDER")
   for _, t in ipairs({ l, m, r }) do t:SetTexture(COLTAB) t:SetHeight(24) end
   l:SetWidth(5) l:SetTexCoord(0, 0.078125, 0, 0.75) l:SetPoint("TOPLEFT", hb, "TOPLEFT", 0, 0)
   r:SetWidth(4) r:SetTexCoord(0.90625, 0.96875, 0, 0.75) r:SetPoint("TOPRIGHT", hb, "TOPRIGHT", 0, 0)
@@ -2369,12 +2370,35 @@ local function list(parent, columns, nrows, decorate)
     col.x = x
     x = x + col.width + 8
   end
-  -- (the Blizzard look: the last tab runs on to the list's right edge, over
-  -- the scroll bar, as the Who list's)
+  -- (the Blizzard look: the column tabs are the list's top: the box starts
+  -- at their foot, so they stand on its edge (its line no longer runs
+  -- through them), the first from its left side, the last to its right
+  -- over the scroll bar; dark inside, as the list)
   local last = L.headers[table.getn(L.headers)]
   if blz and last then
     local p1, rel1, rp1, x1, y1 = last:GetPoint(1)
     last:SetPoint("TOPRIGHT", L, "TOPRIGHT", 0, y1)
+    local first = L.headers[1]
+    local fp, frel, frp, fx, fy = first:GetPoint(1)
+    first:ClearAllPoints()
+    first:SetPoint(fp, frel, frp, 0, fy)
+    first:SetWidth(columns[1].width + 8 + (columns.indent or 0) + (fx or 0))
+    if first.text then
+      local tp, trel, trp, tx, ty = first.text:GetPoint(1)
+      first.text:ClearAllPoints()
+      first.text:SetPoint("TOPLEFT", first, "TOPLEFT", (tx or 8) + (fx or 0), 0)
+      first.text:SetPoint("BOTTOMRIGHT", first, "BOTTOMRIGHT", -8, 0)
+    end
+    for _, hb in ipairs(L.headers) do
+      local fill = hb:CreateTexture(nil, "BACKGROUND")
+      fill:SetTexture(0, 0, 0, 0.55)
+      fill:SetPoint("TOPLEFT", hb, "TOPLEFT", 2, -3)
+      fill:SetPoint("BOTTOMRIGHT", hb, "BOTTOMRIGHT", -2, 0)
+      hb.blzFill = fill
+    end
+    panel:ClearAllPoints()
+    panel:SetPoint("TOPLEFT", L, "TOPLEFT", 0, (fy or 7) - 22)
+    panel:SetPoint("BOTTOMRIGHT", L, "BOTTOMRIGHT", 0, -4)
   end
   -- mark the sorted column with an arrow, by its title
   function L:MarkSorted(i, desc)
