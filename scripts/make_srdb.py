@@ -1,15 +1,15 @@
 #!/usr/bin/env python3
-"""Builds srdb.lua: the items each raid boss drops, for picking soft-reserves
+"""Builds Loot/srdb.lua: the items each raid boss drops, for picking soft-reserves
 in game.
 
 Source: pfQuest and pfQuest-turtle by Shagu (MIT licence). Their databases
 list each item's drop sources (units, objects, reference loot). The files are
 read as data (a small parser for Lua table constructors); nothing in them is
-run. Bosses per raid come from BossAwards.lua, plus the soft-reserve raids
+run. Bosses per raid come from Raid/BossAwards.lua, plus the soft-reserve raids
 listed below.
 
 Usage (from the repository root):
-  python3 -I scripts/make_srdb.py /path/to/pfQuest /path/to/pfQuest-turtle > srdb.lua
+  python3 -I scripts/make_srdb.py /path/to/pfQuest /path/to/pfQuest-turtle > Loot/srdb.lua
 """
 import re
 import sys
@@ -165,7 +165,7 @@ def main():
     unit_names = merged("units", "enUS", "enUS-turtle")
     object_names = merged("objects", "enUS", "enUS-turtle")
 
-    awards = boss_awards("BossAwards.lua")
+    awards = boss_awards("Raid/BossAwards.lua")
     lower_kara = set(RAIDS[2]["bosses"])
     for r in RAIDS:
         if "bosses" not in r:

@@ -6,18 +6,18 @@
 -- WoW 1.12 / Lua 5.0 compatible.
 
 local PARTS = {
-  { "BoW-EPGP.lua", "the core", function() return type(sepgp) == "table" and sepgp.defaultPrint end },
-  { "ui.lua", "the window, minimap menu and tooltip", function()
+  { "Core\\BoW-EPGP.lua", "the core", function() return type(sepgp) == "table" and sepgp.defaultPrint end },
+  { "UI\\ui.lua", "the window, minimap menu and tooltip", function()
       return type(sepgp_ui) == "table" and rawget(sepgp, "OpenMenu") and rawget(sepgp, "OnTooltipUpdate")
         and rawget(sepgp, "OnClick") and sepgp_ui.MinimapMenu end },
-  { "kit.lua", "the pages' shared parts", function() return sepgp_ui and sepgp_ui.kit and sepgp_ui.kit.primary end },
-  { "calendarui.lua", "the Calendar and Resets pages", function() return sepgp_ui and sepgp_ui.builders and sepgp_ui.builders.calendar end },
-  { "guildbankui.lua", "the Guild pages", function() return sepgp_ui and sepgp_ui.builders and sepgp_ui.builders.gbank end },
-  { "guildbank.lua", "the guild bank", function() return type(sepgp_gbank) == "table" and sepgp_gbank.HookVault end },
-  { "raidcal.lua", "the raid calendar", function() return type(sepgp_raidcal) == "table" end },
-  { "anim.lua", "animations", function() return type(sepgp_anim) == "table" end },
-  { "fx.lua", "alerts", function() return type(sepgp_fx) == "table" end },
-  { "diag.lua", "the error log", function() return type(sepgp_diag) == "table" end },
+  { "UI\\kit.lua", "the pages' shared parts", function() return sepgp_ui and sepgp_ui.kit and sepgp_ui.kit.primary end },
+  { "UI\\calendarui.lua", "the Calendar and Resets pages", function() return sepgp_ui and sepgp_ui.builders and sepgp_ui.builders.calendar end },
+  { "UI\\guildbankui.lua", "the Guild pages", function() return sepgp_ui and sepgp_ui.builders and sepgp_ui.builders.gbank end },
+  { "Guild\\guildbank.lua", "the guild bank", function() return type(sepgp_gbank) == "table" and sepgp_gbank.HookVault end },
+  { "Raid\\raidcal.lua", "the raid calendar", function() return type(sepgp_raidcal) == "table" end },
+  { "UI\\anim.lua", "animations", function() return type(sepgp_anim) == "table" end },
+  { "UI\\fx.lua", "alerts", function() return type(sepgp_fx) == "table" end },
+  { "Core\\diag.lua", "the error log", function() return type(sepgp_diag) == "table" end },
 }
 
 local function missing()

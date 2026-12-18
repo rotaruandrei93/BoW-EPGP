@@ -270,6 +270,18 @@ Type `/bowepgp report <what happened>` in game, or tell us on our <a href="https
 - 📝 **[What's new](CHANGELOG.md)**: the changes in each version.
 - 💬 **[Discord](https://discord.gg/XDMJVczNcY)**: questions, ideas and raid talk.
 
+### 🗂️ What's in the folder
+
+| Folder | What it holds |
+| --- | --- |
+| `Core` | EP/GP, standings, logs, backups, alts, standby, settings checks and the error log |
+| `Loot` | Bids, the bid and loot windows, giving loot, rolls, soft-reserves and trades |
+| `Raid` | Boss kills and their EP, on-time EP, the raid calendar, invites, prep and the night's summary |
+| `Guild` | The guild bank, crafters, attunements, resets and world buffs, and the rankings, prices and census data |
+| `UI` | The main window and its pages, the shared parts, animations and alerts |
+| `Skins` | The pfUI look |
+| `Libs`, `Textures`, `Sounds` | Libraries, pictures and sounds |
+
 ## ❤️ Credits
 
 BoW-EPGP grew out of the original EPGP addon by **Roadblock**, with thanks to **shooty** and **Qcat** (Chinese). It was rebuilt for the **Blades of Wrynn** guild.

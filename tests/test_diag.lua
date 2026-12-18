@@ -271,7 +271,7 @@ test("load check: quiet when every part loaded; names a part that didn't", funct
   sepgp.OpenMenu = nil -- as if ui.lua stopped before its end
   local m = sepgp_loadcheck()
   eq(table.getn(m), 1)
-  eq(m[1][1], "ui.lua")
+  eq(m[1][1], "UI\\ui.lua")
   sepgp.OpenMenu = was
 end)
 

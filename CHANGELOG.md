@@ -83,6 +83,8 @@
 - Loot window: every item's icon is the same, larger size now, so the icons line up in one column; the short rows (reagents, coins) are a little taller to fit it.
 - Bid window: the MS, FLEX, OS, TM and PASS buttons are fully in their colours again: a coloured edge and a fill tinted with the colour. Your bid fills in deeper, with a brighter edge. A small gap now separates the buttons, so each rounded edge shows whole.
 
+- The addon's files are sorted into folders (Core, Loot, Raid, Guild, UI and Skins) instead of 70 files side by side. **When updating, delete the old `BoW-EPGP` folder first**: copying over it leaves the old loose files behind. They don't load, but they clutter the folder.
+
 ## 5.8.30
 - Rankings → Last Raids: the fight menu starts with **Bosses + Trash**, then Bosses and Trash, then the bosses.
 - **Wipes** is now a tick beside the fight menu, not in it. It shows how many wipes the fight on screen had: the boss's own on a boss, the raid's on Bosses and Bosses + Trash. It doesn't show on Trash.

@@ -146,7 +146,7 @@ boss targeted there decides (Lower Kara boss = soft-reserve, Upper Kara boss
   item twice for two rolls, SR+ each week a raider reserves the same item
   without getting it (it starts again once they win it), hard-reserves, and
   the sheet locks when the raid starts. The item lists come with the addon
-  (`srdb.lua`, made from pfQuest's data by `scripts/make_srdb.py`).
+  (`Loot/srdb.lua`, made from pfQuest's data by `scripts/make_srdb.py`).
 - **Or import**: on raidres.fly.dev copy the export string, paste it in the
   **Soft-res** tab, **Import**. The tab lists who reserved what and who isn't
   in the raid.
@@ -264,7 +264,7 @@ Officers are ranks that can edit officer notes.
   (asks first, and saves the current values before restoring).
 
 **Boss and on-time EP**
-- `/bowepgpboss auto | popup | now | test` – boss-kill EP from `BossAwards.lua`
+- `/bowepgpboss auto | popup | now | test` – boss-kill EP from `Raid/BossAwards.lua`
   (edit that file for your amounts). `now` awards the boss you are targeting.
 - `/bowepgpontime status | now | check | auto | reset | test` – on-time EP for
   raids planned in the RaidCalendar addon.
