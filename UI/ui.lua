@@ -3201,7 +3201,8 @@ function UI:LayoutNav()
   if nb then
     nb:ClearAllPoints()
     nb:SetPoint("TOPLEFT", f, "TOPLEFT", UI.PadX(), -UI.TopY())
-    nb:SetHeight(y + 10)
+    -- (down the whole side, to the footer; the figure at its foot)
+    nb:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", UI.PadX(), 44)
     UI.ShowIf(nb, not g.noNav and y > 0)
     if y > 0 then y = y + 14 end
   end
@@ -3211,7 +3212,12 @@ function UI:LayoutNav()
   if fill then okS, ic, label, value, sub, tip, go = pcall(fill) end
   if okS and ic then
     sum:ClearAllPoints()
-    sum:SetPoint("TOPLEFT", f, "TOPLEFT", UI.PadX(), -UI.TopY() - y - 6)
+    if nb and nb:IsShown() then
+      sum:SetPoint("BOTTOMLEFT", nb, "BOTTOMLEFT", 5, 5)
+      sum:SetWidth(NAV_W - 10)
+      sum.sub:SetWidth(NAV_W - 26) sum.label:SetWidth(NAV_W - 60) sum.value:SetWidth(NAV_W - 60)
+      if sum.SetFrameLevel then sum:SetFrameLevel((nb:GetFrameLevel() or 1) + 2) end
+    else sum:SetPoint("TOPLEFT", f, "TOPLEFT", UI.PadX(), -UI.TopY() - y - 6) end
     sum.icon:SetTexture(ICONS .. ic)
     sum.label:SetText(label or "") sum.value:SetText(value or "") sum.sub:SetText(sub or "")
     sum.tip = type(tip) == "table" and tip or nil
@@ -3830,15 +3836,15 @@ function UI.builders.standings(p)
   end)
   p.pin = pin
   -- the Blizzard look: the views as the Friends list's tabs, standing on
-  -- the list (your row, then the list, a tab's height lower)
+  -- the list's column heads; your own row under the list
   if UI.Blizz() then
-    pin:ClearAllPoints()
-    pin:SetPoint("TOPLEFT", p, "TOPLEFT", 0, -100)
-    pin:SetPoint("RIGHT", p, "RIGHT", 0, 0)
     L:ClearAllPoints()
-    L:SetPoint("TOPLEFT", p, "TOPLEFT", 0, -128)
-    L:SetPoint("BOTTOMRIGHT", p, "BOTTOMRIGHT", 0, 20)
-    seg.dockTo = pin
+    L:SetPoint("TOPLEFT", p, "TOPLEFT", 0, -100)
+    L:SetPoint("BOTTOMRIGHT", p, "BOTTOMRIGHT", 0, 46)
+    pin:ClearAllPoints()
+    pin:SetPoint("BOTTOMLEFT", p, "BOTTOMLEFT", 0, 20)
+    pin:SetPoint("RIGHT", p, "RIGHT", 0, 0)
+    seg.dockTo = L
     seg:Place()
   end
 
