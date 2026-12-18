@@ -465,23 +465,26 @@ function P:Refresh()
   -- buttons
   local btns = self:Buttons()
   local x = PAD
-  local w = (table.getn(btns) > 0) and math.floor((INNER - 6 * (table.getn(btns) - 1)) / table.getn(btns)) or 0
+  -- one joined switch, edge on edge, as the bid window's (a click rolls)
+  local n = table.getn(btns)
+  local w = (n > 0) and math.floor((INNER + (n - 1)) / n) or 0
   for i = 1, 3 do
     local b, def = f.buttons[i], btns[i]
     if def then
       b.key = def.key
-      b:SetWidth(w)
+      local bw = (i == n) and (INNER - (x - PAD)) or w
+      b:SetWidth(bw)
       b.fixedWidth = true
       -- a label of its own width: an auto-sized one can keep a width from
       -- a smaller scale and cut the word ("O" for OS, "TMO" for TMOG)
-      b.label:SetWidth(w - 8)
+      b.label:SetWidth(bw - 8)
       b.label:SetJustifyH("CENTER")
       b:SetLabel(def.label)
       b:SetEnabledState(not cur.clicked[def.key])
       b:ClearAllPoints()
       b:SetPoint("TOPLEFT", f, "TOPLEFT", x, -y)
       b:Show()
-      x = x + w + 6
+      x = x + w - 1
     else
       b:Hide()
     end
