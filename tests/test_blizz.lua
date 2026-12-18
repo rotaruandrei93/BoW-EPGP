@@ -28,7 +28,7 @@ test("the window: the game's dialog frame; buttons, tick boxes and dropdowns the
   ok(not raidTab.blzHl, "no panel-button glow on a tab's hover")
   local _, _, _, _, ty = raidTab:GetPoint(1)
   ok(ty == 3 and raidTab.tabIsOn, "the tabs flush under the window's border")
-  ok(UI.frame.blzInner and UI.frame.blzInner.__backdrop.edgeSize == 32, "the border twice, each at the game's own size (sharp)")
+  ok(not UI.frame.blzInner, "one border, at the game's own size")
   -- the side menu: the picked one on the blue bar
   ok(UI.tabButtons.standings.SetTabActive, "side menu as the game's filters")
   ok(string.find(UI.tabButtons.standings.blzBg.__tex or "", "FilterBg"), "each on the auction house filter's bar")
@@ -38,8 +38,12 @@ test("the window: the game's dialog frame; buttons, tick boxes and dropdowns the
   UI.BlizzInset(UI.frame) -- (the client runs it as the window shows)
   local fp = { UI.foot:GetPoint(1) }
   ok(fp[4] >= UI.BLZ_EDGE and fp[5] >= UI.BLZ_EDGE, "the footer clear of the thick border")
+  -- the title bar along the top, in a thin rim, the close button at its end
+  local bar = UI.blzTitleBar
+  ok(bar and bar.__backdrop.edgeSize == 16, "the title bar's thin rim")
+  eq(UI.blzTitle:GetText(), "BoW-EPGP")
   local cp = { UI.closeBtn:GetPoint(1) }
-  eq(cp[4], -15)
+  eq(cp[2], bar)
   -- the switches on top: the auction house's filter buttons, as the side menu
   local seg = UI.pages.standings.seg
   local sw = seg.btns[seg.current]
@@ -47,9 +51,7 @@ test("the window: the game's dialog frame; buttons, tick boxes and dropdowns the
   ok(sw.blzSel.__shown, "the picked one on the gold bar")
   local other = seg.btns[seg.current == "alts" and "guild" or "alts"]
   ok(not other.blzSel.__shown, "the others not")
-  -- the close button inside the thick border's art; the tabs hang from its edge
-  local cp2 = { UI.closeBtn:GetPoint(1) }
-  ok(cp2[4] <= -12 and cp2[5] <= -12, "close inside the border")
+
   -- no modern motion
   ok(not A:Enabled(), "animations off")
   -- a button: the red panel button, pressed while held
@@ -121,13 +123,18 @@ test("the bid window and the loot window", function()
   local okB, err = pcall(function()
     local f = sepgp:CreateBidPopup()
     sepgp:ShowBidPopup(ITEM, "[Ashkandi]", "50", "Lootmaster")
-    ok(f.closeBtn.__w == 30 and f.closeBtn.__backdrop, "the game's close button, in its rim")
+    ok(f.closeBtn.__w == 32 and f.closeBtn.__backdrop, "the game's close button, in its rim")
+    ok(f.blzBar and f.blzBar.__shown ~= false, "the title bar, the close button at its end")
+    local _, rel = f.closeBtn:GetPoint(1)
+    eq(rel, f.blzBar)
     ok(f.minBtn.blzUp, "fold: a panel button")
     f:Hide()
   end)
   ok(okB, tostring(err))
   local okL, err2 = pcall(function() sepgp_lootWin:Preview() sepgp_lootWin:Refresh() end)
   ok(okL, tostring(err2))
+  local lw = sepgp_lootWin.frame
+  ok(lw.blzPortrait and lw.blzBar, "the loot window: the skull portrait and the title bar")
 end)
 
 test("the You Won banner still plays its animations; nothing else does", function()

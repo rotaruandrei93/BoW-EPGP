@@ -606,8 +606,26 @@ def stone():
     Image.fromarray(img, "RGBA").save(os.path.join(OUT, "stone.tga"))
 
 
+def portring():
+    """The Blizzard look's loot window portrait: a round metal rim (bright
+    on its top left, dark on its bottom right), clear inside and out."""
+    x, y = grid(128, 128)
+    r = np.hypot(x, y)
+    outer, inner = 0.97, 0.80
+    band = np.clip((outer - r) * 60, 0, 1) * np.clip((r - inner) * 60, 0, 1)
+    # light from the top left across the rim; a dark line at each edge
+    light = (-x + y) / np.maximum(r, 1e-6) * 0.5 + 0.5
+    mid = (outer + inner) / 2
+    curve = 1 - np.abs(r - mid) / ((outer - inner) / 2)
+    v = 0.28 + 0.42 * light * np.clip(curve, 0, 1) + 0.12 * np.clip(curve, 0, 1)
+    edge = np.clip(1 - np.minimum(np.abs(r - outer), np.abs(r - inner)) / 0.02, 0, 1)
+    v = v * (1 - 0.7 * edge)
+    rgba = np.stack([v * 1.0, v * 0.97, v * 0.9, band], axis=-1)
+    save_rgba("portring.tga", rgba)
+
+
 if __name__ == "__main__":
     os.makedirs(OUT, exist_ok=True)
     glow(); star(); rays(); ring(); shine(); confetti(); thumb(); logo(); logo_fire(); flame(); coin(); snowflake(); banner()
-    sword(); gem(); sack(); petal(); balloon(); comet(); bolt(); lantern(); refresh(); stone()
+    sword(); gem(); sack(); petal(); balloon(); comet(); bolt(); lantern(); refresh(); stone(); portring()
     print("written to", OUT)

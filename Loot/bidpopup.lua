@@ -176,7 +176,7 @@ function sepgp:CreateBidPopup()
   if S().Blizz() then
     title:SetText("BoW-EPGP")
     title:ClearAllPoints()
-    title:SetPoint("TOPLEFT", f, "TOPLEFT", PAD, -14)
+    title:SetPoint("TOPLEFT", f, "TOPLEFT", PAD, -15)
   end
   local sub = text(f, "GameFontHighlightSmall", 0.66, 0.66, 0.66)
   sub:SetWidth(70) sub:SetJustifyH("LEFT")
@@ -225,6 +225,9 @@ function sepgp:CreateBidPopup()
     mx:SetTextColor(1, 0.82, 0)
   end
   f.minBtn = minBtn
+  -- the Blizzard look: the auction house's title bar along the top, the
+  -- close button at its end (the Slim bar has none: anchorMode)
+  if S().Blizz() then S().BlizzTitleBar(f, close, 26) minBtn:SetHeight(20) end
 
   -- closes the window a few seconds after you bid or bidding closes
   -- (Settings > Bid window), and takes back an unconfirmed PASS
@@ -584,7 +587,14 @@ local function anchorMode(f, mode)
   if slim then f.title:Hide() f.subTitle:Hide() f.headLine:Hide() f.gpText:Hide()
   else f.title:Show() f.subTitle:Show() f.headLine:Show() f.gpText:Show() f.slimInfo:Hide() end
   f.closeBtn:ClearAllPoints()
-  f.closeBtn:SetPoint("TOPRIGHT", f, "TOPRIGHT", S().Blizz() and -4 or -6, slim and (S().Blizz() and -7 or -9) or (S().Blizz() and -4 or -6))
+  if f.blzBar and not slim then
+    f.blzBar:Show()
+    f.closeBtn:SetPoint("TOPLEFT", f.blzBar, "TOPRIGHT", -2, 0)
+    f.closeBtn:SetWidth(32) f.closeBtn:SetHeight(26)
+  else
+    if f.blzBar then f.blzBar:Hide() f.closeBtn:SetWidth(30) f.closeBtn:SetHeight(30) end
+    f.closeBtn:SetPoint("TOPRIGHT", f, "TOPRIGHT", S().Blizz() and -4 or -6, slim and (S().Blizz() and -7 or -9) or (S().Blizz() and -4 or -6))
+  end
   f.timerFill:ClearAllPoints()
   local bz = S().Blizz()
   f.timerFill:FitTo(f, bz and (slim and 20 or 2 * PAD) or 2)

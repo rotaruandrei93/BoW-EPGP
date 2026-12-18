@@ -215,7 +215,8 @@ function P:Frame()
   -- border, under the close button
   if sepgp_ui.Blizz() then
     title:SetText("BoW-EPGP")
-    title:ClearAllPoints() title:SetPoint("TOPLEFT", f, "TOPLEFT", PAD, -14)
+    title:ClearAllPoints() title:SetPoint("TOPLEFT", f, "TOPLEFT", PAD, -15)
+    sepgp_ui.BlizzTitleBar(f, close, 26)
     fill:ClearAllPoints()
     fill:SetPoint("TOPLEFT", f, "TOPLEFT", PAD, -36)
     fill:SetPoint("TOPRIGHT", f, "TOPRIGHT", -PAD, -36)

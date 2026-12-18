@@ -555,7 +555,7 @@ function LW:Frame()
   local text, flat, button = U.text, U.flat, U.button
   -- the Blizzard look: room inside the game's thick border
   local blz = U.Blizz()
-  if blz then PAD, HEAD = 18, 44 end
+  if blz then PAD, HEAD = 18, 58 end
   local f = CreateFrame("Frame", "BoWEPGPLootWindow", UIParent)
   if sepgp_scale then sepgp_scale(f, "ui") end
   f:SetWidth(W) f:SetHeight(200)
@@ -587,7 +587,8 @@ function LW:Frame()
 
   -- the head: Loot, where from, how many; "..." and X on the right
   local title = text(f, "GameFontNormal")
-  title:SetPoint("TOPLEFT", f, "TOPLEFT", PAD, blz and -18 or -11)
+  -- (the Blizzard look: after the portrait in the top-left corner)
+  title:SetPoint("TOPLEFT", f, "TOPLEFT", blz and 66 or PAD, blz and -16 or -11)
   title:SetText("Loot")
   f.title = title
   local sub = text(f, "GameFontHighlightSmall", 1, 1, 1)
@@ -602,6 +603,34 @@ function LW:Frame()
   more:SetWidth(28) more:SetHeight(20)
   more:SetPoint("RIGHT", close, "LEFT", -6, 0)
   f.more = more
+  -- the Blizzard look: the title on the auction house's title bar, the
+  -- close button at its end ("..." just inside it)
+  if blz then
+    U.BlizzTitleBar(f, close, 28)
+    f.blzBar:SetPoint("TOPLEFT", f, "TOPLEFT", 52, -8)
+    more:ClearAllPoints()
+    more:SetPoint("RIGHT", f.blzBar, "RIGHT", -6, 0)
+    -- the game's loot window's portrait: the skull in a round rim,
+    -- over the top-left corner
+    local pf = CreateFrame("Frame", nil, f)
+    pf.blzSkip = true
+    pf:SetWidth(64) pf:SetHeight(64)
+    pf:SetPoint("TOPLEFT", f, "TOPLEFT", -8, 8)
+    if pf.SetFrameLevel then pf:SetFrameLevel((f:GetFrameLevel() or 0) + 3) end
+    local back = pf:CreateTexture(nil, "BACKGROUND")
+    back:SetTexture("Interface\\AddOns\\BoW-EPGP\\Textures\\glow")
+    back:SetVertexColor(0, 0, 0, 1)
+    back:SetWidth(58) back:SetHeight(58)
+    back:SetPoint("CENTER", pf, "CENTER", 0, 0)
+    local skull = pf:CreateTexture(nil, "ARTWORK")
+    skull:SetTexture("Interface\\TargetingFrame\\TargetDead")
+    skull:SetWidth(52) skull:SetHeight(52)
+    skull:SetPoint("CENTER", pf, "CENTER", 0, 0)
+    local ring = pf:CreateTexture(nil, "OVERLAY")
+    ring:SetTexture("Interface\\AddOns\\BoW-EPGP\\Textures\\portring")
+    ring:SetAllPoints(pf)
+    f.blzPortrait = pf
+  end
   local count = text(f, "GameFontDisableSmall", 0.66, 0.66, 0.66, "LEFT")
   count:SetPoint("LEFT", sub, "RIGHT", 6, 0)
   count:SetPoint("RIGHT", more, "LEFT", -8, 0)

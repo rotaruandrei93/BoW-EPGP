@@ -150,17 +150,6 @@ function UI.BlizzWindow(f)
     -- the game's border twice, one inside the other, each at its own size;
     -- one border at twice its size was blurred)
     f:SetBackdrop(UI.BLZ_SOLID)
-    if f.blzThick then
-      local inner = CreateFrame("Frame", nil, f)
-      inner.blzSkip = true
-      inner:SetPoint("TOPLEFT", f, "TOPLEFT", 10, -10)
-      inner:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -10, 10)
-      inner:SetBackdrop({ edgeFile = "Interface\\DialogFrame\\UI-DialogBox-Border", edgeSize = 32,
-        insets = { left = 0, right = 0, top = 0, bottom = 0 } })
-      inner:SetBackdropBorderColor(1, 1, 1, 1)
-      if inner.SetFrameLevel and f.GetFrameLevel then inner:SetFrameLevel(f:GetFrameLevel() or 0) end
-      f.blzInner = inner
-    end
     local IN = f.blzThick and 18 or 10
     -- (the client doesn't repeat a texture past its edge: one texture
     -- per tile, in a grid, the last ones cut to fit)
@@ -214,7 +203,7 @@ end
 -- thick one. Only what is anchored inside, to the same point of the window
 -- (the tabs hang below it); its close button and its art stay.
 UI.BLZ_EDGE = 18
-UI.BLZ_MORE = 8 -- (the main window's thicker border: this much more inside)
+UI.BLZ_MORE = 0 -- (room inside the main window's border beyond the others')
 local SIDES = { TOPLEFT = { -1, 1 }, TOPRIGHT = { 1, 1 }, BOTTOMLEFT = { -1, -1 }, BOTTOMRIGHT = { 1, -1 },
   LEFT = { -1, 0 }, RIGHT = { 1, 0 }, TOP = { 0, 1 }, BOTTOM = { 0, -1 } }
 function UI.BlizzInset(f)
@@ -915,6 +904,33 @@ function UI.BlizzStone(tx)
   tx:SetTexture("Interface\\DialogFrame\\UI-DialogBox-Background")
   return nil
 end
+-- The Blizzard look: a window's title bar (the auction house's): a thin
+-- metal rim along the top inside its border, `close` at its right end in
+-- the same rim. The window's own texts stay where they are, inside it.
+function UI.BlizzTitleBar(f, close, h, fill)
+  h = h or 28
+  local bar = CreateFrame("Frame", nil, f)
+  bar.blzSkip = true
+  bar:SetPoint("TOPLEFT", f, "TOPLEFT", 10, -8)
+  bar:SetPoint("TOPRIGHT", f, "TOPRIGHT", -40, -8)
+  bar:SetHeight(h)
+  bar:SetBackdrop(fill and UI.BLZ_BAR or UI.BLZ_BAR_RIM)
+  if fill then bar:SetBackdropColor(0, 0, 0, fill) end
+  bar:SetBackdropBorderColor(1, 1, 1, 1)
+  if bar.SetFrameLevel and f.GetFrameLevel then bar:SetFrameLevel(f:GetFrameLevel() or 0) end
+  if close then
+    close:ClearAllPoints()
+    close:SetPoint("TOPLEFT", bar, "TOPRIGHT", -2, 0)
+    close:SetWidth(32) close:SetHeight(h)
+  end
+  f.blzBar = bar
+  return bar
+end
+UI.BLZ_BAR_RIM = { edgeFile = "Interface\\DialogFrame\\UI-DialogBox-Border", edgeSize = 16,
+  insets = { left = 4, right = 4, top = 4, bottom = 4 } }
+-- the title bar's rim (the close button's): the dialog border at half size
+UI.BLZ_BAR = { bgFile = "Interface\\Buttons\\WHITE8X8", edgeFile = "Interface\\DialogFrame\\UI-DialogBox-Border",
+  tile = false, edgeSize = 16, insets = { left = 4, right = 4, top = 4, bottom = 4 } }
 UI.BLZ_SOLID = { bgFile = "Interface\\Buttons\\WHITE8X8", edgeFile = "Interface\\DialogFrame\\UI-DialogBox-Border",
   tile = false, edgeSize = 32, insets = { left = 9, right = 9, top = 9, bottom = 9 } }
 -- a box sunk into the window, as the auction house's panels: a shadow
@@ -2636,7 +2652,6 @@ function UI:Create()
   -- (the Blizzard look: its thick border's room on each side; no menus
   -- on top, so shorter)
   f:SetWidth(FULL_W + (UI.Blizz() and 12 + 2 * UI.BLZ_MORE or 0)) f:SetHeight(H - (UI.Blizz() and 30 - 2 * UI.BLZ_MORE - 8 or 0))
-  f.blzThick = UI.Blizz() and true or nil
   self.pendingH = tonumber(self:State().extraH)
   f:SetFrameStrata("HIGH")
   -- in front of other addons' frames on the same layer (Outfitter's bar,
@@ -2690,38 +2705,32 @@ function UI:Create()
   who:SetWidth(260) -- (set again to the room there is, when it's written)
   self.titleSub = sub
   self.who = who
-  -- the Blizzard look: the title in its own dark strip, as the game's windows
+  -- the Blizzard look: the title on a bar of its own along the top, inside
+  -- the window's border (as the auction house's "Browse Auctions"): a thin
+  -- metal rim round it, the name in the middle, the close button at its
+  -- right end in the same rim
   if UI.Blizz() then
-    local band = f:CreateTexture(nil, "BORDER")
-    band:SetTexture(0, 0, 0, 0.55)
-    band:SetPoint("TOPLEFT", f, "TOPLEFT", 21, -21)
-    band:SetPoint("BOTTOMRIGHT", f, "TOPRIGHT", -21, -44)
-    local edge = f:CreateTexture(nil, "BORDER")
-    edge:SetTexture(0.45, 0.4, 0.3, 0.9)
-    edge:SetHeight(1)
-    edge:SetPoint("TOPLEFT", band, "BOTTOMLEFT", 0, 0)
-    edge:SetPoint("TOPRIGHT", band, "BOTTOMRIGHT", 0, 0)
-    -- the name on the game's dialog header, in the middle of the top edge
-    -- (on a frame of its own, over the inner border)
-    local hf = CreateFrame("Frame", nil, f)
-    hf.blzSkip = true
-    hf:SetWidth(256) hf:SetHeight(64)
-    hf:SetPoint("TOP", f, "TOP", 0, 12)
-    if hf.SetFrameLevel then hf:SetFrameLevel((f:GetFrameLevel() or 0) + 2) end
-    local head = hf:CreateTexture(nil, "ARTWORK")
-    head:SetTexture("Interface\\DialogFrame\\UI-DialogBox-Header")
-    head:SetAllPoints(hf)
-    self.blzHeader = head
+    local bar = UI.BlizzTitleBar(f, nil, 30, 0.35)
+    if bar.SetFrameLevel then bar:SetFrameLevel((f:GetFrameLevel() or 0) + 1) end
+    self.blzTitleBar = bar
     title:Hide()
-    title = text(hf, "GameFontNormal")
-    title:SetPoint("TOP", head, "TOP", 0, -14)
+    title = text(bar, "GameFontNormal")
+    title:SetPoint("CENTER", bar, "CENTER", 0, 0)
     title:SetText("BoW-EPGP")
-    -- (the band without a fill of its own: the stone shows, darker)
-    band:SetTexture(0, 0, 0, 0.3)
-    sub:ClearAllPoints()
-    sub:SetPoint("LEFT", f, "TOPLEFT", 30, -33)
-    who:ClearAllPoints()
-    who:SetPoint("RIGHT", f, "TOPRIGHT", -54, -33)
+    self.blzTitle = title
+    -- (the line under the title and who you are: on the bar, over its fill)
+    local sub2 = text(bar, "GameFontDisableSmall", 0.66, 0.66, 0.66)
+    sub2:SetText(sub:GetText())
+    sub:Hide()
+    sub2:SetPoint("LEFT", bar, "LEFT", 12, 0)
+    local who2 = text(bar, "GameFontHighlightSmall", 0.66, 0.66, 0.66, "RIGHT")
+    who2:SetWidth(260)
+    who:Hide()
+    who2:SetPoint("RIGHT", bar, "RIGHT", -12, 0)
+    self.titleSub, self.who = sub2, who2
+    close:ClearAllPoints()
+    close:SetPoint("TOPLEFT", bar, "TOPRIGHT", -2, 0)
+    close:SetWidth(32) close:SetHeight(30)
   end
 
   -- the menus at the top: an icon and a name
@@ -2862,10 +2871,10 @@ function UI:Create()
   if self.pendingH then local e = self.pendingH self.pendingH = nil self:Grow(e) end
 
   local foot = text(f, "GameFontDisableSmall", 0.66, 0.66, 0.66)
-  foot:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", UI.PadX(), UI.Blizz() and 30 or 10)
+  foot:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", UI.PadX(), UI.Blizz() and 20 or 10)
   self.foot = foot
   local hint = text(f, "GameFontDisableSmall", 0.66, 0.66, 0.66, "RIGHT")
-  hint:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -UI.PadX(), UI.Blizz() and 30 or 10)
+  hint:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -UI.PadX(), UI.Blizz() and 20 or 10)
   hint:SetText("/bowepgp  ·  drag the title to move")
 
   if sepgp_pfui and sepgp_pfui.Register then
@@ -3184,8 +3193,8 @@ function UI:Footer()
   self.who:SetText("You: " .. classText(me, UnitClass("player")) .. " · " .. (admin() and "Officer" or "Raider"))
   -- as wide as the room between the version and the close button
   local okW, room = pcall(function()
-    -- (the Blizzard look: to the dialog header's right edge, not under it)
-    if self.blzHeader then return self.closeBtn:GetLeft() - self.blzHeader:GetRight() + 50 end
+    -- (the Blizzard look: from the name in the middle of the title bar)
+    if self.blzTitle then return self.blzTitleBar:GetRight() - self.blzTitle:GetRight() - 30 end
     return self.closeBtn:GetLeft() - self.titleSub:GetRight() - 20
   end)
   if okW and room and room > 60 then self.who:SetWidth(room) end
