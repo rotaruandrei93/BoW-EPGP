@@ -18,6 +18,7 @@ test("the window: the game's dialog frame; buttons, tick boxes and dropdowns the
   local bd = UI.frame.__backdrop
   ok(bd and string.find(bd.edgeFile or "", "UI%-DialogBox%-Border"), "dialog border")
   ok(not UI.frame.rounded, "no rounded corners")
+  ok(UI.frame.blzRock and UI.frame.flatBg[4] == 1, "solid: the dialog background on black, not see-through")
   -- the menus: the game's tabs under the window, the picked one active
   local raidTab = UI.groupButtons.raid
   local _, rel, rp = raidTab:GetPoint(1)

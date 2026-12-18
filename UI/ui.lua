@@ -144,12 +144,26 @@ function UI:LookFrame(f)
   local a = self:Opacity(kind)
   -- the Blizzard look: the game's dialog frame, in its own colours
   if UI.Blizz() and not f.backdrop then
+    -- solid, as the game's old windows: a black backdrop under the dialog
+    -- background (tiled on its own texture), whatever see-through is set to
     if not f.blzWin then
       f.blzWin = true
-      f:SetBackdrop(UI.BLZ_WIN)
+      f:SetBackdrop(UI.BLZ_SOLID)
+      local rock = f:CreateTexture(nil, "BACKGROUND")
+      rock:SetTexture("Interface\\DialogFrame\\UI-DialogBox-Background")
+      rock:SetPoint("TOPLEFT", f, "TOPLEFT", 7, -7)
+      rock:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -7, 7)
+      f.blzRock = rock
+      local function tile()
+        local w, h = f:GetWidth() or 64, f:GetHeight() or 64
+        rock:SetTexCoord(0, math.max(1, (w - 14) / 64), 0, math.max(1, (h - 14) / 64))
+      end
+      tile()
+      local was = f:GetScript("OnSizeChanged")
+      f:SetScript("OnSizeChanged", function() tile() if was then was() end end)
     end
-    f:SetBackdropColor(1, 1, 1, a)
-    f.flatBg = { 1, 1, 1, a };
+    f:SetBackdropColor(0, 0, 0, 1)
+    f.flatBg = { 0, 0, 0, 1 };
     (f.blzSetBorder or f.SetBackdropBorderColor)(f, 1, 1, 1, 1)
     return
   end
@@ -744,6 +758,8 @@ UI.BLZ_BOX = { bgFile = "Interface\\Tooltips\\UI-Tooltip-Background", edgeFile =
   tile = true, tileSize = 16, edgeSize = 12, insets = { left = 3, right = 3, top = 3, bottom = 3 } }
 UI.BLZ_WIN = { bgFile = "Interface\\DialogFrame\\UI-DialogBox-Background", edgeFile = "Interface\\DialogFrame\\UI-DialogBox-Border",
   tile = true, tileSize = 32, edgeSize = 24, insets = { left = 7, right = 7, top = 7, bottom = 7 } }
+UI.BLZ_SOLID = { bgFile = "Interface\\Buttons\\WHITE8X8", edgeFile = "Interface\\DialogFrame\\UI-DialogBox-Border",
+  tile = false, edgeSize = 24, insets = { left = 6, right = 6, top = 6, bottom = 6 } }
 local function blizzBox(frame)
   if frame.blzBox then return end
   frame.blzBox = true
