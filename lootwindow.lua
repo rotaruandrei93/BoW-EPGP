@@ -910,9 +910,9 @@ function LW:Refresh()
       end
       local h = e.small and ROW_S or ROW_H
       r:SetHeight(h)
-      -- (a small row's icon a size down: a gap above and below it, so the
-      -- icons of rows in a row don't touch)
-      local fs = e.small and 26 or 34
+      -- (every row's icon one size, so the column lines up; small enough
+      -- that the icons of short rows in a row don't touch)
+      local fs = 30
       r.iconFrame:SetWidth(fs) r.iconFrame:SetHeight(fs)
       r.iconFrame:ClearAllPoints()
       r.iconFrame:SetPoint("LEFT", r, "LEFT", PAD - 1 + (34 - fs) / 2, 0)

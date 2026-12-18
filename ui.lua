@@ -475,7 +475,7 @@ function UI.SortArrow(hb, desc)
     a = hb:CreateTexture(nil, "OVERLAY")
     a:SetTexture("Interface\\AddOns\\BoW-EPGP\\Textures\\caret")
     a:SetWidth(12) a:SetHeight(12)
-    a:SetVertexColor(1, 0.72, 0.3)
+    UI.AccentTex(a)
     hb.arrow = a
   end
   local sw = hb.text:GetStringWidth() or 0
@@ -1698,14 +1698,14 @@ local function list(parent, columns, nrows, decorate)
     local hb = CreateFrame("Button", nil, L)
     hb:SetPoint("TOPLEFT", L, "TOPLEFT", x, 2)
     hb:SetWidth(col.width) hb:SetHeight(16)
-    local h = text(hb, "GameFontNormalSmall", 1, 0.72, 0.3, col.justify or "LEFT")
+    local h = UI.AccentText(text(hb, "GameFontNormalSmall", 1, 0.72, 0.3, col.justify or "LEFT"))
     h:SetAllPoints(hb)
     -- (headers in Title Case, like the cards' tables)
     h:SetText(col.title or "")
     hb.text, hb.title, hb.index, hb.justify = h, UI.Title(col.title or ""), i, col.justify
     hb:SetScript("OnClick", function() if L.onHeaderClick then L.onHeaderClick(this.index) end end)
     hb:SetScript("OnEnter", function() if L.onHeaderClick then this.text:SetTextColor(1, 0.9, 0.6) end end)
-    hb:SetScript("OnLeave", function() this.text:SetTextColor(1, 0.72, 0.3) end)
+    hb:SetScript("OnLeave", function() local c = UI:Accent() this.text:SetTextColor(c[1], c[2], c[3]) end)
     L.headers[i] = hb
     col.x = x
     x = x + col.width + 8

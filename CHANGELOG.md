@@ -78,6 +78,11 @@
   - Target or mouse over one of the four in Zul'Gurub and the card corrects itself (SEEN), and your guild's BoW-EPGP corrects too.
   - Officers: click the card to say which boss is up now (SET).
 
+- Calendar → Resets: a raid's countdown ("13h 20m") now fits beside its lockout tag instead of being cut off.
+- More of the window follows the accent colour: the Resets headings, countdowns and raid bars; the column headings and sort arrows on every list; the headings on the Rankings, AH Prices, Census, Calendar, Raid Night and award-box cards.
+- Loot window: every item's icon is the same size now, so the icons line up in one column.
+- Bid window: the MS, FLEX, OS, TM and PASS buttons are fully in their colours again: a coloured edge and a fill tinted with the colour. Your bid fills in deeper, with a brighter edge.
+
 ## 5.8.30
 - Rankings → Last Raids: the fight menu starts with **Bosses + Trash**, then Bosses and Trash, then the bosses.
 - **Wipes** is now a tick beside the fight menu, not in it. It shows how many wipes the fight on screen had: the boss's own on a boss, the raid's on Bosses and Bosses + Trash. It doesn't show on Trash.

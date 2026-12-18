@@ -884,7 +884,7 @@ local function raidCards(p)
     K.flat(c, 0.08, 0.08, 0.09, 0.95, 0.22, 0.22, 0.24)
     c.icon = iconBox(c, 28)
     c.icon.frame:SetPoint("LEFT", c, "LEFT", 9, 0)
-    c.head = text(c, "GameFontNormalSmall", 1, 0.72, 0.3, "LEFT")
+    c.head = UI.AccentText(text(c, "GameFontNormalSmall", 1, 0.72, 0.3, "LEFT"))
     c.head:SetPoint("TOPLEFT", c, "TOPLEFT", 46, -7)
     c.head:SetWidth(half - 52)
     c.name = text(c, "GameFontHighlight", 1, 1, 1, "LEFT")
@@ -949,7 +949,7 @@ local function guildCards(p)
     t:SetPoint("TOPLEFT", g, "TOPLEFT", 10 + (k - 1) * (tw + 6), -32)
     t:SetWidth(tw) t:SetHeight(52)
     K.flat(t, 0.08, 0.08, 0.09, 0.95, 0.22, 0.22, 0.24)
-    t.head = text(t, "GameFontNormalSmall", 1, 0.72, 0.3, "LEFT")
+    t.head = UI.AccentText(text(t, "GameFontNormalSmall", 1, 0.72, 0.3, "LEFT"))
     t.head:SetPoint("TOPLEFT", t, "TOPLEFT", 8, -6) t.head:SetWidth(tw - 16) t.head:SetHeight(12)
     t.head.sepgpTruncates = true
     t.val = text(t, "GameFontHighlightLarge", 1, 1, 1, "LEFT")
@@ -959,7 +959,7 @@ local function guildCards(p)
     t.sub.sepgpTruncates = true
     g.tiles[k] = t
   end
-  g.classHead = text(g, "GameFontNormalSmall", 1, 0.72, 0.3, "LEFT")
+  g.classHead = UI.AccentText(text(g, "GameFontNormalSmall", 1, 0.72, 0.3, "LEFT"))
   g.classHead:SetPoint("TOPLEFT", g, "TOPLEFT", 12, -94)
   g.classHead:SetText("BEST OF EACH CLASS")
   local cw = math.floor((w - 20 - 10) / 2)
@@ -979,7 +979,7 @@ local function guildCards(p)
     r:Hide()
     g.classes[k] = r
   end
-  g.bossHead = text(g, "GameFontNormalSmall", 1, 0.72, 0.3, "LEFT")
+  g.bossHead = UI.AccentText(text(g, "GameFontNormalSmall", 1, 0.72, 0.3, "LEFT"))
   g.bossHead:SetText("EACH BOSS  ·  BEST FIGHT")
   g.bosses = {}
   -- (the bosses start under the classes shown: as many rows as fit when
@@ -1131,7 +1131,7 @@ local function youCards(p)
   p.bigNote = text(L, "GameFontHighlightSmall", 0.75, 0.75, 0.75, "LEFT")
   p.bigNote:SetPoint("TOPLEFT", L, "TOPLEFT", 112, -58)
   p.bigNote:SetWidth(LEFT_W - 124)
-  p.bestHead = text(L, "GameFontNormalSmall", 1, 0.72, 0.3, "LEFT")
+  p.bestHead = UI.AccentText(text(L, "GameFontNormalSmall", 1, 0.72, 0.3, "LEFT"))
   p.bestHead:SetPoint("TOPLEFT", L, "TOPLEFT", 14, -96)
   p.bestHead:SetText("YOUR BEST FIGHT")
   p.bestIcon = iconBox(L, 28)
@@ -1142,7 +1142,7 @@ local function youCards(p)
   p.bestName:SetWidth(LEFT_W - 66) p.bestName:SetHeight(14) p.bestName.sepgpTruncates = true
   p.bestVal = text(L, "GameFontHighlightSmall", 0.85, 0.85, 0.85, "LEFT")
   p.bestVal:SetPoint("TOPLEFT", L, "TOPLEFT", 52, -129)
-  p.trendHead = text(L, "GameFontNormalSmall", 1, 0.72, 0.3, "LEFT")
+  p.trendHead = UI.AccentText(text(L, "GameFontNormalSmall", 1, 0.72, 0.3, "LEFT"))
   p.trendHead:SetPoint("TOPLEFT", L, "TOPLEFT", 14, -160)
   p.trendHead:SetText("RAID BY RAID")
   -- up to 10 columns, oldest on the left

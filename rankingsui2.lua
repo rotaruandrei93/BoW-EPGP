@@ -425,7 +425,7 @@ local function recordCard(p)
     { "Most damage", REC_COLS.dps }, { "Most healing", REC_COLS.hps } }
   c.heads = {}
   for k, h in ipairs(heads) do
-    local t = text(c, "GameFontNormalSmall", 1, 0.72, 0.3, "LEFT")
+    local t = UI.AccentText(text(c, "GameFontNormalSmall", 1, 0.72, 0.3, "LEFT"))
     t:SetPoint("TOPLEFT", c, "TOPLEFT", h[2], -34)
     t:SetText(h[1])
     c.heads[k] = t

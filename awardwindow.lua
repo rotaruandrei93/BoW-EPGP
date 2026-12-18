@@ -334,7 +334,7 @@ local function buildSection()
   flat(sec, 0.11, 0.09, 0.04, 1, 0.42, 0.35, 0.12)
   sec:Hide()
 
-  local head = text(sec, "GameFontNormalSmall", 1, 0.72, 0.3, "LEFT")
+  local head = sepgp_ui.AccentText(text(sec, "GameFontNormalSmall", 1, 0.72, 0.3, "LEFT"))
   head:SetPoint("TOPLEFT", sec, "TOPLEFT", 10, -8)
   head:SetWidth(ROW_W)
   head:SetHeight(12)

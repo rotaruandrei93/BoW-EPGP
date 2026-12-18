@@ -783,7 +783,7 @@ function UI.builders.calendar(p)
   p.rosterAll = allB
 
   -- your sign-up
-  local signHead = line(R, "GameFontNormalSmall", IN, 1, 0.72, 0.3)
+  local signHead = UI.AccentText(line(R, "GameFontNormalSmall", IN, 1, 0.72, 0.3))
   signHead:SetPoint("TOPLEFT", roster, "BOTTOMLEFT", 0, -12)
   signHead:SetText("YOUR SIGN-UP")
   local mine = line(R, "GameFontHighlightSmall", IN)
@@ -856,7 +856,7 @@ function UI.builders.calendar(p)
   end
 
   -- the soft-reserve sheet
-  local srHead = line(R, "GameFontNormalSmall", IN, 1, 0.72, 0.3)
+  local srHead = UI.AccentText(line(R, "GameFontNormalSmall", IN, 1, 0.72, 0.3))
   srHead:SetText("SOFT-RESERVES")
   local rules = line(R, "GameFontHighlightSmall", IN, 0.75, 0.75, 0.75)
   rules:SetPoint("TOPLEFT", srHead, "BOTTOMLEFT", 0, -4)
@@ -945,7 +945,7 @@ function UI.builders.calendar(p)
   open:SetPoint("LEFT", plusDrop, "RIGHT", 6, 0)
 
   -- the picker: the raid's items, click to reserve
-  local pickHead = line(R, "GameFontNormalSmall", IN - 280, 1, 0.72, 0.3)
+  local pickHead = UI.AccentText(line(R, "GameFontNormalSmall", IN - 280, 1, 0.72, 0.3))
   pickHead:SetPoint("TOPLEFT", R, "TOPLEFT", 12, -12)
   local done = button(R, "Done", function() p.picking = false p.viewing = false p:Refresh() end)
   done:SetPoint("TOPRIGHT", R, "TOPRIGHT", -10, -8)
@@ -1055,7 +1055,7 @@ function UI.builders.calendar(p)
   SL.Ask = P.Ask
   SL:SetScript("OnUpdate", P.waitTick)
   SL:Hide()
-  local resvHead = text(R, "GameFontNormalSmall", 1, 0.72, 0.3, "LEFT")
+  local resvHead = UI.AccentText(text(R, "GameFontNormalSmall", 1, 0.72, 0.3, "LEFT"))
   resvHead:SetWidth(IN)
   resvHead:Hide()
   local resv = button(R, "Reservations", function() p.viewing = true p:Refresh() end)
@@ -1211,7 +1211,7 @@ function UI.builders.calendar(p)
     tex:SetTexture(ICONS .. names[1])
   end
   local function heading(label, y, x)
-    local h = text(RS, "GameFontNormalSmall", 1, 0.72, 0.3, "LEFT")
+    local h = UI.AccentText(text(RS, "GameFontNormalSmall", 1, 0.72, 0.3, "LEFT"))
     h:SetPoint("TOPLEFT", RS, "TOPLEFT", x or 0, y)
     -- capitals for the heading, not for a coloured note after it ("|cff...")
     local cut = string.find(label, "|c", 1, true)
@@ -1244,7 +1244,7 @@ function UI.builders.calendar(p)
     t.title = text(t, "GameFontDisableSmall", 0.7, 0.7, 0.7, "LEFT")
     t.title:SetPoint("TOPLEFT", t, "TOPLEFT", tx, -7)
     t.title:SetWidth(w - tx - 8) t.title:SetHeight(12) t.title.sepgpTruncates = true
-    t.big = text(t, "GameFontNormal", 1, 0.82, 0, "LEFT")
+    t.big = UI.AccentText(text(t, "GameFontNormal", 1, 0.82, 0, "LEFT"))
     t.big:SetPoint("TOPLEFT", t.title, "BOTTOMLEFT", 0, -2)
     t.big:SetWidth(w - tx - 8) t.big:SetHeight(16) t.big.sepgpTruncates = true
     t.sub = text(t, "GameFontHighlightSmall", 0.75, 0.75, 0.75, "LEFT")
@@ -1432,8 +1432,12 @@ function UI.builders.calendar(p)
         t.chip:SetText("|cff40ff40FREE|r")
         setBorder(t, 0.2, 0.2, 0.22)
       end
+      -- the time: all the room the chip leaves, a size smaller before it's cut
+      t.big:SetWidth(math.max(40, (t:GetWidth() or 120) - 45 - 8 - math.floor((t.chip:GetStringWidth() or 36) + 6)))
+      UI.FitText(t.big)
       -- the bar: how much of this lockout is gone
-      setBar(t, nextAt and (1 - (nextAt - now) / period), 1, 0.72, 0.3)
+      local ac = UI:Accent()
+      setBar(t, nextAt and (1 - (nextAt - now) / period), ac[1], ac[2], ac[3])
       t.tip = { g.label, "Resets " .. (nextAt and date("%A %b %d, %H:%M", nextAt) or "?") .. " (your clock)." }
       local raids = table.concat(g.raids, ", ")
       if raids ~= g.label then table.insert(t.tip, "Raids: " .. raids) end
@@ -1485,10 +1489,11 @@ function UI.builders.calendar(p)
       local h = heard[boss]
       local city = WC.SIDE[mySide]
       if h and h.ready > now then
-        t.big:SetText("|cffffd100Up|r  ·  can drop in " .. inText(h.ready, now))
+        t.big:SetText(UI.AccentHex() .. "Up|r  ·  can drop in " .. inText(h.ready, now))
         t.sub:SetText("Seen " .. date("%H:%M", h.t) .. " by " .. (h.by or "?"))
         t.chip:SetText("")
-        setBar(t, 1 - (h.ready - now) / (2 * 3600), 1, 0.82, 0)
+        local ac = UI:Accent()
+        setBar(t, 1 - (h.ready - now) / (2 * 3600), ac[1], ac[2], ac[3])
         breathe(t, false)
       else
         t.big:SetText("|cff40ff40Can drop now|r")

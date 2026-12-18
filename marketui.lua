@@ -230,14 +230,14 @@ UI.builders.market = function(p)
     t:SetPoint("TOPLEFT", L, "TOPLEFT", 14 + (k - 1) * (tw + 6), -134)
     t:SetWidth(tw) t:SetHeight(40)
     K.flat(t, 0.08, 0.08, 0.09, 0.95, 0.22, 0.22, 0.24)
-    t.head = text(t, "GameFontNormalSmall", 1, 0.72, 0.3, "LEFT")
+    t.head = UI.AccentText(text(t, "GameFontNormalSmall", 1, 0.72, 0.3, "LEFT"))
     t.head:SetPoint("TOPLEFT", t, "TOPLEFT", 8, -6)
     t.head:SetText(label)
     t.val = text(t, "GameFontHighlight", 1, 1, 1, "LEFT")
     t.val:SetPoint("TOPLEFT", t, "TOPLEFT", 8, -21) t.val:SetWidth(tw - 16)
     L.tiles[k] = t
   end
-  L.matchHead = text(L, "GameFontNormalSmall", 1, 0.72, 0.3, "LEFT")
+  L.matchHead = UI.AccentText(text(L, "GameFontNormalSmall", 1, 0.72, 0.3, "LEFT"))
   L.matchHead:SetPoint("TOPLEFT", L, "TOPLEFT", 14, -188)
   L.matches = {}
   for k = 1, math.floor((324 + GROW - 204 - 8) / PRICE_ROW) do
@@ -500,7 +500,7 @@ UI.builders.census = function(p)
     t:SetPoint("TOPLEFT", p, "TOPLEFT", (k - 1) * (tw + 6), -44)
     t:SetWidth(tw) t:SetHeight(54)
     K.flat(t, 0.06, 0.06, 0.07, 0.95, 0.2, 0.2, 0.22)
-    t.head = text(t, "GameFontNormalSmall", 1, 0.72, 0.3, "LEFT")
+    t.head = UI.AccentText(text(t, "GameFontNormalSmall", 1, 0.72, 0.3, "LEFT"))
     t.head:SetPoint("TOPLEFT", t, "TOPLEFT", 10, -7)
     t.head:SetWidth(tw - 20)
     t.val = text(t, "GameFontHighlightLarge", 1, 1, 1, "LEFT")
@@ -552,7 +552,7 @@ UI.builders.census = function(p)
   R.rows = bars(R, cw, 10, -34)
   p.races = R
   -- levels: columns under the races when there's room, else in their place
-  R.lvHead = text(R, "GameFontNormalSmall", 1, 0.72, 0.3, "LEFT")
+  R.lvHead = UI.AccentText(text(R, "GameFontNormalSmall", 1, 0.72, 0.3, "LEFT"))
   R.lvHead:SetPoint("TOPLEFT", R, "TOPLEFT", 12, -34 - 10 * CROW - 6)
   R.lvHead:SetText("LEVELS")
   R.cols = {}

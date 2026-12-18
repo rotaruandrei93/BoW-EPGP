@@ -365,18 +365,19 @@ function sepgp:CreateBidPopup()
     local bw0 = math.floor((INNER - 4 * GAP) / 5)
     b:SetWidth(i == 5 and (INNER - 4 * (bw0 + GAP)) or bw0) b:SetHeight(34)
     b:SetPoint("TOPLEFT", buttonBar, "TOPLEFT", (i - 1) * (bw0 + GAP), 0)
-    -- (one switch: a grey edge around each, the colour in its name; the
-    -- chosen one fills in its colour)
-    flat(b, 0.06, 0.06, 0.07, 1, 0.26, 0.26, 0.29)
+    -- (each fully in its colour: its edge, and a fill tinted with it; the
+    -- chosen one fills in deeper with a brighter edge)
+    flat(b, c.r * 0.14, c.g * 0.14, c.b * 0.14, 1, c.r, c.g, c.b)
     local l = text(b, "GameFontNormal", c.r, c.g, c.b)
     l:SetPoint("TOP", b, "TOP", 0, -4)
     l:SetText(k)
     local cost = text(b, "GameFontHighlightSmall", 0.81, 0.81, 0.81)
     cost:SetPoint("BOTTOM", b, "BOTTOM", 0, 4)
     b.label, b.cost, b.keyword = l, cost, k
-    b.bgc = { 0.06, 0.06, 0.07 }
+    b.bgc = { c.r * 0.14, c.g * 0.14, c.b * 0.14 }
     b:SetScript("OnEnter", function()
-      this:SetBackdropColor(0.13, 0.13, 0.15, 1)
+      local c = SPEC[this.keyword]
+      this:SetBackdropColor(c.r * 0.24, c.g * 0.24, c.b * 0.24, 1)
       -- (in front of its neighbours, so its edge shows whole)
       if this.SetFrameLevel and this.GetFrameLevel then this:SetFrameLevel(buttonBar:GetFrameLevel() + 3) end
     end)
@@ -659,10 +660,12 @@ local function paintButtons(f)
     local c = SPEC[b.keyword]
     local was = b.bgc
     local on = f.currentBid == b.keyword
-    if on then b.bgc = { c.r * 0.3, c.g * 0.3, c.b * 0.3 }
-    else b.bgc = { 0.06, 0.06, 0.07 } end
-    -- the chosen one: its edge in its colour, on top of its neighbours'
-    if on then b:SetBackdropBorderColor(c.r, c.g, c.b, 1) else b:SetBackdropBorderColor(0.26, 0.26, 0.29, 1) end
+    if on then b.bgc = { c.r * 0.34, c.g * 0.34, c.b * 0.34 }
+    else b.bgc = { c.r * 0.14, c.g * 0.14, c.b * 0.14 } end
+    -- every edge in its colour; the chosen one's brighter, on top of its
+    -- neighbours'
+    if on then b:SetBackdropBorderColor(0.5 + c.r * 0.5, 0.5 + c.g * 0.5, 0.5 + c.b * 0.5, 1)
+    else b:SetBackdropBorderColor(c.r * 0.8, c.g * 0.8, c.b * 0.8, 1) end
     if b.SetFrameLevel and f.buttonBar.GetFrameLevel then
       b:SetFrameLevel(f.buttonBar:GetFrameLevel() + (on and 2 or 1))
     end

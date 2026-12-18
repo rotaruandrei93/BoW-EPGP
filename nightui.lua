@@ -42,7 +42,7 @@ local function tile(parent)
   local t = CreateFrame("Frame", nil, parent)
   t:SetHeight(52)
   k.flat(t, 0.08, 0.08, 0.09, 0.95, 0.22, 0.22, 0.24)
-  t.head = k.text(t, "GameFontNormalSmall", 1, 0.72, 0.3, "LEFT")
+  t.head = UI.AccentText(k.text(t, "GameFontNormalSmall", 1, 0.72, 0.3, "LEFT"))
   t.head:SetPoint("TOPLEFT", t, "TOPLEFT", 10, -6) t.head:SetPoint("RIGHT", t, "RIGHT", -8, 0)
   t.head:SetHeight(12) t.head.sepgpTruncates = true
   t.val = k.text(t, "GameFontHighlightLarge", 1, 1, 1, "LEFT")
@@ -438,7 +438,7 @@ function N:Paint(p, key)
       for k = 1, 2 do
         local hrow = {}
         for j, t in ipairs({ "", "Player", "PR", "Move", "EP", "GP" }) do
-          local fs = K().text(S, "GameFontNormalSmall", 1, 0.72, 0.3, "LEFT")
+          local fs = UI.AccentText(K().text(S, "GameFontNormalSmall", 1, 0.72, 0.3, "LEFT"))
           fs:SetText(t) fs:SetHeight(14)
           hrow[j] = fs
         end
