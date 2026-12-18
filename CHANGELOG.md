@@ -1,6 +1,7 @@
 # Changelog
 
 ## 5.8.31
+- Loot window: the icons of small rows (Lava Core, Elemental Fire, coins) are a size smaller, so rows that follow each other no longer touch.
 - The ticks take the accent colour from Settings → Look, as buttons and headings do, and change with it at once. This covers the boxes, Group by Class and the ticks in menus.
 - Rankings fixes:
   - The gold line under Damage / Healing / Tanks / Consumes / Records always ends under the tab you picked. It could stop between two tabs before.
