@@ -1144,6 +1144,9 @@ function UI:OpenMenu(owner, items, width, atCursor, onClose)
   if m:IsShown() and m.owner == owner then self:CloseMenu() return end
   if m:IsShown() then m:Hide() end
   m.owner, m.onClose = owner, onClose
+  -- (its edge in the accent, as it is now)
+  local _, _, mbd = self:Accent()
+  m:SetBackdropBorderColor(mbd[1], mbd[2], mbd[3], 1)
   local widest = width or 0
   for i, it in ipairs(items) do
     local r = m.rows[i]
@@ -1192,12 +1195,18 @@ function UI:OpenMenu(owner, items, width, atCursor, onClose)
     -- a divider: a thin line across, a short row
     if it.divider and not r.line then
       r.line = r:CreateTexture(nil, "ARTWORK")
-      r.line:SetTexture(0.42, 0.35, 0.12, 0.9)
+      r.line:SetTexture(1, 1, 1, 1)
       r.line:SetHeight(1)
       r.line:SetPoint("LEFT", r, "LEFT", 6, 0)
       r.line:SetPoint("RIGHT", r, "RIGHT", -6, 0)
     end
-    if r.line then if it.divider then r.line:Show() else r.line:Hide() end end
+    if r.line then
+      if it.divider then
+        local _, _, bd = UI:Accent()
+        r.line:SetVertexColor(bd[1], bd[2], bd[3], 0.9)
+        r.line:Show()
+      else r.line:Hide() end
+    end
     r:SetHeight(it.divider and MENU_DIV or MENU_ROW)
     r.label:SetText(it.divider and "" or it.text or "")
     local tc = it.color or (it.title and UI:Accent()) or { 0.93, 0.93, 0.93 }
