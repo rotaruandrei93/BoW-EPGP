@@ -5669,6 +5669,8 @@ local SECTIONS = {
 -- a section this player gets: Raid tools for officers; the rest for all
 -- (Loot too: anyone can set it up before they loot a raid)
 local function sectionShown(sct)
+  -- (the Blizzard look keeps the game's own colours: no Colours section)
+  if sct[1] == "colors" and UI.Blizz() then return false end
   if sct.officer then return admin() end
   return true
 end

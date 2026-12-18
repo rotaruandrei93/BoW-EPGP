@@ -83,6 +83,7 @@ test("every page opens in it", function()
   ok(not UI.pages.prefs.themeReload.__shown, "no Reload Now: it's the look in use")
   A:SetPref("theme", "modern") UI.pages.prefs:Refresh()
   ok(UI.pages.prefs.themeReload.__shown, "Reload Now once another is picked")
+  ok(not UI.pages.prefs.sectionButtons.colors.__shown, "no Colours section: the game's own colours")
   UI.frame:Hide()
 end)
 

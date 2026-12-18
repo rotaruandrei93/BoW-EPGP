@@ -10,6 +10,7 @@
   - the game's scroll bars (arrows and knob), options sliders, status bars and close buttons, in every window: the bid window, the roll popup, the loot window, the "You Won" banner and the Settings preview too;
   - solid windows on the game's textured stone background (as the quest log and the options window), laid tile by tile, whatever the see-through setting;
   - no animations: things appear at once, as the game's windows do.
+  - no Colours section in Settings: the look keeps the game's own colours and solid windows.
   - the tabs under the window sit close together, tucked under its border, with the picked one in front; it doesn't light up on hover;
   - the switches (In the Raid / Guild / Alts) are the game's small tabs, as the macro window's; the side menus are lists in a sunken box, as the options window's; list headers are the auction house's column tabs with its yellow sort arrow;
   - panels sunk into the window, as the auction house's: a shadow inside their top and left edges, the stone showing through;
