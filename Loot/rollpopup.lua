@@ -155,7 +155,7 @@ function P:Frame()
   local U = sepgp_ui
   -- (the Blizzard look: more room inside the game's thick border; read
   -- here, once the settings are loaded)
-  if U.Blizz() then PAD = 14 INNER = W - 2 * PAD end
+  if U.Blizz() then PAD = 16 INNER = W - 2 * PAD end
   local text, flat, button, glowBar = U.text, U.flat, U.button, U.glowBar
   local f = CreateFrame("Frame", "BoWEPGPRollPopup", UIParent)
   if sepgp_scale then sepgp_scale(f, "popup") end
@@ -199,7 +199,7 @@ function P:Frame()
   cx:SetAllPoints(close) cx:SetJustifyH("CENTER")
   cx:SetText("X")
   close:SetScript("OnClick", function() f:Hide() end)
-  if sepgp_ui.Blizz() then sepgp_ui.BlizzClose(close, cx) close:SetPoint("TOPRIGHT", f, "TOPRIGHT", -2, -2) end
+  if sepgp_ui.Blizz() then sepgp_ui.BlizzClose(close, cx) close:SetPoint("TOPRIGHT", f, "TOPRIGHT", -4, -4) end
   f.closeBtn = close
 
   f.timerText = text(f, "GameFontNormalSmall", 1, 0.82, 0, "RIGHT")

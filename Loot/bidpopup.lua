@@ -119,7 +119,7 @@ function sepgp:CreateBidPopup()
   local text, flat, button = S().text, S().flat, S().button
   -- (the Blizzard look: more room inside the game's thick border; read
   -- here, once the settings are loaded)
-  if S().Blizz() then PAD = 14 INNER = W - 2 * PAD end
+  if S().Blizz() then PAD = 16 INNER = W - 2 * PAD end
 
   local f = CreateFrame("Frame", "SepgpBidPopup", UIParent)
   if sepgp_scale then sepgp_scale(f, "popup") end
@@ -189,7 +189,7 @@ function sepgp:CreateBidPopup()
   close:SetScript("OnClick", function() f:Hide() end)
   close:SetScript("OnEnter", function() this:SetBackdropColor(0.3, 0.1, 0.1, 1) end)
   close:SetScript("OnLeave", function() this:SetBackdropColor(0.16, 0.07, 0.07, 1) end)
-  if S().Blizz() then S().BlizzClose(close, cx) close:SetPoint("TOPRIGHT", f, "TOPRIGHT", -2, -2) end
+  if S().Blizz() then S().BlizzClose(close, cx) close:SetPoint("TOPRIGHT", f, "TOPRIGHT", -4, -4) end
   f.closeBtn = close
 
   -- fold into the Slim bar / open up again
@@ -573,7 +573,7 @@ local function anchorMode(f, mode)
   if slim then f.title:Hide() f.subTitle:Hide() f.headLine:Hide() f.gpText:Hide()
   else f.title:Show() f.subTitle:Show() f.headLine:Show() f.gpText:Show() f.slimInfo:Hide() end
   f.closeBtn:ClearAllPoints()
-  f.closeBtn:SetPoint("TOPRIGHT", f, "TOPRIGHT", S().Blizz() and -2 or -6, slim and -9 or (S().Blizz() and -2 or -6))
+  f.closeBtn:SetPoint("TOPRIGHT", f, "TOPRIGHT", S().Blizz() and -4 or -6, slim and (S().Blizz() and -7 or -9) or (S().Blizz() and -4 or -6))
   f.timerFill:ClearAllPoints()
   if slim then
     f.timerFill:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 1, 1)

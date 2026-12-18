@@ -158,7 +158,7 @@ function UI:LookFrame(f)
       f.blzTiles = {}
       f.blzRock = probe
       local function tile()
-        local w, h = (f:GetWidth() or 64) - 14, (f:GetHeight() or 64) - 14
+        local w, h = (f:GetWidth() or 64) - 20, (f:GetHeight() or 64) - 20
         local n = 0
         for y = 0, h - 1, T do
           for x = 0, w - 1, T do
@@ -173,7 +173,7 @@ function UI:LookFrame(f)
             tx:SetWidth(tw) tx:SetHeight(th)
             tx:SetTexCoord(0, tw / T, 0, th / T)
             tx:ClearAllPoints()
-            tx:SetPoint("TOPLEFT", f, "TOPLEFT", 7 + x, -7 - y)
+            tx:SetPoint("TOPLEFT", f, "TOPLEFT", 10 + x, -10 - y)
             tx:Show()
           end
         end
@@ -824,7 +824,7 @@ end
 UI.BLZ_BOX = { bgFile = "Interface\\Tooltips\\UI-Tooltip-Background", edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
   tile = true, tileSize = 16, edgeSize = 12, insets = { left = 3, right = 3, top = 3, bottom = 3 } }
 UI.BLZ_WIN = { bgFile = "Interface\\DialogFrame\\UI-DialogBox-Background", edgeFile = "Interface\\DialogFrame\\UI-DialogBox-Border",
-  tile = true, tileSize = 32, edgeSize = 24, insets = { left = 7, right = 7, top = 7, bottom = 7 } }
+  tile = true, tileSize = 32, edgeSize = 32, insets = { left = 11, right = 11, top = 11, bottom = 11 } }
 -- The Blizzard look's window background: the game's textured stone (the
 -- quest log's and the options window's), tiled. Older clients without it:
 -- the dialog background. (SetTexture says whether the file loaded, when the
@@ -842,7 +842,7 @@ function UI.BlizzStone(tx)
   return nil
 end
 UI.BLZ_SOLID = { bgFile = "Interface\\Buttons\\WHITE8X8", edgeFile = "Interface\\DialogFrame\\UI-DialogBox-Border",
-  tile = false, edgeSize = 24, insets = { left = 6, right = 6, top = 6, bottom = 6 } }
+  tile = false, edgeSize = 32, insets = { left = 9, right = 9, top = 9, bottom = 9 } }
 -- a box sunk into the window, as the auction house's panels: a shadow
 -- inside its top and left edges, a faint light on its bottom and right
 function UI.BlizzDepth(frame)
@@ -1105,14 +1105,30 @@ local function closeButton(parent, onClick)
   return c
 end
 -- the Blizzard look: the game's own close button (x: the "X" text it had)
+-- the game's close button, in a thick metal rim (the window's corner piece)
+UI.BLZ_RIM = { bgFile = "Interface\\Buttons\\WHITE8X8", edgeFile = "Interface\\DialogFrame\\UI-DialogBox-Border",
+  tile = false, edgeSize = 16, insets = { left = 4, right = 4, top = 4, bottom = 4 } }
 function UI.BlizzClose(c, x)
-  c:SetBackdrop(nil)
+  UI.NoDepth(c)
+  c.SetBackdropColor, c.SetBackdropBorderColor = nil, nil
+  c:SetBackdrop(UI.BLZ_RIM)
+  c:SetBackdropColor(0, 0, 0, 1)
+  c:SetBackdropBorderColor(1, 1, 1, 1)
   c.SetBackdropColor, c.SetBackdropBorderColor = nop, nop
   if x then x:Hide() end
-  c:SetWidth(26) c:SetHeight(26)
+  c:SetWidth(30) c:SetHeight(30)
   c:SetNormalTexture("Interface\\Buttons\\UI-Panel-MinimizeButton-Up")
   c:SetPushedTexture("Interface\\Buttons\\UI-Panel-MinimizeButton-Down")
   c:SetHighlightTexture("Interface\\Buttons\\UI-Panel-MinimizeButton-Highlight", "ADD")
+  -- (the X a little larger than the rim's opening, its clear margin hidden)
+  for _, g in ipairs({ "GetNormalTexture", "GetPushedTexture", "GetHighlightTexture" }) do
+    local t = c[g] and c[g](c)
+    if t and t.SetTexCoord then t:SetTexCoord(0.14, 0.86, 0.14, 0.86) end
+    if t and t.ClearAllPoints then
+      t:ClearAllPoints()
+      t:SetPoint("TOPLEFT", c, "TOPLEFT", 4, -4) t:SetPoint("BOTTOMRIGHT", c, "BOTTOMRIGHT", -4, 4)
+    end
+  end
 end
 
 -- A countdown bar that glows: a gold gradient (dark on the left, bright at
@@ -2333,7 +2349,7 @@ end
 -- blue bar.
 function UI.TopY() return UI.Blizz() and 46 or 76 end
 -- the space inside the window's sides: more inside the game's thick border
-function UI.PadX() return UI.Blizz() and 18 or 14 end
+function UI.PadX() return UI.Blizz() and 20 or 14 end
 local TAB_TEX = "Interface\\PaperDollInfoFrame\\UI-Character-"
 function UI.BlizzTab(b)
   -- (the panel button's art off: a texture in the HIGHLIGHT layer shows on
@@ -2458,7 +2474,7 @@ function UI:Create()
   if self.frame then return self.frame end
   local f = CreateFrame("Frame", "BoWEPGPMainFrame", UIParent)
   if sepgp_scale then sepgp_scale(f, "ui") end
-  f:SetWidth(FULL_W + (UI.Blizz() and 8 or 0)) f:SetHeight(H - (UI.Blizz() and 30 or 0))
+  f:SetWidth(FULL_W + (UI.Blizz() and 12 or 0)) f:SetHeight(H - (UI.Blizz() and 30 or 0))
   self.pendingH = tonumber(self:State().extraH)
   f:SetFrameStrata("HIGH")
   -- in front of other addons' frames on the same layer (Outfitter's bar,
@@ -2500,7 +2516,7 @@ function UI:Create()
   sub:SetPoint("LEFT", title, "RIGHT", 10, -1)
   sub:SetText("Blades of Wrynn · " .. (sepgp._versionString or ""))
   local close = closeButton(f)
-  close:SetPoint("TOPRIGHT", f, "TOPRIGHT", -8, -10)
+  close:SetPoint("TOPRIGHT", f, "TOPRIGHT", UI.Blizz() and -4 or -8, UI.Blizz() and -4 or -10)
   self.closeBtn = close
   local who = text(f, "GameFontHighlightSmall", 0.66, 0.66, 0.66, "RIGHT")
   who:SetPoint("RIGHT", close, "LEFT", -8, 0)
@@ -2511,8 +2527,8 @@ function UI:Create()
   if UI.Blizz() then
     local band = f:CreateTexture(nil, "BORDER")
     band:SetTexture(0, 0, 0, 0.55)
-    band:SetPoint("TOPLEFT", f, "TOPLEFT", 8, -7)
-    band:SetPoint("BOTTOMRIGHT", f, "TOPRIGHT", -8, -34)
+    band:SetPoint("TOPLEFT", f, "TOPLEFT", 10, -10)
+    band:SetPoint("BOTTOMRIGHT", f, "TOPRIGHT", -10, -36)
     local edge = f:CreateTexture(nil, "BORDER")
     edge:SetTexture(0.45, 0.4, 0.3, 0.9)
     edge:SetHeight(1)
