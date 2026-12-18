@@ -205,4 +205,40 @@ function B:Lines(key)
   return lines
 end
 
+-- the same night as data, for the Raid Night cards:
+-- { kills = { {t=, boss=, wipes=} }, unkilled = { {boss=, wipes=, t=} }, wipes = n,
+--   gone = { names }, goneAt = boss, goneBy = boss } or nil
+function B:Night(key)
+  local I = sepgp_insights
+  local kills, wipes, first = {}, {}, {}
+  for _, e in ipairs(self:store()) do
+    if I:NightKey(e.t) == key then
+      if e.kind == "kill" then table.insert(kills, e)
+      else wipes[e.boss] = (wipes[e.boss] or 0) + 1 end
+      if not first[e.boss] then first[e.boss] = e.t end
+    end
+  end
+  local out = { kills = {}, unkilled = {}, wipes = 0, gone = {} }
+  local any = table.getn(kills) > 0
+  local killed = {}
+  for _, e in ipairs(kills) do
+    killed[e.boss] = true
+    table.insert(out.kills, { t = e.t, boss = e.boss, wipes = wipes[e.boss] or 0 })
+  end
+  for boss, n in pairs(wipes) do
+    any = true
+    out.wipes = out.wipes + n
+    if not killed[boss] and n > 0 then table.insert(out.unkilled, { boss = boss, wipes = n, t = first[boss] }) end
+  end
+  if not any then return nil end
+  table.sort(out.unkilled, function(a, b) return (a.t or 0) < (b.t or 0) end)
+  if table.getn(kills) >= 2 then
+    local last = {}
+    for _, n in ipairs(kills[table.getn(kills)].raid or {}) do last[n] = true end
+    for _, n in ipairs(kills[1].raid or {}) do if not last[n] then table.insert(out.gone, n) end end
+    out.goneAt, out.goneBy = kills[1].boss, kills[table.getn(kills)].boss
+  end
+  return out
+end
+
 -- GLOBALS: sepgp, sepgp_bosslog, sepgp_bossLog, sepgp_insights, SEPGP_BOSS_AWARDS

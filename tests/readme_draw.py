@@ -168,6 +168,12 @@ def draw(path, out):
             continue
         if kind == "FRAME":
             bg, border = rgba(row[7]), rgba(row[8])
+            rounded = len(row) > 10 and row[10] == "1"
+            if rounded:
+                # (its outline: textures, drawn after it)
+                if bg:
+                    d.rounded_rectangle((x0, y0, x1 - 1, y1 - 1), min(5 * K, (y1 - y0) / 2), fill=bg)
+                continue
             if bg:
                 d.rectangle((x0, y0, x1, y1), fill=bg)
             if border:
@@ -189,6 +195,10 @@ def draw(path, out):
                         im = im.rotate(90)
                     elif tcs == [0, 1, 1, 0]:
                         im = im.transpose(Image.FLIP_TOP_BOTTOM)
+                    elif tcs == [1, 0, 0, 1]:
+                        im = im.transpose(Image.FLIP_LEFT_RIGHT)
+                    elif tcs == [1, 0, 1, 0]:
+                        im = im.transpose(Image.ROTATE_180)
                 if im:
                     img.paste(im, (int(x0), int(y0)), im)
             elif tex.startswith("Interface\\Icons"):

@@ -93,6 +93,7 @@ rankingsui3.lua
 marketui.lua
 raidinvite.lua
 raidprep.lua
+nightui.lua
 guildbankui.lua
 srprompts.lua
 preview.lua

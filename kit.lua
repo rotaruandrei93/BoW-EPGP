@@ -358,7 +358,8 @@ end
 -- Find, on the head's right: onChange() as you type
 function K.find(h, width, onChange, label)
   local box = K.editbox(h, width or 140, onChange)
-  box:SetPoint("TOPRIGHT", h, "TOPRIGHT", 0, -4)
+  -- (on the title's row, level with the views' switch)
+  box:SetPoint("TOPRIGHT", h, "TOPRIGHT", 0, 2)
   local l = text(h, "GameFontNormalSmall", 0.7, 0.7, 0.7)
   l:SetText(label or "Find")
   l:SetPoint("RIGHT", box, "LEFT", -6, 0)
@@ -373,8 +374,8 @@ function K.headSeg(h, items, onPick)
   s.head = h
   function s:Place()
     self:ClearAllPoints()
-    local tw = math.max(sw(h.title), 90)
-    self:SetPoint("TOPLEFT", h.box, "TOPRIGHT", 10 + tw + 22, 2)
+    local tw = math.max(sw(h.title), 60)
+    self:SetPoint("TOPLEFT", h.box, "TOPRIGHT", 10 + tw + 12, 2)
     h:Fit()
   end
   s:Place()
@@ -775,7 +776,7 @@ function K.headMore(h, fn)
     -- (left of Find)
     more:SetPoint("RIGHT", anchor, "LEFT", -10, 0)
   else
-    more:SetPoint("TOPRIGHT", h, "TOPRIGHT", 0, -5)
+    more:SetPoint("TOPRIGHT", h, "TOPRIGHT", 0, 2)
   end
   h.rightmost, h.more, h.moreFn = more, more, fn
   function h:PlaceMore()

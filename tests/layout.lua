@@ -144,8 +144,8 @@ local function dump(root, name, extra)
           o.__tc and table.concat(o.__tc, ",") or ""))
       else
         -- (then whether a check button is ticked)
-        f:write(string.format("FRAME\t%d\t%.1f\t%.1f\t%.1f\t%.1f\t%s\t%s\t%s\t%s\n", depth, l, b, r, t, kind, col(o.__bg),
-          col(o.__border), o.__checked and "1" or ""))
+        f:write(string.format("FRAME\t%d\t%.1f\t%.1f\t%.1f\t%.1f\t%s\t%s\t%s\t%s\t%s\n", depth, l, b, r, t, kind, col(o.__bg),
+          col(o.__border), o.__checked and "1" or "", o.rounded and "1" or ""))
       end
     end
     for _, x in ipairs(o.__regions or {}) do walk(x, depth + 1) end

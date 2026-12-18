@@ -590,8 +590,69 @@ local function text(parent, font, r, g, b, justify)
   return fs
 end
 
+-- Rounded corners: the fill is the backdrop, its edge our own rounded
+-- texture (Textures\roundfill: four solid sides, four quarter discs) in the
+-- fill's colour; the outline a 1px line on each side and a quarter ring in
+-- each corner (Textures\roundring), in the border's colour. The frame's
+-- SetBackdropColor / SetBackdropBorderColor are turned to paint those, so
+-- every caller (hover fades, the accent, the theme) works as before.
+local RADIUS = 5
+local ROUND = { bgFile = "Interface\\Buttons\\WHITE8X8", edgeFile = "Interface\\AddOns\\BoW-EPGP\\Textures\\roundfill",
+  tile = false, edgeSize = RADIUS, insets = { left = RADIUS, right = RADIUS, top = RADIUS, bottom = RADIUS } }
+local RING = "Interface\\AddOns\\BoW-EPGP\\Textures\\roundring"
+local function round(frame)
+  if frame.rounded then return end
+  frame.rounded = true
+  local R = RADIUS
+  local ring = {}
+  -- the corners: the top-left ring, flipped for the others
+  for _, c in ipairs({ { "TOPLEFT", 0, 1, 0, 1 }, { "TOPRIGHT", 1, 0, 0, 1 }, { "BOTTOMLEFT", 0, 1, 1, 0 }, { "BOTTOMRIGHT", 1, 0, 1, 0 } }) do
+    local t = frame:CreateTexture(nil, "BORDER")
+    t:SetTexture(RING)
+    t:SetTexCoord(c[2], c[3], c[4], c[5])
+    t:SetWidth(R) t:SetHeight(R)
+    t:SetPoint(c[1], frame, c[1], 0, 0)
+    table.insert(ring, t)
+  end
+  local function line(p1, x1, y1, p2, x2, y2, w, h)
+    local t = frame:CreateTexture(nil, "BORDER")
+    t:SetTexture("Interface\\Buttons\\WHITE8X8")
+    t:SetPoint(p1, frame, p1, x1, y1)
+    t:SetPoint(p2, frame, p2, x2, y2)
+    if w then t:SetWidth(w) end
+    if h then t:SetHeight(h) end
+    table.insert(ring, t)
+  end
+  line("TOPLEFT", R, 0, "TOPRIGHT", -R, 0, nil, 1)
+  line("BOTTOMLEFT", R, 0, "BOTTOMRIGHT", -R, 0, nil, 1)
+  line("TOPLEFT", 0, -R, "BOTTOMLEFT", 0, R, 1, nil)
+  line("TOPRIGHT", 0, -R, "BOTTOMRIGHT", 0, R, 1, nil)
+  frame.ring = ring
+  local setBg, setEdge = frame.SetBackdropColor, frame.SetBackdropBorderColor
+  frame.SetBackdropColor = function(self, r, g, b, a)
+    setBg(self, r, g, b, a)
+    setEdge(self, r, g, b, a) -- (the rounded edge is the fill's)
+  end
+  frame.SetBackdropBorderColor = function(self, r, g, b, a)
+    self.ringColor = { r, g, b, a or 1 }
+    for _, t in ipairs(self.ring) do t:SetVertexColor(r, g, b, a or 1) end
+  end
+  frame.GetBackdropBorderColor = function(self)
+    local c = self.ringColor or { 0.18, 0.18, 0.2, 1 }
+    return c[1], c[2], c[3], c[4]
+  end
+end
+UI.Round = round
+
+-- frame.square = true before flat(): square corners (thin strips, a frame
+-- shorter than two corners)
 local function flat(frame, r, g, b, a, br, bg, bb)
-  frame:SetBackdrop(FLAT)
+  if frame.square then
+    frame:SetBackdrop(FLAT)
+  else
+    round(frame)
+    frame:SetBackdrop(ROUND)
+  end
   frame:SetBackdropColor(r, g, b, a or 1)
   frame.flatBg = { r, g, b, a or 1 }
   frame:SetBackdropBorderColor(br or 0.18, bg or 0.18, bb or 0.2, 1)
@@ -3594,9 +3655,9 @@ function UI.builders.raidnight(p)
   local K = UI.kit
   -- the head: Raid Night, Before (Raid Prep) / After; Thank the Raid
   local head = K.pairHead(p, "Spell_Nature_TimeStop", "Raid Night", { { "raidprep", "Before" }, { "raidnight", "After" } }, "raidnight")
-  head:Set(nil, "The night in one text: copy it to Discord, or thank the raid")
+  head:Set(nil, "How the night went; Text: the same to copy to Discord")
   local thank = K.primary(head, "Thank the Raid", function(this) UI:ThankRaid() this:Flash() end)
-  thank:SetPoint("TOPRIGHT", head, "TOPRIGHT", 0, -5)
+  thank:SetPoint("TOPRIGHT", head, "TOPRIGHT", 0, 2)
   head.rightmost = thank
   head:Fit()
   local bar = K.bar(p)
@@ -3622,7 +3683,15 @@ function UI.builders.raidnight(p)
   local hint = K.lbl(bar, "Ctrl+C")
   hint.SetText = nil
   hint:SetText("then Ctrl+C")
-  bar:Set({ nl, pick, sel, hint })
+  -- the night as cards, or as the text for Discord
+  p.mode = UI:State().nightMode or "cards"
+  local modeSeg = K.seg(bar, { { "cards", "Overview" }, { "text", "Text" } }, function(key)
+    p.mode = key UI:State().nightMode = key p:Refresh()
+  end, 22)
+  modeSeg.kitStatic = true
+  modeSeg.gap = 10
+  p.modeSeg = modeSeg
+  bar:Set({ nl, pick, modeSeg, sel, hint })
   bar:Actions(function()
     return { { text = "Checklist", func = function() UI:Checklist() end },
       { text = "Wanted Tonight", func = function() UI:WantedTonight() end },
@@ -3659,7 +3728,8 @@ function UI.builders.raidnight(p)
   end)
   bg:EnableMouse(true)
   bg:SetScript("OnMouseUp", function() box:SetFocus() end)
-  p.box, p.pick = box, pick
+  p.box, p.pick, p.textCard = box, pick, bg
+  if sepgp_nightui then sepgp_nightui:Build(p) end
 
   function p:Refresh()
     if not self.night then
@@ -3685,6 +3755,18 @@ function UI.builders.raidnight(p)
     self.text = table.concat(lines, "\n")
     self.box:SetText(self.text)
     self.box:SetHeight(math.max(300, table.getn(lines) * 14 + 20))
+    -- a night: as cards (or its text); the reports are text only
+    local report = self.night == "attendance" or self.night == "loot4" or self.night == "loot8"
+    local cards = not report and self.mode ~= "text" and self.overview ~= nil
+    K.vis(modeSeg, not report)
+    modeSeg:Set(self.mode == "text" and "text" or "cards", not self:IsVisible())
+    K.vis(sel, not cards) K.vis(hint, not cards)
+    K.vis(self.textCard, not cards)
+    if self.overview then
+      K.vis(self.overview, cards)
+      if cards then sepgp_nightui:Paint(self, self.night) end
+    end
+    bar:Place()
   end
 end
 
@@ -6097,26 +6179,44 @@ end
 -- hover stripe and a quick fade/slide in.
 ---------------------------------------------------------------------------
 local MM_ROW, MM_HEAD, MM_W = 22, 20, 214
-local ARROW = "Interface\\ChatFrame\\ChatFrameExpandArrow"
+local ARROW = "Interface\\AddOns\\BoW-EPGP\\Textures\\caret"
 
 local mmCatcher
+-- the accent (Settings > Colours): the menu's border, header, headings,
+-- the row lit and its stripe, the arrows
+local function mmA(a) local c = UI:Accent() return c[1], c[2], c[3], a end
+local function mmPaint(m)
+  local c = UI:Accent()
+  m:SetBackdropBorderColor(0.06 + c[1] * 0.5, 0.06 + c[2] * 0.5, 0.06 + c[3] * 0.5, 1)
+  if m.headBg then m.headBg:SetTexture(mmA(0.07)) end
+  if m.headLine then m.headLine:SetTexture(mmA(0.45)) end
+  for _, r in ipairs(m.rows) do
+    r.stripe:SetTexture(mmA(0.9))
+    r.line:SetTexture(mmA(0.25))
+    r.right:SetTextColor(mmA(1))
+    r.arrow:SetVertexColor(mmA(1))
+  end
+end
 local function mmBuild(name, withHeader)
   local m = CreateFrame("Frame", name, UIParent)
   if sepgp_scale then sepgp_scale(m, "ui", true) end
   m:SetFrameStrata("TOOLTIP")
   m:SetClampedToScreen(true)
   flat(m, 0.05, 0.05, 0.06, 0.97, 0.55, 0.45, 0.14)
+  m.accentParts = {}
   m:EnableMouse(true)
   m:Hide()
   m.rows = {}
   if withHeader then
     local h = m:CreateTexture(nil, "BACKGROUND")
-    h:SetTexture(1, 0.82, 0, 0.07)
+    h:SetTexture(mmA(0.07))
+    m.headBg = h
     h:SetPoint("TOPLEFT", m, "TOPLEFT", 1, -1)
     h:SetPoint("TOPRIGHT", m, "TOPRIGHT", -1, -1)
     h:SetHeight(38)
     local line = m:CreateTexture(nil, "ARTWORK")
-    line:SetTexture(1, 0.82, 0, 0.45)
+    line:SetTexture(mmA(0.45))
+    m.headLine = line
     line:SetHeight(1)
     line:SetPoint("TOPLEFT", h, "BOTTOMLEFT", 0, 0)
     line:SetPoint("TOPRIGHT", h, "BOTTOMRIGHT", 0, 0)
@@ -6126,6 +6226,7 @@ local function mmBuild(name, withHeader)
     ic:SetTexture(sepgp.hasIcon or "Interface\\Icons\\INV_Misc_Coin_04")
     m.logo = ic
     local t = text(m, "GameFontNormal", 1, 0.82, 0, "LEFT")
+    m.headTitle = t
     t:SetPoint("TOPLEFT", ic, "TOPRIGHT", 8, -1)
     t:SetText("BoW-|cff3fa9ffEPGP|r")
     local sub = text(m, "GameFontHighlightSmall", 0.66, 0.66, 0.66, "LEFT")
@@ -6146,9 +6247,9 @@ local function mmRow(m, i)
   r:SetHeight(MM_ROW)
   r.hl = r:CreateTexture(nil, "BACKGROUND")
   r.hl:SetAllPoints(r)
-  r.hl:SetTexture(1, 0.82, 0, 0)
+  r.hl:SetTexture(mmA(0))
   r.stripe = r:CreateTexture(nil, "ARTWORK")
-  r.stripe:SetTexture(1, 0.82, 0, 0.9)
+  r.stripe:SetTexture(mmA(0.9))
   r.stripe:SetWidth(2)
   r.stripe:SetPoint("TOPLEFT", r, "TOPLEFT", 0, -2)
   r.stripe:SetPoint("BOTTOMLEFT", r, "BOTTOMLEFT", 0, 2)
@@ -6164,8 +6265,9 @@ local function mmRow(m, i)
   r.arrow:SetWidth(12) r.arrow:SetHeight(12)
   r.arrow:SetPoint("RIGHT", r, "RIGHT", -6, 0)
   r.arrow:SetTexture(ARROW)
+  r.arrow:SetVertexColor(mmA(1))
   r.line = r:CreateTexture(nil, "ARTWORK")
-  r.line:SetTexture(1, 0.82, 0, 0.25)
+  r.line:SetTexture(mmA(0.25))
   r.line:SetHeight(1)
   r.line:SetPoint("LEFT", r.label, "RIGHT", 6, 0)
   r.line:SetPoint("RIGHT", r, "RIGHT", -8, 0)
@@ -6173,9 +6275,9 @@ local function mmRow(m, i)
     local it = this.item
     if not it or it.title then return end
     local mm = this.menu
-    if mm.hot and mm.hot ~= this then mm.hot.hl:SetTexture(1, 0.82, 0, 0) mm.hot.stripe:Hide() end
+    if mm.hot and mm.hot ~= this then mm.hot.hl:SetTexture(mmA(0)) mm.hot.stripe:Hide() end
     mm.hot = this
-    this.hl:SetTexture(1, 0.82, 0, 0.13)
+    this.hl:SetTexture(mmA(0.13))
     this.stripe:Show()
     this.label:SetTextColor(1, 1, 1)
     if mm.isRoot then
@@ -6187,7 +6289,7 @@ local function mmRow(m, i)
     if not it or it.title then return end
     -- a submenu's row stays lit while its submenu is open
     if it.sub and UI.mmSub and UI.mmSub:IsShown() and UI.mmSub.from == this then return end
-    this.hl:SetTexture(1, 0.82, 0, 0)
+    this.hl:SetTexture(mmA(0))
     this.stripe:Hide()
     if it.muted then this.label:SetTextColor(0.6, 0.6, 0.6) else this.label:SetTextColor(0.93, 0.93, 0.93) end
   end)
@@ -6216,13 +6318,13 @@ local function mmFill(m, items, side)
       r:ClearAllPoints()
       r:SetPoint("TOPLEFT", m, "TOPLEFT", 1, -y)
       r:SetPoint("TOPRIGHT", m, "TOPRIGHT", -1, -y)
-      r.hl:SetTexture(1, 0.82, 0, 0)
+      r.hl:SetTexture(mmA(0))
       r.stripe:Hide()
       r.label:ClearAllPoints()
       if it.title then
         r:SetHeight(MM_HEAD)
         r.label:SetPoint("LEFT", r, "LEFT", 10, -2)
-        r.label:SetTextColor(1, 0.82, 0)
+        r.label:SetTextColor(mmA(1))
         r.label:SetText(string.upper(it.text or ""))
         r.icon:Hide() r.arrow:Hide() r.right:SetText("")
         r.line:Show()
@@ -6238,7 +6340,8 @@ local function mmFill(m, items, side)
         if it.sub then
           r.arrow:Show()
           -- the arrow points where the submenu opens
-          if side == "LEFT" then r.arrow:SetTexCoord(1, 0, 0, 1) else r.arrow:SetTexCoord(0, 1, 0, 1) end
+          -- (the down caret, turned: left or right)
+          if side == "LEFT" then r.arrow:SetTexCoord(0, 1, 1, 1, 0, 0, 1, 0) else r.arrow:SetTexCoord(1, 0, 0, 0, 1, 1, 0, 1) end
         else
           r.arrow:Hide()
         end
@@ -6248,6 +6351,7 @@ local function mmFill(m, items, side)
     end
   end
   for i = n + 1, table.getn(m.rows) do m.rows[i]:Hide() end
+  mmPaint(m)
   return y + 4
 end
 

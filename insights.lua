@@ -367,6 +367,69 @@ function I:NightStandings(key)
   return rows
 end
 
+-- One night as data, for the Raid Night cards (Summary is the same as text):
+-- { label=, bosses = B:Night(key) or nil, rolled = { history entries },
+--   ep = { {t=, ep=, reason=, raiders=, undone=, who=} }  (who: one player's award),
+--   perRaider=, awards=, loot = { {t=, who=, item=, what=, spec=, gp=, undone=} },
+--   missed = { names } or nil (no on-time award that night), players = n,
+--   standings = NightStandings rows (the latest night only) }
+function I:Night(key)
+  local out = { ep = {}, loot = {}, rolled = {}, perRaider = 0, awards = 0, players = 0 }
+  local entries = {}
+  for _, e in ipairs(log()) do
+    if e.kind ~= "NOTE" and not e.undoOf and self:NightKey(e.t) == key then table.insert(entries, e) end
+  end
+  for _, h in ipairs(sepgp_rollsMod and sepgp_rollsMod.history or {}) do
+    if h.link and self:NightKey(h.t) == key then table.insert(out.rolled, h) end
+  end
+  out.bosses = sepgp_bossLog and sepgp_bossLog.Night and sepgp_bossLog:Night(key)
+  local first = entries[1] or out.rolled[1]
+  out.label = first and self:NightLabel(first.t) or key
+  out.empty = table.getn(entries) == 0 and table.getn(out.rolled) == 0 and not out.bosses
+  local onTime, gotRaidEP, seen = nil, {}, {}
+  for _, e in ipairs(entries) do
+    for _, r in ipairs(e.rows or {}) do
+      if (e.kind == "EP" or e.kind == "GP") and not seen[r[1]] then seen[r[1]] = true out.players = out.players + 1 end
+    end
+    if e.kind == "EP" then
+      if table.getn(e.rows) >= self.RAID_ROWS then
+        table.insert(out.ep, { t = e.t, ep = e.rows[1][2] or 0, reason = e.reason or "Raid EP", raiders = table.getn(e.rows), undone = e.undone })
+        if not e.undone then
+          out.awards = out.awards + 1
+          out.perRaider = out.perRaider + (e.rows[1][2] or 0)
+          for _, r in ipairs(e.rows) do gotRaidEP[r[3] or r[1]] = true end
+          if e.reason and string.find(e.reason, "^On time") then
+            onTime = onTime or {}
+            for _, r in ipairs(e.rows) do onTime[r[3] or r[1]] = true end
+          end
+        end
+      else
+        for _, r in ipairs(e.rows) do
+          table.insert(out.ep, { t = e.t, ep = r[2] or 0, reason = e.reason or "Manual", who = r[3] or r[1], raiders = 1, undone = e.undone })
+        end
+      end
+    elseif e.kind == "GP" then
+      for _, r in ipairs(e.rows) do
+        local hasItem = e.item and e.item ~= ""
+        table.insert(out.loot, { t = e.t, who = r[3] or r[1], item = hasItem and e.item or nil,
+          what = hasItem and self:PlainItem(e.item) or (e.reason or "Manual"), reason = hasItem and e.reason or nil,
+          spec = e.spec, gp = r[2] or 0, undone = e.undone })
+      end
+    end
+  end
+  if onTime then
+    out.missed = {}
+    for who in pairs(gotRaidEP) do if not onTime[who] then table.insert(out.missed, who) end end
+    table.sort(out.missed)
+  end
+  local latest = self:Nights(1)[1]
+  if latest and latest.key == key then
+    out.standings = self:NightStandings(key)
+    table.sort(out.standings, function(a, b) return a.place < b.place end)
+  end
+  return out
+end
+
 -- End-of-raid wrap-up: the night's summary and how the standings moved
 function I:WrapUp(key)
   key = key or self:NightKey()

@@ -194,7 +194,7 @@ UI.builders.market = function(p)
     p:Refresh()
   end
   local go = K.primary(head, "Search", search)
-  go:SetPoint("TOPRIGHT", head, "TOPRIGHT", 0, -5)
+  go:SetPoint("TOPRIGHT", head, "TOPRIGHT", 0, 2)
   box:SetPoint("RIGHT", go, "LEFT", -6, 0)
   local boxL = text(head, "GameFontNormalSmall", 0.7, 0.7, 0.7)
   boxL:SetText("Item")

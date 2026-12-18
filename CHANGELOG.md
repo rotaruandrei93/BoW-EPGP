@@ -1,6 +1,16 @@
 # Changelog
 
 ## 5.8.31
+- **Raid Night → After is now an overview instead of plain text:**
+  - Four tiles at the top: bosses killed (and wipes), EP per raider, loot and GP, and players (who left early or missed on-time EP).
+  - The bosses in order, each with its wipes as red marks, Killed or Not Killed, and who left early.
+  - The EP awards, with undone ones greyed out.
+  - The loot with item icons, who got it, the spec and the GP. Hover a row for the item; Shift-click puts it in chat.
+  - On the latest night, the standings after tonight, in two columns: PR, how far each player moved, EP and GP.
+  - The text for Discord is still one click away: the **Overview / Text** switch on the bar. The attendance and loot reports stay as text.
+- Rounded corners on every button, card, box, input and menu, as in the mockups. The corners use the addon's own textures and follow the theme and accent colours.
+- The minimap menu takes the accent colour too: its border, headings, the highlighted row and the arrows.
+- Page heads: the view switch sits closer to the title. Find, "...", Search and Thank the Raid sit on the same line as the switch, on every page.
 - Loot window: the icons of small rows (Lava Core, Elemental Fire, coins) are a size smaller, so rows that follow each other no longer touch.
 - The ticks take the accent colour from Settings → Look, as buttons and headings do, and change with it at once. This covers the boxes, Group by Class and the ticks in menus.
 - Rankings fixes:

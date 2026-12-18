@@ -104,6 +104,32 @@ test("raid night summary: EP, loot, and who missed on-time EP", function()
   ok(string.find(t, "Missed on%-time EP %(1%): Eve"), "Eve missed on-time")
 end)
 
+test("raid night as cards: tiles, EP awards, loot with its icon, the text a switch away", function()
+  guild()
+  put(0.1, "EP", "On time: MC", { "Officer", "Alice", "Bob", "Carl", "Dana" })
+  put(0.09, "EP", "Boss kill: Lucifron", SIX, 2)
+  put(0.08, "GP", nil, { "Bob" }, 50, SWORD, "MS")
+  UI:State().nightMode = nil
+  UI:Open("raidnight")
+  local p = UI.pages.raidnight
+  local ov = p.overview
+  ok(ov and ov:IsShown() and not p.textCard:IsShown(), "the cards, not the text")
+  eq(ov.tiles[2].val:GetText(), "+7", "EP per raider")
+  eq(ov.tiles[3].val:GetText(), "1", "one item")
+  ok(string.find(ov.tiles[3].sub:GetText(), "50 GP"), ov.tiles[3].sub:GetText())
+  ok(string.find(string.lower(ov.ep.rows[1].cells[3]:GetText()), "on time: mc"), "the first award")
+  ok(string.find(ov.ep.foot:GetText(), "Eve"), "Eve missed on-time")
+  ok(string.find(ov.loot.rows[1].cells[2]:GetText(), "Thunderfury"), "the item")
+  ok(string.find(ov.loot.rows[1].cells[3]:GetText(), "Bob"), "who got it")
+  ok(ov.stand:IsShown(), "the standings after tonight (the latest night)")
+  -- Text: the same night, to copy
+  this = p.modeSeg.btns.text p.modeSeg.btns.text.__scripts.OnClick()
+  ok(p.textCard:IsShown() and not ov:IsShown(), "the text")
+  ok(string.find(p.box:GetText(), "EP awards"), "its text")
+  this = p.modeSeg.btns.cards p.modeSeg.btns.cards.__scripts.OnClick()
+  ok(ov:IsShown(), "back to the cards")
+end)
+
 test("standby gets raid EP; Give EP to standby; can be turned off", function()
   guild()
   raidOf({ "Officer", "Alice", "Bob" })
