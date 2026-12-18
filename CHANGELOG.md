@@ -6,6 +6,9 @@
   - its red panel buttons, with the pressed and disabled states and the glow on hover; the selected tab stays lit;
   - its tick boxes, dropdown arrow and close button, and no rounded corners;
   - the game's gold for headings and the selected tab (the accent colour only applies to the Modern look), and no pfUI skin.
+  - laid out like the game's own windows: the name on the dialog header at the top, the menus as tabs under the window (as the auction house), the side menu as the game's category list with the picked one on a gold bar, and page icons in action-button slots;
+  - the game's scroll bars (arrows and knob), options sliders, status bars and close buttons, in every window: the bid window, the roll popup, the loot window, the "You Won" banner and the Settings preview too;
+  - no animations: things appear at once, as the game's windows do.
 
   It uses the textures already in the game client, so nothing of Blizzard's is shipped with the addon. The look applies after a reload: click **Reload Now** under it, or type `/reload`.
 - **Raid Night → After is now an overview instead of plain text:**

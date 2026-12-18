@@ -160,6 +160,11 @@ local CONFETTI = { { 1, 0.82, 0.1 }, { 0.25, 0.6, 1 }, { 1, 0.38, 0.42 }, { 0.4,
 local GOLD = { { 1, 0.82, 0.2 }, { 1, 0.93, 0.6 }, { 0.88, 0.66, 0.16 }, { 0.35, 0.55, 1 }, { 1, 1, 1 } }
 local FLAT = { bgFile = WHITE, edgeFile = WHITE, tile = false, edgeSize = 1,
   insets = { left = 0, right = 0, top = 0, bottom = 0 } }
+-- a banner's box: flat, or in the Blizzard look the game's tooltip box
+local function boxOf(b)
+  local UI = sepgp_ui
+  if UI and UI.Blizz and UI.Blizz() then b:SetBackdrop(UI.BLZ_BOX) else b:SetBackdrop(FLAT) end
+end
 
 -- a size and an outline for a text (the banner keeps its own sizes)
 local function font(fs, size, outline)
@@ -983,7 +988,7 @@ function F:NewBanner(parent, name)
   -- above the BoW-EPGP window (HIGH), below tooltips
   if parent == UIParent then b:SetFrameStrata("FULLSCREEN_DIALOG") end
   b:SetFrameLevel((b:GetFrameLevel() or 1) + 2)
-  b:SetBackdrop(FLAT)
+  boxOf(b)
   local function tex(file, layer, blend)
     local t = b:CreateTexture(nil, layer)
     t:SetTexture(file)
@@ -1101,7 +1106,7 @@ function F:StyleBanner(b, style, qc, link, detail)
   b.ring:SetVertexColor(light[1], light[2], light[3])
   b.sweep:SetVertexColor(1, 1, 1)
   b.sweep:SetAlpha(0.3)
-  b:SetBackdrop(FLAT)
+  boxOf(b)
 
   if style == "minimal" then
     b.title:Hide() b.sub:Hide()

@@ -72,6 +72,8 @@ local function wid(o) return (o and o.GetWidth and o:GetWidth()) or 0 end
 function K.lbl(parent, s)
   local fs = text(parent, "GameFontDisableSmall", 0.55, 0.55, 0.55)
   fs:SetText(string.upper(s or ""))
+  -- the Blizzard look: a gold heading, as the game's category lists
+  if sepgp_ui.Blizz() then fs:SetFontObject(GameFontNormalSmall) fs:SetTextColor(1, 0.82, 0) fs:SetText(s or "") end
   fs.kitLabel = true
   return fs
 end
@@ -307,6 +309,8 @@ function K.head(parent, icon, title)
   sub:SetPoint("TOPLEFT", box, "TOPRIGHT", 10, -21)
   sub:SetPoint("RIGHT", h, "RIGHT", -4, 0)
   sub:SetHeight(12)
+  -- the Blizzard look: the icon in the game's action-button slot
+  if UI.Blizz() then UI.BlizzSlot(box, ic, 30) end
   h.box, h.icon, h.title, h.sub = box, ic, t, sub
   function h:Set(tt, s, i)
     if i then
@@ -489,7 +493,7 @@ function K.seg(parent, items, onPick, height)
   function s:Paint(instant)
     local t, bg, bd = UI:Accent()
     local fc = { bg[1] * 1.25 + 0.02, bg[2] * 1.25 + 0.02, bg[3] * 1.25 + 0.02 }
-    if blz then fc = { 0.2, 0.45, 1 } glow:Hide() end
+    if blz then fc = { 1, 0.82, 0 } glow:Hide() end
     fill:SetVertexColor(fc[1], fc[2], fc[3], 1)
     self:SetBackdropBorderColor(bd[1], bd[2], bd[3], 1)
     for _, b in pairs(self.btns) do b.div:SetVertexColor(bd[1], bd[2], bd[3], 0.8) end

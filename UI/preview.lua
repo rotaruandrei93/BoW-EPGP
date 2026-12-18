@@ -80,6 +80,8 @@ local function panel(parent)
   local f = CreateFrame("Frame", nil, parent)
   f:SetBackdrop({ bgFile = WHITE, edgeFile = WHITE, tile = false, edgeSize = 1,
     insets = { left = 0, right = 0, top = 0, bottom = 0 } })
+  -- the Blizzard look: the game's box, as the real windows
+  if UI.Blizz() then UI.BlizzBox(f) end
   return f
 end
 local function theme(f, kind)

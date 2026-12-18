@@ -759,6 +759,24 @@ local function blizzBox(frame)
   end
 end
 UI.BlizzBox = blizzBox
+-- The Blizzard look: an icon `size` square on `box`, in the game's action
+-- button slot (UI-Quickslot2, 64 for a 36 icon), with no box of our own
+function UI.BlizzSlot(box, icon, size)
+  if box.SetBackdrop then
+    box.SetBackdropColor, box.SetBackdropBorderColor = nil, nil
+    box:SetBackdrop(nil)
+    box.SetBackdropColor, box.SetBackdropBorderColor = function() end, function() end
+  end
+  icon:ClearAllPoints()
+  icon:SetWidth(size) icon:SetHeight(size)
+  icon:SetPoint("CENTER", box, "CENTER", 0, 0)
+  local slot = box:CreateTexture(nil, "OVERLAY")
+  slot:SetTexture("Interface\\Buttons\\UI-Quickslot2")
+  slot:SetWidth(size * 64 / 36) slot:SetHeight(size * 64 / 36)
+  slot:SetPoint("CENTER", icon, "CENTER", 0, 0)
+  box.blzSlot = slot
+  return slot
+end
 local function flat(frame, r, g, b, a, br, bg, bb)
   if UI.Blizz() and not frame.square then
     blizzBox(frame)
@@ -1743,6 +1761,36 @@ function UI.WhenParts(row, item)
   for i = 1, 3 do row.when[i]:SetText(parts[i]) end
 end
 
+-- The Blizzard look: the game's scroll arrows (UIPanelScrollUpButton and
+-- ...Down), 16 square, at a bar's top and bottom; step(-1 | 1) scrolls.
+-- bar.blzArrows(atTop, atBottom) greys out the one that can't go on.
+function UI.BlizzArrows(bar, step)
+  local function arrow(dir, point)
+    local a = CreateFrame("Button", nil, bar)
+    a:SetWidth(16) a:SetHeight(16)
+    a:SetPoint(point, bar, point, 0, 0)
+    local base = "Interface\\Buttons\\UI-ScrollBar-Scroll" .. dir .. "Button-"
+    a:SetNormalTexture(base .. "Up")
+    a:SetPushedTexture(base .. "Down")
+    a:SetDisabledTexture(base .. "Disabled")
+    a:SetHighlightTexture(base .. "Highlight", "ADD")
+    for _, g in ipairs({ "GetNormalTexture", "GetPushedTexture", "GetDisabledTexture", "GetHighlightTexture" }) do
+      local t = a[g] and a[g](a)
+      if t and t.SetTexCoord then t:SetTexCoord(0.25, 0.75, 0.25, 0.75) end
+    end
+    a:SetScript("OnClick", function()
+      step(dir == "Up" and -1 or 1)
+      if PlaySound then PlaySound("UChatScrollButton") end
+    end)
+    return a
+  end
+  bar.blzUpB, bar.blzDownB = arrow("Up", "TOP"), arrow("Down", "BOTTOM")
+  function bar.blzArrows(atTop, atBottom)
+    if atTop then bar.blzUpB:Disable() else bar.blzUpB:Enable() end
+    if atBottom then bar.blzDownB:Disable() else bar.blzDownB:Enable() end
+  end
+end
+
 -- A slim scroll bar on a card's right edge, for lists painted a row at a
 -- time (Rankings): bar:Update(offset, total, shown) places the thumb (hidden
 -- when everything fits); dragging the thumb or clicking the track calls
@@ -1768,15 +1816,24 @@ function UI.ScrollBar(parent, onScroll, top, bottom)
   th:SetScript("OnEnter", function() tt:SetTexture(1, 0.82, 0.4, 0.95) end)
   th:SetScript("OnLeave", function() if not this.drag then tt:SetTexture(1, 0.78, 0.35, 0.6) end end)
   -- the Blizzard look: the game's scroll knob on a dark track
+  -- (arrows above and below, the knob between them)
+  local pad = 0
   if UI.Blizz() then
-    b:SetWidth(12) th:SetWidth(12)
-    track:SetTexture(0, 0, 0, 0.5) track:SetWidth(10)
+    b:SetWidth(16) th:SetWidth(16)
+    pad = 16
+    track:SetTexture(0, 0, 0, 0.35) track:SetWidth(14)
+    track:ClearAllPoints()
+    track:SetPoint("TOP", b, "TOP", 0, -pad)
+    track:SetPoint("BOTTOM", b, "BOTTOM", 0, pad)
     tt:SetTexture("Interface\\Buttons\\UI-ScrollBar-Knob")
-    tt:SetTexCoord(0.2, 0.8, 0.125, 0.875)
-    tt:SetWidth(12)
+    tt:SetTexCoord(0.25, 0.75, 0.125, 0.875)
+    tt:SetWidth(16)
     local keep = function() end
     th:SetScript("OnEnter", keep) th:SetScript("OnLeave", keep)
     b.blz = true
+    UI.BlizzArrows(b, function(d)
+      onScroll(math.max(0, math.min(math.max(0, b.total - b.shown), b.offset + d * math.max(1, math.floor(b.shown / 8)))))
+    end)
   end
   b.thumb, b.offset, b.total, b.shown = th, 0, 0, 0
   -- its height from its edges on screen: GetHeight() of a frame held by
@@ -1787,7 +1844,7 @@ function UI.ScrollBar(parent, onScroll, top, bottom)
     if t and bt and t > bt then return t - bt end
     return b:GetHeight() or 0
   end
-  local function span() return math.max(1, height() - (th:GetHeight() or 0)) end
+  local function span() return math.max(1, height() - 2 * pad - (th:GetHeight() or 0)) end
   local function most() return math.max(0, b.total - b.shown) end
   local function cursorY()
     local _, y = GetCursorPosition()
@@ -1798,9 +1855,10 @@ function UI.ScrollBar(parent, onScroll, top, bottom)
     if self.total <= self.shown then self:Hide() return end
     self:Show()
     local h = height()
-    th:SetHeight(math.max(16, h * self.shown / self.total))
+    th:SetHeight(pad > 0 and 24 or math.max(16, h * self.shown / self.total))
     th:ClearAllPoints()
-    th:SetPoint("TOP", self, "TOP", 0, -span() * self.offset / most())
+    th:SetPoint("TOP", self, "TOP", 0, -pad - span() * self.offset / most())
+    if self.blzArrows then self.blzArrows(self.offset <= 0, self.offset >= most()) end
   end
   th:RegisterForDrag("LeftButton")
   th:SetScript("OnMouseDown", function()
@@ -1929,11 +1987,38 @@ local function list(parent, columns, nrows, decorate)
   sb:SetThumbTexture("Interface\\Buttons\\WHITE8X8")
   local thumb = sb:GetThumbTexture()
   if thumb then thumb:SetVertexColor(0.42, 0.35, 0.12) thumb:SetWidth(10) thumb:SetHeight(24) end
+  -- the Blizzard look: the game's scroll bar, its arrows above and below
+  if UI.Blizz() then
+    sb:SetBackdrop(nil)
+    sb:SetWidth(16)
+    sb:ClearAllPoints()
+    sb:SetPoint("TOPRIGHT", L, "TOPRIGHT", 0, -34)
+    sb:SetPoint("BOTTOMRIGHT", L, "BOTTOMRIGHT", 0, 16)
+    local tr = sb:CreateTexture(nil, "BACKGROUND")
+    tr:SetTexture(0, 0, 0, 0.35)
+    tr:SetPoint("TOPLEFT", sb, "TOPLEFT", 1, 0) tr:SetPoint("BOTTOMRIGHT", sb, "BOTTOMRIGHT", -1, 0)
+    sb:SetThumbTexture("Interface\\Buttons\\UI-ScrollBar-Knob")
+    thumb = sb:GetThumbTexture()
+    if thumb then thumb:SetWidth(16) thumb:SetHeight(24) thumb:SetTexCoord(0.25, 0.75, 0.125, 0.875) end
+    local holder = CreateFrame("Frame", nil, L)
+    holder:SetWidth(16)
+    holder:SetPoint("TOPRIGHT", L, "TOPRIGHT", 0, -18)
+    holder:SetPoint("BOTTOMRIGHT", L, "BOTTOMRIGHT", 0, 0)
+    UI.BlizzArrows(holder, function(d)
+      local lo, hi = sb:GetMinMaxValues()
+      sb:SetValue(math.max(lo or 0, math.min(hi or 0, (sb:GetValue() or 0) + d)))
+    end)
+    sb.blzHolder = holder
+  end
   sb:SetValueStep(1)
   sb:SetMinMaxValues(0, 0)
   sb:SetValue(0)
   sb:SetScript("OnValueChanged", function()
     local v = math.floor((this:GetValue() or 0) + 0.5)
+    if this.blzHolder then
+      local lo, hi = this:GetMinMaxValues()
+      this.blzHolder.blzArrows(v <= (tonumber(lo) or 0), v >= (tonumber(hi) or 0))
+    end
     if v ~= L.offset then L.offset = v L:Render() end
   end)
   L.scrollbar = sb
@@ -2008,6 +2093,8 @@ local function list(parent, columns, nrows, decorate)
     self.scrollbar:SetMinMaxValues(0, max)
     self.scrollbar:SetValue(self.offset)
     if max == 0 then self.scrollbar:Hide() else self.scrollbar:Show() end
+    local hb = self.scrollbar.blzHolder
+    if hb then UI.ShowIf(hb, max > 0) hb.blzArrows(self.offset <= 0, self.offset >= max) end
     self:Render()
   end
   -- L:Reveal(): the next fill comes in row by row (a view or filter just
@@ -2126,25 +2213,38 @@ function UI.BlizzTab(b)
   b:SetTabActive(false)
 end
 function UI.BlizzNav(b)
-  b.blzUp:Hide() b.blzDown:Hide()
+  -- the side menus as the game's category lists (the auction house's
+  -- filters, the Options window): the filter button's art, the game's
+  -- highlight on hover, the picked one on a gold bar with white text
+  if b.blzUp then b.blzUp:Hide() b.blzDown:Hide() end
   b.blzUp, b.blzDown = nil, nil
-  b.blzHl:SetTexture("Interface\\QuestFrame\\UI-QuestLogTitleHighlight")
-  b.blzHl:SetTexCoord(0, 1, 0, 1)
-  b.blzHl:SetVertexColor(1, 1, 1, 0.5)
   b.SetBackdropColor, b.SetBackdropBorderColor = nil, nil
-  b:SetBackdrop(UI.BLZ_BOX)
-  b:SetBackdropColor(0, 0, 0, 0.35)
-  b:SetBackdropBorderColor(0.4, 0.4, 0.4, 1)
+  b:SetBackdrop(nil)
   b.SetBackdropColor, b.SetBackdropBorderColor = nop, nop
-  -- the picked one: a blue bar, as the auction house's
-  local sel = b:CreateTexture(nil, "ARTWORK")
+  local art = b:CreateTexture(nil, "BACKGROUND")
+  art:SetTexture("Interface\\AuctionFrame\\UI-AuctionFrame-FilterBg")
+  art:SetTexCoord(0, 0.53125, 0, 0.625)
+  art:SetAllPoints(b)
+  b.blzArt = art
+  if not b.blzHl then
+    b.blzHl = b:CreateTexture(nil, "HIGHLIGHT")
+    b.blzHl:SetAllPoints(b)
+  end
+  b.blzHl:SetTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight")
+  b.blzHl:SetTexCoord(0, 1, 0, 1)
+  if b.blzHl.SetBlendMode then b.blzHl:SetBlendMode("ADD") end
+  b.blzHl:SetVertexColor(1, 1, 1, 1)
+  local sel = b:CreateTexture(nil, "BORDER")
   sel:SetTexture("Interface\\QuestFrame\\UI-QuestLogTitleHighlight")
-  sel:SetVertexColor(0.2, 0.45, 1, 0.9)
-  sel:SetPoint("TOPLEFT", b, "TOPLEFT", 3, -3) sel:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", -3, 3)
+  if sel.SetBlendMode then sel:SetBlendMode("ADD") end
+  sel:SetVertexColor(1, 0.82, 0, 0.85)
+  sel:SetPoint("TOPLEFT", b, "TOPLEFT", 1, -1) sel:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", -1, 1)
   sel:Hide()
+  b.blzSel = sel
   if b.stripe then b.stripe:SetAlpha(0) end
   function b:SetTabActive(on)
     if on then sel:Show() self.label:SetTextColor(1, 1, 1) else sel:Hide() self.label:SetTextColor(1, 0.82, 0) end
+    if self.icon then self.icon:SetVertexColor(1, 1, 1) end
     if self.UnlockHighlight then self:UnlockHighlight() end
   end
 end
@@ -2206,6 +2306,18 @@ function UI:Create()
     edge:SetHeight(1)
     edge:SetPoint("TOPLEFT", band, "BOTTOMLEFT", 0, 0)
     edge:SetPoint("TOPRIGHT", band, "BOTTOMRIGHT", 0, 0)
+    -- the name on the game's dialog header, in the middle of the top edge
+    local head = f:CreateTexture(nil, "ARTWORK")
+    head:SetTexture("Interface\\DialogFrame\\UI-DialogBox-Header")
+    head:SetWidth(256) head:SetHeight(64)
+    head:SetPoint("TOP", f, "TOP", 0, 12)
+    self.blzHeader = head
+    title:ClearAllPoints()
+    title:SetFontObject(GameFontNormal)
+    title:SetPoint("TOP", head, "TOP", 0, -14)
+    title:SetText("BoW-EPGP")
+    sub:ClearAllPoints()
+    sub:SetPoint("TOPLEFT", f, "TOPLEFT", 16, -16)
   end
 
   -- the menus at the top: an icon and a name
@@ -2258,7 +2370,15 @@ function UI:Create()
         local badge = text(b, "GameFontHighlightSmall", 0.6, 0.6, 0.6, "RIGHT")
         badge:SetPoint("RIGHT", b, "RIGHT", -8, 0)
         b.badge = badge
-        if UI.Blizz() then UI.BlizzNav(b) end
+        if UI.Blizz() then
+          UI.BlizzNav(b)
+          holder:Hide()
+          ic:SetTexCoord(0, 1, 0, 1)
+          local slot = b:CreateTexture(nil, "OVERLAY")
+          slot:SetTexture("Interface\\Buttons\\UI-Quickslot2")
+          slot:SetWidth(36) slot:SetHeight(36)
+          slot:SetPoint("CENTER", ic, "CENTER", 0, 0)
+        end
         b:Hide()
         self.tabButtons[key] = b
       end
@@ -2634,7 +2754,11 @@ function UI:Footer()
   local _, class = UnitClass("player")
   self.who:SetText("You: " .. classText(me, UnitClass("player")) .. " · " .. (admin() and "Officer" or "Raider"))
   -- as wide as the room between the version and the close button
-  local okW, room = pcall(function() return self.closeBtn:GetLeft() - self.titleSub:GetRight() - 20 end)
+  local okW, room = pcall(function()
+    -- (the Blizzard look: to the dialog header's right edge, not under it)
+    if self.blzHeader then return self.closeBtn:GetLeft() - self.blzHeader:GetRight() + 50 end
+    return self.closeBtn:GetLeft() - self.titleSub:GetRight() - 20
+  end)
   if okW and room and room > 60 then self.who:SetWidth(room) end
   UI.FitText(self.who)
 end
@@ -5359,6 +5483,7 @@ function UI.builders.prefs(p)
       if on then b.label:SetTextColor(t[1], t[2], t[3]) else b.label:SetTextColor(0.8, 0.8, 0.8) end
       b.icon:SetVertexColor(on and 1 or 0.6, on and 1 or 0.6, on and 1 or 0.6)
       if on then b.stripe:SetVertexColor(t[1], t[2], t[3], 1) b.stripe:Show() else b.stripe:Hide() end
+      if b.SetTabActive then b:SetTabActive(on) end
     end
     -- the chosen one's stripe grows in, its icon pops
     local sb = p.sectionButtons[p.section]
@@ -5405,6 +5530,7 @@ function UI.builders.prefs(p)
     stripe:SetPoint("LEFT", b, "LEFT", 1, 0)
     stripe:Hide()
     b.stripe = stripe
+    if UI.Blizz() then UI.BlizzNav(b) end
     p.sectionButtons[key] = b
   end
   -- the head: the section's name, its grey line, "..." (Show the Preview;
