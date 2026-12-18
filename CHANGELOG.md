@@ -2,8 +2,8 @@
 
 ## 5.8.31
 - **New: a Blizzard look.** Settings → Windows & Text → **Look**: **Modern** (the addon's own look, as before) or **Blizzard**, for those who prefer the classic UI:
-  - the game's own dialog frame on the windows, at its full thickness, and its tooltip border on cards, menus and inputs; the close button in a thick metal rim;
-  - its red panel buttons, with the pressed and disabled states and the glow on hover; the selected tab stays lit;
+  - the game's own dialog frame, at its full thickness and on its stone, on every window, popup and menu (the drop-down menus, the minimap menu, the soft-reserve prompts, the vault template), and its tooltip border on cards and inputs; the close button in a thick metal rim;
+  - its red panel buttons, drawn in three like the game's own (the rounded ends never stretch), with room for their text, the pressed and disabled states and the glow on hover;
   - its tick boxes, dropdown arrow and close button, and no rounded corners;
   - the game's gold for headings and the selected tab (the accent colour only applies to the Modern look), and no pfUI skin.
   - laid out like the game's own windows: the name on the dialog header at the top, the menus as tabs under the window (as the auction house), the side menu as the game's category list with the picked one on a gold bar, and page icons in action-button slots;

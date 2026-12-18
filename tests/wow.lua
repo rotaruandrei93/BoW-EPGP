@@ -119,7 +119,7 @@ objMeta = {
         or k == "GetNumLines" or k == "GetFrameLevel" or k == "GetScale"
         or k == "GetEffectiveScale" or k == "GetLeft" or k == "GetRight"
         or k == "GetTop" or k == "GetBottom" or k == "GetCenter" then return 1 end
-      if k == "GetParent" then return UIParent end
+      if k == "GetParent" then return self.__parent or UIParent end
       if k == "GetFont" then return "Fonts\\FRIZQT__.TTF", 12, "" end
       if k == "GetTextColor" then return 1, 1, 1, 1 end
       if k == "GetRegions" then return unpack(self.__regions or {}) end

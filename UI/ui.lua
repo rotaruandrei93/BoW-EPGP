@@ -137,6 +137,54 @@ function UI:Opacity(kind)
   local v = tonumber(A:Pref(kind == "popup" and "popAlpha" or "winAlpha")) or 0.95
   return math.max(0.2, math.min(1, v))
 end
+-- a menu's room inside its border (the Blizzard look's is thick)
+function UI.MenuInset() return UI.Blizz() and 10 or 0 end
+-- The Blizzard look's window: the game's thick dialog border, solid, on its
+-- stone (every window, popup and menu standing on its own)
+function UI.BlizzWindow(f)
+  -- solid, as the game's old windows: a black backdrop under the dialog
+  -- background (tiled on its own texture), whatever see-through is set to
+  if not f.blzWin then
+    f.blzWin = true
+    f:SetBackdrop(UI.BLZ_SOLID)
+    -- (the client doesn't repeat a texture past its edge: one texture
+    -- per tile, in a grid, the last ones cut to fit)
+    local probe = f:CreateTexture(nil, "BACKGROUND")
+    local file = UI.BlizzStone(probe) or "Interface\\DialogFrame\\UI-DialogBox-Background"
+    local T = probe.tileSize or 64
+    probe:Hide()
+    f.blzTiles = {}
+    f.blzRock = probe
+    local function tile()
+      local w, h = (f:GetWidth() or 64) - 20, (f:GetHeight() or 64) - 20
+      local n = 0
+      for y = 0, h - 1, T do
+        for x = 0, w - 1, T do
+          n = n + 1
+          local tx = f.blzTiles[n]
+          if not tx then
+            tx = f:CreateTexture(nil, "BACKGROUND")
+            tx:SetTexture(file)
+            f.blzTiles[n] = tx
+          end
+          local tw, th = math.min(T, w - x), math.min(T, h - y)
+          tx:SetWidth(tw) tx:SetHeight(th)
+          tx:SetTexCoord(0, tw / T, 0, th / T)
+          tx:ClearAllPoints()
+          tx:SetPoint("TOPLEFT", f, "TOPLEFT", 10 + x, -10 - y)
+          tx:Show()
+        end
+      end
+      for i = n + 1, table.getn(f.blzTiles) do f.blzTiles[i]:Hide() end
+    end
+    tile()
+    local was = f:GetScript("OnSizeChanged")
+    f:SetScript("OnSizeChanged", function() tile() if was then was() end end)
+  end
+  f:SetBackdropColor(0.11, 0.1, 0.09, 1)
+  f.flatBg = { 0.11, 0.1, 0.09, 1 };
+  (f.blzSetBorder or f.SetBackdropBorderColor)(f, 1, 1, 1, 1)
+end
 -- the colours on one window (after its flat() or pfUI's skin)
 function UI:LookFrame(f)
   local kind = scaled[f]
@@ -144,45 +192,7 @@ function UI:LookFrame(f)
   local a = self:Opacity(kind)
   -- the Blizzard look: the game's dialog frame, in its own colours
   if UI.Blizz() and not f.backdrop then
-    -- solid, as the game's old windows: a black backdrop under the dialog
-    -- background (tiled on its own texture), whatever see-through is set to
-    if not f.blzWin then
-      f.blzWin = true
-      f:SetBackdrop(UI.BLZ_SOLID)
-      -- (the client doesn't repeat a texture past its edge: one texture
-      -- per tile, in a grid, the last ones cut to fit)
-      local probe = f:CreateTexture(nil, "BACKGROUND")
-      local file = UI.BlizzStone(probe) or "Interface\\DialogFrame\\UI-DialogBox-Background"
-      local T = probe.tileSize or 64
-      probe:Hide()
-      f.blzTiles = {}
-      f.blzRock = probe
-      local function tile()
-        local w, h = (f:GetWidth() or 64) - 20, (f:GetHeight() or 64) - 20
-        local n = 0
-        for y = 0, h - 1, T do
-          for x = 0, w - 1, T do
-            n = n + 1
-            local tx = f.blzTiles[n]
-            if not tx then
-              tx = f:CreateTexture(nil, "BACKGROUND")
-              tx:SetTexture(file)
-              f.blzTiles[n] = tx
-            end
-            local tw, th = math.min(T, w - x), math.min(T, h - y)
-            tx:SetWidth(tw) tx:SetHeight(th)
-            tx:SetTexCoord(0, tw / T, 0, th / T)
-            tx:ClearAllPoints()
-            tx:SetPoint("TOPLEFT", f, "TOPLEFT", 10 + x, -10 - y)
-            tx:Show()
-          end
-        end
-        for i = n + 1, table.getn(f.blzTiles) do f.blzTiles[i]:Hide() end
-      end
-      tile()
-      local was = f:GetScript("OnSizeChanged")
-      f:SetScript("OnSizeChanged", function() tile() if was then was() end end)
-    end
+    UI.BlizzWindow(f)
     f:SetBackdropColor(0.11, 0.1, 0.09, 1)
     f.flatBg = { 0.11, 0.1, 0.09, 1 };
     (f.blzSetBorder or f.SetBackdropBorderColor)(f, 1, 1, 1, 1)
@@ -870,6 +880,17 @@ end
 local function blizzBox(frame)
   if frame.blzBox then return end
   frame.blzBox = true
+  -- (standing on its own: on the screen, or marked so; the window look)
+  local standalone = frame.blzWindow or (frame.GetParent and frame:GetParent() == UIParent)
+  if standalone and not frame.blzWin then
+    local set = frame.SetBackdropBorderColor
+    frame.blzSetBorder = set
+    UI.BlizzWindow(frame)
+    -- (its colours stay the window's)
+    frame.SetBackdropColor = function() end
+    frame.SetBackdropBorderColor = function() end
+    return
+  end
   if not frame.blzWin then frame:SetBackdrop(UI.BLZ_BOX) UI.BlizzDepth(frame) end
   local set = frame.SetBackdropBorderColor
   frame.blzSetBorder = set
@@ -1035,7 +1056,28 @@ function UI.BlizzButton(b)
     t:SetAllPoints(b)
     return t
   end
-  b.blzUp, b.blzDown = tex("BACKGROUND", "Up"), tex("BACKGROUND", "Down")
+  -- the button's art in three, as UIPanelButtonTemplate: its rounded ends
+  -- 12 wide whatever the width, only the middle stretched
+  local function slices(layer, name)
+    local l, m, r = b:CreateTexture(nil, layer), b:CreateTexture(nil, layer), b:CreateTexture(nil, layer)
+    l:SetWidth(12) l:SetTexCoord(0, 0.09375, 0, 0.6875)
+    l:SetPoint("TOPLEFT", b, "TOPLEFT", 0, 0) l:SetPoint("BOTTOMLEFT", b, "BOTTOMLEFT", 0, 0)
+    r:SetWidth(12) r:SetTexCoord(0.53125, 0.625, 0, 0.6875)
+    r:SetPoint("TOPRIGHT", b, "TOPRIGHT", 0, 0) r:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", 0, 0)
+    m:SetTexCoord(0.09375, 0.53125, 0, 0.6875)
+    m:SetPoint("TOPLEFT", l, "TOPRIGHT", 0, 0) m:SetPoint("BOTTOMRIGHT", r, "BOTTOMLEFT", 0, 0)
+    local g = { parts = { l, m, r } }
+    function g:SetTexture(file) for _, x in ipairs(self.parts) do x:SetTexture(file) end end
+    function g:Show() for _, x in ipairs(self.parts) do x:Show() end self.shown = true end
+    function g:Hide() for _, x in ipairs(self.parts) do x:Hide() end self.shown = false end
+    function g:IsShown() return self.shown end
+    function g:SetAlpha(a) for _, x in ipairs(self.parts) do x:SetAlpha(a) end end
+    function g:SetVertexColor(r1, g1, b1, a) for _, x in ipairs(self.parts) do x:SetVertexColor(r1, g1, b1, a) end end
+    g:SetTexture(BLZ_BTN .. name)
+    g.shown = true
+    return g
+  end
+  b.blzUp, b.blzDown = slices("BACKGROUND", "Up"), slices("BACKGROUND", "Down")
   b.blzDown:Hide()
   b.blzHl = tex("HIGHLIGHT", "Highlight")
   if b.blzHl.SetBlendMode then b.blzHl:SetBlendMode("ADD") end
@@ -1064,7 +1106,8 @@ local function button(parent, label, onClick, danger)
   function b:SetWidth(w) self.fixedWidth = true setWidth(self, w) end
   function b:SetLabel(t)
     fs:SetText(t)
-    if not self.fixedWidth then setWidth(self, math.max(40, (fs:GetStringWidth() or 60) + 20)) end
+    -- (the Blizzard look: room for the button's rounded ends)
+    if not self.fixedWidth then setWidth(self, math.max(40, (fs:GetStringWidth() or 60) + (self.blzUp and 32 or 20))) end
   end
   function b:SetEnabledState(on)
     self.enabledState = on
@@ -1523,14 +1566,14 @@ function UI:OpenMenu(owner, items, width, atCursor, onClose)
           r:Hide()
         else
           r:ClearAllPoints()
-          r:SetPoint("TOPLEFT", self, "TOPLEFT", 1, -3 - y)
+          r:SetPoint("TOPLEFT", self, "TOPLEFT", 1 + UI.MenuInset(), -3 - UI.MenuInset() - y)
           r:SetWidth(self.rowW)
           r:Show()
           y = y + h
           shownN = shownN + 1
         end
       end
-      self:SetHeight(y + 6)
+      self:SetHeight(y + 6 + 2 * UI.MenuInset())
       -- the bar: where the rows shown are in the whole list
       local sb = self.sbar
       if self.nItems > MENU_MAX then
@@ -1541,8 +1584,8 @@ function UI:OpenMenu(owner, items, width, atCursor, onClose)
           local tr = self:CreateTexture(nil, "ARTWORK")
           tr:SetTexture(1, 1, 1, 0.06)
           tr:SetWidth(3)
-          tr:SetPoint("TOPRIGHT", self, "TOPRIGHT", -3, -3)
-          tr:SetPoint("BOTTOMRIGHT", self, "BOTTOMRIGHT", -3, 3)
+          tr:SetPoint("TOPRIGHT", self, "TOPRIGHT", -3 - UI.MenuInset(), -3 - UI.MenuInset())
+          tr:SetPoint("BOTTOMRIGHT", self, "BOTTOMRIGHT", -3 - UI.MenuInset(), 3 + UI.MenuInset())
           self.sbar, self.strack = sb, tr
         end
         local track = y
@@ -1550,7 +1593,7 @@ function UI:OpenMenu(owner, items, width, atCursor, onClose)
         local top = (track - th) * (self.first - 1) / math.max(1, self.nItems - MENU_MAX)
         sb:SetHeight(th)
         sb:ClearAllPoints()
-        sb:SetPoint("TOPRIGHT", self, "TOPRIGHT", -3, -3 - top)
+        sb:SetPoint("TOPRIGHT", self, "TOPRIGHT", -3 - UI.MenuInset(), -3 - UI.MenuInset() - top)
         sb:Show() self.strack:Show()
       elseif sb then
         sb:Hide() self.strack:Hide()
@@ -1578,18 +1621,19 @@ function UI:OpenMenu(owner, items, width, atCursor, onClose)
       tallest = math.max(tallest, y)
       colW[col] = math.max(colW[col] or 0, (m.rows[i].label:GetStringWidth() or 60) + 34)
     end
-    local x, colX = 1, {}
+    local MI = UI.MenuInset()
+    local x, colX = 1 + MI, {}
     for c = 1, col do colX[c] = x x = x + colW[c] end
     for i = 1, nItems do
       local r = m.rows[i]
       r:ClearAllPoints()
-      r:SetPoint("TOPLEFT", m, "TOPLEFT", colX[colOf[i]], -3 - yOf[i])
+      r:SetPoint("TOPLEFT", m, "TOPLEFT", colX[colOf[i]], -3 - MI - yOf[i])
       r:SetWidth(colW[colOf[i]])
     end
-    m:SetWidth(x + 1)
-    m:SetHeight(tallest + 6)
+    m:SetWidth(x + 1 + MI)
+    m:SetHeight(tallest + 6 + 2 * MI)
   else
-    m:SetWidth(w + 1)
+    m:SetWidth(w + 1 + 2 * UI.MenuInset())
     m:Place()
   end
   m:ClearAllPoints()
@@ -6991,8 +7035,9 @@ local function mmBuild(name, withHeader)
     local h = m:CreateTexture(nil, "BACKGROUND")
     h:SetTexture(mmA(0.07))
     m.headBg = h
-    h:SetPoint("TOPLEFT", m, "TOPLEFT", 1, -1)
-    h:SetPoint("TOPRIGHT", m, "TOPRIGHT", -1, -1)
+    local MI = UI.MenuInset()
+    h:SetPoint("TOPLEFT", m, "TOPLEFT", 1 + MI, -1 - MI)
+    h:SetPoint("TOPRIGHT", m, "TOPRIGHT", -1 - MI, -1 - MI)
     h:SetHeight(38)
     local line = m:CreateTexture(nil, "ARTWORK")
     line:SetTexture(mmA(0.45))
@@ -7002,7 +7047,7 @@ local function mmBuild(name, withHeader)
     line:SetPoint("TOPRIGHT", h, "BOTTOMRIGHT", 0, 0)
     local ic = m:CreateTexture(nil, "ARTWORK")
     ic:SetWidth(28) ic:SetHeight(28)
-    ic:SetPoint("TOPLEFT", m, "TOPLEFT", 8, -6)
+    ic:SetPoint("TOPLEFT", m, "TOPLEFT", 8 + MI, -6 - MI)
     ic:SetTexture(sepgp.hasIcon or "Interface\\Icons\\INV_Misc_Coin_04")
     m.logo = ic
     local t = text(m, "GameFontNormal", 1, 0.82, 0, "LEFT")
@@ -7012,9 +7057,9 @@ local function mmBuild(name, withHeader)
     local sub = text(m, "GameFontHighlightSmall", 0.66, 0.66, 0.66, "LEFT")
     sub:SetPoint("TOPLEFT", t, "BOTTOMLEFT", 0, -2)
     m.sub = sub
-    m.top = 40
+    m.top = 40 + UI.MenuInset()
   else
-    m.top = 3
+    m.top = 3 + UI.MenuInset()
   end
   return m
 end
@@ -7096,8 +7141,8 @@ local function mmFill(m, items, side)
       local r = mmRow(m, n)
       r.item = it
       r:ClearAllPoints()
-      r:SetPoint("TOPLEFT", m, "TOPLEFT", 1, -y)
-      r:SetPoint("TOPRIGHT", m, "TOPRIGHT", -1, -y)
+      r:SetPoint("TOPLEFT", m, "TOPLEFT", 1 + UI.MenuInset(), -y)
+      r:SetPoint("TOPRIGHT", m, "TOPRIGHT", -1 - UI.MenuInset(), -y)
       r.hl:SetTexture(mmA(0))
       r.stripe:Hide()
       r.label:ClearAllPoints()
@@ -7147,7 +7192,7 @@ local function mmFill(m, items, side)
   end
   for i = n + 1, table.getn(m.rows) do m.rows[i]:Hide() end
   mmPaint(m)
-  return y + 4
+  return y + 4 + UI.MenuInset()
 end
 
 local function mmAppear(m, dx)
@@ -7189,7 +7234,7 @@ function UI:MinimapSub(row, it)
     prev.label:SetTextColor(0.93, 0.93, 0.93)
   end
   local side = self.mmMenu and self.mmMenu.side or "RIGHT"
-  s:SetWidth(MM_W - 24)
+  s:SetWidth(MM_W - 24 + 2 * UI.MenuInset())
   s:SetHeight(mmFill(s, it.sub, side))
   s:ClearAllPoints()
   if side == "LEFT" then
@@ -7230,7 +7275,7 @@ function UI:MinimapMenu(owner)
   local ox = owner and owner.GetCenter and owner:GetCenter()
   local onRight = ox and ox > sw / 2
   m.side = onRight and "LEFT" or "RIGHT"
-  m:SetWidth(MM_W)
+  m:SetWidth(MM_W + 2 * UI.MenuInset())
   m:SetHeight(mmFill(m, self:MenuItems(), m.side))
   m:ClearAllPoints()
   if owner then

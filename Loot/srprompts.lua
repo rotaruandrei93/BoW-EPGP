@@ -15,20 +15,25 @@ local function me() return UnitName("player") end
 
 local function bar(name, y)
   local K = sepgp_ui.kit
+  -- (the Blizzard look: taller, for the game's thick border, and the
+  -- second bar lower to match)
+  local blz = sepgp_ui.Blizz()
+  if blz and y < -150 then y = y - 14 end
+  local edge = blz and 14 or 5
   local f = CreateFrame("Frame", name, UIParent)
-  f:SetWidth(640) f:SetHeight(30)
+  f:SetWidth(640) f:SetHeight(blz and 44 or 30)
   f:SetFrameStrata("DIALOG")
   f:SetPoint("TOP", UIParent, "TOP", 0, y)
   K.flat(f, 0.06, 0.06, 0.07, 0.96, 0.42, 0.35, 0.12)
   -- the text, then "not now" (plain), then the main one, gold, last
   f.yes = K.primary(f, "OK", function() end)
   f.yes:SetHeight(20)
-  f.yes:SetPoint("RIGHT", f, "RIGHT", -5, 0)
+  f.yes:SetPoint("RIGHT", f, "RIGHT", -edge, 0)
   f.no = K.button(f, "Later", function() this:GetParent():Hide() end)
   f.no:SetHeight(20)
   f.no:SetPoint("RIGHT", f.yes, "LEFT", -6, 0)
   f.text = K.text(f, "GameFontHighlightSmall", 1, 1, 1, "LEFT")
-  f.text:SetPoint("LEFT", f, "LEFT", 10, 0)
+  f.text:SetPoint("LEFT", f, "LEFT", edge + 5, 0)
   f.text:SetPoint("RIGHT", f.no, "LEFT", -8, 0)
   -- it drops in from above and fades in; its main button shines once
   f:SetScript("OnShow", function()

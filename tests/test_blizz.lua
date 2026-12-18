@@ -34,14 +34,14 @@ test("the window: the game's dialog frame; buttons, tick boxes and dropdowns the
   ok(not A:Enabled(), "animations off")
   -- a button: the red panel button, pressed while held
   local b = UI.kit.primary(UI.frame, "Go", function() end)
-  ok(b.blzUp and string.find(b.blzUp.__tex or "", "UI%-Panel%-Button%-Up"), "panel button")
+  ok(b.blzUp and string.find(b.blzUp.parts[2].__tex or "", "UI%-Panel%-Button%-Up") and b.blzUp.parts[1].__w == 12, "panel button")
   this = b
   UI.Press(b, true)
-  ok(b.blzDown.__shown and not b.blzUp.__shown, "pressed")
+  ok(b.blzDown:IsShown() and not b.blzUp:IsShown(), "pressed")
   UI.Press(b, false)
-  ok(b.blzUp.__shown, "up again")
+  ok(b.blzUp:IsShown(), "up again")
   b:SetEnabledState(false)
-  ok(string.find(b.blzUp.__tex, "Disabled"), "disabled")
+  ok(string.find(b.blzUp.parts[2].__tex, "Disabled"), "disabled")
   -- a tick box
   local c = UI.kit.checkbox(UI.frame, "Something", function() end)
   ok(string.find(c.rim.__tex or "", "UI%-CheckBox%-Up"), "the game's tick box")

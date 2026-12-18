@@ -2139,6 +2139,7 @@ local function start()
     c:SetWidth(212) c:SetHeight(300)
     c:SetPoint("TOPLEFT", GuildBankFrame, "TOPRIGHT", 46, -14)
     c:SetFrameStrata("HIGH")
+    c.blzWindow = true -- (the Blizzard look: a window of its own)
     K.flat(c, 0.05, 0.05, 0.06, 0.96, 0.42, 0.35, 0.12)
     c:EnableMouse(true)
     -- header: an icon, the title, the tab's name
