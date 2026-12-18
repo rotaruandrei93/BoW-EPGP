@@ -843,10 +843,34 @@ function UI.BlizzStone(tx)
 end
 UI.BLZ_SOLID = { bgFile = "Interface\\Buttons\\WHITE8X8", edgeFile = "Interface\\DialogFrame\\UI-DialogBox-Border",
   tile = false, edgeSize = 24, insets = { left = 6, right = 6, top = 6, bottom = 6 } }
+-- a box sunk into the window, as the auction house's panels: a shadow
+-- inside its top and left edges, a faint light on its bottom and right
+function UI.BlizzDepth(frame)
+  if frame.blzDepth or not frame.CreateTexture then return end
+  local function t() local x = frame:CreateTexture(nil, "BACKGROUND") x:SetTexture("Interface\\Buttons\\WHITE8X8") return x end
+  local top, left, bottom, right = t(), t(), t(), t()
+  top:SetPoint("TOPLEFT", frame, "TOPLEFT", 3, -3) top:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -3, -3)
+  top:SetHeight(10)
+  top:SetGradientAlpha("VERTICAL", 0, 0, 0, 0, 0, 0, 0, 0.55)
+  left:SetPoint("TOPLEFT", frame, "TOPLEFT", 3, -3) left:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", 3, 3)
+  left:SetWidth(7)
+  left:SetGradientAlpha("HORIZONTAL", 0, 0, 0, 0.45, 0, 0, 0, 0)
+  bottom:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", 3, 3) bottom:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -3, 3)
+  bottom:SetHeight(1)
+  bottom:SetVertexColor(1, 1, 1, 0.08)
+  right:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -3, -3) right:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -3, 3)
+  right:SetWidth(1)
+  right:SetVertexColor(1, 1, 1, 0.06)
+  frame.blzDepth = { top, left, bottom, right }
+end
+-- (a frame that turns out to be a button, a tab or a slot: no depth)
+function UI.NoDepth(frame)
+  if frame.blzDepth then for _, x in ipairs(frame.blzDepth) do x:Hide() end end
+end
 local function blizzBox(frame)
   if frame.blzBox then return end
   frame.blzBox = true
-  if not frame.blzWin then frame:SetBackdrop(UI.BLZ_BOX) end
+  if not frame.blzWin then frame:SetBackdrop(UI.BLZ_BOX) UI.BlizzDepth(frame) end
   local set = frame.SetBackdropBorderColor
   frame.blzSetBorder = set
   frame.SetBackdropBorderColor = function(self, r, g, b, a)
@@ -862,12 +886,14 @@ UI.BlizzBox = blizzBox
 -- the tooltip's border in grey
 function UI.BlizzSunken(fr)
   fr:SetBackdrop(UI.BLZ_BOX)
+  UI.BlizzDepth(fr)
   fr:SetBackdropColor(0, 0, 0, 0.55)
   fr:SetBackdropBorderColor(0.55, 0.55, 0.55, 1)
 end
 -- The Blizzard look: an icon `size` square on `box`, in the game's action
 -- button slot (UI-Quickslot2, 64 for a 36 icon), with no box of our own
 function UI.BlizzSlot(box, icon, size)
+  UI.NoDepth(box)
   if box.SetBackdrop then
     box.SetBackdropColor, box.SetBackdropBorderColor = nil, nil
     box:SetBackdrop(nil)
@@ -999,6 +1025,7 @@ local BLZ_BTN = "Interface\\Buttons\\UI-Panel-Button-"
 local nop = function() end
 function UI.BlizzButton(b)
   if b.blzUp then return end
+  UI.NoDepth(b)
   b:SetBackdrop(nil)
   b.SetBackdropColor, b.SetBackdropBorderColor = nop, nop
   local function tex(layer, name)
@@ -1794,6 +1821,13 @@ colorWheel = function(parent, onPick)
 end
 
 paintCard = function(f)
+  -- the Blizzard look: a sunken panel, the window's stone showing through
+  if UI.Blizz() then
+    f.flatBg = { 0, 0, 0, 0.4 }
+    f:SetBackdropColor(0, 0, 0, 0.4)
+    if f.blzSetBorder then f.blzSetBorder(f, 0.5, 0.5, 0.5, 1) end
+    return
+  end
   local r, g, b = UI:ThemeColor("bg")
   r, g, b = math.min(1, r + 0.02), math.min(1, g + 0.02), math.min(1, b + 0.02)
   f.flatBg = { r, g, b, 0.9 }
@@ -2392,6 +2426,7 @@ function UI.BlizzNav(b)
   -- highlight on hover, the picked one on a gold bar with white text
   if b.blzUp then b.blzUp:Hide() b.blzDown:Hide() end
   b.blzUp, b.blzDown = nil, nil
+  UI.NoDepth(b)
   b.SetBackdropColor, b.SetBackdropBorderColor = nil, nil
   b:SetBackdrop(nil)
   b.SetBackdropColor, b.SetBackdropBorderColor = nop, nop

@@ -402,6 +402,7 @@ function K.seg(parent, items, onPick, height)
   -- the Blizzard look: the game's small tabs, no box of our own
   local blz = UI.Blizz()
   if blz then
+    UI.NoDepth(s)
     s.SetBackdropColor, s.SetBackdropBorderColor = nil, nil
     s:SetBackdrop(nil)
     s.SetBackdropColor, s.SetBackdropBorderColor = function() end, function() end
