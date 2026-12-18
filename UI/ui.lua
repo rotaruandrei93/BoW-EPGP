@@ -2436,13 +2436,18 @@ function UI:ShowTab(key, view)
   self:MoveUnderline(g.key)
   for k, p in pairs(self.pages) do if k ~= key then p:Hide() end end
   local page = self.pages[key]
+  local built = false
   if not page then
     page = CreateFrame("Frame", nil, self.content)
     page:SetAllPoints(self.content)
     self.builders[key](page)
     self.pages[key] = page
+    built = true
   end
   page:Show()
+  -- (a page just built was born shown: no OnShow, so its switch would sit
+  -- on the view instead of sliding there from the other one)
+  if built and page.kitArrive then page.kitArrive() end
   self.shownPage = key
   self.shownEntry = e.key
   if e.view and page.ShowView then page:ShowView(e.view) end

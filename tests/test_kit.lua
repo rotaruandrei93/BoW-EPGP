@@ -68,6 +68,44 @@ test("the joined switch moves to the one picked", function()
   ok(s:GetWidth() < w, "an officer's view hidden: shorter")
 end)
 
+test("the switch's slide is not cut short by a hover ending or a re-layout", function()
+  local p = CreateFrame("Frame", nil, UIParent)
+  local s = K.seg(p, { { "a", "Before" }, { "b", "After" } }, function() end)
+  s:Set("a", true)
+  local startL = s.L
+  this = s.btns.b
+  s.btns.b:GetScript("OnClick")()
+  ok(sepgp_anim:Busy(s, "left") or sepgp_anim:Busy(s, "right"), "sliding")
+  -- the mouse leaves, the page re-lays the switch out, the page refreshes
+  s.btns.b:GetScript("OnLeave")()
+  s:Layout()
+  s:Set("b", true)
+  ok(sepgp_anim:Busy(s, "left") or sepgp_anim:Busy(s, "right"), "still sliding")
+  ok(s.L ~= s.btns.b.x or s.R ~= s.btns.b.x + s.btns.b.w, "not snapped to the end")
+  wow.advance(1)
+  eq(s.L, s.btns.b.x) eq(s.R, s.btns.b.x + s.btns.b.w)
+  -- a different spot still snaps at once
+  s:Set("a", true)
+  eq(s.L, startL)
+end)
+
+test("a two-view page opened the first time: its switch slides in from the other view", function()
+  local was = UI.pages and UI.pages.backups
+  if UI.pages then UI.pages.backups = nil end
+  UI:ShowTab("settings")
+  wow.advance(1)
+  UI:ShowTab("backups")
+  eq(UI.current, "backups")
+  eq(K.segLast["Guild Config"], "backups", "it arrived")
+  local seg
+  for x in pairs(UI.kitSegs) do
+    if x.btns.backups and x.current == "backups" and x:IsVisible() then seg = x end
+  end
+  ok(seg, "the Backups page's switch")
+  ok(sepgp_anim:Busy(seg, "left") or sepgp_anim:Busy(seg, "right"), "sliding from Settings")
+  wow.advance(1)
+end)
+
 test("the \"...\" menu: officers under their heading, risky ones last in red", function()
   local items = K.menuItems({
     { text = "Remove", danger = true, func = function() end },

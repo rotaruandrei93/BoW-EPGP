@@ -495,6 +495,11 @@ function K.seg(parent, items, onPick, height)
     if not (b and b.x) then fill:Hide() glow:Hide() return end
     fill:Show() glow:Show()
     local to = { b.x, b.x + b.w }
+    -- (already sliding to this very spot: a repaint lets it finish; a hover
+    -- ending, a refresh or a re-layout mid-slide used to snap it there)
+    local sliding = A:Busy(self, "left") or A:Busy(self, "right")
+    if sliding and self.to and self.to[1] == to[1] and self.to[2] == to[2] and self:IsVisible() then return end
+    self.to = to
     if instant or not self.at or not self:IsVisible() or not A:On("tabs") then
       A:Stop(self, "left") A:Stop(self, "right")
       self.L, self.R = to[1], to[2]
@@ -811,7 +816,8 @@ function K.pairHead(p, icon, title, items, current)
   local h = K.head(p, icon, title)
   local s = K.headSeg(h, items, function(key) UI:ShowTab(key) end)
   s:Set(current, true)
-  p:SetScript("OnShow", function() K.segArrive(s, title, current) end)
+  p.kitArrive = function() K.segArrive(s, title, current) end
+  p:SetScript("OnShow", p.kitArrive)
   h.seg = s
   return h
 end

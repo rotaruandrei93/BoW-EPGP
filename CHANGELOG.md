@@ -85,6 +85,8 @@
 
 - The addon's files are sorted into folders (Core, Loot, Raid, Guild, UI and Skins) instead of 70 files side by side. **When updating, delete the old `BoW-EPGP` folder first**: copying over it leaves the old loose files behind. They don't load, but they clutter the folder.
 
+- Raid Night (Before / After) and Guild Config (Settings / Decay & Backups): the switch's fill always slides to the view picked now. It used to jump there when the mouse left the button mid-slide or the page refreshed, and on the first visit to a view in a session.
+
 ## 5.8.30
 - Rankings → Last Raids: the fight menu starts with **Bosses + Trash**, then Bosses and Trash, then the bosses.
 - **Wipes** is now a tick beside the fight menu, not in it. It shows how many wipes the fight on screen had: the boss's own on a boss, the raid's on Bosses and Bosses + Trash. It doesn't show on Trash.
