@@ -34,7 +34,8 @@ local scaled, noLook = {}, {}
 local texts = setmetatable({}, { __mode = "k" })
 local buttons = setmetatable({}, { __mode = "k" })
 local headings = setmetatable({}, { __mode = "k" })
-local cards = setmetatable({}, { __mode = "k" })   -- the panels inside: the background, a shade lighter
+local cards = setmetatable({}, { __mode = "k" })
+local checks = setmetatable({}, { __mode = "k" }) -- the ticks: in the accent colour   -- the panels inside: the background, a shade lighter
 local paintCard
 UI.lists = setmetatable({}, { __mode = "k" })
 local sizeText, paintAccent   -- defined with text() and button() below
@@ -654,6 +655,7 @@ function UI:ApplyAccent()
   local t = self:Accent()
   for b in pairs(buttons) do paintAccent(b) end
   for h in pairs(headings) do h:SetTextColor(t[1], t[2], t[3]) end
+  for c in pairs(checks) do c:PaintAccent() end
   if self.underline then self.underline:SetTexture(t[1], t[2], t[3], 1) end
   if self.frame and self.current then self:PaintTabs(self.current) end
   local prefs = self.pages and self.pages.prefs
@@ -899,9 +901,24 @@ local function checkbox(parent, label, onClick)
     end
     if onClick then onClick(this, this:GetChecked() and true or false) end
   end)
-  -- hover: the square lights up
-  c:SetScript("OnEnter", function() rim:SetVertexColor(1, 0.9, 0.55, 1) end)
-  c:SetScript("OnLeave", function() rim:SetVertexColor(1, 0.78, 0.35, 0.9) end)
+  -- the accent's colours (Settings > Look): the square a shade lighter,
+  -- the tick the colour itself; hover: the square lights up
+  function c:PaintAccent()
+    local ac, bg, br = UI:Accent()
+    local function mix(k) return { ac[1] + (1 - ac[1]) * k, ac[2] + (1 - ac[2]) * k, ac[3] + (1 - ac[3]) * k } end
+    local m = mix(self.hover and 0.45 or 0.2)
+    rim:SetVertexColor(m[1], m[2], m[3], self.hover and 1 or 0.9)
+    inner:SetVertexColor(bg[1] * 0.6, bg[2] * 0.6, bg[3] * 0.6, 1)
+    tick:SetVertexColor(ac[1], ac[2], ac[3])
+    if self.boxed then
+      self:SetBackdropColor(bg[1], bg[2], bg[3], 1)
+      self.flatBg = { bg[1], bg[2], bg[3], 1 }
+      self:SetBackdropBorderColor(br[1], br[2], br[3], 1)
+    end
+  end
+  checks[c] = true
+  c:SetScript("OnEnter", function() this.hover = true this:PaintAccent() end)
+  c:SetScript("OnLeave", function() this.hover = nil this:PaintAccent() end)
   -- in a box like the pickers': the label inside
   function c:Boxed()
     if self.boxed then return self end
@@ -911,8 +928,10 @@ local function checkbox(parent, label, onClick)
     t:ClearAllPoints() t:SetPoint("LEFT", self, "LEFT", 25, 0)
     t:SetTextColor(0.93, 0.93, 0.93)
     self:SetWidth(math.floor((t:GetStringWidth() or 60) + 34))
+    self:PaintAccent()
     return self
   end
+  c:PaintAccent()
   paint(c)
   return c
 end
@@ -1028,7 +1047,11 @@ function UI:OpenMenu(owner, items, width, atCursor, onClose)
     r.label:SetText(it.divider and "" or it.text or "")
     local tc = it.color or (it.title and { 1, 0.82, 0 }) or { 0.93, 0.93, 0.93 }
     r.label:SetTextColor(tc[1], tc[2], tc[3])
-    if it.checked then r.check:Show() else r.check:Hide() end
+    if it.checked then
+      local ac = UI:Accent()
+      r.check:SetVertexColor(ac[1], ac[2], ac[3])
+      r.check:Show()
+    else r.check:Hide() end
     if it.title or it.divider then r:Disable() else r:Enable() end
     r:Show()
   end

@@ -48,6 +48,14 @@ test("accent: buttons, headings and the selected tab", function()
   eq(t[1], 0.35)
   eq(b.bgColor[3], bg[3], "button background")
   eq(tab.bgColor[3], bg[3], "selected tab")
+  -- the ticks too, made before or after the change
+  local tick = UI.kit.checkbox(UIParent, "Tick")
+  tick:SetChecked(true)
+  eq(tick.tick.__vcolor[1], t[1], "a tick in the accent")
+  A:SetPref("accent", "green") UI:ApplyLook()
+  local t2 = UI:Accent()
+  eq(tick.tick.__vcolor[2], t2[2], "repainted with the accent")
+  A:SetPref("accent", "blue") UI:ApplyLook()
   -- a button coloured on purpose keeps its colour
   local chosen = UI.button(UIParent, "On")
   chosen.bgColor = { 0.3, 0.25, 0.08 }

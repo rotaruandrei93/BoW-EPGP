@@ -1,6 +1,7 @@
 # Changelog
 
 ## 5.8.31
+- The ticks take the accent colour from Settings → Look, as buttons and headings do, and change with it at once. This covers the boxes, Group by Class and the ticks in menus.
 - Rankings fixes:
   - The gold line under Damage / Healing / Tanks / Consumes / Records always ends under the tab you picked. It could stop between two tabs before.
   - On Guild · 30 Days, the tile headings no longer run into the numbers: "Average DPS", "Best Fight", "Boss Kills".
