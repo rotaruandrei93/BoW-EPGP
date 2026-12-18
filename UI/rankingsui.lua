@@ -507,7 +507,8 @@ local function lineTab(parent, label, onClick)
   local blz = UI.Blizz()
   if blz then
     line:Hide() line.Show = function() end
-    UI.BlizzNav(b)
+    UI.BlizzToggle(b)
+    b:SetHeight(22)
     b:SetWidth(math.floor((fs:GetStringWidth() or 50) + 24))
   end
   function b:Paint(on)

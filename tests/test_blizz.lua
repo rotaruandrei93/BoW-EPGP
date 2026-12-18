@@ -44,13 +44,12 @@ test("the window: the game's dialog frame; buttons, tick boxes and dropdowns the
   eq(UI.blzTitle:GetText(), "BoW-EPGP")
   local cp = { UI.closeBtn:GetPoint(1) }
   eq(cp[2], bar)
-  -- the switches on top: the auction house's filter buttons, as the side menu
+  -- the switches on top: the game's red buttons, the picked one held down
   local seg = UI.pages.standings.seg
   local sw = seg.btns[seg.current]
-  ok(string.find(sw.blzBg.__tex or "", "FilterBg"), "switch: filter button art")
-  ok(sw.blzSel.__shown, "the picked one on the gold bar")
+  ok(sw.blzDown and sw.blzDown:IsShown() and not sw.blzUp:IsShown(), "the picked one pressed")
   local other = seg.btns[seg.current == "alts" and "guild" or "alts"]
-  ok(not other.blzSel.__shown, "the others not")
+  ok(other.blzUp:IsShown() and not other.blzDown:IsShown(), "the others up")
 
   -- no modern motion
   ok(not A:Enabled(), "animations off")

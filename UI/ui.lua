@@ -141,6 +141,50 @@ end
 function UI.MenuInset() return UI.Blizz() and 10 or 0 end
 -- The Blizzard look's window: the game's thick dialog border, solid, on its
 -- stone (every window, popup and menu standing on its own)
+-- A texture laid over f in tiles (the client doesn't repeat a texture past
+-- its edge: one texture per tile, in a grid, the last ones cut to fit),
+-- `inset` in from f's edges; laid again when f changes size or shows.
+-- Returns the tiles' list.
+function UI.BlizzTiles(f, file, T, inset, layer, r, g, b)
+  local tiles = {}
+  local function lay()
+    local w, h = (f:GetWidth() or 0) - 2 * inset, (f:GetHeight() or 0) - 2 * inset
+    local n = 0
+    if not tiles.off then
+      for y = 0, h - 1, T do
+        for x = 0, w - 1, T do
+          n = n + 1
+          local tx = tiles[n]
+          if not tx then
+            tx = f:CreateTexture(nil, layer or "BACKGROUND")
+            tx:SetTexture(file)
+            if r then tx:SetVertexColor(r, g, b, 1) end
+            tiles[n] = tx
+          end
+          local tw, th = math.min(T, w - x), math.min(T, h - y)
+          tx:SetWidth(tw) tx:SetHeight(th)
+          tx:SetTexCoord(0, tw / T, 0, th / T)
+          tx:ClearAllPoints()
+          tx:SetPoint("TOPLEFT", f, "TOPLEFT", inset + x, -inset - y)
+          tx:Show()
+        end
+      end
+    end
+    for i = n + 1, table.getn(tiles) do tiles[i]:Hide() end
+  end
+  tiles.lay = lay
+  lay()
+  if f.GetScript and f.SetScript then
+    local was = f:GetScript("OnSizeChanged")
+    f:SetScript("OnSizeChanged", function() lay() if was then was() end end)
+    local watch = CreateFrame("Frame", nil, f)
+    watch.blzSkip = true
+    watch:SetWidth(1) watch:SetHeight(1)
+    watch:SetPoint("TOPLEFT", f, "TOPLEFT", 0, 0)
+    watch:SetScript("OnShow", lay)
+  end
+  return tiles
+end
 function UI.BlizzWindow(f)
   -- solid, as the game's old windows: a black backdrop under the dialog
   -- background (tiled on its own texture), whatever see-through is set to
@@ -892,6 +936,7 @@ UI.BLZ_WIN = { bgFile = "Interface\\DialogFrame\\UI-DialogBox-Background", edgeF
 -- the dialog background. (SetTexture says whether the file loaded, when the
 -- client reports it at all: a file every client has is tried first.)
 UI.BLZ_STONE = "Interface\\AddOns\\BoW-EPGP\\Textures\\stone"
+UI.BLZ_INSET = "Interface\\AddOns\\BoW-EPGP\\Textures\\inset"
 UI.BLZ_STONES = { { "Interface\\FrameGeneral\\UI-Background-Rock", 256 },
   { "Interface\\FrameGeneral\\UI-Background-Marble", 256 } }
 function UI.BlizzStone(tx)
@@ -918,6 +963,16 @@ function UI.BlizzTitleBar(f, close, h, fill)
   if fill then bar:SetBackdropColor(0, 0, 0, fill) end
   bar:SetBackdropBorderColor(1, 1, 1, 1)
   if bar.SetFrameLevel and f.GetFrameLevel then bar:SetFrameLevel(f:GetFrameLevel() or 0) end
+  -- the same rim round the whole window inside its border, the title bar
+  -- on its top (the auction house's double border)
+  local rim = CreateFrame("Frame", nil, f)
+  rim.blzSkip = true
+  rim:SetPoint("TOPLEFT", f, "TOPLEFT", 10, -8)
+  rim:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -10, 8)
+  rim:SetBackdrop(UI.BLZ_BAR_RIM)
+  rim:SetBackdropBorderColor(1, 1, 1, 1)
+  if rim.SetFrameLevel and f.GetFrameLevel then rim:SetFrameLevel(f:GetFrameLevel() or 0) end
+  f.blzRim = rim
   if close then
     close:ClearAllPoints()
     close:SetPoint("TOPLEFT", bar, "TOPRIGHT", -2, 0)
@@ -939,7 +994,7 @@ function UI.BlizzDepth(frame)
   frame.blzNoDepth = nil
   if frame.blzDepth then for _, x in ipairs(frame.blzDepth) do x:Show() end return end
   if not frame.CreateTexture then return end
-  local function t() local x = frame:CreateTexture(nil, "BACKGROUND") x:SetTexture("Interface\\Buttons\\WHITE8X8") return x end
+  local function t() local x = frame:CreateTexture(nil, "BORDER") x:SetTexture("Interface\\Buttons\\WHITE8X8") return x end
   local top, left, bottom, right = t(), t(), t(), t()
   top:SetPoint("TOPLEFT", frame, "TOPLEFT", 3, -3) top:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -3, -3)
   top:SetHeight(12)
@@ -954,6 +1009,17 @@ function UI.BlizzDepth(frame)
   right:SetWidth(1)
   right:SetVertexColor(1, 1, 1, 0.06)
   frame.blzDepth = { top, left, bottom, right }
+  -- the inside: a darker, finer stone of its own, so a list or a panel
+  -- stands apart from the window's stone round it
+  if UI.BLZ_INSET and frame.GetScript then
+    local tiles = UI.BlizzTiles(frame, UI.BLZ_INSET, 128, 3)
+    frame.blzInsetTiles = tiles
+    -- (hidden and shown with the shadows)
+    local hold = { tiles = tiles }
+    function hold:Show() self.tiles.off = nil self.tiles.lay() end
+    function hold:Hide() self.tiles.off = true self.tiles.lay() end
+    table.insert(frame.blzDepth, hold)
+  end
 end
 -- (a frame that turns out to be a button, a tab or a slot: no depth)
 function UI.NoDepth(frame)
@@ -1056,7 +1122,7 @@ end
 -- moves the label's own anchors 1 px right and down, and back: a dropdown's
 -- left-aligned text stays left-aligned
 function UI.Press(b, down)
-  if b.blzUp then
+  if b.blzUp and not b.pressLock then
     if down and b.enabledState ~= false then b.blzUp:Hide() b.blzDown:Show() else b.blzDown:Hide() b.blzUp:Show() end
   end
   if not b.label or (b.pressed and true or false) == (down and true or false) then return end
@@ -2599,6 +2665,19 @@ function UI.BlizzTopTab(b)
     hl:SetAlpha(on and 0 or 1)
     self.label:ClearAllPoints()
     self.label:SetPoint("CENTER", self, "CENTER", 0, on and -2 or 0)
+    if on then self.label:SetTextColor(1, 1, 1) else self.label:SetTextColor(1, 0.82, 0) end
+  end
+  b:SetTabActive(false)
+end
+-- The Blizzard look: a switch's buttons (In the Raid / Guild / Alts, the
+-- Rankings tabs) as the game's red buttons; the picked one held down, lit,
+-- its name white
+function UI.BlizzToggle(b)
+  UI.BlizzButton(b)
+  function b:SetTabActive(on)
+    self.pressLock = on and true or nil
+    if on then self.blzUp:Hide() self.blzDown:Show() else self.blzDown:Hide() self.blzUp:Show() end
+    if on and self.LockHighlight then self:LockHighlight() elseif self.UnlockHighlight then self:UnlockHighlight() end
     if on then self.label:SetTextColor(1, 1, 1) else self.label:SetTextColor(1, 0.82, 0) end
   end
   b:SetTabActive(false)

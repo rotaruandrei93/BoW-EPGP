@@ -433,7 +433,7 @@ function K.seg(parent, items, onPick, height)
     b.label, b.key = fs, key
     -- (the Blizzard look: the auction house's filter buttons, as the side
     -- menus; the picked one on the gold bar)
-    if blz then UI.BlizzNav(b) end
+    if blz then UI.BlizzToggle(b) end
     function b:SetEnabledState(on)
       on = on and true or false
       self.enabledState = on

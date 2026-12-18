@@ -624,8 +624,33 @@ def portring():
     save_rgba("portring.tga", rgba)
 
 
+def inset():
+    """The Blizzard look's sunken panels (lists, cards): a darker, finer
+    stone than the window's, 128 square and seamless."""
+    rng = np.random.default_rng(2024)
+    N = 128
+    fy = np.fft.fftfreq(N)[:, None]
+    fx = np.fft.fftfreq(N)[None, :]
+    f = np.hypot(fx, fy)
+    f[0, 0] = 1
+
+    def noise(power):
+        spec = (rng.normal(size=(N, N)) + 1j * rng.normal(size=(N, N))) / f ** power
+        spec[0, 0] = 0
+        n = np.real(np.fft.ifft2(spec))
+        return (n - n.mean()) / n.std()
+
+    v = 0.055 + 0.018 * noise(1.2) + 0.012 * noise(0.4)
+    v = np.clip(v, 0.01, 0.2)
+    rgb = np.stack([v * 1.0, v * 0.98, v * 0.95], axis=-1)
+    img = np.zeros((N, N, 4), dtype=np.uint8)
+    img[..., :3] = (np.clip(rgb, 0, 1) * 255 + 0.5).astype(np.uint8)
+    img[..., 3] = 255
+    Image.fromarray(img, "RGBA").save(os.path.join(OUT, "inset.tga"))
+
+
 if __name__ == "__main__":
     os.makedirs(OUT, exist_ok=True)
     glow(); star(); rays(); ring(); shine(); confetti(); thumb(); logo(); logo_fire(); flame(); coin(); snowflake(); banner()
-    sword(); gem(); sack(); petal(); balloon(); comet(); bolt(); lantern(); refresh(); stone(); portring()
+    sword(); gem(); sack(); petal(); balloon(); comet(); bolt(); lantern(); refresh(); stone(); portring(); inset()
     print("written to", OUT)
