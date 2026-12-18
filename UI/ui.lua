@@ -2184,8 +2184,11 @@ end
 function UI.TopY() return UI.Blizz() and 46 or 76 end
 local TAB_TEX = "Interface\\PaperDollInfoFrame\\UI-Character-"
 function UI.BlizzTab(b)
-  b.blzUp:Hide() b.blzDown:Hide() b.blzHl:Hide()
-  b.blzUp, b.blzDown = nil, nil
+  -- (the panel button's art off: a texture in the HIGHLIGHT layer shows on
+  -- hover even hidden, so its image goes too)
+  b.blzUp:Hide() b.blzDown:Hide()
+  b.blzHl:SetTexture(nil) b.blzHl:SetAlpha(0) b.blzHl:Hide()
+  b.blzUp, b.blzDown, b.blzHl = nil, nil, nil
   if b.icon then b.icon:Hide() end
   b:SetHeight(32)
   local function three(name, dy)
@@ -2197,7 +2200,7 @@ function UI.BlizzTab(b)
     m:SetPoint("TOPLEFT", l, "TOPRIGHT", 0, 0) m:SetPoint("TOPRIGHT", r, "TOPLEFT", 0, 0)
     return { l, m, r }
   end
-  b.tabOff, b.tabOn = three("InActiveTab", 0), three("ActiveTab", 5)
+  b.tabOff, b.tabOn = three("InActiveTab", 0), three("ActiveTab", 2)
   local hl = b:CreateTexture(nil, "HIGHLIGHT")
   hl:SetTexture(TAB_TEX .. "Tab-Highlight")
   if hl.SetBlendMode then hl:SetBlendMode("ADD") end
@@ -2207,8 +2210,10 @@ function UI.BlizzTab(b)
     for _, t in ipairs(self.tabOn) do if on then t:Show() else t:Hide() end end
     for _, t in ipairs(self.tabOff) do if on then t:Hide() else t:Show() end end
     self.label:ClearAllPoints()
-    self.label:SetPoint("CENTER", self, "CENTER", 0, on and -1 or 2)
+    self.label:SetPoint("CENTER", self, "CENTER", 0, on and 1 or 2)
     if on then self.label:SetTextColor(1, 1, 1) else self.label:SetTextColor(1, 0.82, 0) end
+    -- (the picked tab doesn't light up on hover, as the game's)
+    hl:SetAlpha(on and 0 or 1)
   end
   b:SetTabActive(false)
 end
@@ -2559,10 +2564,10 @@ function UI:LayoutTabs()
       if g.officer and not officer then b:Hide()
       else
         b:ClearAllPoints()
-        b:SetPoint("TOPLEFT", self.frame, "BOTTOMLEFT", x, 6)
+        b:SetPoint("TOPLEFT", self.frame, "BOTTOMLEFT", x, -2)
         b.tabX = x
         b:Show()
-        x = x + b:GetWidth() - 10
+        x = x + b:GetWidth() - 16
       end
     end
     return

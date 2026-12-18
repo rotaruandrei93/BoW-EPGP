@@ -481,9 +481,11 @@ function K.seg(parent, items, onPick, height)
   local function put(o, v)
     o.at = v
     fill:ClearAllPoints()
-    fill:SetPoint("TOPLEFT", o, "TOPLEFT", v[1] + 1, -1)
-    fill:SetPoint("BOTTOMLEFT", o, "BOTTOMLEFT", v[1] + 1, 1)
-    fill:SetWidth(math.max(1, v[2] - v[1] - 2))
+    -- (the Blizzard look: inside the box's border, not over it)
+    local e = blz and 4 or 1
+    fill:SetPoint("TOPLEFT", o, "TOPLEFT", v[1] + e, -e)
+    fill:SetPoint("BOTTOMLEFT", o, "BOTTOMLEFT", v[1] + e, e)
+    fill:SetWidth(math.max(1, v[2] - v[1] - 2 * e))
     glow:ClearAllPoints()
     glow:SetPoint("TOPLEFT", fill, "TOPLEFT", 0, 0)
     glow:SetPoint("BOTTOMRIGHT", fill, "BOTTOMRIGHT", 0, 0)
@@ -504,7 +506,7 @@ function K.seg(parent, items, onPick, height)
     end
     local b = self.current and self.btns[self.current]
     if not (b and b.x) then fill:Hide() glow:Hide() return end
-    fill:Show() glow:Show()
+    fill:Show() if blz then glow:Hide() else glow:Show() end
     local to = { b.x, b.x + b.w }
     -- (already sliding to this very spot: a repaint lets it finish; a hover
     -- ending, a refresh or a re-layout mid-slide used to snap it there)
