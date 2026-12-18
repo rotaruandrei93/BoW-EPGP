@@ -471,44 +471,57 @@ end
 ---------------------------------------------------------------------------
 -- The page
 ---------------------------------------------------------------------------
+-- a tab that is only its text, underlined when picked (what the page
+-- measures: Damage, Healing, Tanks, Consumes, Records)
+local function lineTab(parent, label, onClick)
+  local b = CreateFrame("Button", nil, parent)
+  b:SetHeight(24)
+  local fs = UI.TitleText(text(b, "GameFontHighlight"))
+  fs:SetPoint("CENTER", b, "CENTER", 0, 1)
+  fs:SetText(label)
+  b.label = fs
+  b:SetWidth(math.floor((fs:GetStringWidth() or 50) + 16))
+  local line = b:CreateTexture(nil, "OVERLAY")
+  line:SetTexture(WHITE)
+  line:SetVertexColor(1, 0.82, 0)
+  line:SetHeight(2)
+  line:SetPoint("BOTTOMLEFT", b, "BOTTOMLEFT", 0, 0)
+  line:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", 0, 0)
+  b.line = line
+  function b:Paint(on)
+    self.on = on and true or nil
+    if on then fs:SetTextColor(1, 0.82, 0) line:Show() else fs:SetTextColor(0.72, 0.72, 0.72) line:Hide() end
+  end
+  b:SetScript("OnClick", function() if onClick then onClick(this) end end)
+  b:SetScript("OnEnter", function() if not this.on then this.label:SetTextColor(1, 1, 1) end end)
+  b:SetScript("OnLeave", function() this:Paint(this.on) end)
+  b:Paint(false)
+  return b
+end
+
 local function viewTabs(p)
+  -- where you are: Last raids, the guild's 30 days, you (joined, as one control)
   local views = { { "raids", "Last raids" }, { "guild", "Guild  ·  30 days" }, { "you", "You" } }
   p.views = {}
   local prev
   for _, v in ipairs(views) do
     local key = v[1]
     local b = button(p, v[2], function() p.view = key UI:State().rankView = key p.grow = true p:Refresh() end)
-    if prev then b:SetPoint("LEFT", prev, "RIGHT", 4, 0) else b:SetPoint("TOPLEFT", p, "TOPLEFT", 0, 0) end
+    if prev then b:SetPoint("LEFT", prev, "RIGHT", -1, 0) else b:SetPoint("TOPLEFT", p, "TOPLEFT", 0, 0) end
     p.views[key] = b
     prev = b
   end
-  -- Refresh, top right: a turning arrow while the bot is asked
-  local rb = button(p, "Refresh", function() p:Fetch(true) end)
-  rb:SetWidth(84)
-  rb.label:ClearAllPoints()
-  rb.label:SetPoint("CENTER", rb, "CENTER", 8, 0)
-  rb.icon = rb:CreateTexture(nil, "OVERLAY")
-  rb.icon:SetTexture(TEX .. "refresh")
-  rb.icon:SetWidth(14) rb.icon:SetHeight(14)
-  rb.icon:SetPoint("RIGHT", rb.label, "LEFT", -5, 0)
-  rb.icon:SetVertexColor(1, 0.82, 0)
-  rb:SetPoint("TOPRIGHT", p, "TOPRIGHT", 0, 0)
-  p.refresh = rb
-  -- what the tab shows: Damage, Healing, Tanks, Consumes or Records
-  -- (Last raids: that raid; Guild: the guild; You: yours)
+  -- what the page measures: Damage, Healing, Tanks, Consumes or Records,
+  -- tabs on the right (Last raids: that raid; Guild: the guild; You: yours)
   p.metrics = {}
-  local prev = rb
+  local prev
   for _, m in ipairs({ { "records", "Records" }, { "consumes", "Consumes" }, { "tanks", "Tanks" }, { "hps", "Healing" }, { "dps", "Damage" } }) do
     local key = m[1]
-    local b = button(p, m[2], function() p.metric = key UI:State().rankMetric = key p.grow = true p:Refresh() end)
-    b:SetPoint("RIGHT", prev, "LEFT", prev == rb and -12 or -4, 0)
+    local b = lineTab(p, m[2], function() p.metric = key UI:State().rankMetric = key p.grow = true p:Refresh() end)
+    if prev then b:SetPoint("RIGHT", prev, "LEFT", -14, 0) else b:SetPoint("TOPRIGHT", p, "TOPRIGHT", -2, 0) end
     p.metrics[key] = b
     prev = b
   end
-  -- all five the same width, so they read as one row of equal buttons
-  local w = 0
-  for _, b in pairs(p.metrics) do w = math.max(w, (b.label:GetStringWidth() or 42) + 18) end
-  for _, b in pairs(p.metrics) do b:SetWidth(math.max(56, math.floor(w + 0.5))) end
 end
 
 -- what the raid view shows, as the details' number (chronicle.lua: CH:Picked):
@@ -548,13 +561,80 @@ local function mmss(secs)
   return string.format("%d:%02d", math.floor(secs / 60), math.mod(secs, 60))
 end
 
+-- a picker as wide as what it says (up to most)
+local function fitting(dd, most)
+  local set = dd.SetLabel
+  function dd:SetLabel(t)
+    set(self, t)
+    self:SetWidth(math.min(most, math.floor((self.label:GetStringWidth() or 100) + 32)))
+  end
+end
+
+-- the path's step mark: Raid > Fight > Pull
+local function stepMark(p)
+  -- (on the bar, above its fill)
+  local t = text(p.bar, "GameFontHighlightSmall", 0.55, 0.55, 0.55)
+  t:SetText(">")
+  return t
+end
+
+-- Wipes, a box like the pickers: a tick box, then its label
+local function wipeBox(p, onClick)
+  local b = button(p, "Wipes", function(this)
+    this:SetChecked(not this:GetChecked())
+    onClick(this, this:GetChecked() and true or false)
+  end)
+  b.accentLabel = nil
+  b.label:ClearAllPoints()
+  b.label:SetPoint("LEFT", b, "LEFT", 25, 0)
+  b.label:SetTextColor(0.93, 0.93, 0.93)
+  b.labelText = b.label
+  local rim = b:CreateTexture(nil, "ARTWORK")
+  rim:SetTexture(WHITE) rim:SetVertexColor(1, 0.78, 0.35, 0.9)
+  rim:SetWidth(12) rim:SetHeight(12)
+  rim:SetPoint("LEFT", b, "LEFT", 7, 0)
+  local inner = b:CreateTexture(nil, "OVERLAY")
+  inner:SetTexture(WHITE) inner:SetVertexColor(0.1, 0.09, 0.05, 1)
+  inner:SetWidth(10) inner:SetHeight(10)
+  inner:SetPoint("CENTER", rim, "CENTER", 0, 0)
+  local tick = b:CreateTexture(nil, "OVERLAY")
+  tick:SetTexture(TEX .. "tick")
+  tick:SetVertexColor(1, 0.82, 0)
+  tick:SetWidth(12) tick:SetHeight(12)
+  tick:SetPoint("CENTER", rim, "CENTER", 0, 0)
+  tick:Hide()
+  b.rim, b.tick = rim, tick
+  function b:SetChecked(on) self.checked = on and 1 or nil if on then tick:Show() else tick:Hide() end end
+  function b:GetChecked() return self.checked end
+  function b:SetLabel(t)
+    self.label:SetText(t)
+    self:SetWidth(math.floor((self.label:GetStringWidth() or 60) + 34))
+  end
+  function b:SetOn(on)
+    self:SetEnabledState(on)
+    rim:SetAlpha(on and 1 or 0.4) tick:SetAlpha(on and 1 or 0.4)
+  end
+  return b
+end
+
 local function pickers(p)
+  -- the bar under the tabs: what you look at, as a path (Raid > Fight >
+  -- Pull, then Wipes); the class and "..." (the actions) on its right
+  local bar = CreateFrame("Frame", nil, p)
+  bar:SetPoint("TOPLEFT", p, "TOPLEFT", 0, -29)
+  bar:SetWidth(W) bar:SetHeight(26)
+  K.flat(bar, 0.075, 0.07, 0.06, 1, 0.17, 0.16, 0.14)
+  bar:SetFrameLevel(p:GetFrameLevel())
+  p.bar = bar
   p.raidDrop = dropdown(p, 222, function()
     local out = {}
     for _, r in ipairs(CH:Raids()) do table.insert(out, { text = raidLabel(r), value = r.id }) end
     return out
   end, function(v) p.raidId = v p.boss = nil p.wipeK = nil p.attempt = nil p.offset = 0 p.grow = true p:Refresh() end)
-  p.raidDrop:SetPoint("TOPLEFT", p, "TOPLEFT", 0, -30)
+  p.raidDrop:SetPoint("LEFT", bar, "LEFT", 2, 0)
+  fitting(p.raidDrop, 260)
+  p.step1 = stepMark(p)
+  p.step1:SetPoint("LEFT", p.raidDrop, "RIGHT", 6, 0)
   p.bossDrop = dropdown(p, 156, function()
     local out = {}
     local r = CH:Raid(p.raidId)
@@ -580,16 +660,17 @@ local function pickers(p)
     p.attempt = nil
     p.offset = 0 p.grow = true p:Refresh()
   end)
-  p.bossDrop:SetPoint("LEFT", p.raidDrop, "RIGHT", 8, 0)
+  p.bossDrop:SetPoint("LEFT", p.step1, "RIGHT", 6, 0)
+  fitting(p.bossDrop, 210)
   -- with the wipes or not (WrynnPost 5.8.29 and later; the trash has none):
   -- the count is the boss's on a boss, the raid's on the bosses
-  p.wipeCheck = K.checkbox(p, "Wipes", function(_, on)
+  p.wipeCheck = wipeBox(p, function(_, on)
     p.wipes = on or nil
     UI:State().rankWipes = p.wipes
     p.offset = 0 p.grow = true p:Refresh()
   end)
-  p.wipeCheck:SetPoint("LEFT", p.bossDrop, "RIGHT", 6, 0)
   -- one pull on its own: the kill, or a wipe (on a boss with wipes)
+  p.step2 = stepMark(p)
   p.tryDrop = dropdown(p, 104, function()
     local out = {}
     local r = CH:Raid(p.raidId)
@@ -608,6 +689,16 @@ local function pickers(p)
     p.attempt = (v ~= 0) and v or nil
     p.offset = 0 p.grow = true p:Refresh()
   end)
+  fitting(p.tryDrop, 140)
+  -- the actions, in a menu: Chronicle Link, Check EP, the consumes check
+  p.moreBtn = button(p, "...", function(this)
+    local items = {}
+    for _, a in ipairs(p.actions or {}) do table.insert(items, { text = a[1], func = a[2] }) end
+    UI:OpenMenu(this, items, 150)
+  end)
+  p.moreBtn:SetWidth(28)
+  p.moreBtn:SetPoint("RIGHT", bar, "RIGHT", -2, 0)
+  p.moreBtn:Hide()
 end
 
 -- the Wipes tick and the pull picker, as the raid view stands
@@ -622,30 +713,25 @@ local function placeWipes(p, raid, show)
   end
   local tick = show and raid and raid.wp and scope ~= "trash" and true or false
   vis(p.wipeCheck, tick)
-  p.wipeCheck.labelText:SetText("Wipes (" .. n .. ")")
+  p.wipeCheck:SetLabel("Wipes (" .. n .. ")")
   -- (wiped on only: always with them; one pull: the tick doesn't apply)
   local on = p.wipeK and true or (p.attempt and p.attempt > 0) or (p.attempt ~= -1 and p.wipes and n > 0)
   p.wipeCheck:SetChecked(on and true or nil)
-  if p.wipeK or p.attempt or n == 0 then
-    p.wipeCheck:Disable() p.wipeCheck.labelText:SetAlpha(0.45)
-  else
-    p.wipeCheck:Enable() p.wipeCheck.labelText:SetAlpha(1)
-  end
+  p.wipeCheck:SetOn(not (p.wipeK or p.attempt or n == 0))
+  -- Fight > Pull: the pull only on a boss with wipes
   local tries = show and k and true or false
-  vis(p.tryDrop, tries)
+  vis(p.tryDrop, tries) vis(p.step2, tries)
+  p.step2:ClearAllPoints()
+  p.step2:SetPoint("LEFT", p.bossDrop, "RIGHT", 6, 0)
   p.tryDrop:ClearAllPoints()
-  p.tryDrop:SetPoint("LEFT", p.wipeCheck.labelText, "RIGHT", 8, 0)
+  p.tryDrop:SetPoint("LEFT", p.step2, "RIGHT", 6, 0)
   if tries then
     local w = raid.wp[k]
     p.tryDrop:SetLabel((p.attempt == -1 and "Kill") or (p.attempt and ("Wipe " .. p.attempt .. " of " .. (w.c or 1)))
       or (boss and "All Pulls") or "All Wipes")
   end
-  -- what comes after them (the link button) sits after the last one shown
-  p.afterWipes = (tries and p.tryDrop) or (tick and p.wipeCheck.labelText) or p.bossDrop
-  if show and p.linkBtn then
-    p.linkBtn:ClearAllPoints()
-    p.linkBtn:SetPoint("LEFT", p.afterWipes, "RIGHT", 8, 0)
-  end
+  p.wipeCheck:ClearAllPoints()
+  p.wipeCheck:SetPoint("LEFT", tries and p.tryDrop or p.bossDrop, "RIGHT", 10, 0)
 end
 
 local function raidCards(p)
@@ -970,6 +1056,26 @@ local function footer(p)
   p.foot:SetPoint("BOTTOMLEFT", p, "BOTTOMLEFT", 2, 4)
   p.foot:SetWidth(W) p.foot:SetHeight(26)
   p.foot:SetJustifyV("BOTTOM")
+  -- Refresh: a turning arrow after "updated ... ago", while the bot is asked
+  local rb = button(p, "", function() p:Fetch(true) end)
+  rb:SetWidth(22)
+  rb.icon = rb:CreateTexture(nil, "OVERLAY")
+  rb.icon:SetTexture(TEX .. "refresh")
+  rb.icon:SetWidth(14) rb.icon:SetHeight(14)
+  rb.icon:SetPoint("CENTER", rb, "CENTER", 0, 0)
+  rb.icon:SetVertexColor(1, 0.82, 0)
+  rb:SetPoint("BOTTOMLEFT", p.foot, "BOTTOMRIGHT", 6, -2)
+  -- (its name on hover)
+  local enter, leave = rb:GetScript("OnEnter"), rb:GetScript("OnLeave")
+  rb:SetScript("OnEnter", function()
+    if enter then enter() end
+    GameTooltip:SetOwner(this, "ANCHOR_TOP")
+    GameTooltip:SetText("Refresh")
+    GameTooltip:AddLine("Ask WrynnPost for the newest raids", 0.8, 0.8, 0.8)
+    GameTooltip:Show()
+  end)
+  rb:SetScript("OnLeave", function() if leave then leave() end GameTooltip:Hide() end)
+  p.refresh = rb
 end
 
 -- ask the bot for the newest raids: by hand (Refresh), or by itself when the
@@ -1231,12 +1337,17 @@ local function showOnly(p, view)
   -- (the wipes: the raid view's; the Tanks view's scores are kills only)
   local raid = CH:Raid(p.raidId)
   placeWipes(p, raid, (view == "raids" or (view == "tanks" and p.view == "raids")) and raid and true or false)
+  vis(p.step1, p.bossDrop:IsShown())
+  -- the bar: on the pages with pickers (their cards start under it)
+  p.barOn = view == "raids" or view == "tanks" or view == "youtanks" or view == "consumes"
+  vis(p.bar, p.barOn)
   vis(p.left, view == "raids") vis(p.right, view == "raids")
   local picked = pickedBoard(p)
   for m, c in pairs(p.board) do vis(c, view == "guild" and m == picked) end
   vis(p.gx, view == "guild")
   vis(p.youLeft, view == "you") vis(p.youRight, view == "you")
   for _, b in pairs(p.metrics) do vis(b, view ~= "empty") end
+  if view == "empty" then vis(p.moreBtn, false) end
   vis(p.empty, view == "empty")
   if p.ext then p.ext:ShowOnly(p, view) end
 end
@@ -1287,10 +1398,7 @@ function UI.builders.rankings(p)
     if m == "tanks" then view = (view == "you") and "youtanks" or (view == "guild") and "guild" or "tanks"
     elseif m == "consumes" then self.cScope = (view == "raids") and "raid" or view view = "consumes"
     elseif m == "records" then view = "records" end
-    for k, b in pairs(self.metrics) do
-      -- only the button picked is lit (Guild shows both boards anyway)
-      K.paintViewTab(b, k == m)
-    end
+    for k, b in pairs(self.metrics) do b:Paint(k == m) end
     local raids = CH:Raids()
     if not CH:Raid(self.raidId) then self.raidId = raids[1] and raids[1].id self.boss = nil end
     local d = CH:DB()
@@ -1299,6 +1407,8 @@ function UI.builders.rankings(p)
       .. ", through WrynnPost  ·  " .. table.getn(raids) .. " raid" .. (table.getn(raids) == 1 and "" or "s")
       .. (d.got and ("  ·  updated " .. K.ago(d.got)) or "")
       .. (CH:BotNote() and ("\n|cffff8866" .. CH:BotNote() .. "|r") or ""))
+    -- (Refresh sits right after it)
+    self.foot:SetWidth(math.min(W - 40, math.floor((self.foot:GetStringWidth() or 300) + 4)))
     if not raid then
       showOnly(self, "empty")
       local asking = self.fetchAt and GetTime() - self.fetchAt < 10

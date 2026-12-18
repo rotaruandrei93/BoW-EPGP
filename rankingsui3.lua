@@ -692,12 +692,29 @@ function R3:ShowOnly(p, view)
   local tanks = view == "tanks" or view == "youtanks"
   vis(p.tLeft, tanks) vis(p.tRight, tanks)
   vis(p.classDrop, view == "guild" or view == "tanks")
-  vis(p.cCheckBtn, view == "consumes" and p.cScope == "raid" and sepgp and sepgp._isAdmin and sepgp._isAdmin() and true or false)
+  p.canCCheck = view == "consumes" and p.cScope == "raid" and sepgp and sepgp._isAdmin and sepgp._isAdmin() and true or false
+  vis(p.cCheckBtn, false)
   if p.cpop and view ~= "consumes" then p.cpop:Hide() end
 end
 
 function R3:After(p)
   if p.classDrop then p.classDrop:SetLabel(p.classFilter or "All classes") end
+  -- the bar's "..." menu: the actions that apply here
+  local acts = {}
+  if p.canLink then table.insert(acts, { "Chronicle Link", function() sepgp_rank2:ShowLink(p) end }) end
+  if p.canCheck then table.insert(acts, { "Check EP", function() sepgp_rank2:ShowCheck(p) end }) end
+  if p.canCCheck then table.insert(acts, { "Consumes Check", function() R3:ShowConsumeCheck(p) end }) end
+  p.actions = acts
+  vis(p.moreBtn, p.barOn and table.getn(acts) > 0)
+  -- the class: at the bar's right end (before "..."), or by the views on Guild
+  if p.classDrop then
+    p.classDrop:ClearAllPoints()
+    if p.barOn then
+      p.classDrop:SetPoint("RIGHT", p.moreBtn:IsShown() and p.moreBtn or p.bar, p.moreBtn:IsShown() and "LEFT" or "RIGHT", p.moreBtn:IsShown() and -6 or -2, 0)
+    else
+      p.classDrop:SetPoint("LEFT", p.views.you, "RIGHT", 10, 0)
+    end
+  end
 end
 
 function R3:Build(p)
@@ -707,7 +724,7 @@ function R3:Build(p)
     for _, c in ipairs(CLASSES) do table.insert(out, { text = K.classText(c, c), value = c }) end
     return out
   end, function(v) p.classFilter = (v ~= "" and v) or nil p.grow = true p:Refresh() end)
-  p.classDrop:SetPoint("RIGHT", p.metrics.dps, "LEFT", -6, 0)
+  p.classDrop:SetPoint("LEFT", p.views.you, "RIGHT", 10, 0)
   p.cCheckBtn = button(p, "Check", function() R3:ShowConsumeCheck(p) end)
   p.cCheckBtn:SetPoint("LEFT", p.linkBtn, "RIGHT", 6, 0)
   p.tLeft:Hide() p.tRight:Hide() p.classDrop:Hide() p.cCheckBtn:Hide()

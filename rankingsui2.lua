@@ -337,8 +337,10 @@ function R2:After(p)
     end
   end
   local raid = CH:Raid(p.raidId)
-  vis(p.linkBtn, raid and (view == "raids" or (view == "consumes" and p.cScope == "raid")))
-  vis(p.checkBtn, raid and view == "raids" and sepgp and sepgp._isAdmin and sepgp._isAdmin() and true or false)
+  -- (the actions are in the bar's "..." menu now: rankingsui3.lua R3:After)
+  p.canLink = raid and (view == "raids" or (view == "consumes" and p.cScope == "raid")) and true or false
+  p.canCheck = raid and view == "raids" and sepgp and sepgp._isAdmin and sepgp._isAdmin() and true or false
+  vis(p.linkBtn, false) vis(p.checkBtn, false)
   if sepgp_rank3 then sepgp_rank3:After(p) end
 end
 
@@ -353,13 +355,9 @@ function R2:Paint(p, view, grow)
 end
 
 function R2:ShowOnly(p, view)
-  -- the link sits by the boss picker, or by the raid picker where that's alone
-  p.linkBtn:ClearAllPoints()
-  if view == "consumes" then p.linkBtn:SetPoint("LEFT", p.raidDrop, "RIGHT", 8, 0)
-  else p.linkBtn:SetPoint("LEFT", p.afterWipes or p.bossDrop, "RIGHT", 8, 0) end
   vis(p.records, view == "records")
   vis(p.cLeft, view == "consumes") vis(p.cRight, view == "consumes")
-  if view ~= "raids" and not (view == "consumes" and p.cScope == "raid") then vis(p.linkBtn, false) vis(p.checkBtn, false) end
+  vis(p.linkBtn, false) vis(p.checkBtn, false)
   if view ~= "raids" then self:HideTip() end
   if p.popup and view ~= "raids" and view ~= "consumes" then p.popup:Hide() end
   if sepgp_rank3 then sepgp_rank3:ShowOnly(p, view) end

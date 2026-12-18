@@ -8,6 +8,12 @@
   - Clicking a wipe's row opens Damage on that wipe.
 - Wipes stay off the 30-day guild tank board, which is boss kills only.
 - A boss opened from elsewhere stays picked when you switch to Tanks.
+- A tidier Rankings page:
+  - Top row: Last Raids / Guild · 30 Days / You on the left as one joined control; Damage, Healing, Tanks, Consumes and Records on the right as underlined tabs.
+  - Under it, a bar with what you're looking at as a path: **Raid > Fight > Pull**, each picker as wide as its text, then **Wipes**, now a box like the pickers.
+  - The class picker sits at the bar's right end (beside the views on Guild · 30 Days).
+  - Chronicle Link, Check EP and Consumes Check moved into a **"..."** menu at the bar's right end.
+  - Refresh is now a small arrow after "updated ... ago" at the bottom; hover it for its name.
 - Needs WrynnPost 5.8.31 for the wipes' tanks. Raids from an older WrynnPost are asked for again.
 
 ## 5.8.30

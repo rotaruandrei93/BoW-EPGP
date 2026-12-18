@@ -267,7 +267,7 @@ test("Rankings: opening the page asks the bot by itself; Refresh asks again", fu
   this = p p.__scripts.OnShow()
   ok(sent("RaidCal", '^RCHRON::'), "asked at once: nothing to show yet")
   ok(string.find(p.empty.sub:GetText(), "Getting the newest raids"), "says it's getting them")
-  ok(p.refresh and p.refresh.label:GetText() == "Refresh", "a Refresh button")
+  ok(p.refresh and p.refresh.icon, "a Refresh button: the arrow after the footer's text")
   wow.reset()
   this = p p.__scripts.OnShow()
   ok(not sent("RaidCal", '^RCHRON::'), "not again on every open")
@@ -448,7 +448,9 @@ test("the details card on hover; consumables view; the link; the EP check", func
   this = row row.__scripts.OnLeave()
   ok(not tip:IsShown(), "gone on leave")
   -- the link
-  click(p.linkBtn)
+  ok(p.moreBtn:IsShown(), "the actions: in the bar's ... menu")
+  local function act(name) for _, a in ipairs(p.actions or {}) do if a[1] == name then a[2]() return true end end end
+  ok(act("Chronicle Link"), "Chronicle Link in it")
   ok(p.popup:IsShown())
   eq(p.popup.edit:GetText(), "https://capy.chronicleclassic.com/instances/card0001")
   p.popup:Hide()
@@ -457,7 +459,7 @@ test("the details card on hover; consumables view; the link; the EP check", func
     rows = { { "Alice", 10 }, { "Zed", 10 } } })
   wow.member("Zed", 3, "{0:0}")
   wow.member("Officer", 1, "{0:10}")
-  ok(p.checkBtn:IsShown(), "officers see Check EP")
+  ok(p.canCheck, "officers see Check EP")
   local missing, extra = sepgp_rank2:ShowCheck(p)
   local m = table.concat(missing, ",")
   ok(string.find(m, "Bob") and string.find(m, "Officer") and not string.find(m, "Alice"), "in the log without EP: " .. m)
@@ -739,8 +741,8 @@ test("the Tanks view, the class filter, death and damage-taken notes, you agains
   ok(string.find(p.topTank.name:GetText(), "Carl"), "on a boss: that boss's best tank")
   p.boss = nil
   click(p.views.guild)
-  eq(p.metrics.dps.bgColor[1] ~= 0.08, true, "Guild: Damage lit")
-  eq(p.metrics.hps.bgColor[1], 0.08, "and only Damage")
+  ok(p.metrics.dps.on and p.metrics.dps.line:IsShown(), "Guild: Damage underlined")
+  ok(not p.metrics.hps.on and not p.metrics.hps.line:IsShown(), "and only Damage")
   ok(p.board.dps:IsShown() and not p.board.hps:IsShown(), "Guild: one board at a time")
   ok(p.gx:IsShown() and string.find(p.gx.title:GetText(), "Damage"), "beside it, more damage")
   ok(string.find(p.gx.bosses[1].boss:GetText(), "Hakkar") or string.find(p.gx.bosses[1].boss:GetText(), "Mandokir"), "each boss's best fight")
@@ -843,7 +845,10 @@ test("the consumes check: who went without, EP for the rest (officers, two click
   local p = UI.pages.rankings
   p.raidId = "cons0001"
   click(p.views.raids) click(p.metrics.consumes)
-  ok(p.cCheckBtn:IsShown(), "officers see Check")
+  ok(p.canCCheck, "officers see Consumes Check")
+  local seen
+  for _, a in ipairs(p.actions or {}) do if a[1] == "Consumes Check" then seen = true end end
+  ok(seen, "in the ... menu")
   local rows, passed, short = sepgp_rank3:ShowConsumeCheck(p)
   ok(p.cpop:IsShown())
   eq(table.concat(passed, ","), "Bob,Officer", "elixir and food (guild members)")
@@ -862,7 +867,7 @@ test("the consumes check: who went without, EP for the rest (officers, two click
   click(p.cpop.give)
   eq(sepgp:get_ep_v3("Bob"), before + 5, "given")
   click(p.views.raids) click(p.metrics.dps)
-  ok(not p.cpop:IsShown() and not p.cCheckBtn:IsShown(), "only in the consumes view")
+  ok(not p.cpop:IsShown() and not p.canCCheck, "only in the consumes view")
 end)
 
 test("Tanks, Consumes and Records are buttons; Guild and You have theirs", function()
@@ -1169,7 +1174,7 @@ test("with the wipes or not (WrynnPost 5.8.29); the Wipes tick; a boss never kil
   eq(p.wipeCheck.labelText:GetText(), "Wipes (3)", "the raid's wipes on the bosses")
   ok(not p.wipeCheck:GetChecked())
   ok(not p.tryDrop:IsShown(), "no pull picker on the bosses")
-  p.wipeCheck:SetChecked(true) this = p.wipeCheck p.wipeCheck.__scripts.OnClick()
+  click(p.wipeCheck)
   ok(p.wipes, "on")
   ok(string.find(p.right.title:GetText(), "Wipes"), "the title says so")
   ok(string.find(p.rows[1].value:GetText(), "770 DPS"), "the list with the wipes")
@@ -1202,7 +1207,7 @@ test("with the wipes or not (WrynnPost 5.8.29); the Wipes tick; a boss never kil
   eq(p.tryDrop.choices()[1].text, "All Wipes")
   -- off again: as before
   p.bossDrop.pick(0)
-  p.wipeCheck:SetChecked(nil) this = p.wipeCheck p.wipeCheck.__scripts.OnClick()
+  click(p.wipeCheck)
   ok(not p.wipes, "off again")
   ok(string.find(p.rows[1].value:GetText(), "967 DPS"))
   -- a raid with no wipes sent: no tick
@@ -1241,7 +1246,7 @@ test("the Tanks view has the fight menu, the Wipes tick and the pull picker; eac
   for _, o in ipairs(p.bossDrop.choices()) do if o.text then seen[o.text] = o end end
   ok(seen["Razorgore the Untamed"] and seen["Nefarian |cff999999(not killed)|r"], "the bosses, and the one never killed")
   ok(p.wipeCheck:IsShown(), "the Wipes tick on Tanks") eq(p.wipeCheck.labelText:GetText(), "Wipes (3)")
-  p.wipeCheck:SetChecked(true) this = p.wipeCheck p.wipeCheck.__scripts.OnClick()
+  click(p.wipeCheck)
   local labels = {}
   for _, row in ipairs(p.tRight.rows) do if row:IsShown() then table.insert(labels, row.cells[1]:GetText()) end end
   local all = table.concat(labels, "|")
