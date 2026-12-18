@@ -9,10 +9,15 @@
   - laid out like the game's own windows: the name on the dialog header at the top, the menus as tabs under the window (as the auction house), the side menu as the game's category list with the picked one on a gold bar, and page icons in action-button slots;
   - the game's scroll bars (arrows and knob), options sliders, status bars and close buttons, in every window: the bid window, the roll popup, the loot window, the "You Won" banner and the Settings preview too;
   - solid windows on the game's textured stone background (as the quest log and the options window), laid tile by tile, whatever the see-through setting;
-  - no animations: things appear at once, as the game's windows do.
-  - no Colours section in Settings: the look keeps the game's own colours and solid windows.
-  - the tabs under the window sit close together, tucked under its border, with the picked one in front; it doesn't light up on hover;
-  - the switches (In the Raid / Guild / Alts) are the game's small tabs, as the macro window's; the side menus are lists in a sunken box, as the options window's; list headers are the auction house's column tabs with its yellow sort arrow;
+  - no animations: things appear at once, as the game's windows do. The "You Won" banner still plays its own.
+  - only the Settings that do something in it: no Colours, Animations or Docking sections (it keeps the game's colours and solid windows, and the bid window isn't docked in a pfUI chat panel).
+  - the main window's border twice as thick, matching its close button's rim; texts and buttons near any window's edge are moved in clear of the border; the header shows the version alone;
+  - its own stone background, drawn for the addon (dark and rocky, tiled without seams), since not every client has the game's;
+  - the tabs under the window sit close together, flush under its border; the picked one doesn't light up on hover;
+  - the switches (In the Raid / Guild / Alts) and the Rankings tabs (Damage, Healing, Tanks, Consumes, Records) are the game's tabs, turned to face down; the side menus are the auction house's filter buttons in a sunken box; list headers are the auction house's column tabs with its yellow sort arrow;
+  - dropdowns are the game's own, with its arrow button; filters stand on the window's stone with no box round them; "..." sits in the middle of its button;
+  - the loot window looks like the game's loot window: each item in its slot, its name on the loot name plate, the slot lit on hover, with the addon's buttons beside it;
+  - the bid window and roll popup: the name in the game's gold, the countdown bar inside the border; the Rankings bars and the timer bars are the game's status bar, without gloss or glow; toasts are the game's tooltip;
   - panels sunk into the window, as the auction house's: a shadow inside their top and left edges, the stone showing through;
   - list highlights stay inside their box, and texts keep clear of the thick border.
 

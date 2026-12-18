@@ -38,6 +38,21 @@ local function newToast()
   t.text:SetPoint("TOPLEFT", t, "TOPLEFT", 10, -6)
   t.text:SetWidth(F.TOAST_W - 20)
   t:SetWidth(F.TOAST_W)
+  -- the Blizzard look: the game's tooltip, no stripe, its colours its own
+  if UI.Blizz() then
+    bar:Hide()
+    UI.NoDepth(t)
+    t.SetBackdropColor, t.SetBackdropBorderColor = nil, nil
+    t:SetBackdrop({ bgFile = "Interface\\Tooltips\\UI-Tooltip-Background", edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
+      tile = true, tileSize = 16, edgeSize = 16, insets = { left = 5, right = 5, top = 5, bottom = 5 } })
+    t:SetBackdropColor(0, 0, 0, 0.9)
+    t:SetBackdropBorderColor(1, 1, 1, 1)
+    local nopf = function() end
+    t.SetBackdropColor, t.SetBackdropBorderColor = nopf, nopf
+    t.text:ClearAllPoints()
+    t.text:SetPoint("TOPLEFT", t, "TOPLEFT", 10, -8)
+    t.blzToast = true
+  end
   return t
 end
 
@@ -60,7 +75,7 @@ function F:Toast(msg, force)
   -- (its edge in the accent, as it is now)
   local _, _, bd = UI:Accent()
   t:SetBackdropBorderColor(bd[1], bd[2], bd[3], 1)
-  t:SetHeight(math.max(14, t.text:GetHeight() or 14) + 12)
+  t:SetHeight(math.max(14, t.text:GetHeight() or 14) + (t.blzToast and 16 or 12))
   t.born, t.y = GetTime(), nil
   t:Hide()
   table.insert(self.toasts, t)
@@ -80,7 +95,7 @@ function F:Layout()
     local put = function(f, v)
       f.y = v
       f:ClearAllPoints()
-      f:SetPoint("BOTTOMRIGHT", UI.frame, "BOTTOMRIGHT", -14, v)
+      f:SetPoint("BOTTOMRIGHT", UI.frame, "BOTTOMRIGHT", -UI.PadX(), v + (UI.Blizz() and 8 or 0))
     end
     local d = A:Dur("windows", 0.15)
     if t.y then A:Tween(t, "y", t.y, to, d, put) else A:Stop(t, "y") put(t, to - 6) A:Tween(t, "y", to - 6, to, d, put) end
@@ -1059,7 +1074,10 @@ function F:NewBanner(parent, name)
   behind:SetFrameStrata(b:GetFrameStrata())
   behind:SetFrameLevel(math.max(0, (b:GetFrameLevel() or 1) - 1))
   behind:Hide()
-  b:SetScript("OnHide", function() this.back:Hide() end)
+  b:SetScript("OnHide", function()
+    this.back:Hide()
+    if A.bannerFree == this then A.bannerFree = nil end
+  end)
   b.fx, b.back, b.particles = fx, behind, {}
   b.t, b.inset, b.raysA, b.glowA = 0, 1, 0.5, 0.7
   b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
@@ -1274,6 +1292,8 @@ end
 -- (no sound), seconds (how long it stays).
 function F:Play(b, link, detail, style, opts)
   opts = opts or {}
+  -- (the Blizzard look keeps its animations still, but not this one's)
+  A.bannerFree = b
   local _, _, ref = string.find(link or "", "(item:[%-%d:]+)")
   local quality, texture
   if ref then

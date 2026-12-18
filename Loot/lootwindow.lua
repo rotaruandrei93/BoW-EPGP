@@ -553,6 +553,9 @@ function LW:Frame()
   local U = sepgp_ui
   local K = U.kit
   local text, flat, button = U.text, U.flat, U.button
+  -- the Blizzard look: room inside the game's thick border
+  local blz = U.Blizz()
+  if blz then PAD, HEAD = 18, 44 end
   local f = CreateFrame("Frame", "BoWEPGPLootWindow", UIParent)
   if sepgp_scale then sepgp_scale(f, "ui") end
   f:SetWidth(W) f:SetHeight(200)
@@ -584,7 +587,7 @@ function LW:Frame()
 
   -- the head: Loot, where from, how many; "..." and X on the right
   local title = text(f, "GameFontNormal")
-  title:SetPoint("TOPLEFT", f, "TOPLEFT", PAD, -11)
+  title:SetPoint("TOPLEFT", f, "TOPLEFT", PAD, blz and -18 or -11)
   title:SetText("Loot")
   f.title = title
   local sub = text(f, "GameFontHighlightSmall", 1, 1, 1)
@@ -609,6 +612,7 @@ function LW:Frame()
   line:SetHeight(1)
   line:SetPoint("TOPLEFT", f, "TOPLEFT", 1, -HEAD + 1)
   line:SetPoint("TOPRIGHT", f, "TOPRIGHT", -1, -HEAD + 1)
+  if blz then line:Hide() K.dots(more) end
 
   f.rows = {}
   for i = 1, MAXROWS do
@@ -698,6 +702,28 @@ function LW:Frame()
     end)
     r:SetScript("OnLeave", function() this.bg:SetTexture(unpack(this.base or { 1, 1, 1, 0 })) GameTooltip:Hide() end)
     r:SetScript("OnClick", function() LW:OnRowClick(this, arg1) end)
+    -- the Blizzard look: the game's loot buttons: the icon in its slot,
+    -- the name on the loot window's name plate, the slot lit on hover;
+    -- no lines between them
+    if blz then
+      sep:Hide()
+      bg:Hide()
+      frame:SetTexture(nil)
+      local slot = r:CreateTexture(nil, "OVERLAY")
+      slot:SetTexture("Interface\\Buttons\\UI-Quickslot2")
+      slot:SetWidth(60) slot:SetHeight(60)
+      slot:SetPoint("CENTER", icon, "CENTER", 0, 0)
+      r.slot = slot
+      local plate = r:CreateTexture(nil, "BACKGROUND")
+      plate:SetTexture("Interface\\QuestFrame\\UI-QuestItemNameFrame")
+      plate:SetHeight(62) plate:SetWidth(240)
+      plate:SetPoint("LEFT", icon, "RIGHT", -10, 0)
+      r.plate = plate
+      local hl = r:CreateTexture(nil, "HIGHLIGHT")
+      hl:SetTexture("Interface\\Buttons\\ButtonHilight-Square")
+      if hl.SetBlendMode then hl:SetBlendMode("ADD") end
+      hl:SetAllPoints(icon)
+    end
     r:Hide()
     f.rows[i] = r
   end
@@ -707,6 +733,7 @@ function LW:Frame()
   local sline = f:CreateTexture(nil, "ARTWORK")
   sline:SetTexture(0.2, 0.2, 0.23, 1)
   sline:SetHeight(1)
+  if blz then sline:SetTexture(nil) end
   f.stripLine = sline
   f.take = button(f, "Take the Rest", function() LW:TakeAll() end)
   f.take:SetHeight(22)
@@ -970,7 +997,7 @@ function LW:Refresh()
   else
     f.roles:Hide()
   end
-  f:SetHeight(y + 4)
+  f:SetHeight(y + (sepgp_ui.Blizz() and 16 or 4))
   -- the roll under it follows (a result whose item was just given goes)
   local R = sepgp_rollsMod
   if R and R.frame and R.frame:IsShown() then R:Refresh() end

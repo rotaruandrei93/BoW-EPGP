@@ -27,9 +27,23 @@ test("the window: the game's dialog frame; buttons, tick boxes and dropdowns the
   ok(UI.groupButtons.guild.tabOff[1].__shown, "Guild's not")
   ok(not raidTab.blzHl, "no panel-button glow on a tab's hover")
   local _, _, _, _, ty = raidTab:GetPoint(1)
-  ok(ty > 0 and raidTab.tabIsOn, "the tabs tucked under the window's border, the picked one in front")
+  ok(ty == 3 and raidTab.tabIsOn, "the tabs flush under the window's border")
   -- the side menu: the picked one on the blue bar
   ok(UI.tabButtons.standings.SetTabActive, "side menu as the game's filters")
+  ok(string.find(UI.tabButtons.standings.blzBg.__tex or "", "FilterBg"), "each on the auction house filter's bar")
+  -- the stone: our own, tiled
+  ok(string.find(UI.frame.blzRock.__tex or "", "BoW%-EPGP\\Textures\\stone"), "our own stone, tiled")
+  -- texts just inside the border moved in past it; the close button stays
+  UI.BlizzInset(UI.frame) -- (the client runs it as the window shows)
+  local fp = { UI.foot:GetPoint(1) }
+  ok(fp[4] >= UI.BLZ_EDGE and fp[5] >= UI.BLZ_EDGE, "the footer clear of the thick border")
+  local cp = { UI.closeBtn:GetPoint(1) }
+  eq(cp[4], -6)
+  -- the switches on top: the character window's tabs, upside down
+  local sw = UI.pages.standings.seg.btns.raid
+  local tl = sw.tabOn[2].__tc
+  ok(string.find(sw.tabOn[2].__tex or "", "UI%-Character%-ActiveTab"), "top tab art")
+  if tl then ok(tl[3] == 1 and tl[4] == 0, "turned upside down") end
   -- no modern motion
   ok(not A:Enabled(), "animations off")
   -- a button: the red panel button, pressed while held
@@ -70,10 +84,11 @@ test("every page opens in it", function()
     local okS, err = pcall(function() UI:ShowTab(k) wow.advance(0.5) end)
     ok(okS, k .. ": " .. tostring(err))
   end
-  -- a dropdown: a dark box (the tooltip's border) with the game's arrow
+  -- a dropdown: the game's own (the label frame's art) with its arrow
   local d = UI.kit.dropdown and UI.kit.dropdown(UI.frame, 120, function() return {} end, function() end)
   if d then
-    ok(d.__backdrop and string.find(d.__backdrop.edgeFile or "", "UI%-Tooltip%-Border"), "a box")
+    ok(d.blzArt and string.find(d.blzArt[2].__tex or "", "CharacterCreate%-LabelFrame"), "the game's dropdown art")
+    ok(d.blzArt[1].__w and d.blzArt[1].__w < 25, "its ends kept")
     ok(string.find(d.arrow.__tex or "", "ScrollDown"), "the game's arrow")
   end
   -- Settings: the Look dropdown says which look is picked
@@ -84,6 +99,10 @@ test("every page opens in it", function()
   A:SetPref("theme", "modern") UI.pages.prefs:Refresh()
   ok(UI.pages.prefs.themeReload.__shown, "Reload Now once another is picked")
   ok(not UI.pages.prefs.sectionButtons.colors.__shown, "no Colours section: the game's own colours")
+  ok(not UI.pages.prefs.sectionButtons.anim.__shown and not UI.pages.prefs.sectionButtons.dock.__shown, "no Animations or Docking")
+  A:SetPref("bidDock", "chat")
+  eq(A:Pref("bidDock"), "off")
+  A:SetPref("bidDock", "off")
   UI.frame:Hide()
 end)
 
@@ -101,6 +120,23 @@ test("the bid window and the loot window", function()
   ok(okB, tostring(err))
   local okL, err2 = pcall(function() sepgp_lootWin:Preview() sepgp_lootWin:Refresh() end)
   ok(okL, tostring(err2))
+end)
+
+test("the You Won banner still plays its animations; nothing else does", function()
+  setup({ { "Brannoc", 4, "{300:100}" } })
+  sepgp_anim_off = nil -- (the tests' own switch off: the look's alone)
+  ok(not A:Enabled(), "still")
+  local F = sepgp_fx
+  local okW, err = pcall(function() F:Won(ITEM, "50 GP") end)
+  ok(okW, tostring(err))
+  ok(A:Enabled(), "the banner moves")
+  local b = A.bannerFree
+  ok(b, "the banner")
+  this = b
+  local hide = b:GetScript("OnHide")
+  if hide then hide() end
+  ok(not A:Enabled(), "still again once it's gone")
+  sepgp_anim_off = true
 end)
 
 runTests()

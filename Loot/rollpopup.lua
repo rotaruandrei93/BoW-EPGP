@@ -155,7 +155,7 @@ function P:Frame()
   local U = sepgp_ui
   -- (the Blizzard look: more room inside the game's thick border; read
   -- here, once the settings are loaded)
-  if U.Blizz() then PAD = 16 INNER = W - 2 * PAD end
+  if U.Blizz() then PAD = 18 INNER = W - 2 * PAD end
   local text, flat, button, glowBar = U.text, U.flat, U.button, U.glowBar
   local f = CreateFrame("Frame", "BoWEPGPRollPopup", UIParent)
   if sepgp_scale then sepgp_scale(f, "popup") end
@@ -211,6 +211,16 @@ function P:Frame()
   fill:SetPoint("TOPLEFT", f, "TOPLEFT", 1, -30)
   fill:SetPoint("TOPRIGHT", f, "TOPRIGHT", -1, -30)
   fill:FitTo(f, 2)
+  -- the Blizzard look: the name in the game's gold, the bar inside the
+  -- border, under the close button
+  if sepgp_ui.Blizz() then
+    title:SetText("BoW-EPGP")
+    title:ClearAllPoints() title:SetPoint("TOPLEFT", f, "TOPLEFT", PAD, -14)
+    fill:ClearAllPoints()
+    fill:SetPoint("TOPLEFT", f, "TOPLEFT", PAD, -36)
+    fill:SetPoint("TOPRIGHT", f, "TOPRIGHT", -PAD, -36)
+    fill:FitTo(f, 2 * PAD)
+  end
   f.timerFill = fill
 
   -- the item

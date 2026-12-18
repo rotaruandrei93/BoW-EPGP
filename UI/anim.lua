@@ -93,6 +93,8 @@ function A:Prefs()
   return sepgp_anim_prefs
 end
 function A:Pref(k)
+  -- (the Blizzard look has no docking: pfUI's chat panels go with its skin)
+  if k == "bidDock" and sepgp_ui and sepgp_ui.Blizz and sepgp_ui.Blizz() then return "off" end
   local v = self:Prefs()[k]
   if v == nil then return self.DEFAULTS[k] end
   return v
@@ -109,7 +111,9 @@ end
 function A:Enabled()
   if sepgp_anim_off then return false end
   -- (the Blizzard look: no modern motion, as the game's own windows)
-  if sepgp_ui and sepgp_ui.Blizz and sepgp_ui.Blizz() then return false end
+  -- (but the "You won" banner plays as it does in the other look, while
+  -- it is up: F:Play sets bannerFree)
+  if sepgp_ui and sepgp_ui.Blizz and sepgp_ui.Blizz() and not self.bannerFree then return false end
   if self:Pref("lowfps") and GetFramerate and (GetFramerate() or 60) < (self:Pref("fps") or self.LOW_FPS) then return false end
   return true
 end

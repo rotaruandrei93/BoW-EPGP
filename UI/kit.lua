@@ -587,6 +587,22 @@ end
 -- it (default 8). bar:Actions(fn): fn() -> the "..." items:
 --   { text=, func=, officer=true, danger=true (red, asks first) }
 ---------------------------------------------------------------------------
+-- the Blizzard look: a frame's box taken away (its colour calls do nothing)
+function K.unbox(f)
+  local nopf = function() end
+  UI.NoDepth(f)
+  f.SetBackdropColor, f.SetBackdropBorderColor = nil, nil
+  f:SetBackdrop(nil)
+  f.SetBackdropColor, f.SetBackdropBorderColor = nopf, nopf
+end
+-- "..." on the game's red button: a little wider, the dots (which sit on
+-- the text's baseline) raised to its middle
+function K.dots(b)
+  if not UI.Blizz() then return end
+  b:SetWidth(34)
+  b.label:ClearAllPoints()
+  b.label:SetPoint("CENTER", b, "CENTER", 0, 3)
+end
 function K.bar(parent, y)
   local bar = CreateFrame("Frame", nil, parent)
   bar.kitStatic = true
@@ -594,12 +610,16 @@ function K.bar(parent, y)
   bar:SetPoint("TOPRIGHT", parent, "TOPRIGHT", 0, y or -42)
   bar:SetHeight(28)
   flat(bar, 0.075, 0.07, 0.06, 1, 0.17, 0.16, 0.14)
+  -- the Blizzard look: the filters stand on the window's stone, as the
+  -- auction house's, with no box round them
+  if UI.Blizz() then K.unbox(bar) end
   if parent.GetFrameLevel then bar:SetFrameLevel(parent:GetFrameLevel()) end
   local more = button(bar, "...", function(this)
     local items = bar:MenuItems()
     if table.getn(items) > 0 then UI:OpenMenu(this, items, 170) end
   end)
   more:SetWidth(30)
+  K.dots(more)
   more:SetPoint("RIGHT", bar, "RIGHT", -3, 0)
   more.tip = "More"
   bar.more, bar.parts = more, {}
@@ -818,6 +838,7 @@ function K.headMore(h, fn)
     if table.getn(items) > 0 then UI:OpenMenu(this, items, 170) end
   end)
   more:SetWidth(30)
+  K.dots(more)
   local anchor = h.rightmost
   if anchor then
     -- (left of Find)

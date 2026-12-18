@@ -108,6 +108,8 @@ end
 
 -- a bar in a colour: darker on the left, full on the right
 local function paintFill(t, r, g, b)
+  -- (the Blizzard look: the game's status bar in the class's colour, flat)
+  if UI.Blizz() then t:SetVertexColor(r, g, b, 1) return end
   t:SetVertexColor(r, g, b, 0.95)
   if t.SetGradientAlpha then t:SetGradientAlpha("HORIZONTAL", r * 0.45, g * 0.45, b * 0.45, 0.95, r, g, b, 1) end
 end
@@ -171,6 +173,15 @@ local function barList(parent, width, n, y, nameW)
     r.ember = soft(r, GLOW, 30, 30)
     r.ember:SetPoint("CENTER", r.fill, "RIGHT", 0, 0)
     r.ember:Hide()
+    -- the Blizzard look: the game's status bar (the unit frames' health
+    -- bar) on a dark track, no gloss, tip or glow
+    if UI.Blizz() then
+      r.fill:SetTexture("Interface\\TargetingFrame\\UI-StatusBar")
+      r.fill:SetHeight(11)
+      r.track:SetVertexColor(0, 0, 0, 0.5) r.track:SetHeight(13)
+      local nopf = function() end
+      for _, x in ipairs({ r.gloss, r.cap, r.ember }) do x:Hide() x.Show = nopf end
+    end
     r.value = text(r, "GameFontHighlightSmall", 0.93, 0.93, 0.93, "RIGHT")
     r.value:SetPoint("RIGHT", r, "RIGHT", -38, 0) r.value:SetWidth(52)
     r.score = text(r, "GameFontNormalSmall", 1, 1, 1, "RIGHT")
@@ -178,7 +189,10 @@ local function barList(parent, width, n, y, nameW)
     r:SetScript("OnClick", function() if this.item and this.item.go then this.item.go() end end)
     r:SetScript("OnEnter", function()
       this.hl:SetVertexColor(1, 1, 1, 0.07)
-      if this.item and this.item.r then
+      if this.item and this.item.r and UI.Blizz() then
+        local it = this.item
+        this.fill:SetVertexColor(math.min(1, it.r * 1.2), math.min(1, it.g * 1.2), math.min(1, it.b * 1.2), 1)
+      elseif this.item and this.item.r then
         local it = this.item
         this.fill:SetVertexColor(math.min(1, it.r * 1.25), math.min(1, it.g * 1.25), math.min(1, it.b * 1.25), 1)
         if this.fill.SetGradientAlpha then this.fill:SetGradientAlpha("HORIZONTAL", it.r * 0.6, it.g * 0.6, it.b * 0.6, 1,
@@ -489,15 +503,23 @@ local function lineTab(parent, label, onClick)
   line:SetPoint("BOTTOMLEFT", b, "BOTTOMLEFT", 0, 0)
   line:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", 0, 0)
   b.line = line
+  -- the Blizzard look: the game's tabs, not a line under the text
+  local blz = UI.Blizz()
+  if blz then
+    line:Hide() line.Show = function() end
+    UI.BlizzTopTab(b)
+    b:SetWidth(math.floor((fs:GetStringWidth() or 50) + 28))
+  end
   function b:Paint(on)
     self.on = on and true or nil
+    if blz then self:SetTabActive(on) return end
     -- (the page's sliding line stands in for this one when it can)
     local slides = parent.uline and parent.uline:IsShown()
     if on then local ac = UI:Accent() fs:SetTextColor(ac[1], ac[2], ac[3]) if slides then line:Hide() else line:Show() end
     else fs:SetTextColor(0.72, 0.72, 0.72) line:Hide() end
   end
   b:SetScript("OnClick", function() if onClick then onClick(this) end end)
-  b:SetScript("OnEnter", function() if not this.on then this.label:SetTextColor(1, 1, 1) end end)
+  b:SetScript("OnEnter", function() if not this.on and not blz then this.label:SetTextColor(1, 1, 1) end end)
   b:SetScript("OnLeave", function() this:Paint(this.on) end)
   b:Paint(false)
   return b
@@ -545,6 +567,7 @@ local function viewTabs(p)
     uline:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", 0, 0)
   end
   function p:SlideLine(b)
+    if UI.Blizz() then uline:Hide() return end
     if not (b and b:IsShown()) then uline:Hide() return end
     local okL, bx = pcall(function() return b:GetLeft() - self:GetLeft() end)
     local x, w = okL and bx or nil, b:GetWidth() or 40
@@ -565,7 +588,7 @@ local function viewTabs(p)
   for _, m in ipairs({ { "records", "Records" }, { "consumes", "Consumes" }, { "tanks", "Tanks" }, { "hps", "Healing" }, { "dps", "Damage" } }) do
     local key = m[1]
     local b = lineTab(p, m[2], function() p.metric = key UI:State().rankMetric = key p.grow = true p:Refresh() end)
-    if prev then b:SetPoint("RIGHT", prev, "LEFT", -14, 0) else b:SetPoint("TOPRIGHT", p, "TOPRIGHT", -2, 0) end
+    if prev then b:SetPoint("RIGHT", prev, "LEFT", UI.Blizz() and 2 or -14, 0) else b:SetPoint("TOPRIGHT", p, "TOPRIGHT", -2, 0) end
     p.metrics[key] = b
     prev = b
   end
@@ -825,9 +848,11 @@ fitRows = function(p)
     for _, b in ipairs(tabs) do w = w + sw(b.label) + pad end
     return w
   end
-  local pad, gap, room = 16, 14, W - left() - 12
-  if need(pad, gap) > room then gap = 6 end
-  if need(pad, gap) > room then pad = 8 end
+  -- (the Blizzard look's tabs: room for their ends, side by side)
+  local blz = UI.Blizz()
+  local pad, gap, room = blz and 28 or 16, blz and -2 or 14, W - left() - 12
+  if need(pad, gap) > room then gap = blz and -8 or 6 end
+  if need(pad, gap) > room then pad = blz and 20 or 8 end
   if need(pad, gap) > room then guild:SetLabel("Guild") guild.short = true room = W - left() - 12 end
   if need(pad, gap) > room then
     local k = math.max(0.7, (room - need(pad, gap) + need(0, 0) - gap * (n - 1) - 2) / (need(0, 0) - gap * (n - 1) - 2))
@@ -1440,7 +1465,8 @@ local function paintYou(p, grow)
       for _, o in pairs(c) do if type(o) == "table" then o:Show() end end
       local r, g, b = CH.color(rr.score)
       c.bar:SetVertexColor(r, g, b, 0.95)
-      if c.bar.SetGradientAlpha then c.bar:SetGradientAlpha("VERTICAL", r * 0.4, g * 0.4, b * 0.4, 0.95, r, g, b, 1) end
+      if UI.Blizz() then c.bar:SetTexture("Interface\\TargetingFrame\\UI-StatusBar") c.bar:SetVertexColor(r, g, b, 1)
+      elseif c.bar.SetGradientAlpha then c.bar:SetGradientAlpha("VERTICAL", r * 0.4, g * 0.4, b * 0.4, 0.95, r, g, b, 1) end
       c.h, c.score = math.max(2, 110 * rr.score / 100), rr.score
       -- the columns rise one after another, left to right, counting up
       local function colAt(o, q)

@@ -119,7 +119,7 @@ function sepgp:CreateBidPopup()
   local text, flat, button = S().text, S().flat, S().button
   -- (the Blizzard look: more room inside the game's thick border; read
   -- here, once the settings are loaded)
-  if S().Blizz() then PAD = 16 INNER = W - 2 * PAD end
+  if S().Blizz() then PAD = 18 INNER = W - 2 * PAD end
 
   local f = CreateFrame("Frame", "SepgpBidPopup", UIParent)
   if sepgp_scale then sepgp_scale(f, "popup") end
@@ -172,6 +172,12 @@ function sepgp:CreateBidPopup()
   -- was cut off, "BoW-", "FLE", "O")
   title:SetWidth(72) title:SetJustifyH("LEFT")
   f.title = title
+  -- the Blizzard look: the name in the game's gold, lower, clear of the border
+  if S().Blizz() then
+    title:SetText("BoW-EPGP")
+    title:ClearAllPoints()
+    title:SetPoint("TOPLEFT", f, "TOPLEFT", PAD, -14)
+  end
   local sub = text(f, "GameFontHighlightSmall", 0.66, 0.66, 0.66)
   sub:SetWidth(70) sub:SetJustifyH("LEFT")
   sub:SetPoint("LEFT", title, "RIGHT", 6, 0)
@@ -215,7 +221,7 @@ function sepgp:CreateBidPopup()
   minBtn:SetScript("OnLeave", function() this:SetBackdropColor(0.08, 0.08, 0.09, 1) GameTooltip:Hide() end)
   if S().Blizz() then
     S().BlizzButton(minBtn)
-    minBtn:SetWidth(22) minBtn:SetHeight(20)
+    minBtn:SetWidth(26) minBtn:SetHeight(22)
     mx:SetTextColor(1, 0.82, 0)
   end
   f.minBtn = minBtn
@@ -268,6 +274,11 @@ function sepgp:CreateBidPopup()
   fill:SetPoint("TOPLEFT", f, "TOPLEFT", 1, -30)
   fill:SetPoint("TOPRIGHT", f, "TOPRIGHT", -1, -30)
   fill:FitTo(f, 2)
+  -- the Blizzard look: inside the border, under the close button
+  if S().Blizz() then
+    line:Hide() line.Show = function() end
+    fill:FitTo(f, 2 * PAD)
+  end
   fill:Hide()
   f.timerFill = fill
 
@@ -575,9 +586,14 @@ local function anchorMode(f, mode)
   f.closeBtn:ClearAllPoints()
   f.closeBtn:SetPoint("TOPRIGHT", f, "TOPRIGHT", S().Blizz() and -4 or -6, slim and (S().Blizz() and -7 or -9) or (S().Blizz() and -4 or -6))
   f.timerFill:ClearAllPoints()
+  local bz = S().Blizz()
+  f.timerFill:FitTo(f, bz and (slim and 20 or 2 * PAD) or 2)
   if slim then
-    f.timerFill:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 1, 1)
-    f.timerFill:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -1, 1)
+    f.timerFill:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", bz and 10 or 1, bz and 10 or 1)
+    f.timerFill:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", bz and -10 or -1, bz and 10 or 1)
+  elseif bz then
+    f.timerFill:SetPoint("TOPLEFT", f, "TOPLEFT", PAD, -36)
+    f.timerFill:SetPoint("TOPRIGHT", f, "TOPRIGHT", -PAD, -36)
   else
     f.timerFill:SetPoint("TOPLEFT", f, "TOPLEFT", 1, -30)
     f.timerFill:SetPoint("TOPRIGHT", f, "TOPRIGHT", -1, -30)

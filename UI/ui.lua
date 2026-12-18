@@ -146,17 +146,20 @@ function UI.BlizzWindow(f)
   -- background (tiled on its own texture), whatever see-through is set to
   if not f.blzWin then
     f.blzWin = true
-    f:SetBackdrop(UI.BLZ_SOLID)
+    -- (the main window's border twice as thick, as its close button's rim)
+    f:SetBackdrop(f.blzThick and UI.BLZ_THICK or UI.BLZ_SOLID)
+    local IN = f.blzThick and 21 or 10
     -- (the client doesn't repeat a texture past its edge: one texture
     -- per tile, in a grid, the last ones cut to fit)
+    -- (our own stone: the game's FrameGeneral stone isn't in every client)
     local probe = f:CreateTexture(nil, "BACKGROUND")
-    local file = UI.BlizzStone(probe) or "Interface\\DialogFrame\\UI-DialogBox-Background"
-    local T = probe.tileSize or 64
+    local file, T = UI.BLZ_STONE, 256
+    probe:SetTexture(file)
     probe:Hide()
     f.blzTiles = {}
     f.blzRock = probe
     local function tile()
-      local w, h = (f:GetWidth() or 64) - 20, (f:GetHeight() or 64) - 20
+      local w, h = (f:GetWidth() or 64) - 2 * IN, (f:GetHeight() or 64) - 2 * IN
       local n = 0
       for y = 0, h - 1, T do
         for x = 0, w - 1, T do
@@ -171,19 +174,66 @@ function UI.BlizzWindow(f)
           tx:SetWidth(tw) tx:SetHeight(th)
           tx:SetTexCoord(0, tw / T, 0, th / T)
           tx:ClearAllPoints()
-          tx:SetPoint("TOPLEFT", f, "TOPLEFT", 10 + x, -10 - y)
+          tx:SetPoint("TOPLEFT", f, "TOPLEFT", IN + x, -IN - y)
           tx:Show()
         end
       end
       for i = n + 1, table.getn(f.blzTiles) do f.blzTiles[i]:Hide() end
     end
     tile()
+    -- what is placed just inside its edge moves in past the thick border,
+    -- whenever it shows (a child frame's OnShow comes with its window's)
+    local watch = CreateFrame("Frame", nil, f)
+    watch.blzSkip = true
+    watch:SetWidth(1) watch:SetHeight(1)
+    watch:SetPoint("TOPLEFT", f, "TOPLEFT", 0, 0)
+    watch:SetScript("OnShow", function() UI.BlizzInset(f) end)
+    UI.BlizzInset(f)
     local was = f:GetScript("OnSizeChanged")
     f:SetScript("OnSizeChanged", function() tile() if was then was() end end)
   end
   f:SetBackdropColor(0.11, 0.1, 0.09, 1)
   f.flatBg = { 0.11, 0.1, 0.09, 1 };
   (f.blzSetBorder or f.SetBackdropBorderColor)(f, 1, 1, 1, 1)
+end
+-- The Blizzard look: a window's texts and buttons placed 5 to 16 from its
+-- edge (room enough for a thin border) moved to 18 in, clear of the game's
+-- thick one. Only what is anchored inside, to the same point of the window
+-- (the tabs hang below it); its close button and its art stay.
+UI.BLZ_EDGE = 18
+UI.BLZ_MORE = 8 -- (the main window's thicker border: this much more inside)
+local SIDES = { TOPLEFT = { -1, 1 }, TOPRIGHT = { 1, 1 }, BOTTOMLEFT = { -1, -1 }, BOTTOMRIGHT = { 1, -1 },
+  LEFT = { -1, 0 }, RIGHT = { 1, 0 }, TOP = { 0, 1 }, BOTTOM = { 0, -1 } }
+function UI.BlizzInset(f)
+  local E = UI.BLZ_EDGE + (f.blzThick and UI.BLZ_MORE or 0)
+  local function push(o, side)
+    if not o.GetNumPoints or o.blzSkip or o.blzClose then return end
+    for i = 1, o:GetNumPoints() or 0 do
+      local p, rel, rp, x, y = o:GetPoint(i)
+      local sd = p and rel == f and p == rp and SIDES[p]
+      if sd then
+        x, y = x or 0, y or 0
+        local nx, ny = x, y
+        -- (x toward the inside is -sd[1]: right edge counts back)
+        local ix, iy = -sd[1] * x, sd[2] * -y
+        if sd[1] ~= 0 and ix > 4 and ix < E then nx = -sd[1] * E end
+        if sd[2] ~= 0 and iy > 4 and iy < E then ny = -sd[2] * E end
+        if nx ~= x or ny ~= y then
+          -- (every point again, the one changed)
+          local pts = {}
+          for j = 1, o:GetNumPoints() do
+            local a, b, c, d, e = o:GetPoint(j)
+            if j == i then d, e = nx, ny end
+            pts[j] = { a, b, c, d, e }
+          end
+          o:ClearAllPoints()
+          for _, q in ipairs(pts) do o:SetPoint(q[1], q[2], q[3], q[4], q[5]) end
+        end
+      end
+    end
+  end
+  for _, r in ipairs({ f:GetRegions() }) do if r.GetObjectType and r:GetObjectType() == "FontString" then push(r) end end
+  for _, c in ipairs({ f:GetChildren() }) do push(c) end
 end
 -- the colours on one window (after its flat() or pfUI's skin)
 function UI:LookFrame(f)
@@ -839,6 +889,7 @@ UI.BLZ_WIN = { bgFile = "Interface\\DialogFrame\\UI-DialogBox-Background", edgeF
 -- quest log's and the options window's), tiled. Older clients without it:
 -- the dialog background. (SetTexture says whether the file loaded, when the
 -- client reports it at all: a file every client has is tried first.)
+UI.BLZ_STONE = "Interface\\AddOns\\BoW-EPGP\\Textures\\stone"
 UI.BLZ_STONES = { { "Interface\\FrameGeneral\\UI-Background-Rock", 256 },
   { "Interface\\FrameGeneral\\UI-Background-Marble", 256 } }
 function UI.BlizzStone(tx)
@@ -851,6 +902,8 @@ function UI.BlizzStone(tx)
   tx:SetTexture("Interface\\DialogFrame\\UI-DialogBox-Background")
   return nil
 end
+UI.BLZ_THICK = { bgFile = "Interface\\Buttons\\WHITE8X8", edgeFile = "Interface\\DialogFrame\\UI-DialogBox-Border",
+  tile = false, edgeSize = 64, insets = { left = 18, right = 18, top = 18, bottom = 18 } }
 UI.BLZ_SOLID = { bgFile = "Interface\\Buttons\\WHITE8X8", edgeFile = "Interface\\DialogFrame\\UI-DialogBox-Border",
   tile = false, edgeSize = 32, insets = { left = 9, right = 9, top = 9, bottom = 9 } }
 -- a box sunk into the window, as the auction house's panels: a shadow
@@ -1152,6 +1205,7 @@ end
 UI.BLZ_RIM = { bgFile = "Interface\\Buttons\\WHITE8X8", edgeFile = "Interface\\DialogFrame\\UI-DialogBox-Border",
   tile = false, edgeSize = 16, insets = { left = 4, right = 4, top = 4, bottom = 4 } }
 function UI.BlizzClose(c, x)
+  c.blzClose = true
   UI.NoDepth(c)
   c.SetBackdropColor, c.SetBackdropBorderColor = nil, nil
   c:SetBackdrop(UI.BLZ_RIM)
@@ -1680,23 +1734,54 @@ local function dropdown(parent, width, choices, onPick, onHover, onClose)
   UI.AccentTex(arrow)
   arrow:SetPoint("RIGHT", b, "RIGHT", -3, 0)
   b.arrow = arrow
-  -- the Blizzard look: a dark box with the game's round arrow button
+  -- the Blizzard look: the game's own dropdown (UIDropDownMenuTemplate):
+  -- the label frame's art in three, its arrow button on the right, which
+  -- lights up on hover; the text white. (The art has a clear margin round
+  -- its box: it reaches past the button, the box itself on the button.)
   if UI.Blizz() then
     b.blzUp:Hide() b.blzDown:Hide() b.blzUp, b.blzDown = nil, nil
-    b.blzHl:SetTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight")
-    b.blzHl:SetTexCoord(0, 1, 0, 1)
+    b.blzHl:SetTexture(nil) b.blzHl:SetAlpha(0) b.blzHl = nil
     b.SetBackdropColor, b.SetBackdropBorderColor = nil, nil
-    -- (button() made it a box, then took the box away for the panel button)
-    b:SetBackdrop(UI.BLZ_BOX)
-    b:SetBackdropColor(0, 0, 0, 0.7)
-    b:SetBackdropBorderColor(0.6, 0.6, 0.6, 1)
+    b:SetBackdrop(nil)
     b.SetBackdropColor, b.SetBackdropBorderColor = nop, nop
+    local h = b:GetHeight() or 22
+    if h < 10 then h = 22 end
+    local k = h / 24
+    local DD = "Interface\\Glues\\CharacterCreate\\CharacterCreate-LabelFrame"
+    local l, m, r = b:CreateTexture(nil, "BACKGROUND"), b:CreateTexture(nil, "BACKGROUND"), b:CreateTexture(nil, "BACKGROUND")
+    for _, t in ipairs({ l, m, r }) do t:SetTexture(DD) t:SetHeight(64 * k) end
+    l:SetWidth(25 * k) l:SetTexCoord(0, 0.1953125, 0, 1)
+    l:SetPoint("TOPLEFT", b, "TOPLEFT", -17 * k, 18 * k)
+    r:SetWidth(25 * k) r:SetTexCoord(0.8046875, 1, 0, 1)
+    r:SetPoint("TOPRIGHT", b, "TOPRIGHT", 16 * k, 18 * k)
+    m:SetTexCoord(0.1953125, 0.8046875, 0, 1)
+    m:SetPoint("TOPLEFT", l, "TOPRIGHT", 0, 0) m:SetPoint("BOTTOMRIGHT", r, "BOTTOMLEFT", 0, 0)
+    b.blzArt = { l, m, r }
     UI.UnAccentTex(arrow)
     arrow:SetTexture("Interface\\ChatFrame\\UI-ChatIcon-ScrollDown-Up")
     arrow:SetVertexColor(1, 1, 1, 1)
-    arrow:SetWidth(20) arrow:SetHeight(20)
-    arrow:ClearAllPoints() arrow:SetPoint("RIGHT", b, "RIGHT", -1, 0)
-    b.label:SetPoint("RIGHT", b, "RIGHT", -20, 0)
+    arrow:SetWidth(24 * k) arrow:SetHeight(24 * k)
+    arrow:ClearAllPoints() arrow:SetPoint("RIGHT", b, "RIGHT", 1, 0)
+    local glow = b:CreateTexture(nil, "HIGHLIGHT")
+    glow:SetTexture("Interface\\Buttons\\UI-Common-MouseHilight")
+    if glow.SetBlendMode then glow:SetBlendMode("ADD") end
+    glow:SetAllPoints(arrow)
+    b.blzGlow = glow
+    b.label:SetFontObject(GameFontHighlightSmall)
+    b.label:SetTextColor(1, 1, 1)
+    b.label:ClearAllPoints()
+    b.label:SetPoint("LEFT", b, "LEFT", 6, 1)
+    b.label:SetPoint("RIGHT", b, "RIGHT", -24 * k - 2, 1)
+    -- (the arrow pressed while the button is)
+    b:SetScript("OnMouseDown", function() if this.enabledState ~= false then arrow:SetTexture("Interface\\ChatFrame\\UI-ChatIcon-ScrollDown-Down") end end)
+    b:SetScript("OnMouseUp", function() arrow:SetTexture("Interface\\ChatFrame\\UI-ChatIcon-ScrollDown-Up") end)
+    b:SetScript("OnEnter", nil)
+    b:SetScript("OnLeave", function() arrow:SetTexture("Interface\\ChatFrame\\UI-ChatIcon-ScrollDown-Up") end)
+    local en = b.SetEnabledState
+    function b:SetEnabledState(on)
+      en(self, on)
+      arrow:SetTexture("Interface\\ChatFrame\\UI-ChatIcon-ScrollDown-" .. (on == false and "Disabled" or "Up"))
+    end
   end
   function b:SetLabel(t) self.label:SetText(t) end
   b.choices, b.pick = choices, onPick -- (what it offers, and picking one without the menu)
@@ -2391,9 +2476,9 @@ end
 -- a row higher (the window is that much shorter); the side menus as the
 -- auction house's filters, gold names in a thin box, the picked one on a
 -- blue bar.
-function UI.TopY() return UI.Blizz() and 46 or 76 end
+function UI.TopY() return UI.Blizz() and 46 + UI.BLZ_MORE or 76 end
 -- the space inside the window's sides: more inside the game's thick border
-function UI.PadX() return UI.Blizz() and 20 or 14 end
+function UI.PadX() return UI.Blizz() and 20 + UI.BLZ_MORE or 14 end
 local TAB_TEX = "Interface\\PaperDollInfoFrame\\UI-Character-"
 function UI.BlizzTab(b)
   -- (the panel button's art off: a texture in the HIGHLIGHT layer shows on
@@ -2426,41 +2511,22 @@ function UI.BlizzTab(b)
     if on then self.label:SetTextColor(1, 1, 1) else self.label:SetTextColor(1, 0.82, 0) end
     -- (the picked tab doesn't light up on hover, as the game's)
     hl:SetAlpha(on and 0 or 1)
-    -- the others tucked behind the window, their tops under its border (so
-    -- they hang from it), the picked one in front of it, joined to it
     self.tabIsOn = on and true or false
-    local p = self:GetParent()
-    if p and p.GetFrameLevel and self.SetFrameLevel then
-      local lv = p:GetFrameLevel() or 1
-      self:SetFrameLevel(on and lv + 5 or math.max(0, lv - 1))
-    end
   end
   b:SetTabActive(false)
 end
--- The Blizzard look: a small tab on top of a panel (TabButtonTemplate's
--- art, as the macro window's General / Character): 12-wide ends, 24 high;
--- the picked one reaches 3 lower, into the panel. Without that art in the
--- client: the character window's tabs turned upside down.
-local TOPTAB = "Interface\\OptionsFrame\\UI-OptionsFrame-"
+-- The Blizzard look: a small tab on top of a panel: the character
+-- window's tabs turned upside down (the 1.12 client has no top tab art of
+-- its own), 24 high, their ends kept; the picked one reaches 3 lower, into
+-- the panel under it.
 function UI.BlizzTopTab(b)
-  local flip
   local function three(name, low)
     local l, m, r = b:CreateTexture(nil, "BORDER"), b:CreateTexture(nil, "BORDER"), b:CreateTexture(nil, "BORDER")
-    for _, t in ipairs({ l, m, r }) do
-      local okT = t:SetTexture(TOPTAB .. name)
-      if okT == nil and flip == nil then
-        local reports = t:SetTexture("Interface\\DialogFrame\\UI-DialogBox-Background")
-        flip = reports and true or false
-        t:SetTexture(TOPTAB .. name)
-      end
-      if flip then t:SetTexture(TAB_TEX .. name) end
-      t:SetHeight(24)
-    end
-    local e = flip and 0.15625 or 0.09375
-    local function tc(t, a, z) if flip then t:SetTexCoord(a, z, 1, 0) else t:SetTexCoord(a, z, 0, 1) end end
-    l:SetWidth(12) tc(l, 0, e) l:SetPoint("BOTTOMLEFT", b, "BOTTOMLEFT", 0, low)
-    r:SetWidth(12) tc(r, 1 - e, 1) r:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", 0, low)
-    tc(m, e, 1 - e)
+    for _, t in ipairs({ l, m, r }) do t:SetTexture(TAB_TEX .. name) t:SetHeight(24) end
+    local e = 0.15625
+    l:SetWidth(12) l:SetTexCoord(0, e, 1, 0) l:SetPoint("BOTTOMLEFT", b, "BOTTOMLEFT", 0, low)
+    r:SetWidth(12) r:SetTexCoord(1 - e, 1, 1, 0) r:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", 0, low)
+    m:SetTexCoord(e, 1 - e, 1, 0)
     m:SetPoint("TOPLEFT", l, "TOPRIGHT", 0, 0) m:SetPoint("TOPRIGHT", r, "TOPLEFT", 0, 0)
     return { l, m, r }
   end
@@ -2469,7 +2535,8 @@ function UI.BlizzTopTab(b)
   local hl = b:CreateTexture(nil, "HIGHLIGHT")
   hl:SetTexture(TAB_TEX .. "Tab-Highlight")
   if hl.SetBlendMode then hl:SetBlendMode("ADD") end
-  hl:SetPoint("TOPLEFT", b, "TOPLEFT", 3, 5) hl:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", -3, -7)
+  hl:SetTexCoord(0, 1, 1, 0)
+  hl:SetPoint("TOPLEFT", b, "TOPLEFT", 6, -1) hl:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", -6, 1)
   function b:SetTabActive(on)
     for _, t in ipairs(self.tabOn) do if on then t:Show() else t:Hide() end end
     for _, t in ipairs(self.tabOff) do if on then t:Hide() else t:Show() end end
@@ -2490,6 +2557,14 @@ function UI.BlizzNav(b)
   b.SetBackdropColor, b.SetBackdropBorderColor = nil, nil
   b:SetBackdrop(nil)
   b.SetBackdropColor, b.SetBackdropBorderColor = nop, nop
+  -- the auction house filter's stone bar under each name
+  if not b.blzBg then
+    local bg = b:CreateTexture(nil, "BACKGROUND")
+    bg:SetTexture("Interface\\AuctionFrame\\UI-AuctionFrame-FilterBg")
+    bg:SetTexCoord(0, 0.53125, 0, 0.625)
+    bg:SetAllPoints(b)
+    b.blzBg = bg
+  end
   if not b.blzHl then
     b.blzHl = b:CreateTexture(nil, "HIGHLIGHT")
     b.blzHl:SetAllPoints(b)
@@ -2518,7 +2593,10 @@ function UI:Create()
   if self.frame then return self.frame end
   local f = CreateFrame("Frame", "BoWEPGPMainFrame", UIParent)
   if sepgp_scale then sepgp_scale(f, "ui") end
-  f:SetWidth(FULL_W + (UI.Blizz() and 12 or 0)) f:SetHeight(H - (UI.Blizz() and 30 or 0))
+  -- (the Blizzard look: its thick border's room on each side; no menus
+  -- on top, so shorter)
+  f:SetWidth(FULL_W + (UI.Blizz() and 12 + 2 * UI.BLZ_MORE or 0)) f:SetHeight(H - (UI.Blizz() and 30 - 2 * UI.BLZ_MORE or 0))
+  f.blzThick = UI.Blizz() and true or nil
   self.pendingH = tonumber(self:State().extraH)
   f:SetFrameStrata("HIGH")
   -- in front of other addons' frames on the same layer (Outfitter's bar,
@@ -2541,7 +2619,11 @@ function UI:Create()
       if b.SetTabActive and b.tabIsOn ~= nil then b:SetTabActive(b.tabIsOn) end
     end
   end
-  f:SetScript("OnShow", function() if this.Raise then this:Raise() end relevel() end)
+  f:SetScript("OnShow", function()
+    if this.Raise then this:Raise() end
+    relevel()
+    if UI.Blizz() then UI.BlizzInset(this) end
+  end)
   if UI.Blizz() then f:SetScript("OnMouseUp", function() relevel() end) end
   local pos = sepgp_ui_pos
   if type(pos) == "table" and pos[1] then
@@ -2558,9 +2640,10 @@ function UI:Create()
   title:SetText("|cffffd100BoW-|r|cff2f8cffEPGP|r")
   local sub = text(f, "GameFontDisableSmall", 0.66, 0.66, 0.66)
   sub:SetPoint("LEFT", title, "RIGHT", 10, -1)
-  sub:SetText("Blades of Wrynn · " .. (sepgp._versionString or ""))
+  -- (the version alone: what the TOC adds after a dash is the guild again)
+  sub:SetText("Blades of Wrynn · " .. string.gsub(sepgp._versionString or "", "%-.*$", ""))
   local close = closeButton(f)
-  close:SetPoint("TOPRIGHT", f, "TOPRIGHT", UI.Blizz() and -4 or -8, UI.Blizz() and -4 or -10)
+  close:SetPoint("TOPRIGHT", f, "TOPRIGHT", UI.Blizz() and -6 or -8, UI.Blizz() and -6 or -10)
   self.closeBtn = close
   local who = text(f, "GameFontHighlightSmall", 0.66, 0.66, 0.66, "RIGHT")
   who:SetPoint("RIGHT", close, "LEFT", -8, 0)
@@ -2571,8 +2654,8 @@ function UI:Create()
   if UI.Blizz() then
     local band = f:CreateTexture(nil, "BORDER")
     band:SetTexture(0, 0, 0, 0.55)
-    band:SetPoint("TOPLEFT", f, "TOPLEFT", 10, -10)
-    band:SetPoint("BOTTOMRIGHT", f, "TOPRIGHT", -10, -36)
+    band:SetPoint("TOPLEFT", f, "TOPLEFT", 21, -21)
+    band:SetPoint("BOTTOMRIGHT", f, "TOPRIGHT", -21, -44)
     local edge = f:CreateTexture(nil, "BORDER")
     edge:SetTexture(0.45, 0.4, 0.3, 0.9)
     edge:SetHeight(1)
@@ -2588,8 +2671,12 @@ function UI:Create()
     title:SetFontObject(GameFontNormal)
     title:SetPoint("TOP", head, "TOP", 0, -14)
     title:SetText("BoW-EPGP")
+    -- (the band without a fill of its own: the stone shows, darker)
+    band:SetTexture(0, 0, 0, 0.3)
     sub:ClearAllPoints()
-    sub:SetPoint("TOPLEFT", f, "TOPLEFT", 16, -16)
+    sub:SetPoint("LEFT", f, "TOPLEFT", 30, -33)
+    who:ClearAllPoints()
+    who:SetPoint("RIGHT", f, "TOPRIGHT", -46, -33)
   end
 
   -- the menus at the top: an icon and a name
@@ -2769,7 +2856,7 @@ function UI:Grow(extra)
       f:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", l, t)
     end
   end
-  f:SetHeight(H - (UI.Blizz() and 30 or 0) + extra)
+  f:SetHeight(H - (UI.Blizz() and 30 - 2 * UI.BLZ_MORE or 0) + extra)
   if self.content then self.content:SetHeight(H - 106 + extra) end
 end
 
@@ -2840,7 +2927,7 @@ function UI:LayoutTabs()
       if g.officer and not officer then b:Hide()
       else
         b:ClearAllPoints()
-        b:SetPoint("TOPLEFT", self.frame, "BOTTOMLEFT", x, 8)
+        b:SetPoint("TOPLEFT", self.frame, "BOTTOMLEFT", x, 3)
         b.tabX = x
         b:Show()
         x = x + b:GetWidth() - 16
@@ -5670,7 +5757,9 @@ local SECTIONS = {
 -- (Loot too: anyone can set it up before they loot a raid)
 local function sectionShown(sct)
   -- (the Blizzard look keeps the game's own colours: no Colours section)
-  if sct[1] == "colors" and UI.Blizz() then return false end
+  -- nor the sections it ignores: Animations (it has none, but for the
+  -- "You won" banner's, under Alerts) and Docking (pfUI's chat panels)
+  if UI.Blizz() and (sct[1] == "colors" or sct[1] == "anim" or sct[1] == "dock") then return false end
   if sct.officer then return admin() end
   return true
 end
@@ -5947,7 +6036,7 @@ function UI.builders.prefs(p)
   grey(wc, "This window, the master looter's roll window and the other BoW-EPGP windows. Applied when you let go.", 12, -58)
   lbl(wc, "Bid window and roll popup", 12, -92)
   local popScale = slide(wc, -92, "bidScale", 50, 150, 5, pctFmt, true, look, 100)
-  grey(wc, "The windows every raider gets for a bid or a roll. Docked, the Docking size counts instead.", 12, -110)
+  grey(wc, "The windows every raider gets for a bid or a roll." .. (UI.Blizz() and "" or " Docked, the Docking size counts instead."), 12, -110)
   lbl(wc, "Text size", 12, -144)
   local textSize = slide(wc, -144, "textSize", 80, 140, 5, pctFmt, false, look, 100)
   grey(wc, "The text in every BoW-EPGP window, on its own: keeps lists readable in a small window.", 12, -162)
@@ -5987,7 +6076,7 @@ function UI.builders.prefs(p)
   opt(bc, "Your PR if you win", "infoPR", -198, nil, nil, COL2).onChange = bidChanged
   opt(bc, "\"on your wishlist\"", "infoWish", -220, nil, nil, COL2).onChange = bidChanged
   opt(bc, "Where you'd stand", "infoStand", -242, nil, nil, COL2).onChange = bidChanged
-  grey(bc, "To have it pop up in a pfUI chat panel: Docking. The loot window: Loot.", 12, -282)
+  grey(bc, UI.Blizz() and "The loot window: Loot." or "To have it pop up in a pfUI chat panel: Docking. The loot window: Loot.", 12, -282)
 
   -- Docking: where the bid window pops up, and how big it is there
   local dc = section("dock", "Docking", 316)

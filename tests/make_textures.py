@@ -569,8 +569,45 @@ def refresh():
     save_alpha("refresh.tga", (ring_ | head).astype(float), 32, 32)
 
 
+def stone():
+    """The Blizzard look's window background: dark, cloudy stone with faint
+    veins, 256 square and seamless (the game tiles it). Noise made in the
+    frequency domain repeats at the edges by itself."""
+    rng = np.random.default_rng(1993)
+    N = 256
+    fy = np.fft.fftfreq(N)[:, None]
+    fx = np.fft.fftfreq(N)[None, :]
+    f = np.hypot(fx, fy)
+    f[0, 0] = 1
+
+    def noise(power, lo=0.0):
+        spec = (rng.normal(size=(N, N)) + 1j * rng.normal(size=(N, N))) / f ** power
+        spec[f < lo] = 0
+        spec[0, 0] = 0
+        n = np.real(np.fft.ifft2(spec))
+        return (n - n.mean()) / n.std()
+
+    cloud = noise(1.15)                      # broad light and dark patches
+    grain = noise(0.35)                      # fine speckle
+    warp = noise(1.4)
+    veins = np.abs(np.sin(noise(1.25) * 2.2 + warp * 1.6))
+    veins = np.clip(1 - veins / 0.22, 0, 1) ** 2   # thin bright cracks
+    pits = np.clip(-noise(0.9) - 1.9, 0, 1)        # a few dark pits
+    # lit from the top left: the stone's bumps (the slope of a height map)
+    h = noise(1.6)
+    shade = (np.roll(h, 1, axis=0) - np.roll(h, -1, axis=0)) + (np.roll(h, 1, axis=1) - np.roll(h, -1, axis=1))
+    shade = shade / shade.std()
+    v = 0.12 + 0.04 * cloud + 0.014 * grain + 0.045 * veins - 0.05 * pits + 0.022 * shade
+    v = np.clip(v, 0.02, 0.4)
+    rgb = np.stack([v * 1.06, v * 1.0, v * 0.9], axis=-1)
+    img = np.zeros((N, N, 4), dtype=np.uint8)
+    img[..., :3] = (np.clip(rgb, 0, 1) * 255 + 0.5).astype(np.uint8)
+    img[..., 3] = 255
+    Image.fromarray(img, "RGBA").save(os.path.join(OUT, "stone.tga"))
+
+
 if __name__ == "__main__":
     os.makedirs(OUT, exist_ok=True)
     glow(); star(); rays(); ring(); shine(); confetti(); thumb(); logo(); logo_fire(); flame(); coin(); snowflake(); banner()
-    sword(); gem(); sack(); petal(); balloon(); comet(); bolt(); lantern(); refresh()
+    sword(); gem(); sack(); petal(); balloon(); comet(); bolt(); lantern(); refresh(); stone()
     print("written to", OUT)
