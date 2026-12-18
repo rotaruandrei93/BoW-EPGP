@@ -649,8 +649,40 @@ def inset():
     Image.fromarray(img, "RGBA").save(os.path.join(OUT, "inset.tga"))
 
 
+def goldframe():
+    """The Blizzard look's bid window: a sharp gold frame, 128 square, to be
+    laid in nine pieces (its corners 32 of the texture, drawn at 16): a dark
+    outline, a bevelled gold band lit from the top left, a dark inner line,
+    a gold stud in each corner; clear inside."""
+    N, T = 128, 18.0
+    x, y = np.meshgrid((np.arange(N * SS) + 0.5) / SS, (np.arange(N * SS) + 0.5) / SS)
+    dl, dt, dr, db = x, y, N - x, N - y
+    d = np.minimum(np.minimum(dl, dt), np.minimum(dr, db))
+    t = d / T
+    band = np.clip((T - d) * 2, 0, 1)
+    # lit from the top left: its top and left sides brighter
+    lit = np.where(np.minimum(dl, dt) <= np.minimum(dr, db), 1.0, 0.68)
+    # across the band: outline, a bright ridge, falling off, an inner line
+    ridge = np.exp(-((t - 0.3) / 0.16) ** 2)
+    v = 0.42 + 0.58 * ridge
+    v = np.where(t < 0.07, 0.16, v)
+    v = np.where(t > 0.9, 0.2, v)
+    v = v * lit
+    # the corner studs
+    for cx, cy in ((9, 9), (N - 9, 9), (9, N - 9), (N - 9, N - 9)):
+        r = np.hypot(x - cx, y - cy)
+        stud = r < 7.5
+        sh = np.clip(1 - np.hypot(x - cx + 2.5, y - cy + 2.5) / 9, 0, 1)
+        v = np.where(stud, 0.35 + 0.75 * sh, v)
+        v = np.where((r >= 7.5) & (r < 8.5), 0.15, v)
+    v = np.clip(v, 0, 1.2)
+    rgb = np.stack([np.clip(v * 1.0, 0, 1), np.clip(v * 0.8, 0, 1), np.clip(v * 0.34, 0, 1)], axis=-1)
+    rgba = np.concatenate([rgb, band[..., None]], axis=-1)
+    save_rgba("goldframe.tga", rgba)
+
+
 if __name__ == "__main__":
     os.makedirs(OUT, exist_ok=True)
     glow(); star(); rays(); ring(); shine(); confetti(); thumb(); logo(); logo_fire(); flame(); coin(); snowflake(); banner()
-    sword(); gem(); sack(); petal(); balloon(); comet(); bolt(); lantern(); refresh(); stone(); portring(); inset()
+    sword(); gem(); sack(); petal(); balloon(); comet(); bolt(); lantern(); refresh(); stone(); portring(); inset(); goldframe()
     print("written to", OUT)

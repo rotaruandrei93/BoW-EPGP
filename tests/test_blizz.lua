@@ -125,11 +125,11 @@ test("the bid window and the loot window", function()
     sepgp:ShowBidPopup(ITEM, "[Ashkandi]", "50", "Lootmaster")
     -- the game's group loot roll frame: one item, five bid buttons
     eq(f.mode, "roll")
-    ok(string.find(f.__backdrop.edgeFile or "", "Gold%-Border"), "the gold border")
+    ok(string.find(f.roll.gold.parts[1].__tex or "", "goldframe"), "our own sharp gold frame")
     ok(string.find(f.roll.dragon.__tex or "", "Gold%-Dragon"), "the dragon over its side")
     ok(f.closeBtn.__shown == false and f.minBtn.__shown == false, "no close or fold: PASS closes it")
     ok(f.blzStoneOff, "no stone")
-    eq(f.__h, 112)
+    eq(f.__h, 124)
     for _, b in ipairs(f.bidButtons) do ok(b.blzUp and b.__shown ~= false, b.keyword .. ": a red button") end
     sepgp:PlaceBid("FLEX")
     ok(f.bidButtons[2].blzDown:IsShown() and not f.bidButtons[1].blzDown:IsShown(), "your bid held down")

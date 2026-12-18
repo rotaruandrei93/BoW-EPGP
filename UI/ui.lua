@@ -258,7 +258,8 @@ function UI.BlizzWindow(f)
   end
   -- (a window in other art keeps its own colour)
   if f.blzOwnBg then
-    f:SetBackdropColor(unpack(f.blzOwnBg))
+    local setBg = f.blzSetBg or f.SetBackdropColor
+    setBg(f, unpack(f.blzOwnBg))
     f.flatBg = f.blzOwnBg
     return
   end
@@ -1061,6 +1062,7 @@ local function blizzBox(frame)
     frame.blzSetBorder = set
     UI.BlizzWindow(frame)
     -- (its colours stay the window's)
+    frame.blzSetBg = frame.blzSetBg or frame.SetBackdropColor
     frame.SetBackdropColor = function() end
     frame.SetBackdropBorderColor = function() end
     return

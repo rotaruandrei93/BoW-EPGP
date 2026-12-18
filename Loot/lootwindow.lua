@@ -615,7 +615,8 @@ function LW:Frame()
       insets = { left = 4, right = 4, top = 4, bottom = 4 },
     })
     f.blzOwnBg = { 0.04, 0.04, 0.04, 0.9 }
-    f:SetBackdropColor(0.04, 0.04, 0.04, 0.9)
+    local setBg = f.blzSetBg or f.SetBackdropColor
+    setBg(f, 0.04, 0.04, 0.04, 0.9)
     if f.blzSetBorder then f:blzSetBorder(0.6, 0.6, 0.6, 1) else f:SetBackdropBorderColor(0.6, 0.6, 0.6, 1) end
     f.blzStoneOff = true
     if f.blzTile then f.blzTile() end
@@ -1054,7 +1055,10 @@ local function fitText(r, rightW, st)
 end
 local function qName(e)
   local q = quality(e.quality)
-  return "|cff" .. hex(q) .. "[" .. nameOf(e.link) .. "]|r" .. ((e.qty or 1) > 1 and (" x" .. e.qty) or "")
+  -- (the Blizzard look: no brackets, as the game's loot window)
+  local o, c = "[", "]"
+  if sepgp_ui and sepgp_ui.Blizz and sepgp_ui.Blizz() then o, c = "", "" end
+  return "|cff" .. hex(q) .. o .. nameOf(e.link) .. c .. "|r" .. ((e.qty or 1) > 1 and (" x" .. e.qty) or "")
 end
 -- Give's width: its label, and its caret
 local function giveLabel(b, label)

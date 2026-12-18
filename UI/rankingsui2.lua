@@ -103,7 +103,8 @@ local function tipCard()
       insets = { left = 4, right = 4, top = 4, bottom = 4 },
     })
     f.blzOwnBg = { 0.03, 0.03, 0.05, 0.94 }
-    f:SetBackdropColor(0.03, 0.03, 0.05, 0.94)
+    local setBg = f.blzSetBg or f.SetBackdropColor
+    setBg(f, 0.03, 0.03, 0.05, 0.94)
     if f.blzSetBorder then f:blzSetBorder(1, 1, 1, 1) else f:SetBackdropBorderColor(1, 1, 1, 1) end
     f.blzStoneOff = true
     if f.blzTile then f.blzTile() end

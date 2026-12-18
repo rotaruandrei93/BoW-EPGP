@@ -679,26 +679,55 @@ end
 -- costs, then your bid and place), the five bid buttons in a row and the
 -- countdown along the bottom, in the gold border with the dragon over its
 -- left side. Bidding again changes your bid; PASS closes it.
-local ROLL_W, ROLL_H = 300, 112
+local ROLL_W, ROLL_H = 300, 124
+-- (the window's dark inside; its gold frame is our own, drawn sharp, in
+-- nine pieces: the game's gold border is blurred at this size)
 local ROLL_BD = {
   bgFile = "Interface\\DialogFrame\\UI-DialogBox-Background",
-  edgeFile = "Interface\\DialogFrame\\UI-DialogBox-Gold-Border",
-  tile = true, tileSize = 32, edgeSize = 32,
-  insets = { left = 11, right = 12, top = 12, bottom = 11 },
+  tile = true, tileSize = 32,
+  insets = { left = 5, right = 5, top = 5, bottom = 5 },
 }
+local GOLD = "Interface\\AddOns\\BoW-EPGP\\Textures\\goldframe"
+local function goldFrame(holder, f)
+  local C, a, b = 16, 0.25, 0.75
+  local parts = {}
+  local function piece(l, r, t, bm)
+    local tx = holder:CreateTexture(nil, "ARTWORK")
+    tx:SetTexture(GOLD)
+    tx:SetTexCoord(l, r, t, bm)
+    table.insert(parts, tx)
+    return tx
+  end
+  local tl, tr = piece(0, a, 0, a), piece(b, 1, 0, a)
+  local bl, br = piece(0, a, b, 1), piece(b, 1, b, 1)
+  for _, c in ipairs({ tl, tr, bl, br }) do c:SetWidth(C) c:SetHeight(C) end
+  tl:SetPoint("TOPLEFT", f, "TOPLEFT", 0, 0) tr:SetPoint("TOPRIGHT", f, "TOPRIGHT", 0, 0)
+  bl:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 0, 0) br:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", 0, 0)
+  local top, bot = piece(a, b, 0, a), piece(a, b, b, 1)
+  top:SetPoint("TOPLEFT", tl, "TOPRIGHT", 0, 0) top:SetPoint("BOTTOMRIGHT", tr, "BOTTOMLEFT", 0, 0)
+  bot:SetPoint("TOPLEFT", bl, "TOPRIGHT", 0, 0) bot:SetPoint("BOTTOMRIGHT", br, "BOTTOMLEFT", 0, 0)
+  local left, right = piece(0, a, a, b), piece(b, 1, a, b)
+  left:SetPoint("TOPLEFT", tl, "BOTTOMLEFT", 0, 0) left:SetPoint("BOTTOMRIGHT", bl, "TOPRIGHT", 0, 0)
+  right:SetPoint("TOPLEFT", tr, "BOTTOMLEFT", 0, 0) right:SetPoint("BOTTOMRIGHT", br, "TOPRIGHT", 0, 0)
+  local g = { parts = parts }
+  function g:Show() for _, x in ipairs(self.parts) do x:Show() end end
+  function g:Hide() for _, x in ipairs(self.parts) do x:Hide() end end
+  return g
+end
 local function rollArt(f)
   if f.roll then return f.roll end
   local r = {}
-  local dragon = f:CreateTexture(nil, "OVERLAY")
-  dragon:SetTexture("Interface\\DialogFrame\\UI-DialogBox-Gold-Dragon")
-  dragon:SetWidth(128) dragon:SetHeight(128)
-  dragon:SetPoint("TOPLEFT", f, "TOPLEFT", -30, 15)
-  r.dragon = dragon
   local holder = CreateFrame("Frame", nil, f)
   holder.blzSkip = true
   holder:SetAllPoints(f)
   if holder.SetFrameLevel then holder:SetFrameLevel((f.iconFrame:GetFrameLevel() or 1) + 1) end
   r.holder = holder
+  r.gold = goldFrame(holder, f)
+  local dragon = holder:CreateTexture(nil, "OVERLAY")
+  dragon:SetTexture("Interface\\DialogFrame\\UI-DialogBox-Gold-Dragon")
+  dragon:SetWidth(128) dragon:SetHeight(128)
+  dragon:SetPoint("TOPLEFT", f, "TOPLEFT", -30, 15)
+  r.dragon = dragon
   local slot = holder:CreateTexture(nil, "OVERLAY")
   slot:SetTexture("Interface\\Buttons\\UI-Quickslot2")
   slot:SetWidth(66) slot:SetHeight(66)
@@ -706,8 +735,9 @@ local function rollArt(f)
   r.slot = slot
   local plate = f:CreateTexture(nil, "BORDER")
   plate:SetTexture("Interface\\QuestFrame\\UI-QuestItemNameFrame")
-  plate:SetWidth(ROLL_W - 76) plate:SetHeight(62)
+  plate:SetHeight(62)
   plate:SetPoint("LEFT", f.iconFrame, "RIGHT", -10, 0)
+  plate:SetPoint("RIGHT", f, "RIGHT", -8, 0)
   r.plate = plate
   -- the countdown's frame: the game's skill bar border
   local rim = holder:CreateTexture(nil, "OVERLAY")
@@ -726,7 +756,7 @@ local function rollOn(f, on)
   local r = rollArt(f)
   if (f.rollShown and true or false) == (on and true or false) then return end
   f.rollShown = on and true or nil
-  for _, t in pairs({ r.dragon, r.slot, r.plate, r.rim, r.secs }) do if on then t:Show() else t:Hide() end end
+  for _, t in pairs({ r.dragon, r.slot, r.plate, r.rim, r.secs, r.gold }) do if on then t:Show() else t:Hide() end end
   f.blzStoneOff = on and true or nil
   if on then
     f:SetBackdrop(ROLL_BD)
@@ -760,13 +790,14 @@ local function anchorRoll(f)
   f.iconFrame:SetWidth(40) f.iconFrame:SetHeight(40)
   f.iconFrame:ClearAllPoints()
   f.iconFrame:SetPoint("TOPLEFT", f, "TOPLEFT", 20, -18)
+  -- (the name and the line under it, together centred on the icon)
   f.itemName:ClearAllPoints()
-  f.itemName:SetPoint("TOPLEFT", f.iconFrame, "TOPRIGHT", 10, -1)
-  f.itemName:SetWidth(ROLL_W - 98) f.itemName:SetHeight(26)
-  f.itemName.sepgpTruncates = nil
-  if f.itemName.SetJustifyV then f.itemName:SetJustifyV("TOP") end
+  f.itemName:SetPoint("BOTTOMLEFT", f.iconFrame, "RIGHT", 10, 1)
+  f.itemName:SetWidth(ROLL_W - 98) f.itemName:SetHeight(14)
+  f.itemName.sepgpTruncates = true
+  if f.itemName.SetJustifyV then f.itemName:SetJustifyV("BOTTOM") end
   f.slimInfo:ClearAllPoints()
-  f.slimInfo:SetPoint("BOTTOMLEFT", f.iconFrame, "BOTTOMRIGHT", 10, 1)
+  f.slimInfo:SetPoint("TOPLEFT", f.iconFrame, "RIGHT", 10, -3)
   f.slimInfo:SetWidth(ROLL_W - 98) f.slimInfo:SetHeight(12)
   f.slimInfo.sepgpTruncates = true
   f.slimInfo:Show()
@@ -790,9 +821,9 @@ local function anchorRoll(f)
   f.buttonBar:Show()
   f.timerFill:ClearAllPoints()
   f.timerFill:SetHeight(10)
-  f.timerFill:FitTo(f, 46)
-  f.timerFill:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 23, 15)
-  f.timerFill:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -23, 15)
+  f.timerFill:FitTo(f, 50)
+  f.timerFill:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 25, 16)
+  f.timerFill:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -25, 16)
   rollOn(f, true)
 end
 -- what the line under the name says, and the buttons: yours held down
