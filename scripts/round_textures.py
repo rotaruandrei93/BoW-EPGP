@@ -26,7 +26,7 @@ for k, (cx, cy) in enumerate(centers):
         for x in range(N):
             px[y][(4 + k) * N + x] = cover(lambda u, v: math.hypot(u - cx, v - cy) <= N, x, y)
 tga(out + '/roundfill.tga', 8 * N, N, px)
-# the outline's corner (top left): a quarter ring, 1/5 of the corner thick
-T = N / 5.0
+# the outline's corner (top left): a quarter ring, 1/6 of the corner thick (the corner is 6 screen pixels: the ring is one)
+T = N / 6.0
 px = [[cover(lambda u, v: N - T <= math.hypot(u - N, v - N) <= N, x, y) for x in range(N)] for y in range(N)]
 tga(out + '/roundring.tga', N, N, px)

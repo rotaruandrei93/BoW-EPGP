@@ -172,7 +172,7 @@ def draw(path, out):
             if rounded:
                 # (its outline: textures, drawn after it)
                 if bg:
-                    d.rounded_rectangle((x0, y0, x1 - 1, y1 - 1), min(5 * K, (y1 - y0) / 2), fill=bg)
+                    d.rounded_rectangle((x0, y0, x1 - 1, y1 - 1), min(6 * K, (y1 - y0) / 2), fill=bg)
                 continue
             if bg:
                 d.rectangle((x0, y0, x1, y1), fill=bg)

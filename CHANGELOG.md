@@ -8,7 +8,8 @@
   - The loot with item icons, who got it, the spec and the GP. Hover a row for the item; Shift-click puts it in chat.
   - On the latest night, the standings after tonight, in two columns: PR, how far each player moved, EP and GP.
   - The text for Discord is still one click away: the **Overview / Text** switch on the bar. The attendance and loot reports stay as text.
-- Rounded corners on every button, card, box, input and menu, as in the mockups. The corners use the addon's own textures and follow the theme and accent colours.
+- Rounded corners on every button, card, box, input and menu, as in the mockups. The corners use the addon's own textures and follow the theme and accent colours. The outline is always one screen pixel wide, so it stays visible on a scaled-down UI.
+- Settings → Colours: each preset sits on a light plate, so the dark background colours are easy to see. The one picked sits on the accent colour. The swatches on Background, Border and Accent have a light rim too.
 - The minimap menu takes the accent colour too: its border, headings, the highlighted row and the arrows.
 - Page heads: the view switch sits closer to the title. Find, "...", Search and Thank the Raid sit on the same line as the switch, on every page.
 - Loot window: the icons of small rows (Lava Core, Elemental Fire, coins) are a size smaller, so rows that follow each other no longer touch.

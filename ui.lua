@@ -159,8 +159,9 @@ end
 function UI:ApplyLook()
   for f, kind in pairs(scaled) do
     f:SetScale(self:ScaleOf(kind))
-    self:LookFrame(f)
   end
+  if self.FitRounds then self:FitRounds() end
+  for f in pairs(scaled) do self:LookFrame(f) end
   for f in pairs(cards) do paintCard(f) end
   for fs in pairs(texts) do sizeText(fs, true) end
   for b in pairs(buttons) do if not b.fixedWidth and b.SetLabel then b:SetLabel(b.label:GetText() or "") end end
@@ -592,48 +593,78 @@ end
 
 -- Rounded corners: the fill is the backdrop, its edge our own rounded
 -- texture (Textures\roundfill: four solid sides, four quarter discs) in the
--- fill's colour; the outline a 1px line on each side and a quarter ring in
--- each corner (Textures\roundring), in the border's colour. The frame's
+-- fill's colour; the outline a line on each side and a quarter ring in each
+-- corner (Textures\roundring), in the border's colour. The frame's
 -- SetBackdropColor / SetBackdropBorderColor are turned to paint those, so
 -- every caller (hover fades, the accent, the theme) works as before.
-local RADIUS = 5
-local ROUND = { bgFile = "Interface\\Buttons\\WHITE8X8", edgeFile = "Interface\\AddOns\\BoW-EPGP\\Textures\\roundfill",
-  tile = false, edgeSize = RADIUS, insets = { left = RADIUS, right = RADIUS, top = RADIUS, bottom = RADIUS } }
+-- Sizes are in screen pixels (a corner 6, the outline 1): a UI unit is less
+-- than a pixel on a scaled-down UI, and a line one unit thick could come out
+-- as no line at all.
+local FILL_EDGE = "Interface\\AddOns\\BoW-EPGP\\Textures\\roundfill"
 local RING = "Interface\\AddOns\\BoW-EPGP\\Textures\\roundring"
+local CORNER_PX = 6
+local rounds = setmetatable({}, { __mode = "k" })
+-- one screen pixel, in frame f's units
+local function pixelOf(f)
+  local _, _, ph = string.find(tostring(GetCVar and GetCVar("gxResolution") or ""), "%d+x(%d+)")
+  ph = tonumber(ph)
+  local sc = (f.GetEffectiveScale and f:GetEffectiveScale()) or 1
+  if not ph or ph <= 0 or not sc or sc <= 0 then return 1 end
+  return 768 / (ph * sc)
+end
+-- size the corners and the outline for the frame's scale now (again when it changed)
+local function fitRound(frame, force)
+  local px = pixelOf(frame)
+  if not force and frame.roundPx and math.abs(frame.roundPx - px) < 0.001 then return end
+  frame.roundPx = px
+  local R = CORNER_PX * px
+  frame.setBackdrop(frame, { bgFile = "Interface\\Buttons\\WHITE8X8", edgeFile = FILL_EDGE, tile = false, edgeSize = R,
+    insets = { left = R, right = R, top = R, bottom = R } })
+  local ring = frame.ring
+  for k = 1, 4 do ring[k]:SetWidth(R) ring[k]:SetHeight(R) end
+  local spots = {
+    { "TOPLEFT", R, 0, "TOPRIGHT", -R, 0, nil, px }, { "BOTTOMLEFT", R, 0, "BOTTOMRIGHT", -R, 0, nil, px },
+    { "TOPLEFT", 0, -R, "BOTTOMLEFT", 0, R, px, nil }, { "TOPRIGHT", 0, -R, "BOTTOMRIGHT", 0, R, px, nil } }
+  for k, sp in ipairs(spots) do
+    local t = ring[4 + k]
+    t:ClearAllPoints()
+    t:SetPoint(sp[1], frame, sp[1], sp[2], sp[3])
+    t:SetPoint(sp[4], frame, sp[4], sp[5], sp[6])
+    if sp[7] then t:SetWidth(sp[7]) end
+    if sp[8] then t:SetHeight(sp[8]) end
+  end
+  -- (a new backdrop starts without colours: the ones it had)
+  local bg = frame.roundBg
+  if bg then frame.setBg(frame, bg[1], bg[2], bg[3], bg[4]) frame.setEdge(frame, bg[1], bg[2], bg[3], bg[4]) end
+end
 local function round(frame)
   if frame.rounded then return end
   frame.rounded = true
-  local R = RADIUS
+  rounds[frame] = true
   local ring = {}
   -- the corners: the top-left ring, flipped for the others
   for _, c in ipairs({ { "TOPLEFT", 0, 1, 0, 1 }, { "TOPRIGHT", 1, 0, 0, 1 }, { "BOTTOMLEFT", 0, 1, 1, 0 }, { "BOTTOMRIGHT", 1, 0, 1, 0 } }) do
     local t = frame:CreateTexture(nil, "BORDER")
     t:SetTexture(RING)
     t:SetTexCoord(c[2], c[3], c[4], c[5])
-    t:SetWidth(R) t:SetHeight(R)
     t:SetPoint(c[1], frame, c[1], 0, 0)
     table.insert(ring, t)
   end
-  local function line(p1, x1, y1, p2, x2, y2, w, h)
+  for k = 1, 4 do
     local t = frame:CreateTexture(nil, "BORDER")
     t:SetTexture("Interface\\Buttons\\WHITE8X8")
-    t:SetPoint(p1, frame, p1, x1, y1)
-    t:SetPoint(p2, frame, p2, x2, y2)
-    if w then t:SetWidth(w) end
-    if h then t:SetHeight(h) end
     table.insert(ring, t)
   end
-  line("TOPLEFT", R, 0, "TOPRIGHT", -R, 0, nil, 1)
-  line("BOTTOMLEFT", R, 0, "BOTTOMRIGHT", -R, 0, nil, 1)
-  line("TOPLEFT", 0, -R, "BOTTOMLEFT", 0, R, 1, nil)
-  line("TOPRIGHT", 0, -R, "BOTTOMRIGHT", 0, R, 1, nil)
   frame.ring = ring
-  local setBg, setEdge = frame.SetBackdropColor, frame.SetBackdropBorderColor
+  frame.setBackdrop, frame.setBg, frame.setEdge = frame.SetBackdrop, frame.SetBackdropColor, frame.SetBackdropBorderColor
   frame.SetBackdropColor = function(self, r, g, b, a)
-    setBg(self, r, g, b, a)
-    setEdge(self, r, g, b, a) -- (the rounded edge is the fill's)
+    fitRound(self)
+    self.roundBg = { r, g, b, a }
+    self.setBg(self, r, g, b, a)
+    self.setEdge(self, r, g, b, a) -- (the rounded edge is the fill's)
   end
   frame.SetBackdropBorderColor = function(self, r, g, b, a)
+    fitRound(self)
     self.ringColor = { r, g, b, a or 1 }
     for _, t in ipairs(self.ring) do t:SetVertexColor(r, g, b, a or 1) end
   end
@@ -641,8 +672,14 @@ local function round(frame)
     local c = self.ringColor or { 0.18, 0.18, 0.2, 1 }
     return c[1], c[2], c[3], c[4]
   end
+  fitRound(frame, true)
 end
 UI.Round = round
+-- after a scale change (Settings, the window opening): every rounded frame
+-- to its new pixel size
+function UI:FitRounds()
+  for f in pairs(rounds) do fitRound(f) end
+end
 
 -- frame.square = true before flat(): square corners (thin strips, a frame
 -- shorter than two corners)
@@ -651,7 +688,6 @@ local function flat(frame, r, g, b, a, br, bg, bb)
     frame:SetBackdrop(FLAT)
   else
     round(frame)
-    frame:SetBackdrop(ROUND)
   end
   frame:SetBackdropColor(r, g, b, a or 1)
   frame.flatBg = { r, g, b, a or 1 }
@@ -2506,6 +2542,7 @@ end
 
 function UI:Open(key)
   local f = self:Create()
+  self:FitRounds()
   self:LayoutTabs()
   self:Footer()
   A:Open(f)
@@ -3759,7 +3796,8 @@ function UI.builders.raidnight(p)
     local report = self.night == "attendance" or self.night == "loot4" or self.night == "loot8"
     local cards = not report and self.mode ~= "text" and self.overview ~= nil
     K.vis(modeSeg, not report)
-    modeSeg:Set(self.mode == "text" and "text" or "cards", not self:IsVisible())
+    -- (instantly: a click on it slides it by itself)
+    modeSeg:Set(self.mode == "text" and "text" or "cards", true)
     K.vis(sel, not cards) K.vis(hint, not cards)
     K.vis(self.textCard, not cards)
     if self.overview then
@@ -5231,10 +5269,16 @@ function UI.builders.prefs(p)
     local b = button(cc, tg[2], function() p.colorTarget = which p:Refresh() end)
     b:SetWidth(118) b:SetHeight(24)
     b:SetPoint("TOPLEFT", cc, "TOPLEFT", 12 + (i - 1) * 124, -34)
+    -- (on a light rim: a dark colour shows against the dark button)
+    local rim = b:CreateTexture(nil, "ARTWORK")
+    rim:SetTexture(WHITE)
+    rim:SetVertexColor(0.62, 0.62, 0.66, 1)
+    rim:SetWidth(14) rim:SetHeight(14)
+    rim:SetPoint("LEFT", b, "LEFT", 7, 0)
     local sw = b:CreateTexture(nil, "OVERLAY")
     sw:SetTexture(WHITE)
     sw:SetWidth(12) sw:SetHeight(12)
-    sw:SetPoint("LEFT", b, "LEFT", 8, 0)
+    sw:SetPoint("CENTER", rim, "CENTER", 0, 0)
     b.label:ClearAllPoints()
     b.label:SetPoint("LEFT", sw, "RIGHT", 6, 0)
     b.swatch, b.which = sw, which
@@ -5257,10 +5301,16 @@ function UI.builders.prefs(p)
   local presetL = lbl(cc, "|cffa8a8a8Presets|r", 206, -72)
   p.presets = {}
   for i = 1, 8 do
+    -- a light plate with the colour inside: dark colours show on the dark page
     local sw = CreateFrame("Button", nil, cc)
-    sw:SetWidth(22) sw:SetHeight(22)
-    flat(sw, 0, 0, 0, 1, 0.3, 0.3, 0.32)
-    sw:SetPoint("TOPLEFT", cc, "TOPLEFT", 206 + math.mod(i - 1, 4) * 28, -90 - math.floor((i - 1) / 4) * 28)
+    sw:SetWidth(26) sw:SetHeight(26)
+    flat(sw, 0.3, 0.3, 0.33, 1, 0.55, 0.55, 0.6)
+    sw:SetPoint("TOPLEFT", cc, "TOPLEFT", 206 + math.mod(i - 1, 4) * 32, -90 - math.floor((i - 1) / 4) * 32)
+    local chip = sw:CreateTexture(nil, "ARTWORK")
+    chip:SetTexture(WHITE)
+    chip:SetPoint("TOPLEFT", sw, "TOPLEFT", 4, -4)
+    chip:SetPoint("BOTTOMRIGHT", sw, "BOTTOMRIGHT", -4, 4)
+    sw.chip = chip
     sw:SetScript("OnClick", function()
       local tg = target()
       A:SetPref(tg[3], this.id)
@@ -5330,8 +5380,15 @@ function UI.builders.prefs(p)
         local sw = p.presets[i]
         if sw then
           sw.id, sw.name = c[1], c[2]
-          sw:SetBackdropColor(colorOf(tg, c[1]))
-          if cur == c[1] then sw:SetBackdropBorderColor(1, 0.82, 0, 1) else sw:SetBackdropBorderColor(0.3, 0.3, 0.32, 1) end
+          local cr, cg, cb = colorOf(tg, c[1])
+          sw.chip:SetVertexColor(cr, cg, cb, 1)
+          -- the one picked: on a plate of the accent
+          if cur == c[1] then
+            local ac = UI:Accent()
+            sw:SetBackdropColor(ac[1], ac[2], ac[3], 1) sw:SetBackdropBorderColor(1, 1, 1, 1)
+          else
+            sw:SetBackdropColor(0.3, 0.3, 0.33, 1) sw:SetBackdropBorderColor(0.55, 0.55, 0.6, 1)
+          end
           sw:Show()
         end
       end
