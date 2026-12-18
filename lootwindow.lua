@@ -11,15 +11,16 @@
 -- the roll's countdown and its winner, with Award.
 -- Raiders: the price and their PR after it, where they'd stand, their
 -- wishlist and soft-reserves picked out, and what's going on with each item.
--- Greens, coins and mats: one line under the items, with Take all.
+-- Greens, coins and mats: rows of their own, in the corpse's order, each
+-- with Take (and Give for the master looter); Take the Rest takes them all.
 -- Alt+click an item calls for bids as before; Shift+click links it, Ctrl+
--- click tries it on.
+-- click tries it on (the row's tooltip says so).
 -- WoW 1.12 / Lua 5.0 compatible.
 
 local LW = {}
 sepgp_lootWin = LW
 
-local W, PAD, ROW_H, MAXROWS = 400, 10, 46, 10
+local W, PAD, ROW_H, ROW_S, MAXROWS, HEAD = 410, 10, 46, 34, 18, 34
 local QC = { [0] = { 0.62, 0.62, 0.62 }, { 1, 1, 1 }, { 0.12, 1, 0 }, { 0, 0.44, 0.87 },
   { 0.64, 0.21, 0.93 }, { 1, 0.5, 0 }, { 0.9, 0.8, 0.5 } }
 
@@ -277,7 +278,7 @@ function LW:RolesText()
   local de = sepgp.GetDisenchanter and sepgp:GetDisenchanter(true)
   local bank = sepgp.GetBanker and sepgp:GetBanker(true)
   return one("D/E", de, de and sepgp:InMyGroup(de)) .. "  ·  " .. one("Bank", bank, bank and sepgp:InMyGroup(bank))
-    .. "  |cff606060(right-click a player to set)|r"
+    .. "  |cff606060(set them in \"...\")|r"
 end
 
 -- starts the bids (EPGP) or the roll (soft-reserve) on one item
@@ -342,37 +343,61 @@ function LW:TakeAllNow()
   local blocked, sent = 0, 0
   trace("take all: %s, %d slots, threshold %d", ml and "master looter" or "raider", GetNumLootItems() or 0, threshold)
   for slot = (GetNumLootItems() or 0), 1, -1 do
-    local tex, _, _, q = GetLootSlotInfo(slot)
-    local link = GetLootSlotLink(slot)
-    local coin = (LootSlotIsCoin and LootSlotIsCoin(slot)) or (tex and not link)
-    trace("slot %d: %s q%s%s", slot, coin and "coins" or nameOfLink(link), tostring(q), (link and questItem(link)) and " quest" or "")
-    if not ml then
-      -- a raider: what the game lets them take (the rest is the master looter's)
-      if raiderTakes(link, q, coin) then
-        sent = sent + 1
-        self.taking[slot] = GetTime()
-        LootSlot(slot)
-      end
-    elseif coin or (link and not big(link, q)) then
-      sent = sent + 1
-      if not coin and ml and (q or 0) >= threshold then
-        if mine then
-          self.givenTo[slot] = me()
-          GiveMasterLoot(slot, mine)
-        else
-          blocked = blocked + 1
-          sent = sent - 1
-        end
-      else
-        self.taking[slot] = GetTime()
-        LootSlot(slot)
-      end
-    end
+    local r = self:TakeSlot(slot, ml, mine, threshold)
+    if r == "sent" then sent = sent + 1 elseif r == "blocked" then blocked = blocked + 1 end
   end
   if blocked > 0 then say("You can't receive master loot here (not eligible); " .. blocked .. " item(s) left.") end
   if sent == 0 and blocked == 0 then say(ml and "Take all: nothing below the bid line to take." or "Take all: nothing here you can take; the master looter hands out the rest.") end
   -- check in a moment: anything the game wouldn't hand over, the game's window does
   if sent > 0 then self.takeCheck = GetTime() + 1.2 end
+end
+-- one slot, as Take all takes it: "sent", "blocked" (master loot that can't
+-- come to me) or nil (not one to take)
+function LW:TakeSlot(slot, ml, mine, threshold)
+  local tex, _, _, q = GetLootSlotInfo(slot)
+  local link = GetLootSlotLink(slot)
+  local coin = (LootSlotIsCoin and LootSlotIsCoin(slot)) or (tex and not link)
+  trace("slot %d: %s q%s%s", slot, coin and "coins" or nameOfLink(link), tostring(q), (link and questItem(link)) and " quest" or "")
+  if not ml then
+    -- a raider: what the game lets them take (the rest is the master looter's)
+    if raiderTakes(link, q, coin) then
+      self.taking[slot] = GetTime()
+      LootSlot(slot)
+      return "sent"
+    end
+  elseif coin or (link and not big(link, q)) then
+    if not coin and ml and (q or 0) >= threshold then
+      if mine then
+        self.givenTo[slot] = me()
+        GiveMasterLoot(slot, mine)
+      else
+        return "blocked"
+      end
+    else
+      self.taking[slot] = GetTime()
+      LootSlot(slot)
+    end
+    return "sent"
+  end
+end
+-- Take on one row: that slot alone, as Take all would take it
+function LW:TakeOne(e)
+  if not (e and present(e)) then return end
+  local ml = isML()
+  self.taking = self.taking or {}
+  self.givenTo = self.givenTo or {}
+  local r = self:TakeSlot(e.slot, ml, ml and candidates()[me()], (GetLootThreshold and GetLootThreshold()) or 2)
+  if r == "blocked" then say("You can't receive master loot here (not eligible).") end
+  if r == "sent" then self.takeCheck = GetTime() + 1.2 end
+  self:Refresh()
+end
+-- how many rows Take the Rest would take
+function LW:TakeCount()
+  local n, ml = 0, isML()
+  for _, e in ipairs(self.small or {}) do
+    if present(e) and (ml or e.coin or raiderTakes(e.link, e.quality, e.coin)) then n = n + 1 end
+  end
+  return n
 end
 -- some things the game refuses to loot from an addon's click; show its own
 -- window so they can be clicked off by hand
@@ -464,12 +489,69 @@ local function rowTooltip(row)
   if not s then return end
   GameTooltip:SetOwner(row, "ANCHOR_RIGHT")
   GameTooltip:SetHyperlink(s)
+  -- the shortcuts, under the item
+  GameTooltip:AddLine(" ")
+  if isML() and not softRes() and not row.e.small then
+    GameTooltip:AddLine("Alt+click: call for bids · click: who to give it to", 0.6, 0.6, 0.6)
+  elseif isML() then
+    GameTooltip:AddLine("Click: who to give it to", 0.6, 0.6, 0.6)
+  end
+  GameTooltip:AddLine("Shift+click: link it · Ctrl+click: try it on", 0.6, 0.6, 0.6)
   GameTooltip:Show()
+end
+
+local A = function() return sepgp_anim end
+-- a row's place: its slot in the list, and how far it still has to slide in
+local function placeRow(r)
+  r:ClearAllPoints()
+  r:SetPoint("TOPLEFT", r.owner, "TOPLEFT", 1 + (r.slide or 0), -(r.y or 0))
+end
+local function rowAlpha(r)
+  r:SetAlpha((r.baseAlpha or 1) * (r.shown or 1))
+end
+
+-- the "..." menu: the rest to Bank / D/E, who they are, the pages for loot
+function LW:MoreItems()
+  local items = {}
+  local ml = isML()
+  if ml then
+    local who = sepgp.GetNoBidRecipient and sepgp:GetNoBidRecipient()
+    local rest = table.getn(self:Rest() or {})
+    if who and rest > 0 then
+      table.insert(items, { text = string.format("Bank / D/E the Rest (%d) to %s", rest, who), func = function() LW:BankRest() end })
+    end
+    local function pick(label, set)
+      table.insert(items, { text = label, func = function()
+        local list, cand = {}, candidates()
+        local names = {}
+        for n in pairs(cand) do table.insert(names, n) end
+        table.sort(names)
+        for _, n in ipairs(names) do
+          local name = n
+          table.insert(list, { text = name, func = function() set(name) LW:Refresh() end })
+        end
+        if table.getn(list) == 0 then table.insert(list, { text = "Nobody in the group", title = true }) end
+        sepgp_ui:OpenMenu(LW.frame.more, list, 150)
+      end })
+    end
+    pick("Set the Disenchanter", function(n) sepgp:deRosterAdd(n) end)
+    pick("Set the Bank", function(n) sepgp:SetBanker(n) end)
+  end
+  if softRes() or ml then
+    table.insert(items, { text = "Soft-Reserves", func = function() sepgp_ui:Open("softres") end })
+  end
+  table.insert(items, { text = "Loot Settings", func = function()
+    sepgp_ui:Open("prefs")
+    local p = sepgp_ui.pages and sepgp_ui.pages.prefs
+    if p and p.ShowSection then p:ShowSection("loot") end
+  end })
+  return items
 end
 
 function LW:Frame()
   if self.frame then return self.frame end
   local U = sepgp_ui
+  local K = U.kit
   local text, flat, button = U.text, U.flat, U.button
   local f = CreateFrame("Frame", "BoWEPGPLootWindow", UIParent)
   if sepgp_scale then sepgp_scale(f, "ui") end
@@ -500,26 +582,38 @@ function LW:Frame()
   table.insert(UISpecialFrames, "BoWEPGPLootWindow")
   f:Hide()
 
+  -- the head: Loot, where from, how many; "..." and X on the right
   local title = text(f, "GameFontNormal")
-  title:SetPoint("TOPLEFT", f, "TOPLEFT", PAD, -9)
-  title:SetText("|cffffd100BoW-|r|cff2f8cffEPGP|r")
-  local sub = text(f, "GameFontHighlightSmall", 0.8, 0.8, 0.8)
-  sub:SetPoint("LEFT", title, "RIGHT", 6, 0)
+  title:SetPoint("TOPLEFT", f, "TOPLEFT", PAD, -11)
+  title:SetText("Loot")
+  f.title = title
+  local sub = text(f, "GameFontHighlightSmall", 1, 1, 1)
+  sub:SetPoint("LEFT", title, "RIGHT", 8, 0)
   f.sub = sub
   local close = U.closeButton(f, function() f:Hide() end)
   close:SetPoint("TOPRIGHT", f, "TOPRIGHT", -6, -6)
-  local count = text(f, "GameFontDisableSmall", 0.66, 0.66, 0.66, "RIGHT")
-  count:SetPoint("RIGHT", close, "LEFT", -8, 0)
+  local more = button(f, "...", function(b)
+    local items = K.menuItems(LW:MoreItems())
+    if table.getn(items) > 0 then sepgp_ui:OpenMenu(b, items, 190) end
+  end)
+  more:SetWidth(28) more:SetHeight(20)
+  more:SetPoint("RIGHT", close, "LEFT", -6, 0)
+  f.more = more
+  local count = text(f, "GameFontDisableSmall", 0.66, 0.66, 0.66, "LEFT")
+  count:SetPoint("LEFT", sub, "RIGHT", 6, 0)
+  count:SetPoint("RIGHT", more, "LEFT", -8, 0)
+  count.sepgpTruncates = true
   f.count = count
   local line = f:CreateTexture(nil, "ARTWORK")
   line:SetTexture(0.2, 0.2, 0.23, 1)
   line:SetHeight(1)
-  line:SetPoint("TOPLEFT", f, "TOPLEFT", 1, -29)
-  line:SetPoint("TOPRIGHT", f, "TOPRIGHT", -1, -29)
+  line:SetPoint("TOPLEFT", f, "TOPLEFT", 1, -HEAD + 1)
+  line:SetPoint("TOPRIGHT", f, "TOPRIGHT", -1, -HEAD + 1)
 
   f.rows = {}
   for i = 1, MAXROWS do
     local r = CreateFrame("Button", nil, f)
+    r.owner = f
     r:SetWidth(W - 2) r:SetHeight(ROW_H)
     r:RegisterForClicks("LeftButtonUp", "RightButtonUp", "MiddleButtonUp")
     local bg = r:CreateTexture(nil, "BACKGROUND")
@@ -555,20 +649,12 @@ function LW:Frame()
     r.tags:SetHeight(12)
     r.state = text(r, "GameFontHighlightSmall", 0.66, 0.66, 0.66, "RIGHT")
     r.state:SetPoint("RIGHT", r, "RIGHT", -PAD, 0)
-    -- buttons (master looter): Call bids / Roll, and Give
-    r.give = button(r, "Give", function(b)
-      -- a roll's result, with Settings > Loot > "Award to the winner": one
-      -- click to the next winner (right-click: the menu)
-      if b.award and arg1 ~= "RightButton" and sepgp_rollsMod then sepgp_rollsMod:AwardNext() LW:Refresh()
-      else LW:GiveMenu(b, b.row.e) end
-    end)
-    r.give:RegisterForClicks("LeftButtonUp", "RightButtonUp")
-    r.give.row = r
-    r.give:SetHeight(20)
-    r.give:SetPoint("RIGHT", r, "RIGHT", -PAD, 0)
-    r.act = button(r, "Call bids", function()
+    -- buttons (master looter): Call Bids / Roll on the right, in gold; Give
+    -- (who to: a menu, its caret says so) before it
+    r.act = K.primary(r, "Call Bids", function()
       local row = this.row
       local e = row.e
+      if this.Flash then this:Flash() end
       if row.actKind == "bank" or row.actKind == "de" then
         local who = sendTarget(row.actKind)
         if who then LW:Give(e, who) end
@@ -578,8 +664,28 @@ function LW:Frame()
     end)
     r.act.row = r
     r.act:SetHeight(20)
-    r.act:SetPoint("RIGHT", r.give, "LEFT", -4, 0)
-    -- the result of a roll: give it to the winner
+    r.act:SetPoint("RIGHT", r, "RIGHT", -PAD, 0)
+    r.give = button(r, "Give", function(b)
+      -- a roll's result, with Settings > Loot > "Award to the winner": one
+      -- click to the next winner (right-click: the menu)
+      if b.award and arg1 ~= "RightButton" and sepgp_rollsMod then sepgp_rollsMod:AwardNext() LW:Refresh()
+      else LW:GiveMenu(b, b.row.e) end
+    end)
+    r.give:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+    r.give.row = r
+    r.give:SetHeight(20)
+    local caret = r.give:CreateTexture(nil, "OVERLAY")
+    caret:SetTexture("Interface\\AddOns\\BoW-EPGP\\Textures\\caret")
+    caret:SetWidth(12) caret:SetHeight(12)
+    caret:SetVertexColor(1, 0.78, 0.35)
+    caret:SetPoint("RIGHT", r.give, "RIGHT", -4, 0)
+    r.give.caret = caret
+    r.give.label:ClearAllPoints()
+    r.give.label:SetPoint("CENTER", r.give, "CENTER", -5, 0)
+    -- Take: one green, a stack of mats, the coins (as Take the Rest would)
+    r.take = button(r, "Take", function() LW:TakeOne(this.row.e) end)
+    r.take.row = r
+    r.take:SetHeight(20)
     -- the countdown, along the bottom of the row
     local bar = r:CreateTexture(nil, "OVERLAY")
     bar:SetTexture(1, 0.82, 0, 0.85)
@@ -596,20 +702,20 @@ function LW:Frame()
     f.rows[i] = r
   end
 
-  -- below the bid line
-  local smallHead = text(f, "GameFontDisableSmall", 0.66, 0.66, 0.66, "LEFT")
-  smallHead:SetText("Below the bid line")
-  f.smallHead = smallHead
-  f.take = button(f, "Take all", function() LW:TakeAll() end)
-  f.take:SetHeight(18)
-  f.smallText = text(f, "GameFontHighlightSmall", 0.85, 0.85, 0.85, "LEFT")
-  f.smallText:SetWidth(W - 2 * PAD) f.smallText.sepgpWidth = W - 2 * PAD
-  -- the footer (master looter, EPGP)
-  f.callAll = button(f, "Call bids on all, one by one", function() LW:CallAll() end)
-  f.bankRest = button(f, "Bank / D/E the rest", function() LW:BankRest() end)
-  f.hint = text(f, "GameFontDisableSmall", 0.5, 0.5, 0.52, "LEFT")
-  f.hint:SetWidth(W - 2 * PAD) f.hint.sepgpWidth = W - 2 * PAD
-  -- who gets Bank / D/E (master looter): set by right-clicking a player
+  -- the strip under the rows: Take the Rest, Call Bids on All (gold, last);
+  -- who D/E and Bank are under them
+  local sline = f:CreateTexture(nil, "ARTWORK")
+  sline:SetTexture(0.2, 0.2, 0.23, 1)
+  sline:SetHeight(1)
+  f.stripLine = sline
+  f.take = button(f, "Take the Rest", function() LW:TakeAll() end)
+  f.take:SetHeight(22)
+  f.callAll = K.primary(f, "Call Bids on All, One by One", function() LW:CallAll() end)
+  f.callAll:SetHeight(22)
+  -- (Bank / D/E the rest: in "..." now; this stays for old callers)
+  f.bankRest = button(f, "Bank / D/E the Rest", function() LW:BankRest() end)
+  f.bankRest:Hide()
+  -- who gets Bank / D/E (master looter): set in "..."
   f.roles = text(f, "GameFontDisableSmall", 0.66, 0.66, 0.66, "LEFT")
   f.roles:SetWidth(W - 2 * PAD) f.roles.sepgpWidth = W - 2 * PAD
 
@@ -634,6 +740,43 @@ function LW:Frame()
   self.frame = f
   return f
 end
+
+-- the window opens: it fades in, its rows come in one after another from
+-- the right; the tallest part last
+function LW:Reveal()
+  local f = self.frame
+  local An = A()
+  if not (f and An and An:On("windows")) then return end
+  An:Tween(f, "open", 0, 1, An:Dur("windows", 0.18), function(o, v) o:SetAlpha(v) end, nil, An.ease.out)
+  local n = 0
+  for i = 1, MAXROWS do
+    local r = f.rows[i]
+    if r:IsShown() then
+      n = n + 1
+      local delay = (n - 1) * 0.045
+      local dur = 0.32
+      local total = An:Dur("windows", delay + dur)
+      local k = total > 0 and (delay / (delay + dur)) or 0
+      An:Tween(r, "reveal", 0, 1, total, function(o, t)
+        local p = k < 1 and math.max(0, (t - k) / (1 - k)) or 1
+        p = An.ease.back and An.ease.back(math.min(1, p)) or p
+        o.shown = math.max(0, math.min(1, p))
+        o.slide = (1 - p) * 24
+        rowAlpha(o) placeRow(o)
+      end, function(o) o.shown, o.slide = 1, 0 rowAlpha(o) placeRow(o) end, An.ease.linear)
+    end
+  end
+end
+
+-- a row just handed out: a green wash, then it settles grey
+local function given(r)
+  local An = A()
+  if not (An and An:On("windows")) then return end
+  An:Tween(r.bg, "given", 0.28, 0, An:Dur("windows", 0.7), function(o, v) o:SetTexture(0.35, 0.85, 0.45, v) end,
+    function(o) o:SetTexture(unpack(r.base or { 1, 1, 1, 0 })) end, An.ease.out)
+  An:Tween(r, "dim", 1, 0.5, An:Dur("windows", 0.5), function(o, v) o.baseAlpha = v rowAlpha(o) end, nil, An.ease.inout)
+end
+LW.RowGiven = given
 
 -- Alt+click: call for bids (as on the game's loot window); Shift: link it;
 -- Ctrl: try it on; a click (master looter): who to give it to; a click
@@ -693,6 +836,7 @@ end
 function LW:State(e, row)
   if not present(e) then
     local who = self.givenTo[e.slot] or self.receivedBy[itemId(e.link) or 0]
+    if not who and self.taking and self.taking[e.slot] then return "|cff7bd88ftaken|r" end
     return who and ("|cff7bd88fgiven to|r " .. who) or "|cff7bd88fgiven|r"
   end
   if softRes() then
@@ -734,198 +878,264 @@ function LW:Refresh()
   if not (f and f:IsShown()) then return end
   local ml, sr = isML(), softRes()
   local items = self.items or {}
+  -- every row, in the corpse's order: the items with bids, then (in their
+  -- slots) greens, mats and coins
+  local all = {}
+  for _, e in ipairs(items) do e.small = nil table.insert(all, e) end
+  for _, e in ipairs(self.small or {}) do e.small = true table.insert(all, e) end
+  table.sort(all, function(a, b) return (a.slot or 0) < (b.slot or 0) end)
   local left = 0
   for _, e in ipairs(items) do if present(e) then left = left + 1 end end
-  f.count:SetText(string.format("%d item%s · %d left", table.getn(items), table.getn(items) == 1 and "" or "s", left))
-  f.sub:SetText("Loot" .. (self.source and (" · |cffffffff" .. self.source .. "|r") or ""))
-  local y = 30
+  f.title:SetTextColor(1, 0.82, 0)
+  f.sub:SetText(self.source or "")
+  f.count:SetText(string.format("%s%d item%s · %d left", self.source and "· " or "",
+    table.getn(items), table.getn(items) == 1 and "" or "s", left))
+  local y = HEAD
   local myName = me()
+  local threshold = (GetLootThreshold and GetLootThreshold()) or 2
   for i = 1, MAXROWS do
-    local r, e = f.rows[i], items[i]
+    local r, e = f.rows[i], all[i]
     if e then
+      local fresh = r.e ~= e
       r.e = e
       local here = present(e)
+      -- (given since the last look: it says so with a little wash)
+      if not fresh and r.gone == false and not here then given(r) end
+      if fresh then r.baseAlpha = nil end
       r.gone = not here
-      local q = quality(e.quality)
-      r.icon:SetTexture(e.tex or "Interface\\Icons\\INV_Misc_QuestionMark")
-      r.iconFrame:SetVertexColor(q[1], q[2], q[3], 1)
-      r.name:SetText("|cff" .. hex(q) .. "[" .. nameOf(e.link) .. "]|r" .. ((e.qty or 1) > 1 and (" x" .. e.qty) or ""))
-      -- the second line: price, and for a raider their PR after it
-      local p, off = price(e.link)
-      local info = {}
-      if e.bind == nil then
-        local okb, b = pcall(function() return sepgp:itemBinding(itemString(e.link)) end)
-        e.bind = (okb and b and b ~= sepgp.VARS.nobind) and b or false
-      end
-      if e.bind then table.insert(info, e.bind) end
-      if sr then
-        local srs = sepgp_softresMod:For(e.link)
-        if sepgp_softresMod:IsHardReserved(e.link) then table.insert(info, "|cffff6a6aHard-reserved|r")
-        elseif table.getn(srs) > 0 then table.insert(info, "|cff33ddddSR:|r " .. sepgp_softresMod:Names(srs))
-        else table.insert(info, "Free roll") end
-      elseif p then
-        table.insert(info, string.format("|cffffd100MS %d GP|r · OS %d", p, off))
-        if not ml then
-          local now, ep, gp = pr(myName)
-          if now then table.insert(info, string.format("your PR %.2f > %.2f", now, ep / math.max(gp + p, 1))) end
-        end
-      end
-      r.info:SetText(table.concat(info, " · "))
-      -- the third line: who wants it / you want it
-      local tags = {}
-      if sr then
-        for _, x in ipairs(sepgp_softresMod:For(e.link)) do
-          if x.name == myName then table.insert(tags, "|cff7bd88fyou soft-reserved it|r") break end
-        end
+      if e.small then
+        self:SmallRow(r, e, here, ml, threshold)
       else
-        if sepgp_wishMod and sepgp_wishMod:Has(e.link) then table.insert(tags, "|cff7bd88fon your wishlist|r") end
-        if ml then
-          local w = wishers(e.link)
-          if table.getn(w) == 1 then table.insert(tags, "|cffffd100wishlist:|r " .. w[1].name)
-          elseif table.getn(w) > 1 then
-            table.insert(tags, string.format("|cffffd100%d wishlists|r", table.getn(w)))
-            if w[1].pr then table.insert(tags, string.format("|cff33ddddtop PR:|r %s %.2f", w[1].name, w[1].pr)) end
-          end
-        end
+        self:BigRow(r, e, here, ml, sr, myName)
       end
-      r.tags:SetText(table.concat(tags, " · "))
-      -- the state, the countdown bar, the buttons
-      local st, prog, won, none = self:State(e, r)
-      -- shown or hidden only when that changes: hiding a button mid-click
-      -- (this runs 5 times a second) loses the click
-      local showAct, showGive = false, false
-      r.actKind = nil
-      local rightW = 0
-      local hr = sr and sepgp_softresMod:IsHardReserved(e.link)
-      -- the main button: Call bids / Roll; Bank for a hard-reserved item;
-      -- D/E once nobody rolled (to the other one when that isn't set)
-      local kind
-      if here and ml then
-        if not st then kind = hr and "bank" or (sr and "roll" or "call")
-        elseif none then kind = "de" end
-      end
-      if kind == "bank" or kind == "de" then
-        local who, k = sendTarget(kind)
-        if who then kind = k else kind = (kind == "bank") and nil or "roll" end
-      end
-      -- a roll's result, with Settings > Loot > "Award to the winner": Award
-      local award = (not kind) and here and ml and won and sr and sepgp:OneClickAward() and true or false
-      local giveLabel = (award and "Award") or "Give"
-      if r.give.award ~= award or r.give.mode ~= giveLabel then
-        r.give.award, r.give.mode = award, giveLabel
-        r.give:SetLabel(giveLabel)
-      end
-      r.state:ClearAllPoints()
-      if kind then
-        r.actKind = kind
-        r.act:SetLabel((kind == "bank" and "Bank") or (kind == "de" and "D/E") or (kind == "roll" and "Roll") or "Call bids")
-        showGive, showAct = true, true
-        rightW = r.give:GetWidth() + r.act:GetWidth() + 4
-        r.state:SetPoint("RIGHT", r.act, "LEFT", -6, 0)
-      elseif here and ml and (not st or (won and sr)) then
-        -- (hard-reserved, nobody to bank it; or a roll's result: Give only,
-        -- or Award with Settings > Loot > "Award to the winner")
-        showGive = true
-        rightW = r.give:GetWidth()
-        r.state:SetPoint("RIGHT", r.give, "LEFT", -6, 0)
-      else
-        r.state:SetPoint("RIGHT", r, "RIGHT", -PAD, 0)
-      end
-      sepgp_ui.ShowIf(r.act, showAct) sepgp_ui.ShowIf(r.give, showGive)
-      r.state:SetText(st or "")
-      local sw = (st and (r.state:GetStringWidth() or 0) + 6 or 0) + rightW
-      local textW = W - (PAD + 42) - PAD - sw - 4
-      r.name:SetWidth(textW) r.info:SetWidth(textW) r.tags:SetWidth(textW)
-      if prog and prog > 0 then
-        r.bar:SetWidth(math.max(1, (W - 2) * math.min(1, prog)))
-        r.bar:SetTexture(1, 0.82, 0, 0.85)
-        r.bar:Show()
-      else
-        r.bar:Hide()
-      end
-      local mine = string.find(r.tags:GetText() or "", "your wishlist") or string.find(r.tags:GetText() or "", "you soft")
-      r.base = mine and { 1, 0.82, 0, 0.06 } or { 1, 1, 1, 0 }
-      r.bg:SetTexture(unpack(r.base))
-      r:SetAlpha(here and 1 or 0.5)
-      r:ClearAllPoints()
-      r:SetPoint("TOPLEFT", f, "TOPLEFT", 1, -y)
+      local h = e.small and ROW_S or ROW_H
+      r:SetHeight(h)
+      if not (A() and A():Busy(r, "dim")) then r.baseAlpha = here and 1 or 0.5 end
+      rowAlpha(r)
+      r.y = y
+      placeRow(r)
       r:Show()
-      y = y + ROW_H
+      y = y + h
     else
       r.e = nil
       r:Hide()
     end
   end
-  -- below the bid line
-  local smalls = {}
-  for _, e in ipairs(self.small or {}) do
-    if present(e) then
-      if e.coin then table.insert(smalls, "|cffffd100" .. (e.text or "coins") .. "|r")
-      else
-        local q = quality(e.quality)
-        table.insert(smalls, "|cff" .. hex(q) .. nameOf(e.link) .. "|r" .. ((e.qty or 1) > 1 and (" x" .. e.qty) or ""))
-      end
-    end
-  end
-  if table.getn(smalls) > 0 then
-    y = y + 6
-    f.smallHead:ClearAllPoints()
-    f.smallHead:SetPoint("TOPLEFT", f, "TOPLEFT", PAD, -y - 3)
-    f.smallHead:Show()
-    f.take:ClearAllPoints()
-    f.take:SetPoint("TOPRIGHT", f, "TOPRIGHT", -PAD, -y)
-    f.take:Show()
-    y = y + 22
-    f.smallText:SetText(table.concat(smalls, "  ·  "))
-    f.smallText:ClearAllPoints()
-    f.smallText:SetPoint("TOPLEFT", f, "TOPLEFT", PAD, -y)
-    f.smallText:Show()
-    y = y + math.max(14, sepgp_textHeight(f.smallText, 12)) + 4
-  else
-    f.smallHead:Hide() f.take:Hide() f.smallText:Hide()
-  end
-  -- the footer
+  -- the strip
   -- (shown or hidden only on a change: hiding mid-click loses the click)
-  local showAll, showRest = false, false
-  if ml and left > 0 then
-    y = y + 6
-    local all = sr and "Roll all, one by one" or "Call bids on all, one by one"
-    f.callAll:SetLabel(self.queue and string.format("Stop (%d left)", table.getn(self.queue)) or all)
-    f.callAll:ClearAllPoints()
-    f.callAll:SetPoint("TOPLEFT", f, "TOPLEFT", PAD, -y)
-    showAll = true
-    if sepgp.GetNoBidRecipient and sepgp:GetNoBidRecipient() and table.getn(self:Rest() or {}) > 0 then
-      f.bankRest:ClearAllPoints()
-      f.bankRest:SetPoint("TOPRIGHT", f, "TOPRIGHT", -PAD, -y)
-      showRest = true
-    end
-    y = y + 26
+  local showAll = ml and left > 0
+  local nTake = self:TakeCount()
+  local showTake = nTake > 0
+  local showRoles = ml and not (sepgp_anim and not sepgp_anim:Pref("lootRoles"))
+  if showAll then
+    local allLabel = sr and "Roll All, One by One" or "Call Bids on All, One by One"
+    f.callAll:SetLabel(self.queue and string.format("Stop (%d left)", table.getn(self.queue)) or allLabel)
   end
+  if showTake then f.take:SetLabel(string.format("Take the Rest (%d)", nTake)) end
   sepgp_ui.ShowIf(f.callAll, showAll)
-  sepgp_ui.ShowIf(f.bankRest, showRest)
-  if ml then
-    f.hint:SetText(sr and "Click an item: who to give it to · Shift+click: link it"
-      or "Alt+click: call for bids · click: who to give it to · Shift+click: link it")
+  sepgp_ui.ShowIf(f.take, showTake)
+  if showAll or showTake or showRoles then
+    y = y + 6
+    f.stripLine:ClearAllPoints()
+    f.stripLine:SetPoint("TOPLEFT", f, "TOPLEFT", 1, -y)
+    f.stripLine:SetPoint("TOPRIGHT", f, "TOPRIGHT", -1, -y)
+    f.stripLine:Show()
+    y = y + 7
   else
-    f.hint:SetText("Shift+click: link an item · Ctrl+click: try it on")
+    f.stripLine:Hide()
   end
-  y = y + 4
-  f.hint:ClearAllPoints()
-  f.hint:SetPoint("TOPLEFT", f, "TOPLEFT", PAD, -y)
-  y = y + 16
-  if ml and not (sepgp_anim and not sepgp_anim:Pref("lootRoles")) then
+  if showAll or showTake then
+    local rightmost = showAll and f.callAll or f.take
+    rightmost:ClearAllPoints()
+    rightmost:SetPoint("TOPRIGHT", f, "TOPRIGHT", -PAD, -y)
+    if showAll and showTake then
+      f.take:ClearAllPoints()
+      f.take:SetPoint("RIGHT", f.callAll, "LEFT", -6, 0)
+    end
+    y = y + 28
+  end
+  if showRoles then
     f.roles:SetText(LW:RolesText())
     f.roles:ClearAllPoints()
     f.roles:SetPoint("TOPLEFT", f, "TOPLEFT", PAD, -y)
     f.roles:Show()
-    y = y + 14
+    y = y + 16
   else
     f.roles:Hide()
   end
-  f:SetHeight(y)
+  f:SetHeight(y + 4)
   -- the roll under it follows (a result whose item was just given goes)
   local R = sepgp_rollsMod
   if R and R.frame and R.frame:IsShown() then R:Refresh() end
+end
+
+-- the text column: up to what sits on the row's right
+local function fitText(r, rightW, st)
+  local sw = (st and (r.state:GetStringWidth() or 0) + 6 or 0) + rightW
+  local textW = W - (PAD + 42) - PAD - sw - 4
+  r.name:SetWidth(textW) r.info:SetWidth(textW) r.tags:SetWidth(textW)
+end
+local function qName(e)
+  local q = quality(e.quality)
+  return "|cff" .. hex(q) .. "[" .. nameOf(e.link) .. "]|r" .. ((e.qty or 1) > 1 and (" x" .. e.qty) or "")
+end
+-- Give's width: its label, and its caret
+local function giveLabel(b, label)
+  if b.mode == label then return end
+  b.mode = label
+  b:SetLabel(label)
+  b:SetWidth(math.max(52, (b.label:GetStringWidth() or 24) + 30))
+end
+
+-- a green, a stack of mats, the coins: Take (and Give for the master looter)
+function LW:SmallRow(r, e, here, ml, threshold)
+  if e.coin then
+    r.icon:SetTexture("Interface\\Icons\\INV_Misc_Coin_01")
+    r.iconFrame:SetVertexColor(1, 0.82, 0, 1)
+    r.name:SetText("|cffffd100" .. (e.text or "Coins") .. "|r")
+    r.info:SetText("Coins · shared by the game")
+  else
+    local q = quality(e.quality)
+    r.icon:SetTexture(e.tex or "Interface\\Icons\\INV_Misc_QuestionMark")
+    r.iconFrame:SetVertexColor(q[1], q[2], q[3], 1)
+    r.name:SetText(qName(e))
+    if e.bind == nil then
+      local okb, b = pcall(function() return sepgp:itemBinding(itemString(e.link)) end)
+      e.bind = (okb and b and b ~= sepgp.VARS.nobind) and b or false
+    end
+    local info = {}
+    if questItem(e.link) then table.insert(info, "Quest item · one each")
+    else
+      if e.bind then table.insert(info, e.bind) end
+      table.insert(info, "no bids")
+    end
+    r.info:SetText(table.concat(info, " · "))
+  end
+  r.tags:SetText("")
+  local showTake = here and (ml or raiderTakes(e.link, e.quality, e.coin)) and true or false
+  local showGive = here and ml and not e.coin and (e.quality or 0) >= threshold and true or false
+  sepgp_ui.ShowIf(r.act, false)
+  sepgp_ui.ShowIf(r.take, showTake)
+  if showGive then giveLabel(r.give, "Give") end
+  sepgp_ui.ShowIf(r.give, showGive)
+  r.take:ClearAllPoints()
+  r.take:SetPoint("RIGHT", r, "RIGHT", -PAD, 0)
+  r.give:ClearAllPoints()
+  if showTake then r.give:SetPoint("RIGHT", r.take, "LEFT", -4, 0) else r.give:SetPoint("RIGHT", r, "RIGHT", -PAD, 0) end
+  local st = self:State(e, r)
+  r.state:ClearAllPoints()
+  local anchor = (showGive and r.give) or (showTake and r.take) or nil
+  if anchor then r.state:SetPoint("RIGHT", anchor, "LEFT", -6, 0) else r.state:SetPoint("RIGHT", r, "RIGHT", -PAD, 0) end
+  r.state:SetText(st or "")
+  fitText(r, (showTake and r.take:GetWidth() + 4 or 0) + (showGive and r.give:GetWidth() + 4 or 0), st)
+  r.bar:Hide()
+  r.base = { 1, 1, 1, 0 }
+  if not (A() and A():Busy(r.bg, "given")) then r.bg:SetTexture(unpack(r.base)) end
+end
+
+-- an item with bids or rolls
+function LW:BigRow(r, e, here, ml, sr, myName)
+  local q = quality(e.quality)
+  r.icon:SetTexture(e.tex or "Interface\\Icons\\INV_Misc_QuestionMark")
+  r.iconFrame:SetVertexColor(q[1], q[2], q[3], 1)
+  r.name:SetText(qName(e))
+  -- the second line: price, and for a raider their PR after it
+  local p, off = price(e.link)
+  local info = {}
+  if e.bind == nil then
+    local okb, b = pcall(function() return sepgp:itemBinding(itemString(e.link)) end)
+    e.bind = (okb and b and b ~= sepgp.VARS.nobind) and b or false
+  end
+  if e.bind then table.insert(info, e.bind) end
+  if sr then
+    local srs = sepgp_softresMod:For(e.link)
+    if sepgp_softresMod:IsHardReserved(e.link) then table.insert(info, "|cffff6a6aHard-reserved|r")
+    elseif table.getn(srs) > 0 then table.insert(info, "|cff33ddddSR:|r " .. sepgp_softresMod:Names(srs))
+    else table.insert(info, "Free roll") end
+  elseif p then
+    table.insert(info, string.format("|cffffd100MS %d GP|r · OS %d", p, off))
+    if not ml then
+      local now, ep, gp = pr(myName)
+      if now then table.insert(info, string.format("your PR %.2f > %.2f", now, ep / math.max(gp + p, 1))) end
+    end
+  end
+  r.info:SetText(table.concat(info, " · "))
+  -- the third line: who wants it / you want it
+  local tags = {}
+  if sr then
+    for _, x in ipairs(sepgp_softresMod:For(e.link)) do
+      if x.name == myName then table.insert(tags, "|cff7bd88fyou soft-reserved it|r") break end
+    end
+  else
+    if sepgp_wishMod and sepgp_wishMod:Has(e.link) then table.insert(tags, "|cff7bd88fon your wishlist|r") end
+    if ml then
+      local w = wishers(e.link)
+      if table.getn(w) == 1 then table.insert(tags, "|cffffd100wishlist:|r " .. w[1].name)
+      elseif table.getn(w) > 1 then
+        table.insert(tags, string.format("|cffffd100%d wishlists|r", table.getn(w)))
+        if w[1].pr then table.insert(tags, string.format("|cff33ddddtop PR:|r %s %.2f", w[1].name, w[1].pr)) end
+      end
+    end
+  end
+  r.tags:SetText(table.concat(tags, " · "))
+  -- the state, the countdown bar, the buttons
+  local st, prog, won, none = self:State(e, r)
+  -- shown or hidden only when that changes: hiding a button mid-click
+  -- (this runs 5 times a second) loses the click
+  local showAct, showGive = false, false
+  r.actKind = nil
+  local rightW = 0
+  local hr = sr and sepgp_softresMod:IsHardReserved(e.link)
+  -- the main button: Call bids / Roll; Bank for a hard-reserved item;
+  -- D/E once nobody rolled (to the other one when that isn't set)
+  local kind
+  if here and ml then
+    if not st then kind = hr and "bank" or (sr and "roll" or "call")
+    elseif none then kind = "de" end
+  end
+  if kind == "bank" or kind == "de" then
+    local who, k = sendTarget(kind)
+    if who then kind = k else kind = (kind == "bank") and nil or "roll" end
+  end
+  -- a roll's result, with Settings > Loot > "Award to the winner": Award
+  local award = (not kind) and here and ml and won and sr and sepgp:OneClickAward() and true or false
+  r.give.award = award
+  giveLabel(r.give, (award and "Award") or "Give")
+  r.state:ClearAllPoints()
+  r.give:ClearAllPoints()
+  if kind then
+    r.actKind = kind
+    local label = (kind == "bank" and "Bank") or (kind == "de" and "D/E") or (kind == "roll" and "Roll") or "Call Bids"
+    if r.act.kind ~= label then r.act.kind = label r.act:SetLabel(label) end
+    showGive, showAct = true, true
+    r.give:SetPoint("RIGHT", r.act, "LEFT", -4, 0)
+    rightW = r.give:GetWidth() + r.act:GetWidth() + 4
+    r.state:SetPoint("RIGHT", r.give, "LEFT", -6, 0)
+  elseif here and ml and (not st or (won and sr)) then
+    -- (hard-reserved, nobody to bank it; or a roll's result: Give only,
+    -- or Award with Settings > Loot > "Award to the winner")
+    showGive = true
+    r.give:SetPoint("RIGHT", r, "RIGHT", -PAD, 0)
+    rightW = r.give:GetWidth()
+    r.state:SetPoint("RIGHT", r.give, "LEFT", -6, 0)
+  else
+    r.give:SetPoint("RIGHT", r, "RIGHT", -PAD, 0)
+    r.state:SetPoint("RIGHT", r, "RIGHT", -PAD, 0)
+  end
+  sepgp_ui.ShowIf(r.act, showAct) sepgp_ui.ShowIf(r.give, showGive)
+  sepgp_ui.ShowIf(r.take, false)
+  r.state:SetText(st or "")
+  fitText(r, rightW, st)
+  if prog and prog > 0 then
+    r.bar:SetWidth(math.max(1, (W - 2) * math.min(1, prog)))
+    r.bar:SetTexture(1, 0.82, 0, 0.85)
+    r.bar:Show()
+  else
+    r.bar:Hide()
+  end
+  local mine = string.find(r.tags:GetText() or "", "your wishlist") or string.find(r.tags:GetText() or "", "you soft")
+  r.base = mine and { 1, 0.82, 0, 0.06 } or { 1, 1, 1, 0 }
+  if not (A() and A():Busy(r.bg, "given")) then r.bg:SetTexture(unpack(r.base)) end
 end
 
 ---------------------------------------------------------------------------
@@ -982,6 +1192,7 @@ function LW:OnOpened()
   -- (the game's window can open after this, in the same frame)
   self.hideAgain = 2
   self:Refresh()
+  self:Reveal()
 end
 
 function LW:OnClosed()
@@ -1039,12 +1250,13 @@ function LW:Preview()
   self:Place(f)
   f:Show()
   self:Refresh()
+  self:Reveal()
   if sepgp_fx and sepgp_fx.Toast then sepgp_fx:Toast("Loot window preview: its buttons do nothing. Escape closes it.", true) end
 end
 
 -- in a preview, the actions only say so
 -- (not Rest: it only lists what is left, and the window reads it to draw)
-for _, name in ipairs({ "CallBids", "Give", "Roll", "GiveMenu", "Start", "CallAll", "TakeAll", "TakeAllNow", "BankRest" }) do
+for _, name in ipairs({ "CallBids", "Give", "Roll", "GiveMenu", "Start", "CallAll", "TakeAll", "TakeAllNow", "BankRest", "TakeOne" }) do
   local real = LW[name]
   LW[name] = function(self, a1, a2, a3)
     if self.preview then
