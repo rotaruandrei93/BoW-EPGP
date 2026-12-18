@@ -677,7 +677,7 @@ function LW:Frame()
     local caret = r.give:CreateTexture(nil, "OVERLAY")
     caret:SetTexture("Interface\\AddOns\\BoW-EPGP\\Textures\\caret")
     caret:SetWidth(12) caret:SetHeight(12)
-    caret:SetVertexColor(1, 0.78, 0.35)
+    if sepgp_ui and sepgp_ui.AccentTex then sepgp_ui.AccentTex(caret) else caret:SetVertexColor(1, 0.78, 0.35) end
     caret:SetPoint("RIGHT", r.give, "RIGHT", -4, 0)
     r.give.caret = caret
     r.give.label:ClearAllPoints()

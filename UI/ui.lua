@@ -1347,7 +1347,7 @@ local function dropdown(parent, width, choices, onPick, onHover, onClose)
   local arrow = b:CreateTexture(nil, "OVERLAY")
   arrow:SetTexture("Interface\\AddOns\\BoW-EPGP\\Textures\\caret")
   arrow:SetWidth(14) arrow:SetHeight(14)
-  arrow:SetVertexColor(1, 0.78, 0.35)
+  UI.AccentTex(arrow)
   arrow:SetPoint("RIGHT", b, "RIGHT", -3, 0)
   b.arrow = arrow
   function b:SetLabel(t) self.label:SetText(t) end
@@ -2043,7 +2043,7 @@ function UI:Create()
   sum.label = text(sum, "GameFontDisableSmall", 0.66, 0.66, 0.66, "LEFT")
   sum.label:SetPoint("TOPLEFT", sIcon, "TOPRIGHT", 8, 0)
   sum.label:SetWidth(NAV_W - 50) sum.label:SetHeight(12) sum.label.sepgpTruncates = true
-  sum.value = text(sum, "GameFontHighlightSmall", 1, 0.82, 0, "LEFT")
+  sum.value = UI.AccentText(text(sum, "GameFontHighlightSmall", 1, 0.82, 0, "LEFT"))
   sum.value:SetPoint("TOPLEFT", sum.label, "BOTTOMLEFT", 0, -2)
   sum.value:SetWidth(NAV_W - 50) sum.value:SetHeight(14) sum.value.sepgpTruncates = true
   sum.sub = text(sum, "GameFontDisableSmall", 0.66, 0.66, 0.66, "LEFT")

@@ -365,6 +365,25 @@ function RC:SignUp(eventId, className, specName)
   if not e then return nil, "That raid isn't known yet. Click Refresh." end
   if not d.discordId then return nil, "Link your Discord first." end
   if not className then return nil, "Pick a role first." end
+  -- a status goes with itself as its spec, as raid-helper keeps it (Late /
+  -- Late): with none, the bot sent an empty one, refused as "Invalid Spec Name"
+  if not specName and (className == "Late" or className == "Tentative" or className == "Bench"
+    or className == "Absence") then specName = className end
+  -- a role remembered from another kind of raid may not be in this one's:
+  -- raid-helper would refuse it ("Invalid Spec Name"), so ask here instead
+  if e.classes and table.getn(e.classes) > 0 and specName ~= className then
+    local found, specOk
+    for _, c in ipairs(e.classes) do
+      if c.name == className then
+        found = true
+        if not c.specs or table.getn(c.specs) == 0 then specOk = true end
+        for _, sp in ipairs(c.specs or {}) do if sp.name == specName then specOk = true end end
+      end
+    end
+    if not (found and specOk) then
+      return nil, "This raid has no " .. tostring(className) .. (specName and (" (" .. specName .. ")") or "") .. " to sign up as: pick your role again."
+    end
+  end
   local name = d.useCharName and me() or nil
   local mine = self:MySignup(e)
   if mine then

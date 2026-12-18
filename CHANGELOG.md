@@ -89,6 +89,9 @@
 
 - Standings: your pinned row reaches the right edge of the list now, instead of stopping short of it.
 
+- Calendar: Late, Maybe, Bench and Absent work again. They were refused by Raid-Helper with "Invalid Spec Name", because they went without a spec. A role remembered from another kind of raid, one this raid doesn't offer, now asks you to pick your role again instead of failing on Discord's side.
+- The accent colour now also covers the dropdown arrows, the loot window's Give arrow, the Calendar's "more below" arrow, the toasts' stripe and edge, the raid name under Next Raid in the side menu, and the raid's title on the Calendar.
+
 ## 5.8.30
 - Rankings → Last Raids: the fight menu starts with **Bosses + Trash**, then Bosses and Trash, then the bosses.
 - **Wipes** is now a tick beside the fight menu, not in it. It shows how many wipes the fight on screen had: the boss's own on a boss, the raid's on Bosses and Bosses + Trash. It doesn't show on Trash.

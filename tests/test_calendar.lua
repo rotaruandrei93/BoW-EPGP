@@ -109,6 +109,18 @@ test("linking Discord and signing up", function()
   fromBot('SIGNUP_RESULT::{["success"]=true,["eventId"]="111",["player"]="Officer",["signUp"]={["i"]=1,["u"]="900",["cs"]="#40",["sp"]="#4"}}')
   eq(RC:MySignup(e).className, "Tank", "sign-up updated")
   ok(RC.pending == nil, "not pending")
+  -- a status goes with itself as its spec (an empty one was refused by
+  -- raid-helper: "Invalid Spec Name")
+  wow.reset()
+  ok(RC:SignUp("111", "Late"), "late sent")
+  m = sent("RaidCal", "^SIGNUP_EDIT::")
+  ok(m and string.find(m, '"specName"%]="Late"'), m)
+  RC.pending = nil
+  -- a role this raid doesn't have: asked again, nothing sent
+  wow.reset()
+  local okS, why = RC:SignUp("111", "Tank", "Guardian")
+  ok(not okS and string.find(why, "pick your role again"), why)
+  ok(not sent("RaidCal", "^SIGNUP"), "nothing sent")
 end)
 
 test("SR sheets: officers open, raiders pick, the rules hold", function()
