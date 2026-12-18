@@ -4381,7 +4381,7 @@ local function buildSetup(p)
   autoGroup:SetPoint("TOPLEFT", c2, "TOPLEFT", 8, -94)
 
   -- import
-  local a = box(3, "Import Soft-Reserves", "A raidres.fly.dev export, or a local sheet.")
+  local a = box(3, "Import Soft-Reserves", "Paste an export, or pick a sheet.")
   local box = CreateFrame("EditBox", uname("SRImport"), a)
   box:SetMultiLine(false)
   box:SetAutoFocus(false)

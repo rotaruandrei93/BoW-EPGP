@@ -16,7 +16,7 @@ local function me() return UnitName("player") end
 local function bar(name, y)
   local K = sepgp_ui.kit
   local f = CreateFrame("Frame", name, UIParent)
-  f:SetWidth(580) f:SetHeight(30)
+  f:SetWidth(640) f:SetHeight(30)
   f:SetFrameStrata("DIALOG")
   f:SetPoint("TOP", UIParent, "TOP", 0, y)
   K.flat(f, 0.06, 0.06, 0.07, 0.96, 0.42, 0.35, 0.12)

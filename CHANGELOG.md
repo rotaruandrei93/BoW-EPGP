@@ -16,6 +16,28 @@
   - Refresh is now a small arrow after "updated ... ago" at the bottom; hover it for its name.
   - No more overlapping with a bigger Text Size or a wider font (pfUI and the like): the tabs close up and get smaller when they need the room, the bar's pickers cut their text short rather than run off, and the class picker no longer covers the Damage tab.
 - **Guild → Guild bank**: Bank alts and Vault are now one page. Each item is listed once with its total and a **Where** column ("Guild vault 40, Bankyalt 60"). The menu at the bottom shows everything, only the vault, or one bank alt. **Ask for it** goes to the place you picked, or else to the one holding the most (the vault: the officers). The gold card adds the vault's gold to the bank alts'.
+- **A new look, the same on every page.** Each page now starts with a head: its icon, its name and a grey line saying what's there, with **Find** and a **"..."** menu on the right. Under it, a bar with the page's filters; at the bottom, a strip with what you can do, the main button in gold on the right.
+  - Views of one page are one joined switch on the head (Standings: Raid / Guild / Alts; Guild bank: Items / Requests / Boards / Templates; Raid Night: Before / After; Guild Config: Settings / Decay).
+  - Less used buttons moved into "...". Ones that can't be undone are red there and ask "Sure? Click again" first.
+  - EP/GP Log: click a row, then Undo or Move to Another Player in the strip.
+  - **Settings**: the sections are a side menu now, in groups (Look, Raid Night, Pages, Other). Back to Defaults is in "...".
+  - **Soft-Res**: Sheet / Loot Master Tools is one switch. Loot Master Tools is three cards (How Loot Goes Out, Automatic, Import) plus Names That Didn't Match. What each tick does hasn't changed.
+- **The loot window shows everything.** Every item in the corpse has its own row, greens, mats and coins included (no more "below the bid line"):
+  - Blues and up: **Give** and **Call Bids**.
+  - Greens, mats and coins: **Take** (and Give to someone).
+  - **Take the Rest (N)** and **Call Bids on All, One by One** sit at the bottom.
+  - "..." has Bank / D/E the Rest, Set the Disenchanter, Set the Bank, Soft-Reserves and Loot Settings.
+  - The shortcuts (Alt+click, Shift+click, Ctrl+click) are on each item's tooltip.
+- The **bid window's** buttons and the **roll popup's** are one joined switch; your bid fills in its colour.
+- The roll board under the loot window: your own roll is one switch, then Cancel and a gold Finish Now.
+- Soft-reserve prompts: the plain answer first, the gold one last.
+- **Animations** (off with Settings > Animations, as before):
+  - Rows come in one after another.
+  - Switches slide to the one you pick.
+  - Gold buttons shine when they become usable.
+  - "..." menus drop open.
+  - The loot window's rows slide in; an item handed out washes green and greys.
+  - Prompts drop in from the top.
 - Needs WrynnPost 5.8.31 for the wipes' tanks. Raids from an older WrynnPost are asked for again.
 
 ## 5.8.30

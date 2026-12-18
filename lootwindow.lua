@@ -20,7 +20,7 @@
 local LW = {}
 sepgp_lootWin = LW
 
-local W, PAD, ROW_H, ROW_S, MAXROWS, HEAD = 410, 10, 46, 34, 18, 34
+local W, PAD, ROW_H, ROW_S, MAXROWS, HEAD = 430, 10, 46, 34, 18, 34
 local QC = { [0] = { 0.62, 0.62, 0.62 }, { 1, 1, 1 }, { 0.12, 1, 0 }, { 0, 0.44, 0.87 },
   { 0.64, 0.21, 0.93 }, { 1, 0.5, 0 }, { 0.9, 0.8, 0.5 } }
 
