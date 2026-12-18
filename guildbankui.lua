@@ -1,6 +1,6 @@
 -- guildbankui.lua
--- The Guild bank tab: what the bank alts hold (and asking for it), Turtle
--- WoW's guild vault, requests, the bank's for-sale and wanted boards, and
+-- The Guild bank tab: what the guild vault (Turtle WoW's) and the bank alts
+-- hold, in one list with where it is (and asking for it), requests, the bank's for-sale and wanted boards, and
 -- the vault's templates with Restock. Logic in guildbank.lua.
 -- WoW 1.12 / Lua 5.0 compatible.
 
@@ -28,8 +28,7 @@ end
 
 -- the side menu: icons are the game's own (Interface\\Icons)
 local VIEWS = {
-  { key = "alts", label = "Bank alts", title = "Bank alts", icon = "INV_Misc_Bag_08" },
-  { key = "vault", label = "Vault", title = "The guild vault", icon = "INV_Misc_Coin_02" },
+  { key = "alts", label = "Guild bank", title = "Guild bank", icon = "INV_Misc_Bag_08" },
   { key = "requests", label = "Requests", title = "Requests", icon = "INV_Letter_01" },
   { key = "boards", label = "Boards", title = "For sale and wanted", icon = "INV_Misc_Note_01" },
   { key = "templates", label = "Templates", title = "Vault templates", icon = "INV_Misc_Gear_01", officer = true },
@@ -73,6 +72,9 @@ function UI.builders.gbank(p)
   local GB = sepgp_gbank
   local A = sepgp_anim
   local st = UI:State()
+  -- (the vault was a view of its own before 5.8.31: now the Guild bank's, filtered)
+  p.alt = nil
+  if st.gbankView == "vault" then st.gbankView = "alts" p.alt = GB.VAULT end
   p.view = st.gbankView or "alts"
   local CW = W - 28   -- the content's width (the window's side menu picks the view)
 
@@ -81,6 +83,7 @@ function UI.builders.gbank(p)
   p.content = c
   -- the window's side menu shows a view
   function p:ShowView(key)
+    if key == "vault" then key = "alts" p.alt = GB.VAULT end
     if p.view ~= key then p.sel = nil end
     p.view = key st.gbankView = key
   end
@@ -140,8 +143,7 @@ function UI.builders.gbank(p)
     return L
   end
   -- widths fit the page (CW = 752): indent + columns + gaps + scrollbar
-  mk("alts", { { title = "Item", width = 260 }, { title = "Count", width = 50, justify = "RIGHT" }, { title = "On", width = 374 } })
-  mk("vault", { { title = "Item", width = 320 }, { title = "Count", width = 70, justify = "RIGHT" } })
+  mk("alts", { { title = "Item", width = 250 }, { title = "Count", width = 50, justify = "RIGHT" }, { title = "Where", width = 384 } })
   mk("requests", { { title = "When", width = 84 }, { title = "Who", width = 100 }, { title = "Item", width = 230 },
     { title = "Qty", width = 28, justify = "RIGHT" }, { title = "From", width = 90 }, { title = "Status", width = 120 } })
   mk("boards", { { title = "Board", width = 66 }, { title = "Item", width = 250 }, { title = "Qty", width = 30, justify = "RIGHT" },
@@ -164,15 +166,15 @@ function UI.builders.gbank(p)
   local function row1(f, anchor, dx) if anchor then f:SetPoint("LEFT", anchor, "RIGHT", dx or 6, 0) else f:SetPoint("BOTTOMLEFT", c, "BOTTOMLEFT", 0, 32) end end
   local function row2(f, anchor, dx) if anchor then f:SetPoint("LEFT", anchor, "RIGHT", dx or 6, 0) else f:SetPoint("BOTTOMLEFT", c, "BOTTOMLEFT", 0, 0) end end
 
-  -- bank alts: ask for the chosen item
-  p.alt = nil
+  -- the guild bank (the vault and the bank alts): where to look, ask for the chosen item
   local altDrop = at("alts", dropdown(c, 150, function()
-    local out = { { text = "All bank alts", value = "", checked = p.alt == nil } }
+    local out = { { text = "Everywhere", value = "", checked = p.alt == nil } }
+    table.insert(out, { text = "|cffffd100" .. GB.VAULT .. "|r", value = GB.VAULT, checked = p.alt == GB.VAULT })
     for _, a in ipairs(GB:Alts()) do table.insert(out, { text = a.name, value = a.name, checked = p.alt == a.name }) end
     return out
   end, function(v) p.alt = (v ~= "") and v or nil p.sel = nil p:Refresh() end))
   row1(altDrop)
-  local selL = at("alts", line(c, "GameFontHighlightSmall", 220))
+  local selL = at("alts", line(c, "GameFontHighlightSmall", 260))
   row1(selL, altDrop, 10)
   local qtyL = at("alts", label(c, "Qty"))
   row2(qtyL)
@@ -185,12 +187,8 @@ function UI.builders.gbank(p)
   local ask = at("alts", button(c, "Ask for it", function()
     local e = p.selItem
     if not e then say("Click an item first.") return end
-    local from = p.alt
-    if not from then
-      -- the alt with the most of it
-      local best = 0
-      for name, n in pairs(e.alts) do if n > best then best, from = n, name end end
-    end
+    -- the place picked, else the one with the most of it (the vault: the officers give it)
+    local from = p.alt or GB.bestSource(e)
     GB:Request(e.id, e.suffix, qty:GetText(), from, note:GetText())
     qty:SetText("") note:SetText("")
     p:Refresh()
@@ -205,26 +203,6 @@ function UI.builders.gbank(p)
   end, true))
   forget:SetPoint("BOTTOMRIGHT", c, "BOTTOMRIGHT", 0, 0)
 
-  -- the vault: ask the officers for an item (they take it out of the guild bank)
-  local vSel = at("vault", line(c, "GameFontHighlightSmall", 400))
-  row1(vSel)
-  local vQtyL = at("vault", label(c, "Qty"))
-  row2(vQtyL)
-  local vQty = at("vault", editbox(c, 40))
-  row2(vQty, vQtyL)
-  local vNoteL = at("vault", label(c, "Note"))
-  row2(vNoteL, vQty, 10)
-  local vNote = at("vault", editbox(c, 150))
-  row2(vNote, vNoteL)
-  local vAsk = at("vault", button(c, "Ask for it", function()
-    local e = p.selVault
-    if not e then say("Click an item first.") return end
-    GB:Request(e.id, e.suffix, vQty:GetText(), GB.VAULT, vNote:GetText())
-    vQty:SetText("") vNote:SetText("")
-    p:Refresh()
-  end))
-  row2(vAsk, vNote, 8)
-  p.vSel, p.vQty, p.vNote, p.vAsk = vSel, vQty, vNote, vAsk
 
   -- requests: officers answer
   local approve = at("requests", button(c, "Approve", function() if p.sel then GB:Answer(p.sel, "approved") end p:Refresh() end))
@@ -466,57 +444,53 @@ function UI.builders.gbank(p)
   p.fills = {}
   p.fills.alts = function(rows, q, officer)
     local alts = GB:Alts()
+    local _, v = GB:VaultStock("")
+    if p.alt and p.alt ~= GB.VAULT and not GB:DB().banks[p.alt] then p.alt = nil end
+    -- the header's line: the vault, then each bank alt
     local parts = {}
-    for _, a in ipairs(alts) do
-      if not p.alt or p.alt == a.name then
-        table.insert(parts, string.format("%s: %d items, %s, %s%s", a.name, a.count, GB.money(a.gold), when(a.at),
-          a.relayedBy and (" (passed on by " .. a.relayedBy .. ")") or ""))
+    if (not p.alt or p.alt == GB.VAULT) and v then
+      table.insert(parts, string.format("%s: read by %s %s", GB.VAULT, v.by or "?", when(v.at)))
+    end
+    if not p.alt or p.alt ~= GB.VAULT then
+      for _, a in ipairs(alts) do
+        if not p.alt or p.alt == a.name then
+          table.insert(parts, string.format("%s: %d items, %s, %s%s", a.name, a.count, GB.money(a.gold), when(a.at),
+            a.relayedBy and (" (passed on by " .. a.relayedBy .. ")") or ""))
+        end
       end
     end
-    info:SetText(table.getn(alts) == 0 and
-      "No bank alt has sent its bags yet. On the bank alt: tick \"This character is a bank alt\", then open its bank."
-      or table.concat(parts, "  ·  "))
+    if table.getn(parts) > 0 then info:SetText(table.concat(parts, "  ·  "))
+    elseif p.alt == GB.VAULT then
+      info:SetText(GB.HasVault() and "Open the guild bank at a banker once: its contents show here, and an officer's copy goes to the guild."
+        or "No guild bank seen yet. When someone opens the guild bank at a banker, everyone sees it here.")
+    else
+      info:SetText("Nothing yet. Open the guild bank at a banker, or on a bank alt tick \"This is a bank alt\" and open its bank.")
+    end
     p.selItem = nil
-    for _, e in ipairs(GB:Stock(q, p.alt)) do
+    for _, e in ipairs(GB:BankStock(q, p.alt)) do
+      -- where it is: the vault first, then the bank alts
       local on = {}
       for name, n in pairs(e.alts) do table.insert(on, name .. " " .. n) end
       table.sort(on)
+      if e.vault > 0 then table.insert(on, 1, "|cffffd100" .. GB.VAULT .. "|r " .. e.vault) end
       local r = { key = e.key, id = e.id, suffix = e.suffix, icon = itemIcon(e.id),
         cells = { (GB.linkOf(e.id, e.suffix)), tostring(e.count), table.concat(on, ", ") } }
       if p.sel == e.key then r.bg = selBg() p.selItem = e end
       table.insert(rows, r)
     end
-    selL:SetText(p.selItem and ("Ask for: " .. GB.linkOf(p.selItem.id, p.selItem.suffix)) or "|cff808080Click an item to ask for it|r")
-    altDrop:SetLabel(p.alt or "All bank alts")
+    local from = p.selItem and (p.alt or GB.bestSource(p.selItem))
+    selL:SetText(p.selItem and ("Ask " .. (from == GB.VAULT and "the officers" or from or "?") .. " for: " .. GB.linkOf(p.selItem.id, p.selItem.suffix))
+      or "|cff808080Click an item to ask for it|r")
+    altDrop:SetLabel(p.alt == GB.VAULT and ("|cffffd100" .. GB.VAULT .. "|r") or p.alt or "Everywhere")
     ask:SetEnabledState(p.selItem ~= nil)
     isBank:SetChecked(GB:IsBankAlt())
     -- (only officers make a character a bank alt; one already ticked can untick)
     if officer or GB:IsBankAlt() then isBank:Show() else isBank:Hide() end
-    if officer and p.alt then forget:Show() else forget:Hide() end
+    if officer and p.alt and p.alt ~= GB.VAULT then forget:Show() else forget:Hide() end
     if GB:IsBankAlt() then sendNow:Show() else sendNow:Hide() end
     sendNow:ClearAllPoints()
     if forget:IsShown() then sendNow:SetPoint("RIGHT", forget, "LEFT", -6, 0)
     else sendNow:SetPoint("BOTTOMRIGHT", c, "BOTTOMRIGHT", 0, 0) end
-  end
-  p.fills.vault = function(rows, q, officer)
-    local stock, v = GB:VaultStock(q)
-    if v then
-      info:SetText(string.format("%s's guild bank, read by %s %s. Open it at a banker to bring this up to date.",
-        (GetGuildInfo and GetGuildInfo("player")) or "The guild", v.by or "?", when(v.at)))
-    elseif GB.HasVault() then
-      info:SetText("Open the guild bank at a banker once: its contents show here, and an officer's copy goes to the guild.")
-    else
-      info:SetText("No guild bank seen yet. When someone opens the guild bank at a banker, everyone sees it here.")
-    end
-    p.selVault = nil
-    for _, e in ipairs(stock) do
-      local r = { key = e.key, id = e.id, suffix = e.suffix, icon = itemIcon(e.id), cells = { (GB.linkOf(e.id, e.suffix)), tostring(e.count) } }
-      if p.sel == e.key then r.bg = selBg() p.selVault = e end
-      table.insert(rows, r)
-    end
-    p.vSel:SetText(p.selVault and ("Ask the officers for: " .. GB.linkOf(p.selVault.id, p.selVault.suffix))
-      or "|cff808080Click an item to ask the officers for it|r")
-    p.vAsk:SetEnabledState(p.selVault ~= nil)
   end
   p.fills.requests = function(rows, q, officer)
     local all = GB:Requests()
@@ -533,7 +507,7 @@ function UI.builders.gbank(p)
         table.insert(rows, row)
       end
     end
-    info:SetText(pending > 0 and (pending .. " waiting for an officer.") or "No requests waiting. Ask for items on Bank alts.")
+    info:SetText(pending > 0 and (pending .. " waiting for an officer.") or "No requests waiting. Ask for items on Guild bank.")
     local sel = p.sel and GB:DB().requests[p.sel]
     for _, b in ipairs({ approve, deny, done }) do
       if officer then b:Show() b:SetEnabledState(sel ~= nil and sel.status ~= "cancelled") else b:Hide() end

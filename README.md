@@ -159,7 +159,7 @@ Everything you used to check on a website or a spreadsheet:
 
 ## 🏦 Guild bank, crafters, attunements, prices and census
 
-**🏦 Bank**: see what the bank alts and the guild vault hold, even when they're offline. Click an item and **Ask for it**: officers get your request and you're whispered when it's handled. The bank's **for sale / wanted** board is here too.
+**🏦 Guild bank**: one list of what the guild vault and the bank alts hold, even when they're offline, with where each item is (filter to the vault or one alt). Click an item and **Ask for it**: officers get your request and you're whispered when it's handled. The bank's **for sale / wanted** board is here too.
 
 <p align="center"><img src="docs/images/guild-gbank.png" alt="Bank alts" width="95%"></p>
 

@@ -224,6 +224,9 @@ local GB = sepgp_gbank
 local g = GB:GuildKey()
 GB:DB().banks.Bankyalt = { items = { ["2589:0"] = 120, ["13444:0"] = 18, ["13446:0"] = 22, ["20725:0"] = 3, ["12360:0"] = 7 },
   gold = 2345678, at = time() - 7200, guild = g }
+-- the guild vault (Turtle's guild bank), read by an officer
+GB:DB().vault = { items = { ["2589:0"] = 60, ["13444:0"] = 10, ["14048:0"] = 40, ["12809:0"] = 12 }, tabs = {},
+  at = time() - 1800, by = "Ironshield", guild = g, gold = 8765432 }
 GB:DB().requests["Alice-1-1"] = { id = "Alice-1-1", item = "13444:0", qty = 5, alt = "Bankyalt", by = "Alice", status = "pending", at = time() - 600, note = "for Naxx", guild = g }
 GB:DB().board["b1"] = { id = "b1", kind = "want", item = "18562:0", qty = 4, price = 15000, by = "Benji", at = time() - 900, guild = g }
 -- crafters, attunements

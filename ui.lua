@@ -316,7 +316,7 @@ local TABS = {
 UI.tabs = TABS
 
 -- The window's menus: a few at the top, each with a side menu of its pages
--- (a page, or one view of a page: the Guild page's Vault, say). Settings
+-- (a page, or one view of a page: the Guild page's Crafters, say). Settings
 -- has its own side menu (its sections), so none from here.
 local ICONS = "Interface\\Icons\\"
 local NAV_W, NAV_GAP = 150, 12
@@ -339,8 +339,7 @@ local GROUPS = {
     { key = "rankings", label = "Rankings", icon = "Ability_Warrior_BattleShout" },
   } },
   { key = "guild", label = "Guild", icon = "INV_Shirt_GuildTabard_01", entries = {
-    { key = "gbank", label = "Bank alts", icon = "INV_Misc_Bag_08", view = "alts" },
-    { key = "vault", tab = "gbank", label = "Vault", icon = "INV_Misc_Coin_02", view = "vault" },
+    { key = "gbank", label = "Guild bank", icon = "INV_Misc_Bag_08", view = "alts" },
     { key = "requests", tab = "gbank", label = "Requests", icon = "INV_Letter_01", view = "requests" },
     { key = "boards", tab = "gbank", label = "Boards", icon = "INV_Misc_Note_01", view = "boards" },
     { key = "crafters", tab = "gbank", label = "Crafters", icon = "Trade_BlackSmithing", view = "crafters" },
@@ -1914,7 +1913,11 @@ end
 -- the counts in the side menus and the figures under them
 UI.badges, UI.summaries = {}, {}
 local function n(x) return (x and x > 0) and tostring(x) or "" end
-UI.badges.gbank = function() return n(table.getn(sepgp_gbank:Alts())) end
+-- the guild bank: its bank alts, and the vault once read
+UI.badges.gbank = function()
+  local v = sepgp_gbank:DB().vault
+  return n(table.getn(sepgp_gbank:Alts()) + ((v and v.at) and 1 or 0))
+end
 UI.badges.requests = function()
   -- officers: all waiting; a raider: theirs
   local k, me, officer = 0, UnitName("player"), admin()
@@ -1932,7 +1935,6 @@ UI.badges.crafters = function()
   for _ in pairs(sepgp_crafters:DB().chars) do k = k + 1 end
   return n(k)
 end
-UI.badges.vault = function() local v = sepgp_gbank:DB().vault return (v and v.at) and "|cff40ff40•|r" or "" end
 UI.badges.calendar = function() return n(table.getn(sepgp_raidcal:Upcoming())) end
 UI.summaries.guild = function()
   local GB = sepgp_gbank
@@ -1949,12 +1951,11 @@ UI.summaries.guild = function()
   else
     waiting = pending > 0 and ("|cffffd100" .. pending .. "|r of your requests waiting") or "None of your requests waiting"
   end
-  -- on the Vault: the guild bank's own gold
-  if UI.currentEntry == "vault" then
-    local v = GB:DB().vault
-    return "INV_Misc_Coin_02", "Guild vault gold", (v and v.gold) and GB.money(v.gold) or "|cff808080not read yet|r", waiting
-  end
-  return "INV_Misc_Coin_01", "Bank alts' gold", table.getn(alts) > 0 and GB.money(total) or "|cff808080none yet|r",
+  -- the guild bank's gold: the vault's and the bank alts'
+  local v = GB:DB().vault
+  local vg = v and (not v.guild or v.guild == GB:GuildKey()) and v.gold
+  if vg then total = total + vg end
+  return "INV_Misc_Coin_01", "Guild bank gold", (table.getn(alts) > 0 or vg) and GB.money(total) or "|cff808080none yet|r",
     waiting, nil, function() UI:OpenGuild("alts") end
 end
 UI.summaries.raid = function()
@@ -2031,6 +2032,13 @@ end
 local ENTRANCE
 function UI:ShowTab(key, view)
   self:Create()
+  -- (the Vault entry, before 5.8.31: the Guild bank, filtered to the vault)
+  if key == "vault" then
+    local p = self.pages and self.pages.gbank
+    if p then p.alt = sepgp_gbank.VAULT p.sel = nil end
+    self:State().gbankView = p and "alts" or "vault"
+    key, view = "gbank", nil
+  end
   local e = self:EntryFor(key, view)
   if not e or (e.officer and not admin()) then e = ENTRY.standings end
   -- a page with views shown without one: the view it is on
@@ -2081,7 +2089,7 @@ end
 -- rows in them one after another. Only looks (the alpha, nothing moved):
 -- the page is whole at once when animations are off.
 ---------------------------------------------------------------------------
-ENTRANCE = { gbank = true, vault = true, requests = true, boards = true, crafters = true,
+ENTRANCE = { gbank = true, requests = true, boards = true, crafters = true,
   attunes = true, market = true, census = true,
   standings = true, log = true, wishlist = true, calendar = true, softres = true, resets = true,
   -- (Rankings' rows have their own entrance: only its cards fade in)
@@ -2225,6 +2233,11 @@ end
 
 -- the Guild tab on one of its views
 function UI:OpenGuild(view)
+  -- (the vault is the Guild bank's now, filtered to it)
+  if view == "vault" then
+    local p = self.pages and self.pages.gbank
+    if p then view = "alts" p.alt = sepgp_gbank.VAULT p.sel = nil end
+  end
   self:State().gbankView = view
   local e = self:EntryFor("gbank", view) or ENTRY.gbank
   self:Open(e.key)

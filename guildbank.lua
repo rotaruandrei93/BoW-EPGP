@@ -371,6 +371,46 @@ function GB:Stock(filter, alt)
   return out
 end
 
+-- the guild bank as one list: the vault and the bank alts, each item once,
+-- with where it is (e.vault: the vault's count; e.alts: each alt's).
+-- from: nil (everywhere), GB.VAULT (the vault only) or a bank alt's name
+function GB:BankStock(filter, from)
+  local byKey, out = {}, {}
+  if from ~= GB.VAULT then
+    for _, e in ipairs(self:Stock(filter, from)) do
+      e.vault = 0
+      byKey[e.key] = e
+      table.insert(out, e)
+    end
+  end
+  if not from or from == GB.VAULT then
+    for _, v in ipairs((self:VaultStock(filter))) do
+      local e = byKey[v.key]
+      if not e then
+        e = { key = v.key, id = v.id, suffix = v.suffix, name = v.name, count = 0, alts = {}, vault = 0 }
+        byKey[v.key] = e
+        table.insert(out, e)
+      end
+      e.vault = e.vault + v.count
+      e.count = e.count + v.count
+    end
+  end
+  table.sort(out, function(a, b)
+    if a.name ~= b.name then return a.name < b.name end
+    return a.key < b.key
+  end)
+  return out
+end
+
+-- where to ask for an item: the place with the most of it
+function GB.bestSource(e)
+  local best, from = e.vault or 0, (e.vault or 0) > 0 and GB.VAULT or nil
+  for name, n in pairs(e.alts or {}) do
+    if n > best or (n == best and from and from ~= GB.VAULT and name < from) then best, from = n, name end
+  end
+  return from
+end
+
 ---------------------------------------------------------------------------
 -- Requests
 ---------------------------------------------------------------------------

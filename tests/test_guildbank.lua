@@ -229,6 +229,43 @@ test("the Guild tab: views, asking for an item, shift-click into a box", functio
   UI.frame:Hide()
 end)
 
+test("Guild bank: the vault and the bank alts in one list, with where each item is", function()
+  fresh()
+  gb("S;Banky;1;1;" .. time() .. "~10000~2589:0:40;7076:0:3", "Banky")
+  vault()
+  GuildBank.items[1][1] = { itemID = 2589, count = 10 }
+  GuildBank.items[1][2] = { itemID = 4306, count = 50 }
+  GB:ReadVault()
+  local all = GB:BankStock("")
+  eq(table.getn(all), 3, "each item once")
+  local by = {}
+  for _, e in ipairs(all) do by[e.id] = e end
+  eq(by[2589].count, 50, "the vault's and the alt's together")
+  eq(by[2589].vault, 10) eq(by[2589].alts.Banky, 40)
+  eq(GB.bestSource(by[2589]), "Banky", "asked of the place with the most")
+  eq(GB.bestSource(by[4306]), GB.VAULT, "the vault's own: the officers")
+  eq(table.getn(GB:BankStock("", GB.VAULT)), 2, "the vault only")
+  eq(table.getn(GB:BankStock("", "Banky")), 2, "one bank alt only")
+  UI:Open("gbank")
+  local p = UI.pages.gbank
+  p.view = "alts" p.alt = nil p:Refresh()
+  eq(table.getn(p.lists.alts.data), 3, "the page lists all three")
+  local where
+  for _, r in ipairs(p.lists.alts.data) do if r.id == 2589 then where = r.cells[3] end end
+  ok(string.find(where, "Guild vault|r 10, Banky 40", 1, true), "where: the vault first, then the alts")
+  -- the old Vault entry opens the Guild bank on the vault
+  UI:ShowTab("vault")
+  ok(UI.current == "gbank" and p.alt == GB.VAULT, "the vault, as a filter")
+  p:Refresh()
+  eq(table.getn(p.lists.alts.data), 2)
+  p.lists.alts.onClick(p.lists.alts.rows[1], p.lists.alts.data[1])
+  wow.reset()
+  this = p.ask p.ask.__scripts.OnClick()
+  GB:Flush()
+  ok(sent(";Guild vault;"), "asked the officers (the vault)")
+  UI.frame:Hide()
+end)
+
 test("Turtle's vault: emptied slots (itemID 0) aren't items; Shift+click a slot fills Templates", function()
   fresh()
   vault()
