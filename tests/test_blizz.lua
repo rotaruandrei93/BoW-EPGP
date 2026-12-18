@@ -28,7 +28,7 @@ test("the window: the game's dialog frame; buttons, tick boxes and dropdowns the
   ok(not raidTab.blzHl, "no panel-button glow on a tab's hover")
   local _, _, _, _, ty = raidTab:GetPoint(1)
   ok(ty == 6 and raidTab.tabIsOn, "the tabs flush under the window's border")
-  ok(UI.frame.blzInner and UI.frame.blzInner.__backdrop.edgeSize == 32, "the border thick: the game's twice, filled between")
+  ok(not UI.frame.blzInner, "one border")
   -- the side menu: the picked one on the blue bar
   ok(UI.tabButtons.standings.SetTabActive, "side menu as the game's filters")
   ok(string.find(UI.tabButtons.standings.blzBg.__tex or "", "FilterBg"), "each on the auction house filter's bar")
@@ -38,12 +38,13 @@ test("the window: the game's dialog frame; buttons, tick boxes and dropdowns the
   UI.BlizzInset(UI.frame) -- (the client runs it as the window shows)
   local fp = { UI.foot:GetPoint(1) }
   ok(fp[4] >= UI.BLZ_EDGE and fp[5] >= UI.BLZ_EDGE, "the footer clear of the thick border")
-  -- the thick border, a thin rim inside it, the name on the header plate
-  ok(UI.frame.blzRim and UI.frame.blzRim.__backdrop.edgeSize == 16, "the inner rim")
-  ok(string.find(UI.blzPlate.art.__tex or "", "UI%-DialogBox%-Header"), "the header plate")
+  -- one border; the title bar across the top, the close button at its end;
+  -- the pages in a rimmed panel under it
+  ok(UI.frame.blzRim and UI.frame.blzRim.__backdrop.edgeSize == 16, "the pages' rim")
+  ok(UI.blzTitleBar and UI.blzTitleBar.__backdrop.edgeSize == 16, "the title bar")
   eq(UI.blzTitle:GetText(), "BoW-EPGP")
   local cp = { UI.closeBtn:GetPoint(1) }
-  eq(cp[1], "TOPRIGHT") eq(cp[2], UI.frame)
+  eq(cp[2], UI.blzTitleBar)
   -- the switches on top: the Friends list's small tabs, the picked one open
   local seg = UI.pages.standings.seg
   local sw = seg.btns[seg.current]

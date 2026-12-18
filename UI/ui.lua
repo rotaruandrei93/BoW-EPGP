@@ -233,18 +233,6 @@ function UI.BlizzWindow(f)
     end
     tile()
     f.blzTile = tile
-    -- (the main window's border thick, as the game's big frames: the
-    -- dialog border again just inside the first, the metal between filled)
-    if f.blzThick then
-      local thick = CreateFrame("Frame", nil, f)
-      thick.blzSkip = true
-      thick:SetPoint("TOPLEFT", f, "TOPLEFT", 7, -7)
-      thick:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -7, 7)
-      thick:SetBackdrop({ edgeFile = "Interface\\DialogFrame\\UI-DialogBox-Border", edgeSize = 32,
-        insets = { left = 9, right = 9, top = 9, bottom = 9 } })
-      if thick.SetFrameLevel and f.GetFrameLevel then thick:SetFrameLevel(f:GetFrameLevel() or 0) end
-      f.blzInner = thick
-    end
     -- what is placed just inside its edge moves in past the thick border,
     -- whenever it shows (a child frame's OnShow comes with its window's)
     local watch = CreateFrame("Frame", nil, f)
@@ -272,7 +260,7 @@ end
 -- thick one. Only what is anchored inside, to the same point of the window
 -- (the tabs hang below it); its close button and its art stay.
 UI.BLZ_EDGE = 18
-UI.BLZ_MORE = 12 -- (room inside the main window's border beyond the others': its inner rim)
+UI.BLZ_MORE = 2 -- (room inside the main window's border beyond the others': its inner rim)
 local SIDES = { TOPLEFT = { -1, 1 }, TOPRIGHT = { 1, 1 }, BOTTOMLEFT = { -1, -1 }, BOTTOMRIGHT = { 1, -1 },
   LEFT = { -1, 0 }, RIGHT = { 1, 0 }, TOP = { 0, 1 }, BOTTOM = { 0, -1 } }
 function UI.BlizzInset(f)
@@ -1039,7 +1027,8 @@ function UI.BlizzDepth(frame)
   -- the inside: a darker, finer stone of its own, so a list or a panel
   -- stands apart from the window's stone round it
   if UI.BLZ_INSET and frame.GetScript then
-    local tiles = UI.BlizzTiles(frame, UI.BLZ_INSET, 128, 3)
+    -- (darkened further: the rows' text reads clearly on it)
+    local tiles = UI.BlizzTiles(frame, UI.BLZ_INSET, 128, 3, nil, 0.5, 0.5, 0.5)
     frame.blzInsetTiles = tiles
     -- (hidden and shown with the shadows)
     local hold = { tiles = tiles }
@@ -2883,42 +2872,49 @@ function UI:Create()
   -- metal rim round it, the name in the middle, the close button at its
   -- right end in the same rim
   if UI.Blizz() then
-    -- the Blizzard look, as the game's dialogs: the thick border, a thin
-    -- metal rim inside it round everything, the name on the dialog's
-    -- header plate over the top edge, the close button in the corner;
-    -- the guild and version on the left, who you are on the right
+    -- the Blizzard look, as the game's own big windows (the guild bank):
+    -- one border; a title bar across the top inside it, the name in its
+    -- middle, the guild and version on its left, who you are on its right,
+    -- the close button at its end; the pages in a panel framed by a thin
+    -- metal rim under it; the footer on a strip of its own below that
+    local bar = CreateFrame("Frame", nil, f)
+    bar.blzSkip = true
+    bar:SetPoint("TOPLEFT", f, "TOPLEFT", 10, -9)
+    bar:SetPoint("TOPRIGHT", f, "TOPRIGHT", -10, -9)
+    bar:SetHeight(28)
+    bar:SetBackdrop(UI.BLZ_BAR)
+    bar:SetBackdropColor(0, 0, 0, 0.55)
+    bar:SetBackdropBorderColor(1, 1, 1, 1)
+    if bar.SetFrameLevel then bar:SetFrameLevel((f:GetFrameLevel() or 0) + 1) end
+    self.blzTitleBar = bar
+    f.blzBar = bar
     local rim = CreateFrame("Frame", nil, f)
     rim.blzSkip = true
-    rim:SetPoint("TOPLEFT", f, "TOPLEFT", 15, -15)
-    rim:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -15, 15)
+    rim:SetPoint("TOPLEFT", f, "TOPLEFT", 10, -38)
+    rim:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -10, 30)
     rim:SetBackdrop(UI.BLZ_BAR_RIM)
     rim:SetBackdropBorderColor(1, 1, 1, 1)
     if rim.SetFrameLevel then rim:SetFrameLevel(f:GetFrameLevel() or 0) end
     f.blzRim = rim
-    local plate = CreateFrame("Frame", nil, f)
-    plate.blzSkip = true
-    plate:SetWidth(256) plate:SetHeight(64)
-    plate:SetPoint("TOP", f, "TOP", 0, 12)
-    if plate.SetFrameLevel then plate:SetFrameLevel((f:GetFrameLevel() or 0) + 4) end
-    local art = plate:CreateTexture(nil, "ARTWORK")
-    art:SetTexture("Interface\\DialogFrame\\UI-DialogBox-Header")
-    art:SetAllPoints(plate)
-    plate.art = art
-    self.blzPlate = plate
     title:Hide()
-    title = text(plate, "GameFontNormal")
-    title:SetPoint("TOP", plate, "TOP", 0, -14)
+    title = text(bar, "GameFontNormal")
+    title:SetPoint("CENTER", bar, "CENTER", 0, 0)
     title:SetText("BoW-EPGP")
     self.blzTitle = title
-    sub:ClearAllPoints()
-    sub:SetPoint("LEFT", f, "TOPLEFT", UI.PadX(), -(22 + UI.BLZ_MORE))
-    sub.blzSkip = true
+    -- (texts on the bar itself: the window's own would be under it)
+    local sub2 = text(bar, "GameFontDisableSmall", 0.66, 0.66, 0.66)
+    sub2:SetText(sub:GetText())
+    sub:Hide()
+    sub2:SetPoint("LEFT", bar, "LEFT", 12, 0)
     close:ClearAllPoints()
-    close:SetPoint("TOPRIGHT", f, "TOPRIGHT", -6, -6)
-    close:SetWidth(32) close:SetHeight(32)
-    who:ClearAllPoints()
-    who:SetPoint("RIGHT", f, "TOPRIGHT", -46, -(22 + UI.BLZ_MORE))
-    who.blzSkip = true
+    close:SetPoint("RIGHT", bar, "RIGHT", -3, 0)
+    close:SetWidth(24) close:SetHeight(24)
+    if close.SetFrameLevel then close:SetFrameLevel((bar:GetFrameLevel() or 0) + 2) end
+    local who2 = text(bar, "GameFontHighlightSmall", 0.66, 0.66, 0.66, "RIGHT")
+    who2:SetWidth(260)
+    who:Hide()
+    who2:SetPoint("RIGHT", close, "LEFT", -8, 0)
+    self.titleSub, self.who = sub2, who2
   end
 
   -- the menus at the top: an icon and a name
@@ -3059,10 +3055,11 @@ function UI:Create()
   if self.pendingH then local e = self.pendingH self.pendingH = nil self:Grow(e) end
 
   local foot = text(f, "GameFontDisableSmall", 0.66, 0.66, 0.66)
-  foot:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", UI.PadX(), UI.Blizz() and 18 + UI.BLZ_MORE or 10)
+  -- (the Blizzard look: on its strip under the pages' panel)
+  foot:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", UI.PadX(), UI.Blizz() and 14 or 10)
   self.foot = foot
   local hint = text(f, "GameFontDisableSmall", 0.66, 0.66, 0.66, "RIGHT")
-  hint:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -UI.PadX(), UI.Blizz() and 18 + UI.BLZ_MORE or 10)
+  hint:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -UI.PadX(), UI.Blizz() and 14 or 10)
   hint:SetText("/bowepgp  ·  drag the title to move")
 
   if sepgp_pfui and sepgp_pfui.Register then
@@ -3248,7 +3245,7 @@ function UI:LayoutNav()
     nb:ClearAllPoints()
     nb:SetPoint("TOPLEFT", f, "TOPLEFT", UI.PadX(), -UI.TopY())
     -- (down the whole side, to the footer; the figure at its foot)
-    nb:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", UI.PadX(), 36 + UI.BLZ_MORE)
+    nb:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", UI.PadX(), 40)
     UI.ShowIf(nb, not g.noNav and y > 0)
     if y > 0 then y = y + 14 end
   end
@@ -3389,7 +3386,7 @@ function UI:Footer()
   -- as wide as the room between the version and the close button
   local okW, room = pcall(function()
     -- (the Blizzard look: from the name in the middle of the title bar)
-    if self.blzPlate then return (self.frame:GetRight() - 46) - self.blzPlate:GetRight() - 6 end
+    if self.blzTitle then return self.closeBtn:GetLeft() - 8 - self.blzTitle:GetRight() - 16 end
     return self.closeBtn:GetLeft() - self.titleSub:GetRight() - 20
   end)
   if okW and room and room > 60 then self.who:SetWidth(room) end
