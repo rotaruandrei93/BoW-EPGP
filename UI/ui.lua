@@ -194,7 +194,7 @@ function UI.BlizzWindow(f)
     -- the game's border twice, one inside the other, each at its own size;
     -- one border at twice its size was blurred)
     f:SetBackdrop(UI.BLZ_SOLID)
-    local IN = f.blzThick and 18 or 10
+    local IN = 10
     -- (the client doesn't repeat a texture past its edge: one texture
     -- per tile, in a grid, the last ones cut to fit)
     -- (our own stone: the game's FrameGeneral stone isn't in every client)
@@ -259,7 +259,7 @@ end
 -- thick one. Only what is anchored inside, to the same point of the window
 -- (the tabs hang below it); its close button and its art stay.
 UI.BLZ_EDGE = 18
-UI.BLZ_MORE = 0 -- (room inside the main window's border beyond the others')
+UI.BLZ_MORE = 8 -- (room inside the main window's border beyond the others': its inner rim)
 local SIDES = { TOPLEFT = { -1, 1 }, TOPRIGHT = { 1, 1 }, BOTTOMLEFT = { -1, -1 }, BOTTOMRIGHT = { 1, -1 },
   LEFT = { -1, 0 }, RIGHT = { 1, 0 }, TOP = { 0, 1 }, BOTTOM = { 0, -1 } }
 function UI.BlizzInset(f)
@@ -2811,6 +2811,8 @@ function UI:Create()
   else
     f:SetPoint("CENTER", UIParent, "CENTER", 0, 40)
   end
+  -- (the Blizzard look: a thick border, a thin rim inside it)
+  if UI.Blizz() then f.blzThick = true end
   flat(f, 0.03, 0.03, 0.04, 0.95, 0.29, 0.29, 0.32)
   f:Hide()
   table.insert(UISpecialFrames, "BoWEPGPMainFrame")
@@ -2835,27 +2837,42 @@ function UI:Create()
   -- metal rim round it, the name in the middle, the close button at its
   -- right end in the same rim
   if UI.Blizz() then
-    local bar = UI.BlizzTitleBar(f, nil, 30, 0.35)
-    if bar.SetFrameLevel then bar:SetFrameLevel((f:GetFrameLevel() or 0) + 1) end
-    self.blzTitleBar = bar
+    -- the Blizzard look, as the game's dialogs: the thick border, a thin
+    -- metal rim inside it round everything, the name on the dialog's
+    -- header plate over the top edge, the close button in the corner;
+    -- the guild and version on the left, who you are on the right
+    local rim = CreateFrame("Frame", nil, f)
+    rim.blzSkip = true
+    rim:SetPoint("TOPLEFT", f, "TOPLEFT", 16, -16)
+    rim:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -16, 16)
+    rim:SetBackdrop(UI.BLZ_BAR_RIM)
+    rim:SetBackdropBorderColor(1, 1, 1, 1)
+    if rim.SetFrameLevel then rim:SetFrameLevel(f:GetFrameLevel() or 0) end
+    f.blzRim = rim
+    local plate = CreateFrame("Frame", nil, f)
+    plate.blzSkip = true
+    plate:SetWidth(256) plate:SetHeight(64)
+    plate:SetPoint("TOP", f, "TOP", 0, 12)
+    if plate.SetFrameLevel then plate:SetFrameLevel((f:GetFrameLevel() or 0) + 4) end
+    local art = plate:CreateTexture(nil, "ARTWORK")
+    art:SetTexture("Interface\\DialogFrame\\UI-DialogBox-Header")
+    art:SetAllPoints(plate)
+    plate.art = art
+    self.blzPlate = plate
     title:Hide()
-    title = text(bar, "GameFontNormal")
-    title:SetPoint("CENTER", bar, "CENTER", 0, 0)
+    title = text(plate, "GameFontNormal")
+    title:SetPoint("TOP", plate, "TOP", 0, -14)
     title:SetText("BoW-EPGP")
     self.blzTitle = title
-    -- (the line under the title and who you are: on the bar, over its fill)
-    local sub2 = text(bar, "GameFontDisableSmall", 0.66, 0.66, 0.66)
-    sub2:SetText(sub:GetText())
-    sub:Hide()
-    sub2:SetPoint("LEFT", bar, "LEFT", 12, 0)
-    local who2 = text(bar, "GameFontHighlightSmall", 0.66, 0.66, 0.66, "RIGHT")
-    who2:SetWidth(260)
-    who:Hide()
-    who2:SetPoint("RIGHT", bar, "RIGHT", -12, 0)
-    self.titleSub, self.who = sub2, who2
+    sub:ClearAllPoints()
+    sub:SetPoint("LEFT", f, "TOPLEFT", 28, -32)
+    sub.blzSkip = true
     close:ClearAllPoints()
-    close:SetPoint("TOPLEFT", bar, "TOPRIGHT", -2, 0)
-    close:SetWidth(32) close:SetHeight(30)
+    close:SetPoint("TOPRIGHT", f, "TOPRIGHT", -6, -6)
+    close:SetWidth(32) close:SetHeight(32)
+    who:ClearAllPoints()
+    who:SetPoint("RIGHT", f, "TOPRIGHT", -46, -32)
+    who.blzSkip = true
   end
 
   -- the menus at the top: an icon and a name
@@ -2996,10 +3013,10 @@ function UI:Create()
   if self.pendingH then local e = self.pendingH self.pendingH = nil self:Grow(e) end
 
   local foot = text(f, "GameFontDisableSmall", 0.66, 0.66, 0.66)
-  foot:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", UI.PadX(), UI.Blizz() and 20 or 10)
+  foot:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", UI.PadX(), UI.Blizz() and 26 or 10)
   self.foot = foot
   local hint = text(f, "GameFontDisableSmall", 0.66, 0.66, 0.66, "RIGHT")
-  hint:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -UI.PadX(), UI.Blizz() and 20 or 10)
+  hint:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -UI.PadX(), UI.Blizz() and 26 or 10)
   hint:SetText("/bowepgp  ·  drag the title to move")
 
   if sepgp_pfui and sepgp_pfui.Register then
@@ -3106,14 +3123,15 @@ function UI:LayoutTabs()
   local officer = admin()
   -- the Blizzard look: the game's tabs under the window, overlapping a little
   if UI.Blizz() then
-    x = 12
+    -- (from the window's left corner, flush under its border)
+    x = 4
     for _, g in ipairs(GROUPS) do
       local b = self.groupButtons[g.key]
       b:SetWidth(math.max(70, (b.label:GetStringWidth() or 40) + 40))
       if g.officer and not officer then b:Hide()
       else
         b:ClearAllPoints()
-        b:SetPoint("TOPLEFT", self.frame, "BOTTOMLEFT", x, 3)
+        b:SetPoint("TOPLEFT", self.frame, "BOTTOMLEFT", x, 6)
         b.tabX = x
         b:Show()
         x = x + b:GetWidth() - 16
@@ -3319,7 +3337,7 @@ function UI:Footer()
   -- as wide as the room between the version and the close button
   local okW, room = pcall(function()
     -- (the Blizzard look: from the name in the middle of the title bar)
-    if self.blzTitle then return self.blzTitleBar:GetRight() - self.blzTitle:GetRight() - 30 end
+    if self.blzPlate then return (self.frame:GetRight() - 46) - self.blzPlate:GetRight() - 6 end
     return self.closeBtn:GetLeft() - self.titleSub:GetRight() - 20
   end)
   if okW and room and room > 60 then self.who:SetWidth(room) end
@@ -3811,6 +3829,18 @@ function UI.builders.standings(p)
     end
   end)
   p.pin = pin
+  -- the Blizzard look: the views as the Friends list's tabs, standing on
+  -- the list (your row, then the list, a tab's height lower)
+  if UI.Blizz() then
+    pin:ClearAllPoints()
+    pin:SetPoint("TOPLEFT", p, "TOPLEFT", 0, -100)
+    pin:SetPoint("RIGHT", p, "RIGHT", 0, 0)
+    L:ClearAllPoints()
+    L:SetPoint("TOPLEFT", p, "TOPLEFT", 0, -128)
+    L:SetPoint("BOTTOMRIGHT", p, "BOTTOMRIGHT", 0, 20)
+    seg.dockTo = pin
+    seg:Place()
+  end
 
   local note = text(p, "GameFontDisableSmall", 0.66, 0.66, 0.66, "LEFT")
   note:SetPoint("BOTTOMLEFT", p, "BOTTOMLEFT", 0, 2)

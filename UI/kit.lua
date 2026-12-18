@@ -378,6 +378,13 @@ function K.headSeg(h, items, onPick)
   s.head = h
   function s:Place()
     self:ClearAllPoints()
+    -- (the Blizzard look: standing on its list, as the Friends list's tabs)
+    if self.dockTo then
+      self:SetPoint("BOTTOMLEFT", self.dockTo, "TOPLEFT", 8, -1)
+      if self.SetFrameLevel and self.dockTo.GetFrameLevel then self:SetFrameLevel((self.dockTo:GetFrameLevel() or 1) + 2) end
+      h:Fit()
+      return
+    end
     local tw = math.max(sw(h.title), 60)
     self:SetPoint("TOPLEFT", h.box, "TOPRIGHT", 10 + tw + 12, 2)
     h:Fit()

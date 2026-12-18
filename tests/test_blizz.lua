@@ -27,7 +27,7 @@ test("the window: the game's dialog frame; buttons, tick boxes and dropdowns the
   ok(UI.groupButtons.guild.tabOff[1].__shown, "Guild's not")
   ok(not raidTab.blzHl, "no panel-button glow on a tab's hover")
   local _, _, _, _, ty = raidTab:GetPoint(1)
-  ok(ty == 3 and raidTab.tabIsOn, "the tabs flush under the window's border")
+  ok(ty == 6 and raidTab.tabIsOn, "the tabs flush under the window's border")
   ok(not UI.frame.blzInner, "one border, at the game's own size")
   -- the side menu: the picked one on the blue bar
   ok(UI.tabButtons.standings.SetTabActive, "side menu as the game's filters")
@@ -38,12 +38,12 @@ test("the window: the game's dialog frame; buttons, tick boxes and dropdowns the
   UI.BlizzInset(UI.frame) -- (the client runs it as the window shows)
   local fp = { UI.foot:GetPoint(1) }
   ok(fp[4] >= UI.BLZ_EDGE and fp[5] >= UI.BLZ_EDGE, "the footer clear of the thick border")
-  -- the title bar along the top, in a thin rim, the close button at its end
-  local bar = UI.blzTitleBar
-  ok(bar and bar.__backdrop.edgeSize == 16, "the title bar's thin rim")
+  -- the thick border, a thin rim inside it, the name on the header plate
+  ok(UI.frame.blzRim and UI.frame.blzRim.__backdrop.edgeSize == 16, "the inner rim")
+  ok(string.find(UI.blzPlate.art.__tex or "", "UI%-DialogBox%-Header"), "the header plate")
   eq(UI.blzTitle:GetText(), "BoW-EPGP")
   local cp = { UI.closeBtn:GetPoint(1) }
-  eq(cp[2], bar)
+  eq(cp[1], "TOPRIGHT") eq(cp[2], UI.frame)
   -- the switches on top: the Friends list's small tabs, the picked one open
   local seg = UI.pages.standings.seg
   local sw = seg.btns[seg.current]
