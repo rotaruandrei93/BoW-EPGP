@@ -10,6 +10,7 @@ local PARTS = {
   { "ui.lua", "the window, minimap menu and tooltip", function()
       return type(sepgp_ui) == "table" and rawget(sepgp, "OpenMenu") and rawget(sepgp, "OnTooltipUpdate")
         and rawget(sepgp, "OnClick") and sepgp_ui.MinimapMenu end },
+  { "kit.lua", "the pages' shared parts", function() return sepgp_ui and sepgp_ui.kit and sepgp_ui.kit.primary end },
   { "calendarui.lua", "the Calendar and Resets pages", function() return sepgp_ui and sepgp_ui.builders and sepgp_ui.builders.calendar end },
   { "guildbankui.lua", "the Guild pages", function() return sepgp_ui and sepgp_ui.builders and sepgp_ui.builders.gbank end },
   { "guildbank.lua", "the guild bank", function() return type(sepgp_gbank) == "table" and sepgp_gbank.HookVault end },

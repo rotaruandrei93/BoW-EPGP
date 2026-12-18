@@ -945,6 +945,17 @@ function UI:OpenMenu(owner, items, width, atCursor, onClose)
       end)
       r:SetScript("OnLeave", function() this.hl:SetTexture(1, 1, 1, 0) end)
       r:SetScript("OnClick", function()
+        -- a risky one asks first, in place: "Sure? Click again"
+        if this.confirm and not (this.armedAt and GetTime() - this.armedAt < 3) then
+          this.armedAt = GetTime()
+          this.label:SetText(this.confirm)
+          this.label:SetTextColor(1, 0.3, 0.3)
+          this.hl:SetTexture(1, 0.2, 0.2, 0.18)
+          if A:On("press") then
+            A:Tween(this.label, "sure", 1.25, 1, A:Dur("press", 0.25), function(o, v) o:SetAlpha(math.min(1, 2 - v)) end, nil, A.ease.out)
+          end
+          return
+        end
         local fn = this.func
         UI:CloseMenu()
         if fn then fn() end
@@ -952,6 +963,7 @@ function UI:OpenMenu(owner, items, width, atCursor, onClose)
       m.rows[i] = r
     end
     r.func, r.isTitle, r.hover = it.func, it.title or it.divider, it.hover
+    r.confirm, r.armedAt = it.confirm, nil
     -- a divider: a thin line across, a short row
     if it.divider and not r.line then
       r.line = r:CreateTexture(nil, "ARTWORK")
@@ -1016,6 +1028,21 @@ function UI:OpenMenu(owner, items, width, atCursor, onClose)
   end
   m.catcher:Show()
   m:Show()
+  -- it drops open: fades in and slides the last few pixels down, its rows
+  -- following one after another
+  if A:On("windows") then
+    local n = table.getn(items)
+    A:Tween(m, "drop", 0, 1, A:Dur("windows", 0.16), function(o, v) o:SetAlpha(v) end, nil, A.ease.out)
+    for i = 1, n do
+      local r = m.rows[i]
+      local delay = math.min(i - 1, 10) * 0.018
+      r:SetAlpha(0)
+      A:Tween(r, "drop", -delay / 0.14, 1, A:Dur("windows", 0.14 + delay), function(o, v) o:SetAlpha(math.max(0, v)) end, nil, A.ease.out)
+    end
+  else
+    m:SetAlpha(1)
+    for i = 1, table.getn(items) do m.rows[i]:SetAlpha(1) end
+  end
   return m
 end
 
@@ -1042,7 +1069,7 @@ local function dropdown(parent, width, choices, onPick, onHover, onClose)
     for _, ch in ipairs(choices()) do
       local value = ch.value
       table.insert(items, { text = ch.text, checked = ch.checked, title = ch.title, divider = ch.divider, newColumn = ch.newColumn, color = ch.color,
-        func = not ch.title and function() onPick(value) end or nil,
+        func = not ch.title and function() UI.kitReveal = GetTime() onPick(value) end or nil,
         hover = onHover and not ch.title and function() onHover(value) end or nil })
     end
     UI:OpenMenu(this, items, this:GetWidth(), nil, onClose)
@@ -1506,6 +1533,8 @@ local function list(parent, columns, nrows, decorate)
     self.step = step
     for r, row in ipairs(self.rows) do
       row:SetHeight(step)
+      A:Stop(row, "reveal")
+      row.revealAt, row.revealAt2 = nil, nil
       row:ClearAllPoints()
       row:SetPoint("TOPLEFT", self, "TOPLEFT", 0, -18 - (r - 1) * step)
       row:SetPoint("RIGHT", self, "RIGHT", -14, 0)
@@ -1534,12 +1563,23 @@ local function list(parent, columns, nrows, decorate)
     if max == 0 then self.scrollbar:Hide() else self.scrollbar:Show() end
     self:Render()
   end
+  -- L:Reveal(): the next fill comes in row by row (a view or filter just
+  -- changed; picking from a menu or a switch does it on its own)
+  function L:Reveal() self.revealNext = true end
   function L:Render()
     for r = self.nrows + 1, self.maxRows do self.rows[r].item = nil self.rows[r]:Hide() end
+    local reveal = self.revealNext or (UI.kitReveal and GetTime() - UI.kitReveal < 0.35)
+    self.revealNext = nil
+    if reveal and not (self:IsVisible() and A:On("tabs")) then reveal = false end
+    if reveal then UI.kitReveal = nil end
+    local shown = 0
     for r = 1, self.nrows do
       local row = self.rows[r]
       local item = self.data[r + self.offset]
+      local before = row.shownKey
+      local beforeBg = row.base
       row.item = item
+      row.shownKey = item and (item.key or item.cells[1]) or nil
       if item then
         for i = 1, table.getn(columns) do
           row.cells[i]:SetText(item.cells[i] or "")
@@ -1548,12 +1588,48 @@ local function list(parent, columns, nrows, decorate)
         -- every other row a little lighter, if chosen
         local stripe = A:Pref("listStripes") and math.mod(r + self.offset, 2) == 0
         row.base = item.bg or (stripe and { 1, 1, 1, 0.035 }) or { 1, 1, 1, 0 }
-        A:Stop(row, "bg")
-        row.curBg = nil
-        row.bg:SetTexture(unpack(row.base))
-        row:SetAlpha(item.alpha or 1)
+        local b0 = beforeBg
+        if not reveal and before and before == row.shownKey and b0 and row:IsVisible()
+            and (b0[1] ~= row.base[1] or b0[2] ~= row.base[2] or b0[3] ~= row.base[3] or (b0[4] or 0) ~= (row.base[4] or 0)) then
+          -- the same row picked or let go: its colour eases over
+          row.curBg = row.curBg or b0
+          UI.FadeRow(row, row.base, 0.18)
+        elseif not (row.curBg and A:Busy(row, "bg") and before == row.shownKey) then
+          A:Stop(row, "bg")
+          row.curBg = nil
+          row.bg:SetTexture(unpack(row.base))
+        end
+        local alpha = item.alpha or 1
+        row:SetAlpha(alpha)
         if self.renderRow then self.renderRow(row, item) end
         row:Show()
+        shown = shown + 1
+        if reveal then
+          -- one after another, each sliding the last few pixels in
+          local p1, rel, rp, x0, y0 = row:GetPoint(1)
+          if row.revealAt then p1, rel, rp, x0, y0 = unpack(row.revealAt)
+          else
+            local q1, qrel, qrp, qx, qy = row:GetPoint(2)
+            row.revealAt2 = q1 and { q1, qrel, qrp, qx or 0, qy or 0 } or nil
+          end
+          local delay = math.min(shown - 1, 14) * 0.022
+          local d = 0.2 + delay
+          local lead = delay / d
+          row.revealAt = p1 and { p1, rel, rp, x0 or 0, y0 or 0 } or nil
+          row:SetAlpha(0)
+          A:Tween(row, "reveal", 0, 1, A:Dur("tabs", d), function(o, v)
+            local t = math.max(0, (v - lead) / (1 - lead))
+            local e = A.ease.out(t)
+            o:SetAlpha(alpha * e)
+            local at = o.revealAt
+            if at then
+              o:ClearAllPoints()
+              o:SetPoint(at[1], at[2], at[3], at[4] + (1 - e) * 8, at[5])
+              -- (the row's other edge, if it had one, follows)
+              if o.revealAt2 then local b2 = o.revealAt2 o:SetPoint(b2[1], b2[2], b2[3], b2[4] + (1 - e) * 8, b2[5]) end
+            end
+          end, function(o) o.revealAt, o.revealAt2 = nil, nil end, A.ease.linear)
+        end
       else
         row:Hide()
       end

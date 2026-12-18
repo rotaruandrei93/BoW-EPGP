@@ -85,6 +85,7 @@ crafters.lua
 attune.lua
 worldcal.lua
 ui.lua
+kit.lua
 calendarui.lua
 rankingsui.lua
 rankingsui2.lua
