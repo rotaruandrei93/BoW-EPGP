@@ -28,7 +28,7 @@ test("the window: the game's dialog frame; buttons, tick boxes and dropdowns the
   ok(not raidTab.blzHl, "no panel-button glow on a tab's hover")
   local _, _, _, _, ty = raidTab:GetPoint(1)
   ok(ty == 6 and raidTab.tabIsOn, "the tabs flush under the window's border")
-  ok(not UI.frame.blzInner, "one border, at the game's own size")
+  ok(UI.frame.blzInner and UI.frame.blzInner.__backdrop.edgeSize == 32, "the border thick: the game's twice, filled between")
   -- the side menu: the picked one on the blue bar
   ok(UI.tabButtons.standings.SetTabActive, "side menu as the game's filters")
   ok(string.find(UI.tabButtons.standings.blzBg.__tex or "", "FilterBg"), "each on the auction house filter's bar")

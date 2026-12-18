@@ -233,6 +233,18 @@ function UI.BlizzWindow(f)
     end
     tile()
     f.blzTile = tile
+    -- (the main window's border thick, as the game's big frames: the
+    -- dialog border again just inside the first, the metal between filled)
+    if f.blzThick then
+      local thick = CreateFrame("Frame", nil, f)
+      thick.blzSkip = true
+      thick:SetPoint("TOPLEFT", f, "TOPLEFT", 7, -7)
+      thick:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -7, 7)
+      thick:SetBackdrop({ edgeFile = "Interface\\DialogFrame\\UI-DialogBox-Border", edgeSize = 32,
+        insets = { left = 9, right = 9, top = 9, bottom = 9 } })
+      if thick.SetFrameLevel and f.GetFrameLevel then thick:SetFrameLevel(f:GetFrameLevel() or 0) end
+      f.blzInner = thick
+    end
     -- what is placed just inside its edge moves in past the thick border,
     -- whenever it shows (a child frame's OnShow comes with its window's)
     local watch = CreateFrame("Frame", nil, f)
@@ -259,7 +271,7 @@ end
 -- thick one. Only what is anchored inside, to the same point of the window
 -- (the tabs hang below it); its close button and its art stay.
 UI.BLZ_EDGE = 18
-UI.BLZ_MORE = 8 -- (room inside the main window's border beyond the others': its inner rim)
+UI.BLZ_MORE = 12 -- (room inside the main window's border beyond the others': its inner rim)
 local SIDES = { TOPLEFT = { -1, 1 }, TOPRIGHT = { 1, 1 }, BOTTOMLEFT = { -1, -1 }, BOTTOMRIGHT = { 1, -1 },
   LEFT = { -1, 0 }, RIGHT = { 1, 0 }, TOP = { 0, 1 }, BOTTOM = { 0, -1 } }
 function UI.BlizzInset(f)
@@ -2843,8 +2855,8 @@ function UI:Create()
     -- the guild and version on the left, who you are on the right
     local rim = CreateFrame("Frame", nil, f)
     rim.blzSkip = true
-    rim:SetPoint("TOPLEFT", f, "TOPLEFT", 16, -16)
-    rim:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -16, 16)
+    rim:SetPoint("TOPLEFT", f, "TOPLEFT", 15, -15)
+    rim:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -15, 15)
     rim:SetBackdrop(UI.BLZ_BAR_RIM)
     rim:SetBackdropBorderColor(1, 1, 1, 1)
     if rim.SetFrameLevel then rim:SetFrameLevel(f:GetFrameLevel() or 0) end
@@ -2865,13 +2877,13 @@ function UI:Create()
     title:SetText("BoW-EPGP")
     self.blzTitle = title
     sub:ClearAllPoints()
-    sub:SetPoint("LEFT", f, "TOPLEFT", 28, -32)
+    sub:SetPoint("LEFT", f, "TOPLEFT", UI.PadX(), -(22 + UI.BLZ_MORE))
     sub.blzSkip = true
     close:ClearAllPoints()
     close:SetPoint("TOPRIGHT", f, "TOPRIGHT", -6, -6)
     close:SetWidth(32) close:SetHeight(32)
     who:ClearAllPoints()
-    who:SetPoint("RIGHT", f, "TOPRIGHT", -46, -32)
+    who:SetPoint("RIGHT", f, "TOPRIGHT", -46, -(22 + UI.BLZ_MORE))
     who.blzSkip = true
   end
 
@@ -3013,10 +3025,10 @@ function UI:Create()
   if self.pendingH then local e = self.pendingH self.pendingH = nil self:Grow(e) end
 
   local foot = text(f, "GameFontDisableSmall", 0.66, 0.66, 0.66)
-  foot:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", UI.PadX(), UI.Blizz() and 26 or 10)
+  foot:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", UI.PadX(), UI.Blizz() and 18 + UI.BLZ_MORE or 10)
   self.foot = foot
   local hint = text(f, "GameFontDisableSmall", 0.66, 0.66, 0.66, "RIGHT")
-  hint:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -UI.PadX(), UI.Blizz() and 26 or 10)
+  hint:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -UI.PadX(), UI.Blizz() and 18 + UI.BLZ_MORE or 10)
   hint:SetText("/bowepgp  ·  drag the title to move")
 
   if sepgp_pfui and sepgp_pfui.Register then
@@ -3202,7 +3214,7 @@ function UI:LayoutNav()
     nb:ClearAllPoints()
     nb:SetPoint("TOPLEFT", f, "TOPLEFT", UI.PadX(), -UI.TopY())
     -- (down the whole side, to the footer; the figure at its foot)
-    nb:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", UI.PadX(), 44)
+    nb:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", UI.PadX(), 36 + UI.BLZ_MORE)
     UI.ShowIf(nb, not g.noNav and y > 0)
     if y > 0 then y = y + 14 end
   end

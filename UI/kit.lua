@@ -380,7 +380,8 @@ function K.headSeg(h, items, onPick)
     self:ClearAllPoints()
     -- (the Blizzard look: standing on its list, as the Friends list's tabs)
     if self.dockTo then
-      self:SetPoint("BOTTOMLEFT", self.dockTo, "TOPLEFT", 8, -1)
+      -- (clear of the column heads' own tabs, which stand 3 above the list)
+      self:SetPoint("BOTTOMLEFT", self.dockTo, "TOPLEFT", 8, 6)
       if self.SetFrameLevel and self.dockTo.GetFrameLevel then self:SetFrameLevel((self.dockTo:GetFrameLevel() or 1) + 2) end
       h:Fit()
       return
