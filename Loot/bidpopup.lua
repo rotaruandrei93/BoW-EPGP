@@ -595,8 +595,7 @@ local function anchorMode(f, mode)
   f.closeBtn:ClearAllPoints()
   if f.blzBar and not slim then
     f.blzBar:Show()
-    f.closeBtn:SetPoint("TOPLEFT", f.blzBar, "TOPRIGHT", -2, 0)
-    f.closeBtn:SetWidth(32) f.closeBtn:SetHeight(26)
+    S().BlizzBarClose(f.closeBtn, f.blzBar)
   else
     if f.blzBar then f.blzBar:Hide() f.closeBtn:SetWidth(30) f.closeBtn:SetHeight(30) end
     f.closeBtn:SetPoint("TOPRIGHT", f, "TOPRIGHT", S().Blizz() and -4 or -6, slim and (S().Blizz() and -7 or -9) or (S().Blizz() and -4 or -6))

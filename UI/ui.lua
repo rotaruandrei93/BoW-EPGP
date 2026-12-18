@@ -973,7 +973,7 @@ function UI.BlizzTitleBar(f, close, h, fill)
   local bar = CreateFrame("Frame", nil, f)
   bar.blzSkip = true
   bar:SetPoint("TOPLEFT", f, "TOPLEFT", 10, -8)
-  bar:SetPoint("TOPRIGHT", f, "TOPRIGHT", -40, -8)
+  bar:SetPoint("TOPRIGHT", f, "TOPRIGHT", -10, -8)
   bar:SetHeight(h)
   bar:SetBackdrop(fill and UI.BLZ_BAR or UI.BLZ_BAR_RIM)
   if fill then bar:SetBackdropColor(0, 0, 0, fill) end
@@ -989,13 +989,25 @@ function UI.BlizzTitleBar(f, close, h, fill)
   rim:SetBackdropBorderColor(1, 1, 1, 1)
   if rim.SetFrameLevel and f.GetFrameLevel then rim:SetFrameLevel(f:GetFrameLevel() or 0) end
   f.blzRim = rim
-  if close then
-    close:ClearAllPoints()
-    close:SetPoint("TOPLEFT", bar, "TOPRIGHT", -2, 0)
-    close:SetWidth(32) close:SetHeight(h)
-  end
+  if close then UI.BlizzBarClose(close, bar) end
   f.blzBar = bar
   return bar
+end
+-- a close button inside a title bar, at its right end: the game's X alone,
+-- no rim of its own (the bar's is round it)
+function UI.BlizzBarClose(close, bar)
+  close:ClearAllPoints()
+  close:SetPoint("RIGHT", bar, "RIGHT", -4, 0)
+  local s = math.max(18, (bar:GetHeight() or 28) - 8)
+  close:SetWidth(s) close:SetHeight(s)
+  close.SetBackdropColor, close.SetBackdropBorderColor = nil, nil
+  close:SetBackdrop(nil)
+  close.SetBackdropColor, close.SetBackdropBorderColor = function() end, function() end
+  for _, g in ipairs({ "GetNormalTexture", "GetPushedTexture", "GetHighlightTexture" }) do
+    local t = close[g] and close[g](close)
+    if t and t.ClearAllPoints then t:ClearAllPoints() t:SetAllPoints(close) end
+  end
+  if close.SetFrameLevel and bar.GetFrameLevel then close:SetFrameLevel((bar:GetFrameLevel() or 0) + 2) end
 end
 UI.BLZ_BAR_RIM = { edgeFile = "Interface\\DialogFrame\\UI-DialogBox-Border", edgeSize = 16,
   insets = { left = 4, right = 4, top = 4, bottom = 4 } }
@@ -2907,10 +2919,7 @@ function UI:Create()
     sub2:SetText(sub:GetText())
     sub:Hide()
     sub2:SetPoint("LEFT", bar, "LEFT", 12, 0)
-    close:ClearAllPoints()
-    close:SetPoint("RIGHT", bar, "RIGHT", -3, 0)
-    close:SetWidth(24) close:SetHeight(24)
-    if close.SetFrameLevel then close:SetFrameLevel((bar:GetFrameLevel() or 0) + 2) end
+    UI.BlizzBarClose(close, bar)
     local who2 = text(bar, "GameFontHighlightSmall", 0.66, 0.66, 0.66, "RIGHT")
     who2:SetWidth(260)
     who:Hide()

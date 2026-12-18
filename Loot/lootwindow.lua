@@ -555,7 +555,7 @@ function LW:Frame()
   local text, flat, button = U.text, U.flat, U.button
   -- the Blizzard look: room inside the game's thick border
   local blz = U.Blizz()
-  if blz then PAD, HEAD = 18, 58 end
+  if blz then PAD, HEAD = 18, 48 end
   local f = CreateFrame("Frame", "BoWEPGPLootWindow", UIParent)
   if sepgp_scale then sepgp_scale(f, "ui") end
   f:SetWidth(W) f:SetHeight(200)
@@ -606,25 +606,15 @@ function LW:Frame()
   -- the Blizzard look: the title on the auction house's title bar, the
   -- close button at its end ("..." just inside it)
   if blz then
-    -- the game's loot window: dark, see-through a little, in the thin
-    -- grey border; no stone, no rim inside
-    f:SetBackdrop({
-      bgFile = "Interface\\Tooltips\\UI-Tooltip-Background",
-      edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
-      tile = true, tileSize = 16, edgeSize = 16,
-      insets = { left = 4, right = 4, top = 4, bottom = 4 },
-    })
-    f.blzOwnBg = { 0.04, 0.04, 0.04, 0.9 }
-    local setBg = f.blzSetBg or f.SetBackdropColor
-    setBg(f, 0.04, 0.04, 0.04, 0.9)
-    if f.blzSetBorder then f:blzSetBorder(0.6, 0.6, 0.6, 1) else f:SetBackdropBorderColor(0.6, 0.6, 0.6, 1) end
-    f.blzStoneOff = true
-    if f.blzTile then f.blzTile() end
-    U.BlizzTitleBar(f, close, 28, 0.7)
+    -- the game's loot window: solid, on the stone, in the dialog border;
+    -- the title bar after the portrait, its texts in its middle
+    U.BlizzTitleBar(f, close, 28)
     if f.blzRim then f.blzRim:Hide() end
     f.blzBar:SetPoint("TOPLEFT", f, "TOPLEFT", 52, -8)
+    title:ClearAllPoints()
+    title:SetPoint("LEFT", f.blzBar, "LEFT", 14, 0)
     more:ClearAllPoints()
-    more:SetPoint("RIGHT", f.blzBar, "RIGHT", -6, 0)
+    more:SetPoint("RIGHT", close, "LEFT", -4, 0)
     -- the game's loot window's portrait: the skull in a round rim,
     -- over the top-left corner
     local pf = CreateFrame("Frame", nil, f)
@@ -760,8 +750,10 @@ function LW:Frame()
       r.slot = slot
       local plate = r:CreateTexture(nil, "BACKGROUND")
       plate:SetTexture("Interface\\QuestFrame\\UI-QuestItemNameFrame")
-      plate:SetHeight(62) plate:SetWidth(240)
+      -- (across the row, under its buttons: no empty column)
+      plate:SetHeight(62)
       plate:SetPoint("LEFT", icon, "RIGHT", -10, 0)
+      plate:SetPoint("RIGHT", r, "RIGHT", -(PAD - 8), 0)
       r.plate = plate
       local hl = r:CreateTexture(nil, "HIGHLIGHT")
       hl:SetTexture("Interface\\Buttons\\ButtonHilight-Square")
@@ -1028,7 +1020,9 @@ function LW:Refresh()
     rightmost:SetPoint("TOPRIGHT", f, "TOPRIGHT", -PAD, -y)
     if showAll and showTake then
       f.take:ClearAllPoints()
-      f.take:SetPoint("RIGHT", f.callAll, "LEFT", -6, 0)
+      -- (the Blizzard look: one at each side, no empty corner)
+      if sepgp_ui.Blizz() then f.take:SetPoint("TOPLEFT", f, "TOPLEFT", PAD, -y)
+      else f.take:SetPoint("RIGHT", f.callAll, "LEFT", -6, 0) end
     end
     y = y + 28
   end
