@@ -147,6 +147,9 @@ function P:Panel()
     if prefs and prefs.Refresh then prefs:Refresh() end
   end)
   close:SetPoint("TOPRIGHT", f, "TOPRIGHT", -6, -6)
+  -- (no close button of its own: it's part of Settings, hidden or shown
+  -- from its "..." menu; kept for old callers)
+  close:Hide() close.Show = function() end
   f.closeBtn = close
   -- the stage: a dark area the scenes play in
   local stage = CreateFrame("Frame", nil, f)

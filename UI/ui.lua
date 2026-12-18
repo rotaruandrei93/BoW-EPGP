@@ -6474,7 +6474,14 @@ function UI.builders.prefs(p)
   reset:Hide()
   K.headMore(head, function()
     local items = {}
-    if UI:State().previewHidden then table.insert(items, { text = "Show the Preview", func = showPreviewNow }) end
+    if UI:State().previewHidden then table.insert(items, { text = "Show the Preview", func = showPreviewNow })
+    else
+      table.insert(items, { text = "Hide the Preview", func = function()
+        UI:State().previewHidden = true
+        if sepgp_preview then sepgp_preview:Hide() end
+        p:Refresh()
+      end })
+    end
     table.insert(items, { text = "Share These Settings", func = function() showSection("share") end })
     table.insert(items, { text = "Back to Defaults (All Settings)", danger = true, func = function()
       this = reset

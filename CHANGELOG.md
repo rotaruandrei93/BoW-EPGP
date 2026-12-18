@@ -10,6 +10,7 @@
   - the game's scroll bars (arrows and knob), options sliders, status bars and close buttons, in every window: the bid window, the roll popup, the loot window, the "You Won" banner and the Settings preview too;
   - solid windows on the game's textured stone background (as the quest log and the options window), laid tile by tile, whatever the see-through setting;
   - no animations: things appear at once, as the game's windows do. The "You Won" banner still plays its own.
+  - the Settings preview has no close button (in either look): hide or show it from Settings' "..." menu;
   - only the Settings that do something in it: no Colours, Animations or Docking sections (it keeps the game's colours and solid windows, and the bid window isn't docked in a pfUI chat panel).
   - the main window's border twice as thick, matching its close button's rim; texts and buttons near any window's edge are moved in clear of the border; the header shows the version alone;
   - its own stone background, drawn for the addon (dark and rocky, tiled without seams), since not every client has the game's;
