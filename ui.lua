@@ -2452,40 +2452,22 @@ function UI.builders.standings(p)
   p.sortBy, p.sortDesc = state.sortBy, state.sortDesc
   p.view = state.standView or (sepgp_raidonly and "raid" or "guild")
 
-  -- one line: In the raid / Guild / Alts, Group by class ... class, Find
-  local views = {}
-  local function viewTab(key, label, x)
-    local b = button(p, label, function()
-      p.view = key
-      UI:State().standView = key
-      if key ~= "alts" then sepgp_raidonly = (key == "raid") sepgp:SetRefresh(true) end
-      p.list.offset = 0
-      p:Refresh()
-    end)
-    b.key = key
-    views[key] = b
-    return b
-  end
-  local vRaid = viewTab("raid", "In the raid")
-  vRaid:SetPoint("TOPLEFT", p, "TOPLEFT", 0, 0)
-  local vGuild = viewTab("guild", "Guild")
-  vGuild:SetPoint("LEFT", vRaid, "RIGHT", 4, 0)
-  local vAlts = viewTab("alts", "Alts")
-  vAlts:SetPoint("LEFT", vGuild, "RIGHT", 4, 0)
-  p.views = views
-  local group = checkbox(p, "Group by class", function(_, v)
-    sepgp_groupbyclass = v
-    sepgp_groupbyarmor, sepgp_groupbyrole = false, false
+  -- the head: Standings, a line about it, the views, Find; then the bar
+  local K = UI.kit
+  local head = K.head(p, "INV_Misc_Book_09", "Standings")
+  local seg = K.headSeg(head, { { "raid", "In the Raid" }, { "guild", "Guild" }, { "alts", "Alts" } }, function(key)
+    p.view = key
+    UI:State().standView = key
+    if key ~= "alts" then sepgp_raidonly = (key == "raid") sepgp:SetRefresh(true) end
+    p.list.offset = 0
     p:Refresh()
   end)
-  group:SetPoint("LEFT", vAlts, "RIGHT", 16, 0)
-  local find = editbox(p, 150, function() p:Refresh() end)
-  find:SetPoint("TOPRIGHT", p, "TOPRIGHT", 0, -1)
-  local findL = text(p, "GameFontDisableSmall", 0.66, 0.66, 0.66)
-  findL:SetText("Find")
-  findL:SetPoint("RIGHT", find, "LEFT", -6, 0)
-  local cls = dropdown(p, 110, function()
-    local out = { { text = "All classes", value = false, checked = not p.classFilter } }
+  p.seg, p.head = seg, head
+  local find = K.find(head, 150, function() p:Refresh() end)
+  local bar = K.bar(p)
+  local showL = K.lbl(bar, "Show")
+  local cls = dropdown(bar, 120, function()
+    local out = { { text = "All Classes", value = false, checked = not p.classFilter } }
     for _, c in ipairs(CLASSES) do table.insert(out, { text = c, value = c, checked = p.classFilter == c }) end
     return out
   end, function(v)
@@ -2493,7 +2475,23 @@ function UI.builders.standings(p)
     UI:State().classFilter = p.classFilter
     p:Refresh()
   end)
-  cls:SetPoint("RIGHT", findL, "LEFT", -10, 0)
+  cls.squeeze, cls.gap = true, 8
+  local group = checkbox(bar, "Group by Class", function(_, v)
+    sepgp_groupbyclass = v
+    sepgp_groupbyarmor, sepgp_groupbyrole = false, false
+    UI.kitReveal = GetTime()
+    p:Refresh()
+  end)
+  group.gap = 14
+  bar:Set({ showL, cls, group })
+  bar:Actions(function()
+    return {
+      { text = "Export", func = function() sepgp_standings:Export() end },
+      admin() and { text = "Manage Alts", officer = true, func = function() UI:OpenAlts() end } or {},
+      admin() and { text = "Import", officer = true, func = function() sepgp_standings:Import() end } or {},
+    }
+  end)
+  p.bar = bar
 
   local COLS = {
     indent = 22,
@@ -2520,8 +2518,8 @@ function UI.builders.standings(p)
     row.prBar:SetPoint("LEFT", row, "LEFT", x, 0)
   end
   local L = list(p, COLS, 18, decorate)
-  L:SetPoint("TOPLEFT", p, "TOPLEFT", 0, -58)
-  L:SetPoint("BOTTOMRIGHT", p, "BOTTOMRIGHT", 0, 28)
+  L:SetPoint("TOPLEFT", p, "TOPLEFT", 0, -106)
+  L:SetPoint("BOTTOMRIGHT", p, "BOTTOMRIGHT", 0, 20)
   local function paintBar(row, item, maxPR)
     local w = (maxPR > 0 and item.pr > 0) and math.max(1, math.floor(PR_BAR_W * math.min(1, item.pr / maxPR) + 0.5)) or 0
     if w > 0 then row.prBar:SetWidth(w) row.prBar:Show() else row.prBar:Hide() end
@@ -2535,7 +2533,7 @@ function UI.builders.standings(p)
   -- your own row, pinned above the list while it scrolls
   local pin = CreateFrame("Button", nil, p)
   pin:SetHeight(22)
-  pin:SetPoint("TOPLEFT", p, "TOPLEFT", 0, -30)
+  pin:SetPoint("TOPLEFT", p, "TOPLEFT", 0, -78)
   pin:SetPoint("RIGHT", p, "RIGHT", -14, 0)
   flat(pin, 0.06, 0.09, 0.16, 1, 0.2, 0.32, 0.55)
   pin.cells = {}
@@ -2560,15 +2558,8 @@ function UI.builders.standings(p)
   end)
   p.pin = pin
 
-  local export = button(p, "Export", function() sepgp_standings:Export() end)
-  p.export = export
-  export:SetPoint("BOTTOMRIGHT", p, "BOTTOMRIGHT", 0, 0)
-  local import = button(p, "Import", function() sepgp_standings:Import() end)
-  import:SetPoint("RIGHT", export, "LEFT", -6, 0)
-  local alts = button(p, "Manage alts", function() UI:OpenAlts() end)
-  alts:SetPoint("RIGHT", import, "LEFT", -6, 0)
   local note = text(p, "GameFontDisableSmall", 0.66, 0.66, 0.66, "LEFT")
-  note:SetPoint("BOTTOMLEFT", p, "BOTTOMLEFT", 0, 5)
+  note:SetPoint("BOTTOMLEFT", p, "BOTTOMLEFT", 0, 2)
   note:SetHeight(12)
   note.sepgpTruncates = true
   p.list, p.find, p.note, p.group = L, find, note, group
@@ -2605,11 +2596,10 @@ function UI.builders.standings(p)
   local function plain(s) return (string.gsub(s or "", "|c%x%x%x%x%x%x%x%x(.-)|r", "%1")) end
 
   function p:Refresh()
-    for k, b in pairs(self.views) do paintViewTab(b, k == self.view) end
+    self.seg:Set(self.view)
     group:SetChecked(sepgp_groupbyclass and true or false)
-    cls:SetLabel(self.classFilter or "All classes")
-    -- (Export and Import: officers' tools)
-    if admin() then import:Show() alts:Show() export:Show() else import:Hide() alts:Hide() export:Hide() end
+    cls:SetLabel(self.classFilter or "All Classes")
+    self.bar:Place()
     local alts = self.view == "alts"
     local keepRaid = sepgp_raidonly
     if alts then sepgp_raidonly = nil end
@@ -2716,7 +2706,11 @@ function UI.builders.standings(p)
       pin.none:SetText(alts and "Your alts show here once they are linked to your main."
         or (self.view == "raid" and "You aren't in this list: no EP yet, or not in the raid." or "You aren't in this list: no EP yet."))
     end
-    self.note:SetWidth(math.max(100, (self:GetWidth() or 752) - (admin() and 250 or 70)))
+    -- the head's line: how many, and where you stand
+    local sub = string.format("%d players", table.getn(data))
+    if mineRow then sub = sub .. string.format(" · you're %s, PR %.2f", UI.Ordinal and UI.Ordinal(mineRow.place) or ("#" .. mineRow.place), mineRow.pr) end
+    self.head:Set(nil, sub)
+    self.note:SetWidth(math.max(100, (self:GetWidth() or 752) - 4))
     self.note:SetText(string.format("%d players. Att. = nights with raid EP, of the last %d. Week = PR change in 7 days.%s",
       table.getn(data), nights, admin() and " Right-click: Give EP / GP, history." or " Right-click: history."))
   end
@@ -3030,25 +3024,31 @@ end
 
 function UI.builders.log(p)
   local H = sepgp_historyMod
-  local fl = text(p, "GameFontDisableSmall", 0.66, 0.66, 0.66)
-  fl:SetText("Player")
-  fl:SetPoint("TOPLEFT", p, "TOPLEFT", 0, -4)
-  local filter = editbox(p, 150, function() p:Refresh() end)
-  filter:SetPoint("LEFT", fl, "RIGHT", 6, 0)
-  p.kindFilter = nil
-  local kinds = dropdown(p, 100, function()
+  local K = UI.kit
+  -- the head: EP/GP Log, how many, Find Player; the bar: what to show
+  local head = K.head(p, "INV_Misc_Note_02", "EP/GP Log")
+  local filter = K.find(head, 150, function() p:Refresh() end, "Find Player")
+  local bar = K.bar(p)
+  local showL = K.lbl(bar, "Show")
+  p.kindFilter, p.since = nil, nil
+  local kinds = dropdown(bar, 110, function()
     return { { text = "EP and GP", value = false, checked = not p.kindFilter },
-             { text = "EP only", value = "EP", checked = p.kindFilter == "EP" },
-             { text = "GP only", value = "GP", checked = p.kindFilter == "GP" },
-             { text = "Loot only", value = "LOOT", checked = p.kindFilter == "LOOT" } }
+             { text = "EP Only", value = "EP", checked = p.kindFilter == "EP" },
+             { text = "GP Only", value = "GP", checked = p.kindFilter == "GP" },
+             { text = "Loot Only", value = "LOOT", checked = p.kindFilter == "LOOT" } }
   end, function(v) p.kindFilter = v or nil p:Refresh() end)
-  kinds:SetPoint("LEFT", filter, "RIGHT", 10, 0)
-  local count = text(p, "GameFontDisableSmall", 0.66, 0.66, 0.66, "RIGHT")
-  count:SetPoint("TOPRIGHT", p, "TOPRIGHT", 0, -4)
+  kinds.squeeze = true
+  local SINCE = { { false, "Any Time" }, { 7, "This Week" }, { 30, "Last 30 Days" } }
+  local since = dropdown(bar, 110, function()
+    local out = {}
+    for _, o in ipairs(SINCE) do table.insert(out, { text = o[2], value = o[1], checked = (p.since or false) == o[1] }) end
+    return out
+  end, function(v) p.since = v or nil p:Refresh() end)
+  since.squeeze = true
   -- one player's PR over the last 8 weeks: a bar a week, oldest first
-  local trend = CreateFrame("Frame", nil, p)
+  local trend = CreateFrame("Frame", nil, bar)
   trend:SetWidth(200) trend:SetHeight(20)
-  trend:SetPoint("LEFT", kinds, "RIGHT", 14, 0)
+  trend.gap = 16
   trend:EnableMouse(true)
   trend.label = text(trend, "GameFontDisableSmall", 0.66, 0.66, 0.66)
   trend.label:SetPoint("LEFT", trend, "LEFT", 0, 0)
@@ -3100,27 +3100,28 @@ function UI.builders.log(p)
     trend:Show()
   end
 
+  bar:Set({ showL, kinds, since, trend })
+  p.bar = bar
+
+  -- the list: click a line to pick it; what it can do is in the strip
   local L = list(p, {
-    { title = "Time", width = 70 }, { title = "Player", width = 130 },
-    { title = "Change", width = 60, justify = "RIGHT" }, { title = "For", width = 270 },
-    { title = "By", width = 70 }, { title = "", width = 90, justify = "RIGHT" },
-  }, 19, function(row)
-    row.undo = button(row, "Undo", function() sepgp:confirmUndo(row.item.entry) end)
-    row.undo:SetHeight(16)
-    row.move = button(row, "Move", function() sepgp:confirmMove(row.item.entry) end)
-    row.move:SetHeight(16)
-    row.move:SetPoint("RIGHT", row, "RIGHT", -2, 0)
-    row.undo:SetPoint("RIGHT", row.move, "LEFT", -4, 0)
-  end)
-  L:SetPoint("TOPLEFT", p, "TOPLEFT", 0, -32)
-  L:SetPoint("BOTTOMRIGHT", p, "BOTTOMRIGHT", 0, 0)
-  L.renderRow = function(row, item)
-    local e = item.entry
-    local can = item.officer and e and H:canUndo(e)
-    if can then row.undo:Show() else row.undo:Hide() end
-    -- Undo keeps its column, with or without Move beside it
-    if can and e.kind == "GP" and table.getn(e.rows) == 1 then row.move:Show() else row.move:Hide() end
+    { title = "Time", width = 76 }, { title = "Player", width = 140 },
+    { title = "Change", width = 66, justify = "RIGHT" }, { title = "For", width = 300 },
+    { title = "By", width = 80 }, { title = "", width = 60, justify = "RIGHT" },
+  }, 19)
+  L:SetPoint("TOPLEFT", p, "TOPLEFT", 0, -78)
+  L:SetPoint("BOTTOMRIGHT", p, "BOTTOMRIGHT", 0, 34)
+  L.onClick = function(row, item, mouse)
+    if mouse == "RightButton" then return end
+    p.sel = (p.sel ~= item.entry) and item.entry or nil
+    p:Refresh()
   end
+  -- the strip: the picked entry, Move and Undo (officers)
+  local strip = K.strip(p)
+  local move = button(strip, "Move to Another Player", function() if p.sel then sepgp:confirmMove(p.sel) end end)
+  local undo = K.primary(strip, "Undo", function() if p.sel then sepgp:confirmUndo(p.sel) end end)
+  strip:Set({}, { move, undo })
+  p.strip, p.undo, p.move = strip, undo, move
   L.onEnter = function(row, item)
     local e = item.entry
     local s = itemString(e.item)
@@ -3149,11 +3150,14 @@ function UI.builders.log(p)
     local officer = admin()
     local l = H:store()
     local data = {}
+    local after = self.since and (time() - self.since * 86400) or nil
+    local selItem
     for i = table.getn(l), 1, -1 do
       local e = l[i]
       local rows = name and H:rowsFor(e, name) or e.rows
       local kindOk = (not self.kindFilter) or e.kind == self.kindFilter
         or (self.kindFilter == "LOOT" and e.kind == "GP" and e.item and e.item ~= "")
+      if after and (e.t or 0) < after then kindOk = false end
       if kindOk and ((e.kind == "NOTE" and not name) or table.getn(rows) > 0) then
         local change = H:changeText(e, rows)
         if e.undone then change = "|cff808080" .. change .. "|r"
@@ -3162,17 +3166,35 @@ function UI.builders.log(p)
         elseif e.kind == "GP" then change = "|cffff8a6a" .. change .. "|r" end
         local forText = (e.kind == "NOTE") and ("|cffffd100" .. (e.reason or "") .. "|r") or H:forText(e)
         if e.undoOf then forText = "|cffcfcfcfundo: |r" .. forText end
-        table.insert(data, { entry = e, rows = rows, officer = officer,
-          alpha = e.undone and 0.55 or 1,
+        local picked = self.sel == e
+        table.insert(data, { entry = e, rows = rows, officer = officer, key = e.id,
+          alpha = e.undone and 0.55 or 1, bg = picked and UI.SelBg() or nil,
           cells = { "|cffa8a8a8" .. date("%b/%d %H:%M", e.t) .. "|r", H:whoText(e, rows), change, forText,
             "|cffa8a8a8" .. (e.by or "") .. "|r", e.undone and "|cffff8a8aundone|r" or "" } })
       end
     end
     self.list:SetData(data)
     self:ShowTrend(name)
-    count:SetText(string.format("%d entries · shared with the guild", table.getn(data)))
-    local labels = { EP = "EP only", GP = "GP only", LOOT = "Loot only" }
+    head:Set(nil, string.format("%d entries · shared with the guild", table.getn(data)))
+    local labels = { EP = "EP Only", GP = "GP Only", LOOT = "Loot Only" }
     kinds:SetLabel(labels[self.kindFilter or ""] or "EP and GP")
+    for _, o in ipairs(SINCE) do if (self.since or false) == o[1] then since:SetLabel(o[2]) end end
+    bar:Place()
+    -- the strip: what's picked, and what an officer can do with it
+    local e = self.sel
+    local found = false
+    for _, d in ipairs(data) do if d.entry == e then found = true end end
+    if not found then e, self.sel = nil, nil end
+    local can = officer and e and H:canUndo(e)
+    K.vis(undo, officer) K.vis(move, officer)
+    undo:SetEnabledState(can and true or false)
+    move:SetEnabledState((can and e.kind == "GP" and table.getn(e.rows) == 1) and true or false)
+    if e then
+      strip:Say("Selected: " .. H:whoText(e, e.rows) .. " " .. H:changeText(e, e.rows) .. (e.item and e.item ~= "" and (" " .. e.item) or ""))
+    else
+      strip:Say(officer and "Click a line to Undo it or move it to another player." or "Shared with the guild: every officer's changes, as they happen.")
+    end
+    strip:Place()
   end
 end
 

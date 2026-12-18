@@ -106,7 +106,7 @@ test("standings: In the raid / Guild / Alts, your row pinned, PR bars, the week'
   sepgp_ui_state = nil
   UI:Open("standings")
   local p = UI.pages.standings
-  click(p.views.guild)
+  click(p.seg.btns.guild)
   eq(p.view, "guild")
   eq(table.getn(p.list.data), 3, "Alice, Bob, Carl")
   local by = {}
@@ -128,11 +128,11 @@ test("standings: In the raid / Guild / Alts, your row pinned, PR bars, the week'
   eq(p.pin.num:GetText(), "2")
   ok(by.Alice.bg, "your row is marked in the list too")
   -- In the raid: Carl isn't in it
-  click(p.views.raid)
+  click(p.seg.btns.raid)
   eq(sepgp_raidonly, true)
   eq(table.getn(p.list.data), 2, "the raid only")
   -- Alts: each alt with its main's points
-  click(p.views.alts)
+  click(p.seg.btns.alts)
   eq(table.getn(p.list.data), 1)
   eq(p.list.data[1].name, "Altie")
   ok(string.find(p.list.data[1].cells[1], "Altie.*Alice"), p.list.data[1].cells[1])
@@ -141,7 +141,7 @@ test("standings: In the raid / Guild / Alts, your row pinned, PR bars, the week'
   -- the header line: the find box and class filter on the same line as the tabs
   local _, _, _, _, fy = p.find:GetPoint(1)
   ok(fy > -10, "find on the top line")
-  click(p.views.guild)
+  click(p.seg.btns.guild)
   sepgp_minep = 0
   wow.player.name = "Officer"
   UI.frame:Hide()
@@ -201,13 +201,16 @@ test("EP/GP Log: entries, filter, and Undo for officers", function()
   eq(table.getn(p.list.data), 2)
   type_(p.filter, "Bob")
   eq(table.getn(p.list.data), 1, "filtered to Bob")
+  ok(p.undo.enabledState == false, "nothing picked: Undo waits")
   local row = p.list.rows[1]
-  ok(row.undo.__shown and row.move.__shown, "Undo and Move on a GP charge")
-  click(row.undo)
+  click(row)
+  ok(p.undo.enabledState and p.move.enabledState, "Undo and Move on a GP charge")
+  ok(string.find(p.strip.sel:GetText(), "Bob"), "the strip says which")
+  click(p.undo)
   eq(wow.lastPopup, "SEPGP_HISTORY_UNDO")
   wow.canEditOfficerNote = nil
   p:Refresh()
-  ok(not p.list.rows[1].undo.__shown, "raiders get no Undo")
+  ok(not p.undo.__shown, "raiders get no Undo")
   wow.canEditOfficerNote = 1
   UI.frame:Hide()
 end)

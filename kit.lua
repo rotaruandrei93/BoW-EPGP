@@ -298,6 +298,8 @@ function K.head(parent, icon, title)
   local t = text(h, "GameFontNormalLarge", 1, 0.82, 0, "LEFT")
   t:SetPoint("TOPLEFT", box, "TOPRIGHT", 10, -1)
   local sub = text(h, "GameFontHighlightSmall", 0.66, 0.66, 0.66, "LEFT")
+  -- (a sentence: as written, not in Title Case)
+  sub.SetText = nil
   sub:SetPoint("TOPLEFT", box, "TOPRIGHT", 10, -21)
   sub:SetPoint("RIGHT", h, "RIGHT", -4, 0)
   sub:SetHeight(12)
@@ -654,6 +656,7 @@ function K.strip(parent, y)
   line:SetPoint("TOPLEFT", st, "TOPLEFT", 0, 4)
   line:SetPoint("TOPRIGHT", st, "TOPRIGHT", 0, 4)
   local sel = text(st, "GameFontHighlightSmall", 0.85, 0.85, 0.85, "LEFT")
+  sel.SetText = nil
   sel:SetHeight(24)
   st.sel, st.line = sel, line
   st.left, st.right = {}, {}
@@ -730,3 +733,16 @@ function K.panel(parent, title, line)
 end
 
 -- GLOBALS: sepgp_ui, sepgp_anim, GameTooltip, GetTime
+
+-- 1st, 2nd, 3rd, 11th, 22nd
+function UI.Ordinal(n)
+  local t, h = math.mod(n, 10), math.mod(n, 100)
+  local suf = "th"
+  if h < 11 or h > 13 then
+    if t == 1 then suf = "st" elseif t == 2 then suf = "nd" elseif t == 3 then suf = "rd" end
+  end
+  return n .. suf
+end
+
+-- a picked row's colour: the accent, faint
+function UI.SelBg() local a = UI:Accent() return { a[1], a[2], a[3], 0.16 } end
