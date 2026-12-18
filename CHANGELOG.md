@@ -42,6 +42,7 @@
 - **Rankings**: Last Raids / Guild · 30 Days / You is the same sliding switch as on Standings, and the gold line under Damage / Healing / Tanks / Consumes / Records slides to the tab you pick.
 - Raid Night (Before / After), Guild Config (Settings / Decay & Backups) and Soft-Res (Sheet / Loot Master Tools): the switch's gold now slides to the view you pick, as on the other pages.
 - Every tick box has the new look, the one from Rankings' Wipes: a small amber square with a gold tick that pops in. The ones on a page's bar or head (Standings' Group by Class, Census' Level 60 Only) sit in a box like the pickers. Menus' ticks match.
+- A long menu (Rankings' raid list, say) is one column that scrolls with the mouse wheel, a thin bar on its right showing where you are, and it opens on the entry picked, instead of two columns side by side.
 - Page animations are quicker (a page is whole in about half a second), and switching views on one page no longer fades the whole page.
 - **Settings**: the second column starts a little further left, so the menus with their buttons (Share: Copy) and the sliders with their values (Docking: "100% of its width") end inside the card.
 - **Resets → Edge of Madness** (Eversong Wilds): each boss stays 12 days (four Zul'Gurub resets), in the order Gri'lek > Wushoolay > Hazza'rah > Renataki. The old 14-day count said Renataki while Gri'lek was up. This follows the timings in prodigeomix's TurtleCalendar. Other realms keep 14 days.

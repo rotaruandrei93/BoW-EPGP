@@ -1033,42 +1033,102 @@ function UI:OpenMenu(owner, items, width, atCursor, onClose)
     r:Show()
   end
   for i = table.getn(items) + 1, table.getn(m.rows) do m.rows[i]:Hide() end
-  -- a long menu (it ran off the bottom of the screen) in columns, broken
-  -- before a heading where it can be
+  -- one column; a long menu shows MENU_MAX rows and scrolls (the mouse
+  -- wheel; a thin bar on the right says where it is), opening on the
+  -- entry ticked
   local nItems = table.getn(items)
-  if nItems > MENU_MAX then
-    local given = false
-    for _, it in ipairs(items) do if it.newColumn then given = true end end
-    if not given then
-      local per = math.ceil(nItems / math.ceil(nItems / MENU_MAX))
-      local rows = 0
-      for i, it in ipairs(items) do
-        rows = rows + 1
-        if i > 1 and ((it.title and rows > per - 3) or rows > MENU_MAX) then it.newColumn = true rows = 1 end
-      end
+  local w = widest or 0
+  for i = 1, nItems do w = math.max(w, (m.rows[i].label:GetStringWidth() or 60) + 34) end
+  local long = nItems > MENU_MAX
+  if long then w = w + 8 end
+  m.nItems, m.items, m.rowW = nItems, items, w - 2
+  m.first = 1
+  if long then
+    for i, it in ipairs(items) do
+      if it.checked then m.first = math.max(1, math.min(i - math.floor(MENU_MAX / 2), nItems - MENU_MAX + 1)) break end
     end
   end
-  -- columns: an item with newColumn starts one; each as wide as its widest
-  local colOf, yOf, colW, tallest = {}, {}, {}, 0
-  local col, y = 1, 0
-  for i, it in ipairs(items) do
-    if it.newColumn and i > 1 then col, y = col + 1, 0 end
-    colOf[i], yOf[i] = col, y
-    y = y + (it.divider and MENU_DIV or MENU_ROW)
-    tallest = math.max(tallest, y)
-    colW[col] = math.max(colW[col] or 0, (m.rows[i].label:GetStringWidth() or 60) + 34)
+  if not m.placeSet then
+    m.placeSet = true
+    function m:Place()
+      local y, shownN = 0, 0
+      for i = 1, self.nItems do
+        local r = self.rows[i]
+        local it = self.items[i]
+        local h = it.divider and MENU_DIV or MENU_ROW
+        if i < self.first or shownN >= MENU_MAX then
+          r:Hide()
+        else
+          r:ClearAllPoints()
+          r:SetPoint("TOPLEFT", self, "TOPLEFT", 1, -3 - y)
+          r:SetWidth(self.rowW)
+          r:Show()
+          y = y + h
+          shownN = shownN + 1
+        end
+      end
+      self:SetHeight(y + 6)
+      -- the bar: where the rows shown are in the whole list
+      local sb = self.sbar
+      if self.nItems > MENU_MAX then
+        if not sb then
+          sb = self:CreateTexture(nil, "OVERLAY")
+          sb:SetTexture(1, 0.78, 0.35, 0.55)
+          sb:SetWidth(3)
+          local tr = self:CreateTexture(nil, "ARTWORK")
+          tr:SetTexture(1, 1, 1, 0.06)
+          tr:SetWidth(3)
+          tr:SetPoint("TOPRIGHT", self, "TOPRIGHT", -3, -3)
+          tr:SetPoint("BOTTOMRIGHT", self, "BOTTOMRIGHT", -3, 3)
+          self.sbar, self.strack = sb, tr
+        end
+        local track = y
+        local th = math.max(12, track * MENU_MAX / self.nItems)
+        local top = (track - th) * (self.first - 1) / math.max(1, self.nItems - MENU_MAX)
+        sb:SetHeight(th)
+        sb:ClearAllPoints()
+        sb:SetPoint("TOPRIGHT", self, "TOPRIGHT", -3, -3 - top)
+        sb:Show() self.strack:Show()
+      elseif sb then
+        sb:Hide() self.strack:Hide()
+      end
+    end
+    if m.EnableMouseWheel then m:EnableMouseWheel(true) end
+    m:SetScript("OnMouseWheel", function()
+      if this.nItems <= MENU_MAX then return end
+      this.first = math.max(1, math.min(this.nItems - MENU_MAX + 1, this.first - (arg1 or 0) * 3))
+      this:Place()
+    end)
   end
-  if col == 1 then colW[1] = math.max(colW[1] or 0, widest) end
-  local x, colX = 1, {}
-  for c = 1, col do colX[c] = x x = x + colW[c] end
-  for i = 1, table.getn(items) do
-    local r = m.rows[i]
-    r:ClearAllPoints()
-    r:SetPoint("TOPLEFT", m, "TOPLEFT", colX[colOf[i]], -3 - yOf[i])
-    r:SetWidth(colW[colOf[i]] - (col == 1 and 2 or 0))
+  -- (a menu set out in its own columns, newColumn: as it asks)
+  local given = false
+  for _, it in ipairs(items) do if it.newColumn then given = true end end
+  if given then
+    m.nItems = 0
+    if m.sbar then m.sbar:Hide() m.strack:Hide() end
+    local colOf, yOf, colW, tallest = {}, {}, {}, 0
+    local col, y = 1, 0
+    for i, it in ipairs(items) do
+      if it.newColumn and i > 1 then col, y = col + 1, 0 end
+      colOf[i], yOf[i] = col, y
+      y = y + (it.divider and MENU_DIV or MENU_ROW)
+      tallest = math.max(tallest, y)
+      colW[col] = math.max(colW[col] or 0, (m.rows[i].label:GetStringWidth() or 60) + 34)
+    end
+    local x, colX = 1, {}
+    for c = 1, col do colX[c] = x x = x + colW[c] end
+    for i = 1, nItems do
+      local r = m.rows[i]
+      r:ClearAllPoints()
+      r:SetPoint("TOPLEFT", m, "TOPLEFT", colX[colOf[i]], -3 - yOf[i])
+      r:SetWidth(colW[colOf[i]])
+    end
+    m:SetWidth(x + 1)
+    m:SetHeight(tallest + 6)
+  else
+    m:SetWidth(w + 1)
+    m:Place()
   end
-  m:SetWidth(x + 1)
-  m:SetHeight(tallest + 6)
   m:ClearAllPoints()
   if owner and not atCursor then
     m:SetPoint("TOPLEFT", owner, "BOTTOMLEFT", 0, -2)
