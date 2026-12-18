@@ -186,6 +186,7 @@ function sepgp:CreateBidPopup()
   close:SetScript("OnClick", function() f:Hide() end)
   close:SetScript("OnEnter", function() this:SetBackdropColor(0.3, 0.1, 0.1, 1) end)
   close:SetScript("OnLeave", function() this:SetBackdropColor(0.16, 0.07, 0.07, 1) end)
+  if S().Blizz() then S().BlizzClose(close, cx) close:SetPoint("TOPRIGHT", f, "TOPRIGHT", -2, -2) end
   f.closeBtn = close
 
   -- fold into the Slim bar / open up again
@@ -209,6 +210,11 @@ function sepgp:CreateBidPopup()
     GameTooltip:Show()
   end)
   minBtn:SetScript("OnLeave", function() this:SetBackdropColor(0.08, 0.08, 0.09, 1) GameTooltip:Hide() end)
+  if S().Blizz() then
+    S().BlizzButton(minBtn)
+    minBtn:SetWidth(22) minBtn:SetHeight(20)
+    mx:SetTextColor(1, 0.82, 0)
+  end
   f.minBtn = minBtn
 
   -- closes the window a few seconds after you bid or bidding closes
@@ -564,7 +570,7 @@ local function anchorMode(f, mode)
   if slim then f.title:Hide() f.subTitle:Hide() f.headLine:Hide() f.gpText:Hide()
   else f.title:Show() f.subTitle:Show() f.headLine:Show() f.gpText:Show() f.slimInfo:Hide() end
   f.closeBtn:ClearAllPoints()
-  f.closeBtn:SetPoint("TOPRIGHT", f, "TOPRIGHT", -6, slim and -9 or -6)
+  f.closeBtn:SetPoint("TOPRIGHT", f, "TOPRIGHT", S().Blizz() and -2 or -6, slim and -9 or (S().Blizz() and -2 or -6))
   f.timerFill:ClearAllPoints()
   if slim then
     f.timerFill:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 1, 1)

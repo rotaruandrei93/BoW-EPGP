@@ -950,17 +950,18 @@ local function closeButton(parent, onClick)
   c:SetScript("OnClick", function() if onClick then onClick(this) else A:Close(parent) end end)
   c:SetScript("OnEnter", function() this:SetBackdropColor(0.3, 0.1, 0.1, 1) end)
   c:SetScript("OnLeave", function() this:SetBackdropColor(0.16, 0.07, 0.07, 1) end)
-  -- the Blizzard look: the game's own close button
-  if UI.Blizz() then
-    c:SetBackdrop(nil)
-    c.SetBackdropColor, c.SetBackdropBorderColor = nop, nop
-    x:Hide()
-    c:SetWidth(26) c:SetHeight(26)
-    c:SetNormalTexture("Interface\\Buttons\\UI-Panel-MinimizeButton-Up")
-    c:SetPushedTexture("Interface\\Buttons\\UI-Panel-MinimizeButton-Down")
-    c:SetHighlightTexture("Interface\\Buttons\\UI-Panel-MinimizeButton-Highlight", "ADD")
-  end
+  if UI.Blizz() then UI.BlizzClose(c, x) end
   return c
+end
+-- the Blizzard look: the game's own close button (x: the "X" text it had)
+function UI.BlizzClose(c, x)
+  c:SetBackdrop(nil)
+  c.SetBackdropColor, c.SetBackdropBorderColor = nop, nop
+  if x then x:Hide() end
+  c:SetWidth(26) c:SetHeight(26)
+  c:SetNormalTexture("Interface\\Buttons\\UI-Panel-MinimizeButton-Up")
+  c:SetPushedTexture("Interface\\Buttons\\UI-Panel-MinimizeButton-Down")
+  c:SetHighlightTexture("Interface\\Buttons\\UI-Panel-MinimizeButton-Highlight", "ADD")
 end
 
 -- A countdown bar that glows: a gold gradient (dark on the left, bright at
@@ -1004,6 +1005,13 @@ local function glowBar(parent, height)
   spark:SetPoint("CENTER", fill, "RIGHT", 0, 0)
   bar.fill, bar.gloss, bar.pulse, bar.spark, bar.sheenL, bar.sheenR = fill, gloss, pulse, spark, sheenL, sheenR
   bar.progress, bar.t = 1, 0
+  -- the Blizzard look: the game's status bar (as a cast bar), no gloss
+  local blz = UI.Blizz()
+  if blz then
+    fill:SetTexture("Interface\\TargetingFrame\\UI-StatusBar")
+    track:SetTexture(0, 0, 0, 0.6)
+    gloss:Hide() pulse:Hide() sheenL:Hide() sheenR:Hide()
+  end
 
   -- its width: a bar stretched across its window by two anchors goes by
   -- the window's own width (set, in the window's units). The game can give
@@ -1021,6 +1029,7 @@ local function glowBar(parent, height)
 
   function bar:SetColor(r, g, b)
     self.color = { r, g, b }
+    if blz then fill:SetVertexColor(r, g, b) pulse:SetVertexColor(r, g, b) return end
     fill:SetGradient("HORIZONTAL", r * 0.35, g * 0.35, b * 0.35, r, g, b)
     pulse:SetVertexColor(r, g, b)
   end
@@ -1530,6 +1539,16 @@ slider = function(parent, width, min, max, step, fmt, onChange, live)
     if th then th:SetWidth(10) th:SetHeight(18) knob = th end
   end
   s.knob = knob
+  -- the Blizzard look: the game's options slider
+  local blz = UI.Blizz()
+  if blz then
+    rim:Hide() track:Hide() fill:Hide()
+    s:SetHeight(17)
+    s:SetBackdrop({ bgFile = "Interface\\Buttons\\UI-SliderBar-Background", edgeFile = "Interface\\Buttons\\UI-SliderBar-Border",
+      tile = true, tileSize = 8, edgeSize = 8, insets = { left = 3, right = 3, top = 6, bottom = 6 } })
+    knob:SetTexture("Interface\\Buttons\\UI-SliderBar-Button-Horizontal")
+    knob:SetWidth(32) knob:SetHeight(32)
+  end
   local value = text(s, "GameFontHighlightSmall")
   value:SetPoint("LEFT", s, "RIGHT", 8, 0)
   s.valueText, s.fill = value, fill
@@ -1539,13 +1558,14 @@ slider = function(parent, width, min, max, step, fmt, onChange, live)
   end
   function s:Paint(v)
     value:SetText(fmt(v))
+    if blz then return end
     local c = UI:Accent()
     fill:SetTexture(c[1], c[2], c[3], 0.85)
     -- up to the knob's middle (the knob travels the whole width)
     fill:SetWidth(math.max(1, 5 + (width - 12) * (v - min) / (max - min)))
     if knob.SetVertexColor then knob:SetVertexColor(c[1], c[2], c[3], 1) end
   end
-  s:SetScript("OnEnter", function() if this.knob.SetVertexColor then this.knob:SetVertexColor(1, 1, 1, 1) end end)
+  s:SetScript("OnEnter", function() if not blz and this.knob.SetVertexColor then this.knob:SetVertexColor(1, 1, 1, 1) end end)
   s:SetScript("OnLeave", function() this:Paint(snap(this:GetValue() or min)) end)
   function s:SetEnabledState(on)
     self:EnableMouse(on and true or false)
@@ -1747,6 +1767,17 @@ function UI.ScrollBar(parent, onScroll, top, bottom)
   tt:SetPoint("BOTTOM", th, "BOTTOM", 0, 0)
   th:SetScript("OnEnter", function() tt:SetTexture(1, 0.82, 0.4, 0.95) end)
   th:SetScript("OnLeave", function() if not this.drag then tt:SetTexture(1, 0.78, 0.35, 0.6) end end)
+  -- the Blizzard look: the game's scroll knob on a dark track
+  if UI.Blizz() then
+    b:SetWidth(12) th:SetWidth(12)
+    track:SetTexture(0, 0, 0, 0.5) track:SetWidth(10)
+    tt:SetTexture("Interface\\Buttons\\UI-ScrollBar-Knob")
+    tt:SetTexCoord(0.2, 0.8, 0.125, 0.875)
+    tt:SetWidth(12)
+    local keep = function() end
+    th:SetScript("OnEnter", keep) th:SetScript("OnLeave", keep)
+    b.blz = true
+  end
   b.thumb, b.offset, b.total, b.shown = th, 0, 0, 0
   -- its height from its edges on screen: GetHeight() of a frame held by
   -- two anchors can come back short in the game, which stopped the thumb
@@ -1777,7 +1808,7 @@ function UI.ScrollBar(parent, onScroll, top, bottom)
   end)
   th:SetScript("OnMouseUp", function()
     this.drag = nil
-    if not MouseIsOver or not MouseIsOver(this) then tt:SetTexture(1, 0.78, 0.35, 0.6) end
+    if not b.blz and (not MouseIsOver or not MouseIsOver(this)) then tt:SetTexture(1, 0.78, 0.35, 0.6) end
   end)
   th:SetScript("OnUpdate", function()
     if not this.drag then return end
@@ -2058,11 +2089,71 @@ end
 ---------------------------------------------------------------------------
 -- The window
 ---------------------------------------------------------------------------
+-- The Blizzard look's window, like the game's auction house: the menus
+-- (Raid, Guild, ...) as the game's tabs under the window, so the pages start
+-- a row higher (the window is that much shorter); the side menus as the
+-- auction house's filters, gold names in a thin box, the picked one on a
+-- blue bar.
+function UI.TopY() return UI.Blizz() and 46 or 76 end
+local TAB_TEX = "Interface\\PaperDollInfoFrame\\UI-Character-"
+function UI.BlizzTab(b)
+  b.blzUp:Hide() b.blzDown:Hide() b.blzHl:Hide()
+  b.blzUp, b.blzDown = nil, nil
+  if b.icon then b.icon:Hide() end
+  b:SetHeight(32)
+  local function three(name, dy)
+    local l, m, r = b:CreateTexture(nil, "BACKGROUND"), b:CreateTexture(nil, "BACKGROUND"), b:CreateTexture(nil, "BACKGROUND")
+    for _, t in ipairs({ l, m, r }) do t:SetTexture(TAB_TEX .. name) t:SetHeight(32) end
+    l:SetWidth(20) l:SetTexCoord(0, 0.15625, 0, 1) l:SetPoint("TOPLEFT", b, "TOPLEFT", 0, dy)
+    r:SetWidth(20) r:SetTexCoord(0.84375, 1, 0, 1) r:SetPoint("TOPRIGHT", b, "TOPRIGHT", 0, dy)
+    m:SetTexCoord(0.15625, 0.84375, 0, 1)
+    m:SetPoint("TOPLEFT", l, "TOPRIGHT", 0, 0) m:SetPoint("TOPRIGHT", r, "TOPLEFT", 0, 0)
+    return { l, m, r }
+  end
+  b.tabOff, b.tabOn = three("InActiveTab", 0), three("ActiveTab", 5)
+  local hl = b:CreateTexture(nil, "HIGHLIGHT")
+  hl:SetTexture(TAB_TEX .. "Tab-Highlight")
+  if hl.SetBlendMode then hl:SetBlendMode("ADD") end
+  hl:SetPoint("TOPLEFT", b, "TOPLEFT", 10, -2) hl:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", -10, 2)
+  b.label:ClearAllPoints()
+  function b:SetTabActive(on)
+    for _, t in ipairs(self.tabOn) do if on then t:Show() else t:Hide() end end
+    for _, t in ipairs(self.tabOff) do if on then t:Hide() else t:Show() end end
+    self.label:ClearAllPoints()
+    self.label:SetPoint("CENTER", self, "CENTER", 0, on and -1 or 2)
+    if on then self.label:SetTextColor(1, 1, 1) else self.label:SetTextColor(1, 0.82, 0) end
+  end
+  b:SetTabActive(false)
+end
+function UI.BlizzNav(b)
+  b.blzUp:Hide() b.blzDown:Hide()
+  b.blzUp, b.blzDown = nil, nil
+  b.blzHl:SetTexture("Interface\\QuestFrame\\UI-QuestLogTitleHighlight")
+  b.blzHl:SetTexCoord(0, 1, 0, 1)
+  b.blzHl:SetVertexColor(1, 1, 1, 0.5)
+  b.SetBackdropColor, b.SetBackdropBorderColor = nil, nil
+  b:SetBackdrop(UI.BLZ_BOX)
+  b:SetBackdropColor(0, 0, 0, 0.35)
+  b:SetBackdropBorderColor(0.4, 0.4, 0.4, 1)
+  b.SetBackdropColor, b.SetBackdropBorderColor = nop, nop
+  -- the picked one: a blue bar, as the auction house's
+  local sel = b:CreateTexture(nil, "ARTWORK")
+  sel:SetTexture("Interface\\QuestFrame\\UI-QuestLogTitleHighlight")
+  sel:SetVertexColor(0.2, 0.45, 1, 0.9)
+  sel:SetPoint("TOPLEFT", b, "TOPLEFT", 3, -3) sel:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", -3, 3)
+  sel:Hide()
+  if b.stripe then b.stripe:SetAlpha(0) end
+  function b:SetTabActive(on)
+    if on then sel:Show() self.label:SetTextColor(1, 1, 1) else sel:Hide() self.label:SetTextColor(1, 0.82, 0) end
+    if self.UnlockHighlight then self:UnlockHighlight() end
+  end
+end
+
 function UI:Create()
   if self.frame then return self.frame end
   local f = CreateFrame("Frame", "BoWEPGPMainFrame", UIParent)
   if sepgp_scale then sepgp_scale(f, "ui") end
-  f:SetWidth(FULL_W) f:SetHeight(H)
+  f:SetWidth(FULL_W) f:SetHeight(H - (UI.Blizz() and 30 or 0))
   self.pendingH = tonumber(self:State().extraH)
   f:SetFrameStrata("HIGH")
   -- in front of other addons' frames on the same layer (Outfitter's bar,
@@ -2104,6 +2195,18 @@ function UI:Create()
   who:SetWidth(260) -- (set again to the room there is, when it's written)
   self.titleSub = sub
   self.who = who
+  -- the Blizzard look: the title in its own dark strip, as the game's windows
+  if UI.Blizz() then
+    local band = f:CreateTexture(nil, "BORDER")
+    band:SetTexture(0, 0, 0, 0.55)
+    band:SetPoint("TOPLEFT", f, "TOPLEFT", 8, -7)
+    band:SetPoint("BOTTOMRIGHT", f, "TOPRIGHT", -8, -34)
+    local edge = f:CreateTexture(nil, "BORDER")
+    edge:SetTexture(0.45, 0.4, 0.3, 0.9)
+    edge:SetHeight(1)
+    edge:SetPoint("TOPLEFT", band, "BOTTOMLEFT", 0, 0)
+    edge:SetPoint("TOPRIGHT", band, "BOTTOMRIGHT", 0, 0)
+  end
 
   -- the menus at the top: an icon and a name
   self.groupButtons = {}
@@ -2120,6 +2223,7 @@ function UI:Create()
     b.icon = ic
     b.label:ClearAllPoints()
     b.label:SetPoint("LEFT", ic, "RIGHT", 6, 0)
+    if UI.Blizz() then UI.BlizzTab(b) end
     self.groupButtons[g.key] = b
   end
   -- the side menus: an icon, a name, a count on the right; the chosen one
@@ -2154,6 +2258,7 @@ function UI:Create()
         local badge = text(b, "GameFontHighlightSmall", 0.6, 0.6, 0.6, "RIGHT")
         badge:SetPoint("RIGHT", b, "RIGHT", -8, 0)
         b.badge = badge
+        if UI.Blizz() then UI.BlizzNav(b) end
         b:Hide()
         self.tabButtons[key] = b
       end
@@ -2198,6 +2303,7 @@ function UI:Create()
   rule:SetHeight(1)
   rule:SetPoint("TOPLEFT", f, "TOPLEFT", 1, -66)
   rule:SetPoint("TOPRIGHT", f, "TOPRIGHT", -1, -66)
+  if UI.Blizz() then rule:Hide() end
   -- a gold line under the selected tab; it slides to the next one
   local under = f:CreateTexture(nil, "OVERLAY")
   under:SetTexture(UI:Accent()[1], UI:Accent()[2], UI:Accent()[3], 1)
@@ -2208,7 +2314,7 @@ function UI:Create()
   -- (its own size: the window widens for the Settings preview, the pages
   -- don't)
   local content = CreateFrame("Frame", nil, f)
-  content:SetPoint("TOPLEFT", f, "TOPLEFT", 14, -76)
+  content:SetPoint("TOPLEFT", f, "TOPLEFT", 14, -UI.TopY())
   self.navW = 0
   content:SetWidth(W - 28) content:SetHeight(H - 106)
   self.content = content
@@ -2262,7 +2368,7 @@ function UI:Grow(extra)
       f:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", l, t)
     end
   end
-  f:SetHeight(H + extra)
+  f:SetHeight(H - (UI.Blizz() and 30 or 0) + extra)
   if self.content then self.content:SetHeight(H - 106 + extra) end
 end
 
@@ -2324,6 +2430,23 @@ end
 function UI:LayoutTabs()
   local x = 14
   local officer = admin()
+  -- the Blizzard look: the game's tabs under the window, overlapping a little
+  if UI.Blizz() then
+    x = 12
+    for _, g in ipairs(GROUPS) do
+      local b = self.groupButtons[g.key]
+      b:SetWidth(math.max(70, (b.label:GetStringWidth() or 40) + 40))
+      if g.officer and not officer then b:Hide()
+      else
+        b:ClearAllPoints()
+        b:SetPoint("TOPLEFT", self.frame, "BOTTOMLEFT", x, 6)
+        b.tabX = x
+        b:Show()
+        x = x + b:GetWidth() - 10
+      end
+    end
+    return
+  end
   for _, g in ipairs(GROUPS) do
     local b = self.groupButtons[g.key]
     b:SetWidth(math.max(60, (b.label:GetStringWidth() or 40) + 42))
@@ -2371,7 +2494,7 @@ function UI:LayoutNav()
       local b = self.tabButtons[en.key]
       if (officer or not en.officer) and not en.navAs then
         b:ClearAllPoints()
-        b:SetPoint("TOPLEFT", f, "TOPLEFT", 14, -76 - y)
+        b:SetPoint("TOPLEFT", f, "TOPLEFT", 14, -UI.TopY() - y)
         b:Show()
         local badge = UI.badges[en.key]
         local okB, txt = true, ""
@@ -2387,7 +2510,7 @@ function UI:LayoutNav()
   if fill then okS, ic, label, value, sub, tip, go = pcall(fill) end
   if okS and ic then
     sum:ClearAllPoints()
-    sum:SetPoint("TOPLEFT", f, "TOPLEFT", 14, -76 - y - 6)
+    sum:SetPoint("TOPLEFT", f, "TOPLEFT", 14, -UI.TopY() - y - 6)
     sum.icon:SetTexture(ICONS .. ic)
     sum.label:SetText(label or "") sum.value:SetText(value or "") sum.sub:SetText(sub or "")
     sum.tip = type(tip) == "table" and tip or nil
@@ -2398,7 +2521,7 @@ function UI:LayoutNav()
   end
   -- the pages keep their width; the window grows by the side menu
   self.content:ClearAllPoints()
-  self.content:SetPoint("TOPLEFT", f, "TOPLEFT", 14 + navW, -76)
+  self.content:SetPoint("TOPLEFT", f, "TOPLEFT", 14 + navW, -UI.TopY())
   self.navW = navW
   self.content:SetWidth(g.noNav and UI.SETTINGS_W or (W - 28))
 end
@@ -2671,7 +2794,7 @@ function UI:PaintTabs(key)
   local blz = UI.Blizz()
   for gk, b in pairs(self.groupButtons or {}) do
     local on = g and gk == g.key
-    if blz and b.LockHighlight then if on then b:LockHighlight() else b:UnlockHighlight() end end
+    if blz and b.LockHighlight and not b.SetTabActive then if on then b:LockHighlight() else b:UnlockHighlight() end end
     if on then
       b.bgColor = bg
       UI.SetBg(b, b.bgColor) b:SetBackdropBorderColor(bd[1], bd[2], bd[3], 1)
@@ -2683,11 +2806,12 @@ function UI:PaintTabs(key)
       b.label:SetTextColor(0.8, 0.8, 0.8)
       b.icon:SetVertexColor(0.65, 0.65, 0.65)
     end
+    if b.SetTabActive then b:SetTabActive(on) end
   end
   for k, b in pairs(self.tabButtons) do
     if b.entry then
       local on = k == key
-      if blz and b.LockHighlight then if on then b:LockHighlight() else b:UnlockHighlight() end end
+      if blz and b.LockHighlight and not b.SetTabActive then if on then b:LockHighlight() else b:UnlockHighlight() end end
       if on then
         b.bgColor = bg
         UI.SetBg(b, b.bgColor) b:SetBackdropBorderColor(bd[1], bd[2], bd[3], 1)
@@ -2702,6 +2826,7 @@ function UI:PaintTabs(key)
         b.stripe:Hide()
         b.icon:SetVertexColor(0.6, 0.6, 0.6)
       end
+      if b.SetTabActive then b:SetTabActive(on) end
     end
   end
   -- the chosen entry's icon pops, its stripe grows in
@@ -2717,6 +2842,7 @@ end
 function UI:MoveUnderline(key)
   local u, b = self.underline, self.groupButtons and self.groupButtons[key]
   if not (u and b and b.tabX) then return end
+  if UI.Blizz() then u:Hide() return end
   local x, w = b.tabX, b:GetWidth() or 40
   local apply = function(t, v)
     t:ClearAllPoints()

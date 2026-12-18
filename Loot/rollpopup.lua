@@ -196,6 +196,7 @@ function P:Frame()
   cx:SetAllPoints(close) cx:SetJustifyH("CENTER")
   cx:SetText("X")
   close:SetScript("OnClick", function() f:Hide() end)
+  if sepgp_ui.Blizz() then sepgp_ui.BlizzClose(close, cx) close:SetPoint("TOPRIGHT", f, "TOPRIGHT", -2, -2) end
   f.closeBtn = close
 
   f.timerText = text(f, "GameFontNormalSmall", 1, 0.82, 0, "RIGHT")

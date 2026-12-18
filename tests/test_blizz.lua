@@ -18,6 +18,16 @@ test("the window: the game's dialog frame; buttons, tick boxes and dropdowns the
   local bd = UI.frame.__backdrop
   ok(bd and string.find(bd.edgeFile or "", "UI%-DialogBox%-Border"), "dialog border")
   ok(not UI.frame.rounded, "no rounded corners")
+  -- the menus: the game's tabs under the window, the picked one active
+  local raidTab = UI.groupButtons.raid
+  local _, rel, rp = raidTab:GetPoint(1)
+  eq(rel, UI.frame) eq(rp, "BOTTOMLEFT")
+  ok(raidTab.tabOn[1].__shown and not raidTab.tabOff[1].__shown, "Raid's tab active")
+  ok(UI.groupButtons.guild.tabOff[1].__shown, "Guild's not")
+  -- the side menu: the picked one on the blue bar
+  ok(UI.tabButtons.standings.SetTabActive, "side menu as the game's filters")
+  -- no modern motion
+  ok(not A:Enabled(), "animations off")
   -- a button: the red panel button, pressed while held
   local b = UI.kit.primary(UI.frame, "Go", function() end)
   ok(b.blzUp and string.find(b.blzUp.__tex or "", "UI%-Panel%-Button%-Up"), "panel button")
@@ -79,6 +89,8 @@ test("the bid window and the loot window", function()
   local okB, err = pcall(function()
     local f = sepgp:CreateBidPopup()
     sepgp:ShowBidPopup(ITEM, "[Ashkandi]", "50", "Lootmaster")
+    ok(f.closeBtn.__w == 26, "the game's close button")
+    ok(f.minBtn.blzUp, "fold: a panel button")
     f:Hide()
   end)
   ok(okB, tostring(err))

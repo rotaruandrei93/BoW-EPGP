@@ -108,6 +108,8 @@ end
 
 function A:Enabled()
   if sepgp_anim_off then return false end
+  -- (the Blizzard look: no modern motion, as the game's own windows)
+  if sepgp_ui and sepgp_ui.Blizz and sepgp_ui.Blizz() then return false end
   if self:Pref("lowfps") and GetFramerate and (GetFramerate() or 60) < (self:Pref("fps") or self.LOW_FPS) then return false end
   return true
 end

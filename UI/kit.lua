@@ -395,6 +395,10 @@ function K.seg(parent, items, onPick, height)
   flat(s, 0.06, 0.06, 0.07, 1, 0.42, 0.35, 0.12)
   local fill = s:CreateTexture(nil, "BORDER")
   fill:SetTexture(WHITE)
+  -- the Blizzard look: the picked one on the game's blue bar (as the
+  -- auction house's filters)
+  local blz = UI.Blizz()
+  if blz then fill:SetTexture("Interface\\QuestFrame\\UI-QuestLogTitleHighlight") end
   local glow = s:CreateTexture(nil, "BORDER")
   glow:SetTexture(WHITE)
   glow:SetBlendMode("ADD")
@@ -485,11 +489,14 @@ function K.seg(parent, items, onPick, height)
   function s:Paint(instant)
     local t, bg, bd = UI:Accent()
     local fc = { bg[1] * 1.25 + 0.02, bg[2] * 1.25 + 0.02, bg[3] * 1.25 + 0.02 }
+    if blz then fc = { 0.2, 0.45, 1 } glow:Hide() end
     fill:SetVertexColor(fc[1], fc[2], fc[3], 1)
     self:SetBackdropBorderColor(bd[1], bd[2], bd[3], 1)
     for _, b in pairs(self.btns) do b.div:SetVertexColor(bd[1], bd[2], bd[3], 0.8) end
     for key, b in pairs(self.btns) do
-      if key == self.current then b.label:SetTextColor(t[1], t[2], t[3]) else b.label:SetTextColor(0.78, 0.78, 0.78) end
+      if blz then
+        if key == self.current then b.label:SetTextColor(1, 1, 1) else b.label:SetTextColor(1, 0.82, 0) end
+      elseif key == self.current then b.label:SetTextColor(t[1], t[2], t[3]) else b.label:SetTextColor(0.78, 0.78, 0.78) end
     end
     local b = self.current and self.btns[self.current]
     if not (b and b.x) then fill:Hide() glow:Hide() return end
