@@ -183,6 +183,8 @@ def draw(path, out):
             c = rgba(row[6])
             tex = row[7] if len(row) > 7 else ""
             iw, ih = int(round(x1 - x0)), int(round(y1 - y0))
+            if tex.endswith("roundfill"):
+                continue  # (a rounded frame's corners: drawn with the frame)
             if tex.startswith("Interface\\AddOns\\BoW-EPGP\\Textures"):
                 im = own_texture(tex, iw, ih, c)
                 tc = row[8] if len(row) > 8 else ""

@@ -12,7 +12,9 @@
 - Settings → Colours: each preset sits on a light plate, so the dark background colours are easy to see. The one picked sits on the accent colour. The swatches on Background, Border and Accent have a light rim too.
 - The minimap menu takes the accent colour too: its border, headings, the highlighted row and the arrows.
 - The minimap menu by the right edge of the screen opens its submenus to the left. Its rows now mirror that: the arrows are on the left, pointing where the submenu opens, and the icons are on the right.
+- The sliding fill in every view switch is full height again. The rounded edge had been drawn over the top and bottom of it, which made it look thin. Icon holders and the Calendar tiles' glow were affected the same way and are fixed too.
 - More parts take the accent colour:
+  - the dividers inside the view switches;
   - every page's title;
   - the Rankings tabs, their sliding line, the Wipes tick and the Refresh arrow;
   - "Guild Vault" in the guild bank;

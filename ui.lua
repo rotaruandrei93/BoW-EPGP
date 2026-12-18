@@ -592,18 +592,21 @@ local function text(parent, font, r, g, b, justify)
   return fs
 end
 
--- Rounded corners: the fill is the backdrop, its edge our own rounded
--- texture (Textures\roundfill: four solid sides, four quarter discs) in the
--- fill's colour; the outline a line on each side and a quarter ring in each
--- corner (Textures\roundring), in the border's colour. The frame's
--- SetBackdropColor / SetBackdropBorderColor are turned to paint those, so
--- every caller (hover fades, the accent, the theme) works as before.
+-- Rounded corners: the fill is the backdrop's middle (inset by the corner)
+-- and eight textures around it, in the lowest layer: four bands and four
+-- quarter discs (Textures\roundfill); the outline a line on each side and a
+-- quarter ring in each corner (Textures\roundring). (Not the backdrop's own
+-- edge: the game draws that over the frame's BORDER layer, which hid half of
+-- a switch's sliding fill.) The frame's SetBackdropColor /
+-- SetBackdropBorderColor are turned to paint those, so every caller (hover
+-- fades, the accent, the theme) works as before.
 -- Sizes are in screen pixels (a corner 6, the outline 1): a UI unit is less
 -- than a pixel on a scaled-down UI, and a line one unit thick could come out
 -- as no line at all.
 local FILL_EDGE = "Interface\\AddOns\\BoW-EPGP\\Textures\\roundfill"
 local RING = "Interface\\AddOns\\BoW-EPGP\\Textures\\roundring"
 local CORNER_PX = 6
+local CORNERS = { "TOPLEFT", "TOPRIGHT", "BOTTOMLEFT", "BOTTOMRIGHT" }
 local rounds = setmetatable({}, { __mode = "k" })
 -- one screen pixel, in frame f's units
 local function pixelOf(f)
@@ -613,56 +616,70 @@ local function pixelOf(f)
   if not ph or ph <= 0 or not sc or sc <= 0 then return 1 end
   return 768 / (ph * sc)
 end
+-- four bands between the corners: { point, x, y, point, x, y, width, height }
+local function bands(R, t)
+  return { { "TOPLEFT", R, 0, "TOPRIGHT", -R, 0, nil, t }, { "BOTTOMLEFT", R, 0, "BOTTOMRIGHT", -R, 0, nil, t },
+    { "TOPLEFT", 0, -R, "BOTTOMLEFT", 0, R, t, nil }, { "TOPRIGHT", 0, -R, "BOTTOMRIGHT", 0, R, t, nil } }
+end
+local function place(frame, tx, sp)
+  tx:ClearAllPoints()
+  tx:SetPoint(sp[1], frame, sp[1], sp[2], sp[3])
+  tx:SetPoint(sp[4], frame, sp[4], sp[5], sp[6])
+  if sp[7] then tx:SetWidth(sp[7]) end
+  if sp[8] then tx:SetHeight(sp[8]) end
+end
 -- size the corners and the outline for the frame's scale now (again when it changed)
 local function fitRound(frame, force)
   local px = pixelOf(frame)
   if not force and frame.roundPx and math.abs(frame.roundPx - px) < 0.001 then return end
   frame.roundPx = px
   local R = CORNER_PX * px
-  frame.setBackdrop(frame, { bgFile = "Interface\\Buttons\\WHITE8X8", edgeFile = FILL_EDGE, tile = false, edgeSize = R,
+  frame.setBackdrop(frame, { bgFile = "Interface\\Buttons\\WHITE8X8", tile = false,
     insets = { left = R, right = R, top = R, bottom = R } })
-  local ring = frame.ring
-  for k = 1, 4 do ring[k]:SetWidth(R) ring[k]:SetHeight(R) end
-  local spots = {
-    { "TOPLEFT", R, 0, "TOPRIGHT", -R, 0, nil, px }, { "BOTTOMLEFT", R, 0, "BOTTOMRIGHT", -R, 0, nil, px },
-    { "TOPLEFT", 0, -R, "BOTTOMLEFT", 0, R, px, nil }, { "TOPRIGHT", 0, -R, "BOTTOMRIGHT", 0, R, px, nil } }
-  for k, sp in ipairs(spots) do
-    local t = ring[4 + k]
-    t:ClearAllPoints()
-    t:SetPoint(sp[1], frame, sp[1], sp[2], sp[3])
-    t:SetPoint(sp[4], frame, sp[4], sp[5], sp[6])
-    if sp[7] then t:SetWidth(sp[7]) end
-    if sp[8] then t:SetHeight(sp[8]) end
+  for k = 1, 4 do
+    frame.ring[k]:SetWidth(R) frame.ring[k]:SetHeight(R)
+    frame.fills[k]:SetWidth(R) frame.fills[k]:SetHeight(R)
   end
+  for k, sp in ipairs(bands(R, px)) do place(frame, frame.ring[4 + k], sp) end
+  for k, sp in ipairs(bands(R, R)) do place(frame, frame.fills[4 + k], sp) end
   -- (a new backdrop starts without colours: the ones it had)
   local bg = frame.roundBg
-  if bg then frame.setBg(frame, bg[1], bg[2], bg[3], bg[4]) frame.setEdge(frame, bg[1], bg[2], bg[3], bg[4]) end
+  if bg then frame.setBg(frame, bg[1], bg[2], bg[3], bg[4]) end
 end
 local function round(frame)
   if frame.rounded then return end
   frame.rounded = true
   rounds[frame] = true
-  local ring = {}
-  -- the corners: the top-left ring, flipped for the others
-  for _, c in ipairs({ { "TOPLEFT", 0, 1, 0, 1 }, { "TOPRIGHT", 1, 0, 0, 1 }, { "BOTTOMLEFT", 0, 1, 1, 0 }, { "BOTTOMRIGHT", 1, 0, 1, 0 } }) do
+  local ring, fills = {}, {}
+  -- the corners: the fill's quarter discs (pieces 5-8 of the strip), the
+  -- outline's top-left ring flipped for the others
+  for k, c in ipairs({ { 0, 1, 0, 1 }, { 1, 0, 0, 1 }, { 0, 1, 1, 0 }, { 1, 0, 1, 0 } }) do
+    local f = frame:CreateTexture(nil, "BACKGROUND")
+    f:SetTexture(FILL_EDGE)
+    f:SetTexCoord((3 + k) / 8, (4 + k) / 8, 0, 1)
+    f:SetPoint(CORNERS[k], frame, CORNERS[k], 0, 0)
+    fills[k] = f
     local t = frame:CreateTexture(nil, "BORDER")
     t:SetTexture(RING)
-    t:SetTexCoord(c[2], c[3], c[4], c[5])
-    t:SetPoint(c[1], frame, c[1], 0, 0)
-    table.insert(ring, t)
+    t:SetTexCoord(c[1], c[2], c[3], c[4])
+    t:SetPoint(CORNERS[k], frame, CORNERS[k], 0, 0)
+    ring[k] = t
   end
   for k = 1, 4 do
+    local f = frame:CreateTexture(nil, "BACKGROUND")
+    f:SetTexture("Interface\\Buttons\\WHITE8X8")
+    fills[4 + k] = f
     local t = frame:CreateTexture(nil, "BORDER")
     t:SetTexture("Interface\\Buttons\\WHITE8X8")
-    table.insert(ring, t)
+    ring[4 + k] = t
   end
-  frame.ring = ring
-  frame.setBackdrop, frame.setBg, frame.setEdge = frame.SetBackdrop, frame.SetBackdropColor, frame.SetBackdropBorderColor
+  frame.ring, frame.fills = ring, fills
+  frame.setBackdrop, frame.setBg = frame.SetBackdrop, frame.SetBackdropColor
   frame.SetBackdropColor = function(self, r, g, b, a)
     fitRound(self)
     self.roundBg = { r, g, b, a }
     self.setBg(self, r, g, b, a)
-    self.setEdge(self, r, g, b, a) -- (the rounded edge is the fill's)
+    for _, t in ipairs(self.fills) do t:SetVertexColor(r, g, b, a or 1) end
   end
   frame.SetBackdropBorderColor = function(self, r, g, b, a)
     fitRound(self)

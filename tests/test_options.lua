@@ -49,6 +49,11 @@ test("rounded corners: the outline one screen pixel at any UI scale; colours as 
   ok(math.abs(f.ring[5].__h - 0.64) < 0.001, "the top line: one pixel, " .. tostring(f.ring[5].__h))
   ok(math.abs(f.ring[1].__w - 6 * 0.64) < 0.001, "a corner: six pixels")
   eq(f.ring[5].__vcolor[1], 0.5, "the outline in the border colour")
+  -- the fill's rounded edge: textures in the lowest layer (the backdrop's own
+  -- edge is drawn over the BORDER layer, where a switch's sliding fill is)
+  eq(f.fills[1].__layer or "BACKGROUND", "BACKGROUND")
+  eq(f.fills[5].__vcolor[1], 0.1, "the bands in the fill colour")
+  ok(math.abs(f.fills[5].__h - 6 * 0.64) < 0.001, "a band as deep as a corner")
   local r, g = f:GetBackdropBorderColor()
   eq(g, 0.4, "and read back")
   GetCVar = cvar
