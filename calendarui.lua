@@ -585,7 +585,7 @@ local function makeRoster(parent, width)
           rw.name:SetText(who)
           UI.FitText(rw.name)
           rw.name:SetTextColor(cr or 0.93, cg or 0.93, cb or 0.93)
-          if mine then rw.bg:SetTexture(1, 0.82, 0, 0.12) else rw.bg:SetTexture(0, 0, 0, 0) end
+          if mine then local ac = UI:Accent() rw.bg:SetTexture(ac[1], ac[2], ac[3], 0.12) else rw.bg:SetTexture(0, 0, 0, 0) end
           rw:Show()
           table.insert(shown, rw)
           table.insert(spans, { rowTop + yy, rowTop + yy + ROW_H, 1 })

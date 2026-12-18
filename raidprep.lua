@@ -299,7 +299,7 @@ function UI.builders.raidprep(p)
       local h = L.headers and L.headers[4 + i]
       if x.key == mark then markLabel = x.label end
       if h and h.text then
-        if x.key == mark then h.text:SetTextColor(1, 0.82, 0) else h.text:SetTextColor(1, 0.72, 0.3) end
+        if x.key == mark then local ac = sepgp_ui:Accent() h.text:SetTextColor(ac[1], ac[2], ac[3]) else h.text:SetTextColor(1, 0.72, 0.3) end
       end
     end
     needL:SetText(markLabel .. " needed")

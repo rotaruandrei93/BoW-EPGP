@@ -35,7 +35,8 @@ local texts = setmetatable({}, { __mode = "k" })
 local buttons = setmetatable({}, { __mode = "k" })
 local headings = setmetatable({}, { __mode = "k" })
 local cards = setmetatable({}, { __mode = "k" })
-local checks = setmetatable({}, { __mode = "k" }) -- the ticks: in the accent colour   -- the panels inside: the background, a shade lighter
+local checks = setmetatable({}, { __mode = "k" }) -- the ticks: in the accent colour
+local accentTex = setmetatable({}, { __mode = "k" }) -- textures in the accent (value: alpha)   -- the panels inside: the background, a shade lighter
 local paintCard
 UI.lists = setmetatable({}, { __mode = "k" })
 local sizeText, paintAccent   -- defined with text() and button() below
@@ -748,11 +749,33 @@ paintAccent = function(b)
   end
   if b.accentLabel then b.label:SetTextColor(t[1], t[2], t[3]) end
 end
+-- the accent for any part: a text (UI.AccentText), a texture (UI.AccentTex,
+-- with its alpha), or a colour code for a string (UI.AccentHex()); they follow
+-- Settings > Colours
+function UI.AccentText(fs)
+  headings[fs] = true
+  local c = UI:Accent()
+  fs:SetTextColor(c[1], c[2], c[3])
+  return fs
+end
+function UI.AccentTex(tx, a)
+  accentTex[tx] = a or 1
+  local c = UI:Accent()
+  tx:SetVertexColor(c[1], c[2], c[3], a or 1)
+  return tx
+end
+function UI.AccentHex()
+  local c = UI:Accent()
+  return string.format("|cff%02x%02x%02x", math.floor(c[1] * 255 + 0.5), math.floor(c[2] * 255 + 0.5), math.floor(c[3] * 255 + 0.5))
+end
 function UI:ApplyAccent()
   local t = self:Accent()
   for b in pairs(buttons) do paintAccent(b) end
   for h in pairs(headings) do h:SetTextColor(t[1], t[2], t[3]) end
   for c in pairs(checks) do c:PaintAccent() end
+  for tx, a in pairs(accentTex) do tx:SetVertexColor(t[1], t[2], t[3], a) end
+  -- (what a page paints in the accent as it fills: painted again)
+  if self.frame and self.frame:IsShown() and self.RefreshSoon then self:RefreshSoon() end
   if self.underline then self.underline:SetTexture(t[1], t[2], t[3], 1) end
   if self.frame and self.current then self:PaintTabs(self.current) end
   local prefs = self.pages and self.pages.prefs
@@ -1101,13 +1124,14 @@ function UI:OpenMenu(owner, items, width, atCursor, onClose)
       check:SetWidth(14) check:SetHeight(14)
       check:SetPoint("LEFT", r, "LEFT", 4, 0)
       check:SetTexture(TICK)
-      check:SetVertexColor(1, 0.82, 0)
+      UI.AccentTex(check)
       r.check = check
       r.label = UI.TitleText(text(r, "GameFontHighlightSmall", 0.93, 0.93, 0.93, "LEFT"))
       r.label:SetPoint("LEFT", r, "LEFT", 22, 0)
       r:SetScript("OnEnter", function()
         if this.isTitle then return end
-        this.hl:SetTexture(1, 0.82, 0, 0.12)
+        local ac = UI:Accent()
+        this.hl:SetTexture(ac[1], ac[2], ac[3], 0.12)
         if this.hover then this.hover() end
       end)
       r:SetScript("OnLeave", function() this.hl:SetTexture(1, 1, 1, 0) end)
@@ -1142,7 +1166,7 @@ function UI:OpenMenu(owner, items, width, atCursor, onClose)
     if r.line then if it.divider then r.line:Show() else r.line:Hide() end end
     r:SetHeight(it.divider and MENU_DIV or MENU_ROW)
     r.label:SetText(it.divider and "" or it.text or "")
-    local tc = it.color or (it.title and { 1, 0.82, 0 }) or { 0.93, 0.93, 0.93 }
+    local tc = it.color or (it.title and UI:Accent()) or { 0.93, 0.93, 0.93 }
     r.label:SetTextColor(tc[1], tc[2], tc[3])
     if it.checked then
       local ac = UI:Accent()
@@ -2759,7 +2783,8 @@ function UI.builders.standings(p)
     row.prTrack:SetHeight(4) row.prTrack:SetWidth(PR_BAR_W)
     row.prTrack:SetPoint("LEFT", row, "LEFT", x, 0)
     row.prBar = row:CreateTexture(nil, "ARTWORK")
-    row.prBar:SetTexture(1, 0.82, 0, 0.85)
+    local ac = UI:Accent()
+    row.prBar:SetTexture(ac[1], ac[2], ac[3], 0.85)
     row.prBar:SetHeight(4) row.prBar:SetWidth(1)
     row.prBar:SetPoint("LEFT", row, "LEFT", x, 0)
   end
@@ -2769,7 +2794,7 @@ function UI.builders.standings(p)
   local function paintBar(row, item, maxPR)
     local w = (maxPR > 0 and item.pr > 0) and math.max(1, math.floor(PR_BAR_W * math.min(1, item.pr / maxPR) + 0.5)) or 0
     if w > 0 then row.prBar:SetWidth(w) row.prBar:Show() else row.prBar:Hide() end
-    if item.lowEP then row.prBar:SetTexture(0.5, 0.5, 0.5, 0.6) else row.prBar:SetTexture(1, 0.82, 0, 0.85) end
+    if item.lowEP then row.prBar:SetTexture(0.5, 0.5, 0.5, 0.6) else local ac = UI:Accent() row.prBar:SetTexture(ac[1], ac[2], ac[3], 0.85) end
   end
   L.renderRow = function(row, item)
     row.num:SetText(item.place and tostring(item.place) or "")
@@ -3312,7 +3337,8 @@ function UI.builders.log(p)
   trend.bars = {}
   for b = 1, 9 do
     local t = trend:CreateTexture(nil, "ARTWORK")
-    t:SetTexture(1, 0.82, 0, 0.75)
+    t:SetTexture(WHITE)
+    UI.AccentTex(t, 0.75)
     t:SetWidth(6)
     t:SetPoint("BOTTOMLEFT", trend, "BOTTOMLEFT", 66 + (b - 1) * 8, 1)
     trend.bars[b] = t
@@ -5506,7 +5532,7 @@ function UI.builders.prefs(p)
   opt(cac, "Item, class and spec icons in soft-reserve lists", "calIcons", -88)
   opt(cac, "Look up items the game hasn't seen yet (asks the server)", "calLookup", -114)
   grey(cac, "Without the look-up, items you haven't seen show a question mark and no rarity colour.", 12, -142, PW - 24)
-  local cah = text(cac, "GameFontNormalSmall", 1, 0.82, 0)
+  local cah = UI.AccentText(text(cac, "GameFontNormalSmall", 1, 0.82, 0))
   cah:SetPoint("TOPLEFT", cac, "TOPLEFT", 12, -174)
   cah:SetText("Soft-reserve sheets you open")
   opt(cac, "Take soft-reserves by whisper (\"!sr item\"), for players without BoW-EPGP", "calWhisper", -194)
@@ -6388,7 +6414,22 @@ local function mmFill(m, items, side)
         y = y + MM_HEAD
       else
         r:SetHeight(MM_ROW)
-        r.label:SetPoint("LEFT", r, "LEFT", 32, 0)
+        -- the menu by the screen's right edge opens its submenus to the left:
+        -- its rows mirrored, the arrows on the left (where they open), the
+        -- icons on the right
+        local left = side == "LEFT"
+        r.icon:ClearAllPoints() r.arrow:ClearAllPoints() r.right:ClearAllPoints()
+        if left then
+          r.arrow:SetPoint("LEFT", r, "LEFT", 6, 0)
+          r.icon:SetPoint("RIGHT", r, "RIGHT", -9, 0)
+          r.label:SetPoint("LEFT", r, "LEFT", 22, 0)
+          r.right:SetPoint("RIGHT", r.icon, "LEFT", -6, 0)
+        else
+          r.icon:SetPoint("LEFT", r, "LEFT", 9, 0)
+          r.arrow:SetPoint("RIGHT", r, "RIGHT", -6, 0)
+          r.label:SetPoint("LEFT", r, "LEFT", 32, 0)
+          r.right:SetPoint("RIGHT", r, "RIGHT", -8, 0)
+        end
         r.label:SetText(it.text or "")
         if it.muted then r.label:SetTextColor(0.6, 0.6, 0.6) else r.label:SetTextColor(0.93, 0.93, 0.93) end
         r.line:Hide()

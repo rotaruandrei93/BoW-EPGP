@@ -164,7 +164,7 @@ function UI.builders.gbank(p)
   -- the guild bank (the vault and the bank alts): where to look, ask for the chosen item
   local altDrop = at("alts", dropdown(c, 150, function()
     local out = { { text = "Everywhere", value = "", checked = p.alt == nil } }
-    table.insert(out, { text = "|cffffd100" .. GB.VAULT .. "|r", value = GB.VAULT, checked = p.alt == GB.VAULT })
+    table.insert(out, { text = UI.AccentHex() .. GB.VAULT .. "|r", value = GB.VAULT, checked = p.alt == GB.VAULT })
     for _, a in ipairs(GB:Alts()) do table.insert(out, { text = a.name, value = a.name, checked = p.alt == a.name }) end
     return out
   end, function(v) p.alt = (v ~= "") and v or nil p.sel = nil p:Refresh() end))
@@ -556,7 +556,7 @@ function UI.builders.gbank(p)
       local on = {}
       for name, n in pairs(e.alts) do table.insert(on, name .. " " .. n) end
       table.sort(on)
-      if e.vault > 0 then table.insert(on, 1, "|cffffd100" .. GB.VAULT .. "|r " .. e.vault) end
+      if e.vault > 0 then table.insert(on, 1, UI.AccentHex() .. GB.VAULT .. "|r " .. e.vault) end
       local r = { key = e.key, id = e.id, suffix = e.suffix, icon = itemIcon(e.id),
         cells = { (GB.linkOf(e.id, e.suffix)), tostring(e.count), table.concat(on, ", ") } }
       if p.sel == e.key then r.bg = selBg() p.selItem = e end
@@ -565,7 +565,7 @@ function UI.builders.gbank(p)
     local from = p.selItem and (p.alt or GB.bestSource(p.selItem))
     selL:SetText(p.selItem and ("Ask " .. (from == GB.VAULT and "the officers" or from or "?") .. " for: " .. GB.linkOf(p.selItem.id, p.selItem.suffix))
       or "|cff808080Click an item to ask for it|r")
-    altDrop:SetLabel(p.alt == GB.VAULT and ("|cffffd100" .. GB.VAULT .. "|r") or p.alt or "Everywhere")
+    altDrop:SetLabel(p.alt == GB.VAULT and (UI.AccentHex() .. GB.VAULT .. "|r") or p.alt or "Everywhere")
     ask:SetEnabledState(p.selItem ~= nil)
     isBank:SetChecked(GB:IsBankAlt())
     -- (only officers make a character a bank alt; one already ticked can untick)

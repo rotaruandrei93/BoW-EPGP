@@ -183,6 +183,9 @@ test("minimap menu: our own, with icons; submenus open on the side with room", f
   end
   ok(raidRow and raidRow.arrow.__shown, "a submenu shows its arrow")
   ok(openRow.icon.__shown, "lines have icons")
+  -- opening to the left: the arrows on the left, the icons on the right
+  eq(raidRow.arrow.__points[1][1], "LEFT", "the arrow on the left")
+  eq(openRow.icon.__points[1][1], "RIGHT", "the icon on the right")
   this = raidRow raidRow.__scripts.OnEnter()
   ok(UI.mmSub:IsShown(), "hover opens the submenu")
   local p, _, rp = UI.mmSub:GetPoint()
