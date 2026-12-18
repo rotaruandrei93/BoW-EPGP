@@ -659,34 +659,47 @@ function UI.builders.calendar(p)
   p.view = (not srOnly and st.calView) or "raids"
   -- (the window's side menu picks one: Calendar or Resets)
   function p:ShowView(v) if not srOnly then p.view = v st.calView = v end end
-  local status = line(p, "GameFontHighlightSmall", 430, 0.66, 0.66, 0.66)
-  status:SetPoint("TOPLEFT", p, "TOPLEFT", 0, -6)
-  local refresh = button(p, "Refresh", function()
-    if not RC:DB().bot then RC:AskBot() end
-    RC:RequestEvents()
-    SS:Ask()
-    p:Refresh()
-  end)
-  refresh:SetPoint("TOPRIGHT", p, "TOPRIGHT", 0, 0)
-  local unlink = button(p, "Unlink Discord", function() RC:Unlink() p:Refresh() end, true)
-  unlink:SetPoint("RIGHT", refresh, "LEFT", -6, 0)
-  local newSheet = button(p, "New SR sheet", function() p.sel = "new" p.picking = false p.newEvent = nil p:Refresh() end)
-  newSheet:SetPoint("RIGHT", unlink, "LEFT", -6, 0)
-  if srOnly then
-    newSheet:ClearAllPoints()
-    newSheet:SetPoint("RIGHT", refresh, "LEFT", -6, 0)
-    -- the loot master's side of it (ui.lua), for everyone: set it up
-    -- before a raid you'll loot
-    p.lootTools = button(p, "Loot master tools", function()
-      local page = sepgp_ui.pages.softres
-      page:ShowView("setup") page:Refresh()
-    end)
-    p.lootTools:SetPoint("RIGHT", newSheet, "LEFT", -6, 0)
+  -- the head: the page's name, how Discord stands, and "..." for the rest
+  local KIT = UI.kit
+  local head = KIT.head(p, srOnly and "Spell_Holy_SealOfMight" or "INV_Misc_PocketWatch_01", srOnly and "Soft-Res" or "Calendar")
+  p.head = head
+  local status = { SetText = function(_, t) p.statusText = t head:Set(nil, t) end,
+    GetText = function() return p.statusText end }
+  -- the "..." items: what to do here, now
+  function p:MoreItems()
+    local d = RC:DB()
+    local out = {}
+    if p.view == "resets" then return out end
+    table.insert(out, { text = "Refresh", func = function()
+      if not RC:DB().bot then RC:AskBot() end
+      RC:RequestEvents()
+      SS:Ask()
+      p:Refresh()
+    end })
+    if srOnly then
+      if IsInGuild and IsInGuild() then
+        table.insert(out, { text = "New SR Sheet", func = function() p.sel = "new" p.picking = false p.newEvent = nil p:Refresh() end })
+      end
+      -- the loot master's side of it (ui.lua), for everyone: set it up
+      -- before a raid you'll loot
+      table.insert(out, { text = "Loot Master Tools", func = function()
+        local page = sepgp_ui.pages.softres
+        page:ShowView("setup") page:Refresh()
+      end })
+    elseif d.discordId then
+      table.insert(out, { text = "Unlink Discord", danger = true, func = function() RC:Unlink() p:Refresh() end })
+    end
+    return out
+  end
+  KIT.headMore(head, function() return p:MoreItems() end)
+  -- (for anything that wants them by name)
+  function p:More(label)
+    for _, it in ipairs(self:MoreItems()) do if it.text == label then return it end end
   end
 
   -- left: the raids
   local L = list(p, { { title = "When", width = 80 }, { title = "Raid", width = 112 }, { title = "You", width = 30 } }, 18)
-  L:SetPoint("TOPLEFT", p, "TOPLEFT", 0, -34)
+  L:SetPoint("TOPLEFT", p, "TOPLEFT", 0, -44)
   L:SetPoint("BOTTOMLEFT", p, "BOTTOMLEFT", 0, 0)
   L:SetWidth(LEFT_W)
   L.onClick = function(row, item)
@@ -702,7 +715,7 @@ function UI.builders.calendar(p)
 
   -- right: the chosen raid
   local R = card(p)
-  R:SetPoint("TOPLEFT", p, "TOPLEFT", LEFT_W + 8, -34)
+  R:SetPoint("TOPLEFT", p, "TOPLEFT", LEFT_W + 8, -44)
   R:SetPoint("BOTTOMRIGHT", p, "BOTTOMRIGHT", 0, 0)
   local IN = RIGHT_W - 24
   local title = line(R, "GameFontNormal", IN)
@@ -802,21 +815,24 @@ function UI.builders.calendar(p)
     if not okS then say(why) end
     p:Refresh()
   end
-  local sign = button(R, "Sign up", function()
-    local c, sp = roleParts()
-    if c then RC:SetRole(p.event, c, sp) RC:DB().lastRole = { className = c, specName = sp } end
-    doSign(c, sp)
-  end)
-  sign:SetPoint("LEFT", role, "RIGHT", 6, 0)
+  -- one switch: signed up (as the role on its left), or a status; the
+  -- one you're down as is lit
+  local signSeg = UI.kit.seg(R, { { "In", "Sign Up" }, { "Late", STATUS.Late }, { "Tentative", STATUS.Tentative },
+    { "Bench", STATUS.Bench }, { "Absence", STATUS.Absence } }, function(key)
+    if key == "In" then
+      local c, sp = roleParts()
+      if c then RC:SetRole(p.event, c, sp) RC:DB().lastRole = { className = c, specName = sp } end
+      doSign(c, sp)
+    else
+      doSign(key, nil)
+    end
+  end, 22)
+  signSeg.repick = true
+  signSeg:SetPoint("LEFT", role, "RIGHT", 8, 0)
+  local sign = signSeg.btns.In
   local statusBtns = {}
-  local prev = sign
-  for _, st in ipairs({ "Late", "Tentative", "Bench", "Absence" }) do
-    local key = st
-    local b = button(R, STATUS[st], function() doSign(key, nil) end)
-    b:SetPoint("LEFT", prev, "RIGHT", 4, 0)
-    statusBtns[st] = b
-    prev = b
-  end
+  for _, st in ipairs({ "Late", "Tentative", "Bench", "Absence" }) do statusBtns[st] = signSeg.btns[st] end
+  p.signSeg = signSeg
   -- not linked: link here
   local linkL = line(R, "GameFontHighlightSmall", IN, 0.75, 0.75, 0.75)
   linkL:SetPoint("TOPLEFT", mine, "BOTTOMLEFT", 0, -4)
@@ -1041,7 +1057,7 @@ function UI.builders.calendar(p)
   empty:SetPoint("TOPLEFT", R, "TOPLEFT", 12, -12)
   empty:SetWidth(IN)
 
-  p.status, p.refresh, p.unlink, p.newSheet, p.list, p.card = status, refresh, unlink, newSheet, L, R
+  p.status, p.list, p.card = status, L, R
   p.title, p.sub, p.roles, p.mine, p.roleDrop, p.sign, p.statusBtns = title, sub, roles, mine, role, sign, statusBtns
   p.linkL, p.linkName, p.link = linkL, linkName, link
   p.srHead, p.rules, p.picks, p.choose, p.apply, p.lock, p.del = srHead, rules, picks, choose, apply, lock, del
@@ -1055,8 +1071,7 @@ function UI.builders.calendar(p)
     return n or UnitName("player")
   end
 
-  local signParts = { mine, role, sign, linkL, linkName, link, signHead }
-  for _, b in pairs(statusBtns) do table.insert(signParts, b) end
+  local signParts = { mine, role, signSeg, linkL, linkName, link, signHead }
   local srParts = { srHead, rules, choose, apply, lock, del, raidDrop, perDrop, plusDrop, open, go }
   for _, fs in ipairs(picks) do
     table.insert(srParts, fs) table.insert(srParts, fs.iconBorder) table.insert(srParts, fs.icon)
@@ -1167,7 +1182,7 @@ function UI.builders.calendar(p)
   local ICONS = "Interface\\Icons\\"
   local PW = W - 28
   local RS = CreateFrame("Frame", nil, p)
-  RS:SetPoint("TOPLEFT", p, "TOPLEFT", 0, -24)
+  RS:SetPoint("TOPLEFT", p, "TOPLEFT", 0, -42)
   RS:SetPoint("BOTTOMRIGHT", p, "BOTTOMRIGHT", 0, 0)
   RS:Hide()
   p.resets = RS
@@ -1495,12 +1510,13 @@ function UI.builders.calendar(p)
     if p.view == "resets" then
       L:Hide() R:Hide()
       if not RS:IsShown() then RS:Show() RS:Enter() end
-      newSheet:Hide() unlink:Hide() refresh:Hide()
+      head:Set("Resets", nil, "Spell_Holy_BorrowedTime")
       status:SetText("Realm: " .. WC:Realm() .. " · times in your clock")
+      head:PlaceMore()
       return self:Resets()
     end
     RS:Hide() L:Show() R:Show()
-    refresh:Show()
+    if srOnly then head:Set("Soft-Res", nil, "Spell_Holy_SealOfMight") else head:Set("Calendar", nil, "INV_Misc_PocketWatch_01") end
     local d = RC:DB()
     local bot = d.bot
     local s
@@ -1515,8 +1531,7 @@ function UI.builders.calendar(p)
     end
     if d.lastUpdated and not srOnly then s = s .. " · updated " .. K.ago(d.lastUpdated) end
     status:SetText(s)
-    if d.discordId and not srOnly then unlink:Show() else unlink:Hide() end
-    sepgp_ui.ShowIf(newSheet, srOnly and IsInGuild and IsInGuild() and true or false)
+    head:PlaceMore()
 
     -- the list: Discord raids, then sheets of no raid
     local rows = {}
@@ -1888,10 +1903,15 @@ function UI.builders.calendar(p)
         local c, sp = roleParts()
         local spShown = sp and string.gsub(sp, "%d+$", "")
         role:SetLabel(c and (sp and (c .. " · " .. spShown) or c) or "Pick your role")
-        mine:Show() role:Show() sign:Show()
-        sign:SetLabel(su and not STATUS[su.className] and "Change" or "Sign up")
+        mine:Show() role:Show() signSeg:Show()
+        local signedAs = su and not STATUS[su.className] and (su.className .. "|" .. (su.specName or "")) or nil
+        local inLabel = "Sign Up"
+        if signedAs then inLabel = (p.role and p.role ~= signedAs) and "Change" or "Signed Up" end
+        signSeg:SetText("In", inLabel)
         sign:SetEnabledState(c ~= nil and not RC.pending)
         for _, b in pairs(statusBtns) do b:Show() b:SetEnabledState(not RC.pending) end
+        local cur = su and (STATUS[su.className] and su.className or "In") or nil
+        if cur then signSeg:Set(cur) else signSeg.current = nil signSeg:Paint(true) end
       end
   end
 end

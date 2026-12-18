@@ -400,8 +400,13 @@ function K.seg(parent, items, onPick, height)
     local fs = UI.TitleText(text(b, "GameFontHighlightSmall", 0.8, 0.8, 0.8))
     fs:SetPoint("CENTER", b, "CENTER", 0, 0)
     b.label, b.key = fs, key
+    function b:SetEnabledState(on)
+      self.enabledState = on
+      if on then self:Enable() self.label:SetAlpha(1) else self:Disable() self.label:SetAlpha(0.4) end
+    end
     b:SetScript("OnClick", function()
-      if s.current == this.key then return end
+      if this.enabledState == false then return end
+      if s.current == this.key and not s.repick then return end
       UI.kitReveal = GetTime()
       s:Set(this.key)
       if onPick then onPick(this.key) end
@@ -746,3 +751,28 @@ end
 
 -- a picked row's colour: the accent, faint
 function UI.SelBg() local a = UI:Accent() return { a[1], a[2], a[3], 0.16 } end
+
+-- "..." on the head's right (a page with no filter bar): fn() -> items as
+-- for K.bar; hidden while there is nothing in it
+function K.headMore(h, fn)
+  local more = button(h, "...", function(this)
+    local items = K.menuItems(fn())
+    if table.getn(items) > 0 then UI:OpenMenu(this, items, 170) end
+  end)
+  more:SetWidth(30)
+  local anchor = h.rightmost
+  if anchor then
+    -- (left of Find)
+    more:SetPoint("RIGHT", anchor, "LEFT", -10, 0)
+  else
+    more:SetPoint("TOPRIGHT", h, "TOPRIGHT", 0, -5)
+  end
+  h.rightmost, h.more, h.moreFn = more, more, fn
+  function h:PlaceMore()
+    local n = 0
+    for _, it in ipairs(fn()) do if it.text then n = n + 1 end end
+    vis(more, n > 0)
+    self:Fit()
+  end
+  return more
+end
