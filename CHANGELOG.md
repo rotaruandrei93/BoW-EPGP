@@ -12,14 +12,14 @@
   - no animations: things appear at once, as the game's windows do. The "You Won" banner still plays its own.
   - the Settings preview has no close button (in either look): hide or show it from Settings' "..." menu;
   - only the Settings that do something in it: no Colours, Animations or Docking sections (it keeps the game's colours and solid windows, and the bid window isn't docked in a pfUI chat panel).
-  - the main window's border twice as thick, matching its close button's rim; texts and buttons near any window's edge are moved in clear of the border; the header shows the version alone;
+  - the main window's border twice as thick, matching its close button's rim (the game's border drawn twice, so it stays sharp), the close button inside it; texts and buttons near any window's edge are moved in clear of the border; the header shows the version alone;
   - its own stone background, drawn for the addon (dark and rocky, tiled without seams), since not every client has the game's;
   - the tabs under the window sit close together, flush under its border; the picked one doesn't light up on hover;
-  - the switches (In the Raid / Guild / Alts) and the Rankings tabs (Damage, Healing, Tanks, Consumes, Records) are the game's tabs, turned to face down; the side menus are the auction house's filter buttons in a sunken box; list headers are the auction house's column tabs with its yellow sort arrow;
+  - the switches (In the Raid / Guild / Alts) and the Rankings tabs (Damage, Healing, Tanks, Consumes, Records) are the auction house's filter buttons, the picked one on the gold bar, as the side menus in their sunken box (and the summary under them); list headers are the auction house's column tabs with its yellow sort arrow, the first one covering the place numbers, the rows a little lower under them;
   - dropdowns are the game's own, with its arrow button; filters stand on the window's stone with no box round them; "..." sits in the middle of its button;
   - the loot window looks like the game's loot window: each item in its slot, its name on the loot name plate, the slot lit on hover, with the addon's buttons beside it;
   - the bid window and roll popup: the name in the game's gold, the countdown bar inside the border; the Rankings bars and the timer bars are the game's status bar, without gloss or glow; toasts are the game's tooltip;
-  - panels sunk into the window, as the auction house's: a shadow inside their top and left edges, the stone showing through; Settings' sections, which have no panel of their own, no longer leave a dark corner and stray lines;
+  - lists and panels sunk into the window, as the auction house's: darker than the window, a shadow inside their top and left edges, the stone showing through; Settings' sections, which have no panel of their own, no longer leave a dark corner and stray lines;
   - list highlights stay inside their box, and texts keep clear of the thick border.
 
   It uses the textures already in the game client, so nothing of Blizzard's is shipped with the addon. The look applies after a reload: click **Reload Now** under it, or type `/reload`.

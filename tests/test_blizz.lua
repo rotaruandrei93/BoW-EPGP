@@ -28,6 +28,7 @@ test("the window: the game's dialog frame; buttons, tick boxes and dropdowns the
   ok(not raidTab.blzHl, "no panel-button glow on a tab's hover")
   local _, _, _, _, ty = raidTab:GetPoint(1)
   ok(ty == 3 and raidTab.tabIsOn, "the tabs flush under the window's border")
+  ok(UI.frame.blzInner and UI.frame.blzInner.__backdrop.edgeSize == 32, "the border twice, each at the game's own size (sharp)")
   -- the side menu: the picked one on the blue bar
   ok(UI.tabButtons.standings.SetTabActive, "side menu as the game's filters")
   ok(string.find(UI.tabButtons.standings.blzBg.__tex or "", "FilterBg"), "each on the auction house filter's bar")
@@ -38,12 +39,17 @@ test("the window: the game's dialog frame; buttons, tick boxes and dropdowns the
   local fp = { UI.foot:GetPoint(1) }
   ok(fp[4] >= UI.BLZ_EDGE and fp[5] >= UI.BLZ_EDGE, "the footer clear of the thick border")
   local cp = { UI.closeBtn:GetPoint(1) }
-  eq(cp[4], -6)
-  -- the switches on top: the character window's tabs, upside down
-  local sw = UI.pages.standings.seg.btns.raid
-  local tl = sw.tabOn[2].__tc
-  ok(string.find(sw.tabOn[2].__tex or "", "UI%-Character%-ActiveTab"), "top tab art")
-  if tl then ok(tl[3] == 1 and tl[4] == 0, "turned upside down") end
+  eq(cp[4], -15)
+  -- the switches on top: the auction house's filter buttons, as the side menu
+  local seg = UI.pages.standings.seg
+  local sw = seg.btns[seg.current]
+  ok(string.find(sw.blzBg.__tex or "", "FilterBg"), "switch: filter button art")
+  ok(sw.blzSel.__shown, "the picked one on the gold bar")
+  local other = seg.btns[seg.current == "alts" and "guild" or "alts"]
+  ok(not other.blzSel.__shown, "the others not")
+  -- the close button inside the thick border's art; the tabs hang from its edge
+  local cp2 = { UI.closeBtn:GetPoint(1) }
+  ok(cp2[4] <= -12 and cp2[5] <= -12, "close inside the border")
   -- no modern motion
   ok(not A:Enabled(), "animations off")
   -- a button: the red panel button, pressed while held

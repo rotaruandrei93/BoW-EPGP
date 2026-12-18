@@ -146,9 +146,22 @@ function UI.BlizzWindow(f)
   -- background (tiled on its own texture), whatever see-through is set to
   if not f.blzWin then
     f.blzWin = true
-    -- (the main window's border twice as thick, as its close button's rim)
-    f:SetBackdrop(f.blzThick and UI.BLZ_THICK or UI.BLZ_SOLID)
-    local IN = f.blzThick and 21 or 10
+    -- (the main window's border twice as thick, as its close button's rim:
+    -- the game's border twice, one inside the other, each at its own size;
+    -- one border at twice its size was blurred)
+    f:SetBackdrop(UI.BLZ_SOLID)
+    if f.blzThick then
+      local inner = CreateFrame("Frame", nil, f)
+      inner.blzSkip = true
+      inner:SetPoint("TOPLEFT", f, "TOPLEFT", 10, -10)
+      inner:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -10, 10)
+      inner:SetBackdrop({ edgeFile = "Interface\\DialogFrame\\UI-DialogBox-Border", edgeSize = 32,
+        insets = { left = 0, right = 0, top = 0, bottom = 0 } })
+      inner:SetBackdropBorderColor(1, 1, 1, 1)
+      if inner.SetFrameLevel and f.GetFrameLevel then inner:SetFrameLevel(f:GetFrameLevel() or 0) end
+      f.blzInner = inner
+    end
+    local IN = f.blzThick and 18 or 10
     -- (the client doesn't repeat a texture past its edge: one texture
     -- per tile, in a grid, the last ones cut to fit)
     -- (our own stone: the game's FrameGeneral stone isn't in every client)
@@ -902,8 +915,6 @@ function UI.BlizzStone(tx)
   tx:SetTexture("Interface\\DialogFrame\\UI-DialogBox-Background")
   return nil
 end
-UI.BLZ_THICK = { bgFile = "Interface\\Buttons\\WHITE8X8", edgeFile = "Interface\\DialogFrame\\UI-DialogBox-Border",
-  tile = false, edgeSize = 64, insets = { left = 18, right = 18, top = 18, bottom = 18 } }
 UI.BLZ_SOLID = { bgFile = "Interface\\Buttons\\WHITE8X8", edgeFile = "Interface\\DialogFrame\\UI-DialogBox-Border",
   tile = false, edgeSize = 32, insets = { left = 9, right = 9, top = 9, bottom = 9 } }
 -- a box sunk into the window, as the auction house's panels: a shadow
@@ -915,11 +926,11 @@ function UI.BlizzDepth(frame)
   local function t() local x = frame:CreateTexture(nil, "BACKGROUND") x:SetTexture("Interface\\Buttons\\WHITE8X8") return x end
   local top, left, bottom, right = t(), t(), t(), t()
   top:SetPoint("TOPLEFT", frame, "TOPLEFT", 3, -3) top:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -3, -3)
-  top:SetHeight(10)
-  top:SetGradientAlpha("VERTICAL", 0, 0, 0, 0, 0, 0, 0, 0.55)
+  top:SetHeight(12)
+  top:SetGradientAlpha("VERTICAL", 0, 0, 0, 0, 0, 0, 0, 0.75)
   left:SetPoint("TOPLEFT", frame, "TOPLEFT", 3, -3) left:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", 3, 3)
-  left:SetWidth(7)
-  left:SetGradientAlpha("HORIZONTAL", 0, 0, 0, 0.45, 0, 0, 0, 0)
+  left:SetWidth(8)
+  left:SetGradientAlpha("HORIZONTAL", 0, 0, 0, 0.6, 0, 0, 0, 0)
   bottom:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", 3, 3) bottom:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -3, 3)
   bottom:SetHeight(1)
   bottom:SetVertexColor(1, 1, 1, 0.08)
@@ -974,7 +985,7 @@ UI.BlizzBox = blizzBox
 function UI.BlizzSunken(fr)
   fr:SetBackdrop(UI.BLZ_BOX)
   UI.BlizzDepth(fr)
-  fr:SetBackdropColor(0, 0, 0, 0.55)
+  fr:SetBackdropColor(0, 0, 0, 0.62)
   fr:SetBackdropBorderColor(0.55, 0.55, 0.55, 1)
 end
 -- The Blizzard look: an icon `size` square on `box`, in the game's action
@@ -1980,9 +1991,10 @@ end
 
 paintCard = function(f)
   -- the Blizzard look: a sunken panel, the window's stone showing through
+  -- darker, so lists and panels stand apart from the window around them
   if UI.Blizz() then
-    f.flatBg = { 0, 0, 0, 0.4 }
-    f:SetBackdropColor(0, 0, 0, 0.4)
+    f.flatBg = { 0, 0, 0, 0.62 }
+    f:SetBackdropColor(0, 0, 0, 0.62)
     if f.blzSetBorder then f.blzSetBorder(f, 0.5, 0.5, 0.5, 1) end
     return
   end
@@ -2213,6 +2225,8 @@ local function list(parent, columns, nrows, decorate)
   -- columns.indent: room before the first column (a place number, say)
   local x = 6 + (columns.indent or 0)
   L.headers = {}
+  -- (the Blizzard look's column tabs are taller: the rows start a little lower)
+  if blz then L.headH = 21 end
   for i, col in ipairs(columns) do
     -- a header is a button: L.onHeaderClick(i), when set, sorts by it
     local hb = CreateFrame("Button", nil, L)
@@ -2228,7 +2242,20 @@ local function list(parent, columns, nrows, decorate)
     hb:SetScript("OnLeave", function() if this.blz then return end local c = UI:Accent() this.text:SetTextColor(c[1], c[2], c[3]) end)
     -- the Blizzard look: the auction house's column tabs (WhoFrame's art),
     -- joined end to end, the label in white, the sort arrow the game's
-    if blz then UI.BlizzColumn(hb, col.width + 8, h) end
+    if blz then
+      UI.BlizzColumn(hb, col.width + 8, h)
+      -- (the first tab reaches back over the place numbers' room: no
+      -- bare piece before it)
+      local ind = columns.indent or 0
+      if i == 1 and ind > 0 then
+        local p1, rel1, rp1, x1, y1 = hb:GetPoint(1)
+        hb:ClearAllPoints() hb:SetPoint(p1, rel1, rp1, x1 - ind, y1)
+        hb:SetWidth(col.width + 8 + ind)
+        h:ClearAllPoints()
+        h:SetPoint("TOPLEFT", hb, "TOPLEFT", 8 + ind, 0)
+        h:SetPoint("BOTTOMRIGHT", hb, "BOTTOMRIGHT", -8, 0)
+      end
+    end
     L.headers[i] = hb
     col.x = x
     x = x + col.width + 8
@@ -2249,7 +2276,7 @@ local function list(parent, columns, nrows, decorate)
   for r = 1, nrows do
     local row = CreateFrame("Button", nil, L)
     row:SetHeight(L.rowH)
-    row:SetPoint("TOPLEFT", L, "TOPLEFT", RX, -18 - (r - 1) * L.rowH)
+    row:SetPoint("TOPLEFT", L, "TOPLEFT", RX, -(L.headH or 18) - (r - 1) * L.rowH)
     row:SetPoint("RIGHT", L, "RIGHT", -14 - RX, 0)
     row:RegisterForClicks("LeftButtonUp", "RightButtonUp")
     row.isListRow = true
@@ -2359,11 +2386,11 @@ local function list(parent, columns, nrows, decorate)
       h = self:GetHeight()
     end
     if h and h > 40 then
-      self.nrows = math.max(1, math.min(self.maxRows, math.floor((h - 18) / self.rowH + 0.01)))
+      self.nrows = math.max(1, math.min(self.maxRows, math.floor((h - (self.headH or 18)) / self.rowH + 0.01)))
       -- the rows share what's left under the last one, so they reach the
       -- bottom of the box instead of leaving a band (a pixel or two each)
       local step = self.rowH
-      if self.nrows < self.maxRows then step = math.min(self.rowH * 1.5, (h - 18) / self.nrows) end
+      if self.nrows < self.maxRows then step = math.min(self.rowH * 1.5, (h - (self.headH or 18)) / self.nrows) end
       self:Space(step)
     end
   end
@@ -2608,7 +2635,7 @@ function UI:Create()
   if sepgp_scale then sepgp_scale(f, "ui") end
   -- (the Blizzard look: its thick border's room on each side; no menus
   -- on top, so shorter)
-  f:SetWidth(FULL_W + (UI.Blizz() and 12 + 2 * UI.BLZ_MORE or 0)) f:SetHeight(H - (UI.Blizz() and 30 - 2 * UI.BLZ_MORE or 0))
+  f:SetWidth(FULL_W + (UI.Blizz() and 12 + 2 * UI.BLZ_MORE or 0)) f:SetHeight(H - (UI.Blizz() and 30 - 2 * UI.BLZ_MORE - 8 or 0))
   f.blzThick = UI.Blizz() and true or nil
   self.pendingH = tonumber(self:State().extraH)
   f:SetFrameStrata("HIGH")
@@ -2656,7 +2683,7 @@ function UI:Create()
   -- (the version alone: what the TOC adds after a dash is the guild again)
   sub:SetText("Blades of Wrynn · " .. string.gsub(sepgp._versionString or "", "%-.*$", ""))
   local close = closeButton(f)
-  close:SetPoint("TOPRIGHT", f, "TOPRIGHT", UI.Blizz() and -6 or -8, UI.Blizz() and -6 or -10)
+  close:SetPoint("TOPRIGHT", f, "TOPRIGHT", UI.Blizz() and -15 or -8, UI.Blizz() and -15 or -10)
   self.closeBtn = close
   local who = text(f, "GameFontHighlightSmall", 0.66, 0.66, 0.66, "RIGHT")
   who:SetPoint("RIGHT", close, "LEFT", -8, 0)
@@ -2675,13 +2702,18 @@ function UI:Create()
     edge:SetPoint("TOPLEFT", band, "BOTTOMLEFT", 0, 0)
     edge:SetPoint("TOPRIGHT", band, "BOTTOMRIGHT", 0, 0)
     -- the name on the game's dialog header, in the middle of the top edge
-    local head = f:CreateTexture(nil, "ARTWORK")
+    -- (on a frame of its own, over the inner border)
+    local hf = CreateFrame("Frame", nil, f)
+    hf.blzSkip = true
+    hf:SetWidth(256) hf:SetHeight(64)
+    hf:SetPoint("TOP", f, "TOP", 0, 12)
+    if hf.SetFrameLevel then hf:SetFrameLevel((f:GetFrameLevel() or 0) + 2) end
+    local head = hf:CreateTexture(nil, "ARTWORK")
     head:SetTexture("Interface\\DialogFrame\\UI-DialogBox-Header")
-    head:SetWidth(256) head:SetHeight(64)
-    head:SetPoint("TOP", f, "TOP", 0, 12)
+    head:SetAllPoints(hf)
     self.blzHeader = head
-    title:ClearAllPoints()
-    title:SetFontObject(GameFontNormal)
+    title:Hide()
+    title = text(hf, "GameFontNormal")
     title:SetPoint("TOP", head, "TOP", 0, -14)
     title:SetText("BoW-EPGP")
     -- (the band without a fill of its own: the stone shows, darker)
@@ -2689,7 +2721,7 @@ function UI:Create()
     sub:ClearAllPoints()
     sub:SetPoint("LEFT", f, "TOPLEFT", 30, -33)
     who:ClearAllPoints()
-    who:SetPoint("RIGHT", f, "TOPRIGHT", -46, -33)
+    who:SetPoint("RIGHT", f, "TOPRIGHT", -54, -33)
   end
 
   -- the menus at the top: an icon and a name
@@ -2768,6 +2800,13 @@ function UI:Create()
   -- under a side menu: a few figures for that menu (UI.summaries)
   local sum = card(f)
   sum:SetWidth(NAV_W) sum:SetHeight(58)
+  -- (the Blizzard look: sunk into the window as the side menu's box is)
+  if UI.Blizz() then
+    cards[sum] = nil
+    sum.SetBackdropColor, sum.SetBackdropBorderColor = nil, nil
+    UI.BlizzSunken(sum)
+    sum.SetBackdropColor, sum.SetBackdropBorderColor = nop, nop
+  end
   sum:Hide()
   local sIcon = sum:CreateTexture(nil, "ARTWORK")
   sIcon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
@@ -2823,10 +2862,10 @@ function UI:Create()
   if self.pendingH then local e = self.pendingH self.pendingH = nil self:Grow(e) end
 
   local foot = text(f, "GameFontDisableSmall", 0.66, 0.66, 0.66)
-  foot:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", UI.PadX(), UI.Blizz() and 14 or 10)
+  foot:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", UI.PadX(), UI.Blizz() and 30 or 10)
   self.foot = foot
   local hint = text(f, "GameFontDisableSmall", 0.66, 0.66, 0.66, "RIGHT")
-  hint:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -UI.PadX(), UI.Blizz() and 14 or 10)
+  hint:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -UI.PadX(), UI.Blizz() and 30 or 10)
   hint:SetText("/bowepgp  ·  drag the title to move")
 
   if sepgp_pfui and sepgp_pfui.Register then
@@ -2869,7 +2908,7 @@ function UI:Grow(extra)
       f:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", l, t)
     end
   end
-  f:SetHeight(H - (UI.Blizz() and 30 - 2 * UI.BLZ_MORE or 0) + extra)
+  f:SetHeight(H - (UI.Blizz() and 30 - 2 * UI.BLZ_MORE - 8 or 0) + extra)
   if self.content then self.content:SetHeight(H - 106 + extra) end
 end
 

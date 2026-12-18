@@ -431,7 +431,9 @@ function K.seg(parent, items, onPick, height)
     local fs = UI.TitleText(text(b, height >= 24 and "GameFontHighlight" or "GameFontHighlightSmall", 0.8, 0.8, 0.8))
     fs:SetPoint("CENTER", b, "CENTER", 0, 0)
     b.label, b.key = fs, key
-    if blz then UI.BlizzTopTab(b) end
+    -- (the Blizzard look: the auction house's filter buttons, as the side
+    -- menus; the picked one on the gold bar)
+    if blz then UI.BlizzNav(b) end
     function b:SetEnabledState(on)
       on = on and true or false
       self.enabledState = on
@@ -487,7 +489,7 @@ function K.seg(parent, items, onPick, height)
         else
           b.div:Hide()
         end
-        x = x + w
+        x = x + w + (blz and 2 or 0)
         prev = b
       end
     end

@@ -507,8 +507,8 @@ local function lineTab(parent, label, onClick)
   local blz = UI.Blizz()
   if blz then
     line:Hide() line.Show = function() end
-    UI.BlizzTopTab(b)
-    b:SetWidth(math.floor((fs:GetStringWidth() or 50) + 28))
+    UI.BlizzNav(b)
+    b:SetWidth(math.floor((fs:GetStringWidth() or 50) + 24))
   end
   function b:Paint(on)
     self.on = on and true or nil
@@ -588,7 +588,7 @@ local function viewTabs(p)
   for _, m in ipairs({ { "records", "Records" }, { "consumes", "Consumes" }, { "tanks", "Tanks" }, { "hps", "Healing" }, { "dps", "Damage" } }) do
     local key = m[1]
     local b = lineTab(p, m[2], function() p.metric = key UI:State().rankMetric = key p.grow = true p:Refresh() end)
-    if prev then b:SetPoint("RIGHT", prev, "LEFT", UI.Blizz() and 2 or -14, 0) else b:SetPoint("TOPRIGHT", p, "TOPRIGHT", -2, 0) end
+    if prev then b:SetPoint("RIGHT", prev, "LEFT", UI.Blizz() and -2 or -14, 0) else b:SetPoint("TOPRIGHT", p, "TOPRIGHT", -2, 0) end
     p.metrics[key] = b
     prev = b
   end
@@ -850,9 +850,9 @@ fitRows = function(p)
   end
   -- (the Blizzard look's tabs: room for their ends, side by side)
   local blz = UI.Blizz()
-  local pad, gap, room = blz and 28 or 16, blz and -2 or 14, W - left() - 12
-  if need(pad, gap) > room then gap = blz and -8 or 6 end
-  if need(pad, gap) > room then pad = blz and 20 or 8 end
+  local pad, gap, room = blz and 24 or 16, blz and 2 or 14, W - left() - 12
+  if need(pad, gap) > room then gap = blz and 1 or 6 end
+  if need(pad, gap) > room then pad = blz and 16 or 8 end
   if need(pad, gap) > room then guild:SetLabel("Guild") guild.short = true room = W - left() - 12 end
   if need(pad, gap) > room then
     local k = math.max(0.7, (room - need(pad, gap) + need(0, 0) - gap * (n - 1) - 2) / (need(0, 0) - gap * (n - 1) - 2))
