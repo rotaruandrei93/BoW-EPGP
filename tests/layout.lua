@@ -15,7 +15,14 @@ local FONT = {
   GameFontHighlightSmall = 10, GameFontDisableSmall = 10, GameFontRedSmall = 10, GameFontGreenSmall = 10,
   NumberFontNormal = 12, NumberFontNormalSmall = 10, ChatFontNormal = 12, GameTooltipText = 12,
 }
-local SW, SH = 1365, 768 -- UIParent in its own units (16:9)
+-- LAYOUT_WIDE=1.3: every text that much wider (a bigger Text Size, a wider font)
+local WIDE = tonumber(os.getenv("LAYOUT_WIDE") or "") or 1
+local SW, SH = 1365, 768
+-- the fonts' own sizes (UI.FitText and the like read them)
+for name, size in pairs(FONT) do
+  local f, sz = getglobal(name), size
+  if type(f) == "table" then rawset(f, "GetFont", function() return "Fonts\\FRIZQT__.TTF", sz, "" end) end
+end -- UIParent in its own units (16:9)
 
 local function plain(t)
   t = string.gsub(t or "", "|c%x%x%x%x%x%x%x%x", "")
@@ -37,7 +44,7 @@ end
 local function textW(o)
   local t, w = plain(o.__text), 0
   for l in string.gfind(t .. "\n", "(.-)\n") do w = math.max(w, string.len(l)) end
-  return w * fontSize(o) * 0.52
+  return w * fontSize(o) * 0.52 * WIDE
 end
 
 local function escale(o)

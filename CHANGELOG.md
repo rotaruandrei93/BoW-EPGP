@@ -14,6 +14,7 @@
   - The class picker sits at the bar's right end (beside the views on Guild · 30 Days).
   - Chronicle Link, Check EP and Consumes Check moved into a **"..."** menu at the bar's right end.
   - Refresh is now a small arrow after "updated ... ago" at the bottom; hover it for its name.
+  - No more overlapping with a bigger Text Size or a wider font (pfUI and the like): the tabs close up and get smaller when they need the room, the bar's pickers cut their text short rather than run off, and the class picker no longer covers the Damage tab.
 - Needs WrynnPost 5.8.31 for the wipes' tanks. Raids from an older WrynnPost are asked for again.
 
 ## 5.8.30

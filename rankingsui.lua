@@ -14,6 +14,7 @@ local text, button, dropdown, card = K.text, K.button, K.dropdown, K.card
 local CH = sepgp_chronicle
 
 local W = K.W - 28            -- 752
+local fitRows -- (below: the top row and the bar, fitted to the page)
 local LEFT_W = 300
 local MINI_H = 54
 local RIGHT_W = W - LEFT_W - 8 -- 444
@@ -562,11 +563,13 @@ local function mmss(secs)
 end
 
 -- a picker as wide as what it says (up to most)
+-- (fitRows can lower that, dd.cap, when the bar is short of room)
 local function fitting(dd, most)
   local set = dd.SetLabel
+  dd.most = most
   function dd:SetLabel(t)
     set(self, t)
-    self:SetWidth(math.min(most, math.floor((self.label:GetStringWidth() or 100) + 32)))
+    self:SetWidth(math.min(self.cap or most, math.floor((self.label:GetStringWidth() or 100) + 32)))
   end
 end
 
@@ -732,6 +735,92 @@ local function placeWipes(p, raid, show)
   end
   p.wipeCheck:ClearAllPoints()
   p.wipeCheck:SetPoint("LEFT", tries and p.tryDrop or p.bossDrop, "RIGHT", 10, 0)
+end
+
+-- the top row and the bar must fit the page's width whatever the text's
+-- size (Settings: Text Size) or font (pfUI and the like set wider ones):
+-- else the class menu lands on the Damage tab and the tabs on the views
+local function tabFont(b, k)
+  local fs = b.label
+  if k == 1 and not fs.tabK then return end
+  local obj = getglobal(fs.fontObject or "")
+  if type(obj) ~= "table" or not obj.GetFont then return end
+  local path, size, flags = obj:GetFont()
+  if not (path and size) then return end
+  fs:SetFont(path, size * (tonumber(sepgp_anim and sepgp_anim:Pref("textSize")) or 1) * k, flags)
+  fs.tabK = k ~= 1 or nil
+  fs.resized = true
+  local t = fs:GetText()
+  if t and t ~= "" then fs:SetText("") fs:SetText(t) end
+end
+
+local METRIC_ORDER = { "records", "consumes", "tanks", "hps", "dps" } -- right to left
+local GUILD_LABEL = "Guild  ·  30 days"
+
+fitRows = function(p)
+  if not (p.views and p.metrics) then return end
+  local function shown(o) return o and o:IsShown() end
+  local function wid(o) return (o and o:GetWidth()) or 0 end
+  local function sw(fs) return (fs and fs:GetStringWidth()) or 0 end
+  -- the top row: the views (and the class, on Guild) on the left, the tabs on the right
+  local tabs = {}
+  for _, key in ipairs(METRIC_ORDER) do table.insert(tabs, p.metrics[key]) end
+  local n = table.getn(tabs)
+  local guild = p.views.guild
+  if guild.short then guild:SetLabel(GUILD_LABEL) guild.short = nil end
+  local function left()
+    local w = wid(p.views.raids) + wid(guild) + wid(p.views.you) - 2
+    if shown(p.classDrop) and not p.barOn then w = w + 10 + wid(p.classDrop) end
+    return w
+  end
+  for _, b in ipairs(tabs) do tabFont(b, 1) end
+  local function need(pad, gap)
+    local w = gap * (n - 1) + 2
+    for _, b in ipairs(tabs) do w = w + sw(b.label) + pad end
+    return w
+  end
+  local pad, gap, room = 16, 14, W - left() - 12
+  if need(pad, gap) > room then gap = 6 end
+  if need(pad, gap) > room then pad = 8 end
+  if need(pad, gap) > room then guild:SetLabel("Guild") guild.short = true room = W - left() - 12 end
+  if need(pad, gap) > room then
+    local k = math.max(0.7, (room - need(pad, gap) + need(0, 0) - gap * (n - 1) - 2) / (need(0, 0) - gap * (n - 1) - 2))
+    k = math.floor(k * 100) / 100
+    for _, b in ipairs(tabs) do tabFont(b, k) end
+  end
+  local prev
+  for _, b in ipairs(tabs) do
+    b:SetWidth(math.floor(sw(b.label) + pad))
+    b:ClearAllPoints()
+    if prev then b:SetPoint("RIGHT", prev, "LEFT", -gap, 0) else b:SetPoint("TOPRIGHT", p, "TOPRIGHT", -2, 0) end
+    prev = b
+  end
+  -- the bar: Raid > Fight > Pull, Wipes, the class and "..." share its width;
+  -- the menus give up room (their text cut short) when it's not enough
+  if not (p.bar and p.bar:IsShown()) then return end
+  local drops = {}
+  for _, d in ipairs({ p.raidDrop, p.bossDrop, p.tryDrop }) do
+    d.cap = nil
+    if shown(d) then table.insert(drops, d) end
+  end
+  local fixed = 4
+  if shown(p.step1) then fixed = fixed + 12 + sw(p.step1) end
+  if shown(p.step2) then fixed = fixed + 12 + sw(p.step2) end
+  if shown(p.wipeCheck) then fixed = fixed + 10 + wid(p.wipeCheck) end
+  if shown(p.moreBtn) then fixed = fixed + 6 + wid(p.moreBtn) end
+  if shown(p.classDrop) and p.barOn then fixed = fixed + 10 + wid(p.classDrop) end
+  local want = 0
+  for _, d in ipairs(drops) do
+    d:SetLabel(d.label:GetText() or "")
+    want = want + wid(d)
+  end
+  local roomB = W - fixed
+  if want <= roomB or want <= 0 then return end
+  local k = roomB / want
+  for _, d in ipairs(drops) do
+    d.cap = math.max(70, math.floor(wid(d) * k))
+    d:SetLabel(d.label:GetText() or "")
+  end
 end
 
 local function raidCards(p)
@@ -1424,6 +1513,7 @@ function UI.builders.rankings(p)
     elseif self.ext and self.ext:Paints(view) then self.ext:Paint(self, view, grow)
     else paintRaid(self, grow) end
     if self.ext then self.ext:After(self) end
+    fitRows(self)
     -- another view: its cards fade in, top down (the bars grow on their own)
     if grow and view ~= self.lastShown and UI.IsCard then UI:Entrance(self, true, UI.IsCard) end
     self.lastShown = view

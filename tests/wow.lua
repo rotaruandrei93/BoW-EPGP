@@ -91,6 +91,7 @@ objMeta = {
       if k == "SetColorRGB" then self.__rgb = { arg[1], arg[2], arg[3] } return end
       if k == "GetColorRGB" then local c = self.__rgb or { 1, 1, 1 } return c[1], c[2], c[3] end
       if k == "SetText" then self.__text = arg[1] return end
+      if k == "SetFont" then self.__fontSize = arg[2] return end
       if k == "GetText" then return self.__text end
       if k == "SetChecked" then self.__checked = arg[1] and 1 or nil return end
       if k == "GetChecked" then return self.__checked end
