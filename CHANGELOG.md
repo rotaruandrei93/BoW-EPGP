@@ -87,6 +87,8 @@
 
 - Raid Night (Before / After) and Guild Config (Settings / Decay & Backups): the switch's fill always slides to the view picked now. It used to jump there when the mouse left the button mid-slide or the page refreshed, and on the first visit to a view in a session.
 
+- Standings: your pinned row reaches the right edge of the list now, instead of stopping short of it.
+
 ## 5.8.30
 - Rankings → Last Raids: the fight menu starts with **Bosses + Trash**, then Bosses and Trash, then the bosses.
 - **Wipes** is now a tick beside the fight menu, not in it. It shows how many wipes the fight on screen had: the boss's own on a boss, the raid's on Bosses and Bosses + Trash. It doesn't show on Trash.

@@ -2843,7 +2843,8 @@ function UI.builders.standings(p)
   local pin = CreateFrame("Button", nil, p)
   pin:SetHeight(22)
   pin:SetPoint("TOPLEFT", p, "TOPLEFT", 0, -78)
-  pin:SetPoint("RIGHT", p, "RIGHT", -14, 0)
+  -- (the list's full width, its right edge with the list's)
+  pin:SetPoint("RIGHT", p, "RIGHT", 0, 0)
   flat(pin, 0.06, 0.09, 0.16, 1, 0.2, 0.32, 0.55)
   pin.cells = {}
   for i, col in ipairs(COLS) do
