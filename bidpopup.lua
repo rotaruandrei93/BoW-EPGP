@@ -28,7 +28,7 @@ local GROUP_H = 18
 local SLIM_W, SLIM_H = 620, 44   -- the Slim bar
 local SLIM_NAME = 150            -- its item name / status column
 local SLIM_BW = 62               -- its bid buttons
-local BW, GAP = 52, 5            -- the bid buttons (Normal, Compact)
+local BW, GAP = 52, -1           -- the bid buttons (Normal, Compact): joined, edge on edge
 
 -- the chosen style: "normal", "compact" or "slim"
 local function bidStyle()
@@ -361,9 +361,13 @@ function sepgp:CreateBidPopup()
     local k = keys[i]
     local c = SPEC[k]
     local b = CreateFrame("Button", nil, buttonBar)
-    b:SetWidth(BW) b:SetHeight(34)
-    b:SetPoint("TOPLEFT", buttonBar, "TOPLEFT", (i - 1) * (BW + GAP), 0)
-    flat(b, 0.06, 0.06, 0.07, 1, c.r, c.g, c.b)
+    -- (edge on edge across the window; the last takes what rounding left)
+    local bw0 = math.floor((INNER - 4 * GAP) / 5)
+    b:SetWidth(i == 5 and (INNER - 4 * (bw0 + GAP)) or bw0) b:SetHeight(34)
+    b:SetPoint("TOPLEFT", buttonBar, "TOPLEFT", (i - 1) * (bw0 + GAP), 0)
+    -- (one switch: a grey edge around each, the colour in its name; the
+    -- chosen one fills in its colour)
+    flat(b, 0.06, 0.06, 0.07, 1, 0.26, 0.26, 0.29)
     local l = text(b, "GameFontNormal", c.r, c.g, c.b)
     l:SetPoint("TOP", b, "TOP", 0, -4)
     l:SetText(k)
@@ -371,7 +375,11 @@ function sepgp:CreateBidPopup()
     cost:SetPoint("BOTTOM", b, "BOTTOM", 0, 4)
     b.label, b.cost, b.keyword = l, cost, k
     b.bgc = { 0.06, 0.06, 0.07 }
-    b:SetScript("OnEnter", function() this:SetBackdropColor(0.13, 0.13, 0.15, 1) end)
+    b:SetScript("OnEnter", function()
+      this:SetBackdropColor(0.13, 0.13, 0.15, 1)
+      -- (in front of its neighbours, so its edge shows whole)
+      if this.SetFrameLevel and this.GetFrameLevel then this:SetFrameLevel(buttonBar:GetFrameLevel() + 3) end
+    end)
     b:SetScript("OnLeave", function() local c = this.bgc this:SetBackdropColor(c[1], c[2], c[3], 1) end)
     b:SetScript("OnClick", function()
       -- PASS closes the window: with "Ask before PASS" the first click asks
@@ -536,7 +544,8 @@ local function setWidth(f, fw)
   local bw = math.max(BW, math.floor((inner - 4 * GAP) / 5))
   f.buttonBar:SetWidth(5 * bw + 4 * GAP)
   for i, b in ipairs(f.bidButtons) do
-    b:SetWidth(bw)
+    -- (the last one takes what rounding left: the switch ends at the edge)
+    b:SetWidth(i == 5 and math.max(bw, inner - 4 * (bw + GAP)) or bw)
     b:ClearAllPoints()
     b:SetPoint("TOPLEFT", f.buttonBar, "TOPLEFT", (i - 1) * (bw + GAP), 0)
   end
@@ -588,9 +597,11 @@ local function anchorMode(f, mode)
   end
   -- the bid buttons: keyword over cost, or side by side in the bar
   local bw, bh = slim and SLIM_BW or BW, slim and 26 or 34
-  f.buttonBar:SetWidth(5 * bw + 4 * (slim and 4 or GAP)) f.buttonBar:SetHeight(bh)
+  -- (Normal: the switch spans the window, as setWidth makes it)
+  if not slim then bw = math.max(BW, math.floor(((f.fw or W) - 2 * PAD - 4 * GAP) / 5)) end
+  f.buttonBar:SetWidth(5 * bw + 4 * GAP) f.buttonBar:SetHeight(bh)
   for i, b in ipairs(f.bidButtons) do
-    b:SetWidth(bw) b:SetHeight(bh)
+    b:SetWidth((i == 5 and not slim) and math.max(bw, (f.fw or W) - 2 * PAD - 4 * (bw + GAP)) or bw) b:SetHeight(bh)
     if slim then
       b.label:SetWidth(bw * 0.6) b.cost:SetWidth(bw * 0.4 - 6)
       b.label:SetJustifyH("LEFT") b.cost:SetJustifyH("RIGHT")
@@ -599,7 +610,7 @@ local function anchorMode(f, mode)
       b.label:SetJustifyH("CENTER") b.cost:SetJustifyH("CENTER")
     end
     b:ClearAllPoints()
-    b:SetPoint("TOPLEFT", f.buttonBar, "TOPLEFT", (i - 1) * (bw + (slim and 4 or GAP)), 0)
+    b:SetPoint("TOPLEFT", f.buttonBar, "TOPLEFT", (i - 1) * (bw + GAP), 0)
     b.label:ClearAllPoints() b.cost:ClearAllPoints()
     if slim then
       b.label:SetPoint("LEFT", b, "LEFT", 6, 0)
@@ -646,9 +657,22 @@ end
 local function paintButtons(f)
   for _, b in ipairs(f.bidButtons) do
     local c = SPEC[b.keyword]
-    if f.currentBid == b.keyword then b.bgc = { c.r * 0.3, c.g * 0.3, c.b * 0.3 }
+    local was = b.bgc
+    local on = f.currentBid == b.keyword
+    if on then b.bgc = { c.r * 0.3, c.g * 0.3, c.b * 0.3 }
     else b.bgc = { 0.06, 0.06, 0.07 } end
-    b:SetBackdropColor(b.bgc[1], b.bgc[2], b.bgc[3], 1)
+    -- the chosen one: its edge in its colour, on top of its neighbours'
+    if on then b:SetBackdropBorderColor(c.r, c.g, c.b, 1) else b:SetBackdropBorderColor(0.26, 0.26, 0.29, 1) end
+    if b.SetFrameLevel and f.buttonBar.GetFrameLevel then
+      b:SetFrameLevel(f.buttonBar:GetFrameLevel() + (on and 2 or 1))
+    end
+    -- (its fill eases in or out)
+    if sepgp_ui and sepgp_ui.FadeBg and was and (was[1] ~= b.bgc[1] or was[2] ~= b.bgc[2]) then
+      b.curBg = was
+      sepgp_ui.FadeBg(b, b.bgc, 0.2)
+    else
+      b:SetBackdropColor(b.bgc[1], b.bgc[2], b.bgc[3], 1)
+    end
     b:SetAlpha(f.closed and 0.4 or 1)
     -- Slim has no room for "GP" (the line under the item says it) or "withdraw"
     local cost = b.costFull or ""
