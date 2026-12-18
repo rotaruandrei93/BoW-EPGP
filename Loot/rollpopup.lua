@@ -218,8 +218,9 @@ function P:Frame()
     title:ClearAllPoints() title:SetPoint("TOPLEFT", f, "TOPLEFT", PAD, -15)
     sepgp_ui.BlizzTitleBar(f, close, 26)
     fill:ClearAllPoints()
-    fill:SetPoint("TOPLEFT", f, "TOPLEFT", PAD, -36)
-    fill:SetPoint("TOPRIGHT", f, "TOPRIGHT", -PAD, -36)
+    -- (under the title band's iron bar)
+    fill:SetPoint("TOPLEFT", f, "TOPLEFT", PAD, -48)
+    fill:SetPoint("TOPRIGHT", f, "TOPRIGHT", -PAD, -48)
     fill:FitTo(f, 2 * PAD)
   end
   f.timerFill = fill
@@ -227,7 +228,8 @@ function P:Frame()
   -- the item
   local iconFrame = CreateFrame("Button", nil, f)
   iconFrame:SetWidth(38) iconFrame:SetHeight(38)
-  iconFrame:SetPoint("TOPLEFT", f, "TOPLEFT", PAD, -42)
+  f.top = sepgp_ui.Blizz() and 62 or 42
+  iconFrame:SetPoint("TOPLEFT", f, "TOPLEFT", PAD, -f.top)
   flat(iconFrame, 0, 0, 0, 1, 0.64, 0.21, 0.93)
   local icon = iconFrame:CreateTexture(nil, "ARTWORK")
   icon:SetPoint("TOPLEFT", iconFrame, "TOPLEFT", 2, -2)
@@ -475,7 +477,8 @@ function P:Refresh()
   -- as wide as its text, never wider than the room beside the icon
   f.badge:SetWidth(math.min(INNER - 46, math.max(40, (f.itemSub:GetStringWidth() or 0) + 12)))
   -- below the icon, or below the name and badge when the name wraps
-  local y = math.max(42 + 38 + 10, 42 + 3 + sepgp_textHeight(f.itemName) + 4 + 16 + 8)
+  local top = f.top or 42
+  local y = math.max(top + 38 + 10, top + 3 + sepgp_textHeight(f.itemName) + 4 + 16 + 8)
 
   -- buttons
   local btns = self:Buttons()

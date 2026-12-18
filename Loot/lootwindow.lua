@@ -614,14 +614,15 @@ function LW:Frame()
     title:ClearAllPoints()
     title:SetPoint("LEFT", f.blzBar, "LEFT", 14, 0)
     more:ClearAllPoints()
-    more:SetPoint("RIGHT", close, "LEFT", -4, 0)
+    more:SetPoint("RIGHT", close, "LEFT", -U.BarGap(), 0)
     -- the game's loot window's portrait: the skull in a round rim,
     -- over the top-left corner
     local pf = CreateFrame("Frame", nil, f)
     pf.blzSkip = true
     pf:SetWidth(64) pf:SetHeight(64)
     pf:SetPoint("TOPLEFT", f, "TOPLEFT", -8, 8)
-    if pf.SetFrameLevel then pf:SetFrameLevel((f:GetFrameLevel() or 0) + 3) end
+    -- (over the iron bars)
+    if pf.SetFrameLevel then pf:SetFrameLevel((f.blzBar.metal:GetFrameLevel() or 0) + 2) end
     local back = pf:CreateTexture(nil, "BACKGROUND")
     back:SetTexture("Interface\\AddOns\\BoW-EPGP\\Textures\\glow")
     back:SetVertexColor(0, 0, 0, 1)

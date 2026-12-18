@@ -194,7 +194,8 @@ function UI.BlizzWindow(f)
     -- the game's border twice, one inside the other, each at its own size;
     -- one border at twice its size was blurred)
     f:SetBackdrop(UI.BLZ_SOLID)
-    local IN = 10
+    UI.MetalFrame(f)
+    local IN = 4
     -- (the client doesn't repeat a texture past its edge: one texture
     -- per tile, in a grid, the last ones cut to fit)
     -- (our own stone: the game's FrameGeneral stone isn't in every client)
@@ -208,8 +209,10 @@ function UI.BlizzWindow(f)
       -- (a window that wears other art for a while: no stone)
       if f.blzStoneOff then
         for _, t in ipairs(f.blzTiles) do t:Hide() end
+        if f.blzMetal then f.blzMetal:Hide() end
         return
       end
+      if f.blzMetal then f.blzMetal:Show() end
       local w, h = (f:GetWidth() or 64) - 2 * IN, (f:GetHeight() or 64) - 2 * IN
       local n = 0
       for y = 0, h - 1, T do
@@ -965,57 +968,149 @@ function UI.BlizzStone(tx)
   tx:SetTexture("Interface\\DialogFrame\\UI-DialogBox-Background")
   return nil
 end
--- The Blizzard look: a window's title bar (the auction house's): a thin
--- metal rim along the top inside its border, `close` at its right end in
--- the same rim. The window's own texts stay where they are, inside it.
+-- The Blizzard look's frame (our own art, Textures\metalframe): an iron
+-- band 8 wide round the window, its corners cut, laid over the window's
+-- edge on a frame of its own above everything in it. The art is the
+-- frame's top-left corner; the other corners are it mirrored, the edges its
+-- straight part stretched (the band is the same all along).
+UI.BLZ_METAL = "Interface\\AddOns\\BoW-EPGP\\Textures\\metalframe"
+UI.BLZ_KNOT = "Interface\\AddOns\\BoW-EPGP\\Textures\\metalknot"
+UI.BLZ_T = 8
+local function metalTex(m, layer, l, r, t, b)
+  local tx = m:CreateTexture(nil, layer or "OVERLAY")
+  tx:SetTexture(UI.BLZ_METAL)
+  tx:SetTexCoord(l, r, t, b)
+  return tx
+end
+function UI.MetalFrame(f, T)
+  if f.blzMetal then f.blzMetal:Show() return f.blzMetal end
+  T = T or UI.BLZ_T
+  local C = 2 * T
+  local m = CreateFrame("Frame", nil, f)
+  m.blzSkip = true
+  m:SetAllPoints(f)
+  if m.SetFrameLevel and f.GetFrameLevel then m:SetFrameLevel((f:GetFrameLevel() or 0) + 12) end
+  local function corner(p, l, r, t, b)
+    local tx = metalTex(m, nil, l, r, t, b)
+    tx:SetWidth(C) tx:SetHeight(C)
+    tx:SetPoint(p, m, p, 0, 0)
+  end
+  corner("TOPLEFT", 0, 1, 0, 1) corner("TOPRIGHT", 1, 0, 0, 1)
+  corner("BOTTOMLEFT", 0, 1, 1, 0) corner("BOTTOMRIGHT", 1, 0, 1, 0)
+  local top = metalTex(m, nil, 0.75, 1, 0, 0.5)
+  top:SetHeight(T)
+  top:SetPoint("TOPLEFT", m, "TOPLEFT", C, 0) top:SetPoint("TOPRIGHT", m, "TOPRIGHT", -C, 0)
+  local bottom = metalTex(m, nil, 0.75, 1, 0.5, 0)
+  bottom:SetHeight(T)
+  bottom:SetPoint("BOTTOMLEFT", m, "BOTTOMLEFT", C, 0) bottom:SetPoint("BOTTOMRIGHT", m, "BOTTOMRIGHT", -C, 0)
+  local left = metalTex(m, nil, 0, 0.5, 0.75, 1)
+  left:SetWidth(T)
+  left:SetPoint("TOPLEFT", m, "TOPLEFT", 0, -C) left:SetPoint("BOTTOMLEFT", m, "BOTTOMLEFT", 0, C)
+  local right = metalTex(m, nil, 0.5, 0, 0.75, 1)
+  right:SetWidth(T)
+  right:SetPoint("TOPRIGHT", m, "TOPRIGHT", 0, -C) right:SetPoint("BOTTOMRIGHT", m, "BOTTOMRIGHT", 0, C)
+  m.T = T
+  f.blzMetal = m
+  return m
+end
+-- the frames that carry a window's bars: over its frame (the knots on top)
+function UI.MetalHolder(parent, f)
+  local mt = CreateFrame("Frame", nil, parent)
+  mt.blzSkip = true
+  mt:SetAllPoints(f)
+  local base = f.blzMetal and f.blzMetal:GetFrameLevel() or ((f:GetFrameLevel() or 0) + 12)
+  if mt.SetFrameLevel then mt:SetFrameLevel(base + 1) end
+  return mt
+end
+local function knot(holder, f, p, x, y)
+  local k = holder:CreateTexture(nil, "OVERLAY")
+  k:SetTexture(UI.BLZ_KNOT)
+  k:SetWidth(14) k:SetHeight(14)
+  k:SetPoint("CENTER", f, p, x, y)
+  return k
+end
+-- a bar across the window, from frame to frame, `y` from its top (its top
+-- edge) or, `bottom`, from its bottom (its bottom edge); a knot at each end
+function UI.MetalH(holder, f, y, bottom)
+  local T = UI.BLZ_T
+  local p = bottom and "BOTTOM" or "TOP"
+  local tx = metalTex(holder, "ARTWORK", 0.75, 1, 0, 0.5)
+  tx:SetHeight(T)
+  tx:SetPoint(p .. "LEFT", f, p .. "LEFT", T / 2, y)
+  tx:SetPoint(p .. "RIGHT", f, p .. "RIGHT", -T / 2, y)
+  local cy = bottom and y + T / 2 or y - T / 2
+  knot(holder, f, p .. "LEFT", T / 2, cy)
+  knot(holder, f, p .. "RIGHT", -T / 2, cy)
+  return tx
+end
+-- a bar down the window, its middle `x` from the window's right edge, from
+-- `ya` to `yb` below its top (the bars' middles it joins); a knot at each end
+function UI.MetalV(holder, f, x, ya, yb)
+  local T = UI.BLZ_T
+  local tx = metalTex(holder, "ARTWORK", 0, 0.5, 0.75, 1)
+  tx:SetWidth(T)
+  tx:SetPoint("TOP", f, "TOPRIGHT", x, ya)
+  tx:SetPoint("BOTTOM", f, "TOPRIGHT", x, yb)
+  knot(holder, f, "TOPRIGHT", x, ya)
+  knot(holder, f, "TOPRIGHT", x, yb)
+  return tx
+end
+-- The Blizzard look: a window's title band: across the top inside its frame,
+-- dark, closed off by an iron bar; `close` at its right end in a section of
+-- its own (an iron bar between). The window's own texts stay where they
+-- are; the band's are put on it.
 function UI.BlizzTitleBar(f, close, h, fill)
   h = h or 28
+  local T = UI.BLZ_T
+  UI.MetalFrame(f)
   local bar = CreateFrame("Frame", nil, f)
   bar.blzSkip = true
-  bar:SetPoint("TOPLEFT", f, "TOPLEFT", 10, -8)
-  bar:SetPoint("TOPRIGHT", f, "TOPRIGHT", -10, -8)
+  bar:SetPoint("TOPLEFT", f, "TOPLEFT", T, -T)
+  bar:SetPoint("TOPRIGHT", f, "TOPRIGHT", -T, -T)
   bar:SetHeight(h)
-  bar:SetBackdrop(fill and UI.BLZ_BAR or UI.BLZ_BAR_RIM)
-  if fill then bar:SetBackdropColor(0, 0, 0, fill) end
-  bar:SetBackdropBorderColor(1, 1, 1, 1)
-  if bar.SetFrameLevel and f.GetFrameLevel then bar:SetFrameLevel(f:GetFrameLevel() or 0) end
-  -- the same rim round the whole window inside its border, the title bar
-  -- on its top (the auction house's double border)
-  local rim = CreateFrame("Frame", nil, f)
-  rim.blzSkip = true
-  rim:SetPoint("TOPLEFT", f, "TOPLEFT", 10, -8)
-  rim:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -10, 8)
-  rim:SetBackdrop(UI.BLZ_BAR_RIM)
-  rim:SetBackdropBorderColor(1, 1, 1, 1)
-  if rim.SetFrameLevel and f.GetFrameLevel then rim:SetFrameLevel(f:GetFrameLevel() or 0) end
-  f.blzRim = rim
-  if close then UI.BlizzBarClose(close, bar) end
+  local bg = bar:CreateTexture(nil, "BACKGROUND")
+  bg:SetAllPoints(bar)
+  bg:SetTexture(0, 0, 0, fill or 0.55)
+  bar.bg = bg
+  if bar.SetFrameLevel and f.GetFrameLevel then bar:SetFrameLevel((f:GetFrameLevel() or 0) + 1) end
+  -- (the bars on a frame of the band's own: they hide with it)
+  local mt = UI.MetalHolder(bar, f)
+  UI.MetalH(mt, f, -(T + h))
+  bar.metal, bar.h = mt, h
+  f.blzRim = nil
   f.blzBar = bar
+  if close then UI.BlizzBarClose(close, bar) end
   return bar
 end
--- a close button inside a title bar, at its right end: the game's X alone,
--- no rim of its own (the bar's is round it)
+-- what a title band's texts keep clear of on the close button's left (the
+-- bar between)
+function UI.BarGap() return UI.BLZ_T + 8 end
+-- a close button at a title band's right end: the game's X alone, filling
+-- its section, an iron bar on its left (no frame of its own)
 function UI.BlizzBarClose(close, bar)
+  local T = UI.BLZ_T
+  local h = bar.h or 28
+  local s = math.max(18, h - 6)
   close:ClearAllPoints()
-  close:SetPoint("RIGHT", bar, "RIGHT", -4, 0)
-  local s = math.max(18, (bar:GetHeight() or 28) - 8)
+  close:SetPoint("RIGHT", bar, "RIGHT", -3, 0)
   close:SetWidth(s) close:SetHeight(s)
   close.SetBackdropColor, close.SetBackdropBorderColor = nil, nil
   close:SetBackdrop(nil)
   close.SetBackdropColor, close.SetBackdropBorderColor = function() end, function() end
+  if close.blzMetal then close.blzMetal:Hide() end
   for _, g in ipairs({ "GetNormalTexture", "GetPushedTexture", "GetHighlightTexture" }) do
-    local t = close[g] and close[g](close)
-    if t and t.ClearAllPoints then t:ClearAllPoints() t:SetAllPoints(close) end
+    local tx = close[g] and close[g](close)
+    if tx and tx.ClearAllPoints then tx:ClearAllPoints() tx:SetAllPoints(close) end
   end
   if close.SetFrameLevel and bar.GetFrameLevel then close:SetFrameLevel((bar:GetFrameLevel() or 0) + 2) end
+  if bar.metal and not bar.closeBar then
+    local f = bar:GetParent()
+    bar.closeBar = UI.MetalV(bar.metal, f, -(T + 3 + s + 3 + T / 2), -T / 2, -(T + h + T / 2))
+  end
 end
-UI.BLZ_BAR_RIM = { edgeFile = "Interface\\DialogFrame\\UI-DialogBox-Border", edgeSize = 16,
-  insets = { left = 4, right = 4, top = 4, bottom = 4 } }
--- the title bar's rim (the close button's): the dialog border at half size
-UI.BLZ_BAR = { bgFile = "Interface\\Buttons\\WHITE8X8", edgeFile = "Interface\\DialogFrame\\UI-DialogBox-Border",
-  tile = false, edgeSize = 16, insets = { left = 4, right = 4, top = 4, bottom = 4 } }
-UI.BLZ_SOLID = { bgFile = "Interface\\Buttons\\WHITE8X8", edgeFile = "Interface\\DialogFrame\\UI-DialogBox-Border",
-  tile = false, edgeSize = 32, insets = { left = 9, right = 9, top = 9, bottom = 9 } }
+-- the window's body: black under the stone (the iron frame drawn over it)
+UI.BLZ_SOLID = { bgFile = "Interface\\Buttons\\WHITE8X8", tile = false,
+  insets = { left = 2, right = 2, top = 2, bottom = 2 } }
 -- a box sunk into the window, as the auction house's panels: a shadow
 -- inside its top and left edges, a faint light on its bottom and right
 function UI.BlizzDepth(frame)
@@ -1337,9 +1432,9 @@ local function closeButton(parent, onClick)
   return c
 end
 -- the Blizzard look: the game's own close button (x: the "X" text it had)
--- the game's close button, in a thick metal rim (the window's corner piece)
-UI.BLZ_RIM = { bgFile = "Interface\\Buttons\\WHITE8X8", edgeFile = "Interface\\DialogFrame\\UI-DialogBox-Border",
-  tile = false, edgeSize = 16, insets = { left = 4, right = 4, top = 4, bottom = 4 } }
+-- the game's close button, in a small iron frame (the window's own, thinner)
+UI.BLZ_RIM = { bgFile = "Interface\\Buttons\\WHITE8X8", tile = false,
+  insets = { left = 2, right = 2, top = 2, bottom = 2 } }
 function UI.BlizzClose(c, x)
   c.blzClose = true
   UI.NoDepth(c)
@@ -1348,6 +1443,7 @@ function UI.BlizzClose(c, x)
   c:SetBackdropColor(0, 0, 0, 1)
   c:SetBackdropBorderColor(1, 1, 1, 1)
   c.SetBackdropColor, c.SetBackdropBorderColor = nop, nop
+  UI.MetalFrame(c, 4)
   if x then x:Hide() end
   c:SetWidth(30) c:SetHeight(30)
   c:SetNormalTexture("Interface\\Buttons\\UI-Panel-MinimizeButton-Up")
@@ -2885,45 +2981,41 @@ function UI:Create()
   -- metal rim round it, the name in the middle, the close button at its
   -- right end in the same rim
   if UI.Blizz() then
-    -- the Blizzard look, as the game's own big windows (the guild bank):
-    -- one border; a title bar across the top inside it, the name in its
-    -- middle, the guild and version on its left, who you are on its right,
-    -- the close button at its end; the pages in a panel framed by a thin
-    -- metal rim under it; the footer on a strip of its own below that
-    local bar = CreateFrame("Frame", nil, f)
-    bar.blzSkip = true
-    bar:SetPoint("TOPLEFT", f, "TOPLEFT", 10, -9)
-    bar:SetPoint("TOPRIGHT", f, "TOPRIGHT", -10, -9)
-    bar:SetHeight(28)
-    bar:SetBackdrop(UI.BLZ_BAR)
-    bar:SetBackdropColor(0, 0, 0, 0.55)
-    bar:SetBackdropBorderColor(1, 1, 1, 1)
-    if bar.SetFrameLevel then bar:SetFrameLevel((f:GetFrameLevel() or 0) + 1) end
+    -- the Blizzard look: the iron frame round the window; a title band
+    -- across its top (the guild and version on its left, who you are on
+    -- its right, the close button in a section of its own at its end), the
+    -- name on a plate of its own in the middle standing over the frame's
+    -- top edge; the footer on a band of its own at the foot
+    local bar = UI.BlizzTitleBar(f, close, 30, 0.6)
     self.blzTitleBar = bar
-    f.blzBar = bar
-    local rim = CreateFrame("Frame", nil, f)
-    rim.blzSkip = true
-    rim:SetPoint("TOPLEFT", f, "TOPLEFT", 10, -38)
-    rim:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -10, 30)
-    rim:SetBackdrop(UI.BLZ_BAR_RIM)
-    rim:SetBackdropBorderColor(1, 1, 1, 1)
-    if rim.SetFrameLevel then rim:SetFrameLevel(f:GetFrameLevel() or 0) end
-    f.blzRim = rim
+    local plate = CreateFrame("Frame", nil, f)
+    plate.blzSkip = true
+    plate:SetWidth(190) plate:SetHeight(36)
+    plate:SetPoint("TOP", f, "TOP", 0, 10)
+    plate:SetBackdrop(UI.BLZ_SOLID)
+    plate:SetBackdropColor(0.05, 0.045, 0.04, 1)
+    if plate.SetFrameLevel then plate:SetFrameLevel((f:GetFrameLevel() or 0) + 15) end
+    UI.BlizzTiles(plate, UI.BLZ_STONE, 256, 3, nil, 0.45, 0.45, 0.45)
+    UI.MetalFrame(plate)
+    self.blzPlate = plate
     title:Hide()
-    title = text(bar, "GameFontNormal")
-    title:SetPoint("CENTER", bar, "CENTER", 0, 0)
+    title = text(plate, "GameFontNormalLarge")
+    title:SetPoint("CENTER", plate, "CENTER", 0, 0)
     title:SetText("BoW-EPGP")
     self.blzTitle = title
+    -- the footer's band: an iron bar over it
+    local foot = UI.MetalHolder(f, f)
+    UI.MetalH(foot, f, 28, true)
+    self.blzFootBar = foot
     -- (texts on the bar itself: the window's own would be under it)
     local sub2 = text(bar, "GameFontDisableSmall", 0.66, 0.66, 0.66)
     sub2:SetText(sub:GetText())
     sub:Hide()
     sub2:SetPoint("LEFT", bar, "LEFT", 12, 0)
-    UI.BlizzBarClose(close, bar)
     local who2 = text(bar, "GameFontHighlightSmall", 0.66, 0.66, 0.66, "RIGHT")
     who2:SetWidth(260)
     who:Hide()
-    who2:SetPoint("RIGHT", close, "LEFT", -8, 0)
+    who2:SetPoint("RIGHT", close, "LEFT", -UI.BarGap(), 0)
     self.titleSub, self.who = sub2, who2
   end
 
@@ -3396,7 +3488,7 @@ function UI:Footer()
   -- as wide as the room between the version and the close button
   local okW, room = pcall(function()
     -- (the Blizzard look: from the name in the middle of the title bar)
-    if self.blzTitle then return self.closeBtn:GetLeft() - 8 - self.blzTitle:GetRight() - 16 end
+    if self.blzPlate then return self.closeBtn:GetLeft() - UI.BarGap() - self.blzPlate:GetRight() - 12 end
     return self.closeBtn:GetLeft() - self.titleSub:GetRight() - 20
   end)
   if okW and room and room > 60 then self.who:SetWidth(room) end

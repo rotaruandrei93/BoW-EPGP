@@ -11,12 +11,12 @@ ok(UI.Blizz(), "the Blizzard look is on")
 
 local ITEM = "|cffa335ee|Hitem:19364:0:0:0|h[Ashkandi]|h|r"
 
-test("the window: the game's dialog frame; buttons, tick boxes and dropdowns the game's", function()
+test("the window: the iron frame; buttons, tick boxes and dropdowns the game's", function()
   setup({ { "Brannoc", 4, "{300:100}" }, { "Grumli", 4, "{100:50}" } })
   raid({ { "Officer", 60, 1 }, { "Brannoc", 60, 1 }, { "Grumli", 60, 1 } })
   UI:Open("standings")
   local bd = UI.frame.__backdrop
-  ok(bd and string.find(bd.edgeFile or "", "UI%-DialogBox%-Border"), "dialog border")
+  ok(bd and not bd.edgeFile and UI.frame.blzMetal, "the iron frame, no dialog border")
   ok(not UI.frame.rounded, "no rounded corners")
   ok(UI.frame.blzRock and UI.frame.flatBg[4] == 1, "solid: the dialog background on black, not see-through")
   -- the menus: the game's tabs under the window, the picked one active
@@ -38,11 +38,19 @@ test("the window: the game's dialog frame; buttons, tick boxes and dropdowns the
   UI.BlizzInset(UI.frame) -- (the client runs it as the window shows)
   local fp = { UI.foot:GetPoint(1) }
   ok(fp[4] >= UI.BLZ_EDGE and fp[5] >= UI.BLZ_EDGE, "the footer clear of the thick border")
-  -- one border; the title bar across the top, the close button at its end;
-  -- the pages in a rimmed panel under it
-  ok(UI.frame.blzRim and UI.frame.blzRim.__backdrop.edgeSize == 16, "the pages' rim")
-  ok(UI.blzTitleBar and UI.blzTitleBar.__backdrop.edgeSize == 16, "the title bar")
+  -- the iron frame (our own art) round the window, no dialog border; the
+  -- title band across the top, closed off by an iron bar, the close button
+  -- in a section of its own at its end; the name on a plate over the top
+  -- edge; the footer's band under an iron bar
+  ok(UI.frame.blzMetal and UI.frame.blzMetal.T == 8, "the iron frame")
+  ok(not UI.frame.__backdrop.edgeFile, "no dialog border")
+  ok(not UI.frame.blzRim, "no rim")
+  ok(UI.blzTitleBar and UI.blzTitleBar.metal and UI.blzTitleBar.closeBar, "the title band, its bars")
   eq(UI.blzTitle:GetText(), "BoW-EPGP")
+  ok(UI.blzTitle:GetParent() == UI.blzPlate and UI.blzPlate.blzMetal, "the name on its plate")
+  local pp = { UI.blzPlate:GetPoint(1) }
+  ok(pp[1] == "TOP" and pp[5] > 0, "the plate over the top edge")
+  ok(UI.blzFootBar, "the footer's bar")
   local cp = { UI.closeBtn:GetPoint(1) }
   eq(cp[2], UI.blzTitleBar)
   -- the switches on top: the Friends list's small tabs, the picked one open
@@ -129,7 +137,7 @@ test("the bid window and the loot window", function()
     ok(string.find(f.__backdrop.edgeFile or "", "Gold%-Border") and f.__backdrop.edgeSize == 24, "the game's gold border, a size smaller")
     ok(string.find(f.roll.dragon.__tex or "", "Gold%-Dragon"), "the dragon over its side")
     ok(f.closeBtn.__shown == false and f.minBtn.__shown == false, "no close or fold: PASS closes it")
-    ok(f.blzStoneOff, "no stone")
+    ok(f.blzStoneOff and f.blzMetal.__shown == false, "no stone, no iron frame")
     eq(f.__h, 124)
     for _, b in ipairs(f.bidButtons) do ok(b.blzUp and b.__shown ~= false, b.keyword .. ": a red button") end
     sepgp:PlaceBid("FLEX")
@@ -140,7 +148,7 @@ test("the bid window and the loot window", function()
     -- the master looter's award box: the window again
     sepgp:ShowAwardWindow({ rows = {}, list = {}, copies = 1 })
     eq(f.mode, "normal")
-    ok(not f.blzStoneOff and string.find(f.__backdrop.edgeFile or "", "UI%-DialogBox%-Border"), "the stone window")
+    ok(not f.blzStoneOff and f.blzMetal and f.blzMetal.__shown ~= false, "the stone window in its iron frame")
     ok(f.roll.dragon.__shown == false and f.closeBtn.__shown ~= false, "no dragon; its close button")
     sepgp:HideAwardWindow()
     f:Hide()

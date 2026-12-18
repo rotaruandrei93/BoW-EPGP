@@ -227,7 +227,11 @@ function sepgp:CreateBidPopup()
   f.minBtn = minBtn
   -- the Blizzard look: the auction house's title bar along the top, the
   -- close button at its end (the Slim bar has none: anchorMode)
-  if S().Blizz() then S().BlizzTitleBar(f, close, 26) minBtn:SetHeight(20) end
+  if S().Blizz() then
+    S().BlizzTitleBar(f, close, 26) minBtn:SetHeight(20)
+    minBtn:ClearAllPoints()
+    minBtn:SetPoint("RIGHT", close, "LEFT", -S().BarGap(), 0)
+  end
 
   -- closes the window a few seconds after you bid or bidding closes
   -- (Settings > Bid window), and takes back an unconfirmed PASS
@@ -597,7 +601,10 @@ local function anchorMode(f, mode)
     f.blzBar:Show()
     S().BlizzBarClose(f.closeBtn, f.blzBar)
   else
-    if f.blzBar then f.blzBar:Hide() f.closeBtn:SetWidth(30) f.closeBtn:SetHeight(30) end
+    if f.blzBar then
+      f.blzBar:Hide() f.closeBtn:SetWidth(30) f.closeBtn:SetHeight(30)
+      if f.closeBtn.blzMetal then f.closeBtn.blzMetal:Show() end
+    end
     f.closeBtn:SetPoint("TOPRIGHT", f, "TOPRIGHT", S().Blizz() and -4 or -6, slim and (S().Blizz() and -7 or -9) or (S().Blizz() and -4 or -6))
   end
   f.timerFill:ClearAllPoints()
