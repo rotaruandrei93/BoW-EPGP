@@ -5425,6 +5425,13 @@ function UI.builders.prefs(p)
           sw.id, sw.name = c[1], c[2]
           local cr, cg, cb = colorOf(tg, c[1])
           sw.chip:SetVertexColor(cr, cg, cb, 1)
+          -- a dark colour: the true one at the bottom, the same hue brighter
+          -- at the top, so the dark presets can be told apart (black stays black)
+          local m = math.max(cr, cg, cb)
+          if m > 0 and m < 0.4 and sw.chip.SetGradient then
+            local k = 0.5 / m
+            sw.chip:SetGradient("VERTICAL", cr, cg, cb, cr * k, cg * k, cb * k)
+          end
           -- the one picked: on a plate of the accent
           if cur == c[1] then
             local ac = UI:Accent()

@@ -9,7 +9,7 @@
   - On the latest night, the standings after tonight, in two columns: PR, how far each player moved, EP and GP.
   - The text for Discord is still one click away: the **Overview / Text** switch on the bar. The attendance and loot reports stay as text.
 - Rounded corners on every button, card, box, input and menu, as in the mockups. The corners use the addon's own textures and follow the theme and accent colours. The outline is always one screen pixel wide, so it stays visible on a scaled-down UI.
-- Settings → Colours: each preset sits on a light plate, so the dark background colours are easy to see. The one picked sits on the accent colour. The swatches on Background, Border and Accent have a light rim too.
+- Settings → Colours: each preset sits on a light plate, and a dark preset fades from its true colour at the bottom to a brighter version of the same hue at the top, so the dark background colours are easy to tell apart. Black stays black. The one picked sits on the accent colour. The swatches on Background, Border and Accent have a light rim too.
 - The minimap menu takes the accent colour too: its border, headings, the highlighted row and the arrows.
 - The minimap menu by the right edge of the screen opens its submenus to the left. Its rows now mirror that: the arrows are on the left, pointing where the submenu opens, and the icons are on the right.
 - The sliding fill in every view switch is full height again. The rounded edge had been drawn over the top and bottom of it, which made it look thin. Icon holders and the Calendar tiles' glow were affected the same way and are fixed too.
