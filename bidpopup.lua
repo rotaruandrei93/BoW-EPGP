@@ -28,7 +28,7 @@ local GROUP_H = 18
 local SLIM_W, SLIM_H = 620, 44   -- the Slim bar
 local SLIM_NAME = 150            -- its item name / status column
 local SLIM_BW = 62               -- its bid buttons
-local BW, GAP = 52, -1           -- the bid buttons (Normal, Compact): joined, edge on edge
+local BW, GAP = 52, 4            -- the bid buttons (Normal, Compact): each its own, a small gap between
 
 -- the chosen style: "normal", "compact" or "slim"
 local function bidStyle()
@@ -361,7 +361,7 @@ function sepgp:CreateBidPopup()
     local k = keys[i]
     local c = SPEC[k]
     local b = CreateFrame("Button", nil, buttonBar)
-    -- (edge on edge across the window; the last takes what rounding left)
+    -- (across the window, a small gap between; the last takes what rounding left)
     local bw0 = math.floor((INNER - 4 * GAP) / 5)
     b:SetWidth(i == 5 and (INNER - 4 * (bw0 + GAP)) or bw0) b:SetHeight(34)
     b:SetPoint("TOPLEFT", buttonBar, "TOPLEFT", (i - 1) * (bw0 + GAP), 0)

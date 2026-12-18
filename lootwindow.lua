@@ -20,7 +20,7 @@
 local LW = {}
 sepgp_lootWin = LW
 
-local W, PAD, ROW_H, ROW_S, MAXROWS, HEAD = 430, 10, 46, 34, 18, 34
+local W, PAD, ROW_H, ROW_S, MAXROWS, HEAD = 430, 10, 46, 42, 18, 34
 local QC = { [0] = { 0.62, 0.62, 0.62 }, { 1, 1, 1 }, { 0.12, 1, 0 }, { 0, 0.44, 0.87 },
   { 0.64, 0.21, 0.93 }, { 1, 0.5, 0 }, { 0.9, 0.8, 0.5 } }
 
@@ -636,7 +636,7 @@ function LW:Frame()
     if icon.SetTexCoord then icon:SetTexCoord(0.07, 0.93, 0.07, 0.93) end
     r.icon = icon
     r.name = text(r, "GameFontNormal", 1, 1, 1, "LEFT")
-    r.name:SetPoint("TOPLEFT", r, "TOPLEFT", PAD + 42, -5)
+    r.name:SetPoint("TOPLEFT", r, "TOPLEFT", PAD + 45, -5)
     r.name.sepgpTruncates = true
     r.name:SetHeight(14)
     r.info = text(r, "GameFontHighlightSmall", 0.66, 0.66, 0.66, "LEFT")
@@ -910,12 +910,12 @@ function LW:Refresh()
       end
       local h = e.small and ROW_S or ROW_H
       r:SetHeight(h)
-      -- (every row's icon one size, so the column lines up; small enough
-      -- that the icons of short rows in a row don't touch)
-      local fs = 30
+      -- (every row's icon one size, so the column lines up; a short row
+      -- is still tall enough for a gap above and below it)
+      local fs = 38
       r.iconFrame:SetWidth(fs) r.iconFrame:SetHeight(fs)
       r.iconFrame:ClearAllPoints()
-      r.iconFrame:SetPoint("LEFT", r, "LEFT", PAD - 1 + (34 - fs) / 2, 0)
+      r.iconFrame:SetPoint("LEFT", r, "LEFT", PAD - 1, 0)
       r.icon:SetWidth(fs - 4) r.icon:SetHeight(fs - 4)
       if not (A() and A():Busy(r, "dim")) then r.baseAlpha = here and 1 or 0.5 end
       rowAlpha(r)
@@ -979,7 +979,7 @@ end
 -- the text column: up to what sits on the row's right
 local function fitText(r, rightW, st)
   local sw = (st and (r.state:GetStringWidth() or 0) + 6 or 0) + rightW
-  local textW = W - (PAD + 42) - PAD - sw - 4
+  local textW = W - (PAD + 45) - PAD - sw - 4
   r.name:SetWidth(textW) r.info:SetWidth(textW) r.tags:SetWidth(textW)
 end
 local function qName(e)
