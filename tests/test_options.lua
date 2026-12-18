@@ -56,6 +56,9 @@ test("rounded corners: the outline one screen pixel at any UI scale; colours as 
   ok(math.abs(f.fills[5].__h - 6 * 0.64) < 0.001, "a band as deep as a corner")
   local r, g = f:GetBackdropBorderColor()
   eq(g, 0.4, "and read back")
+  -- no box (a Settings section over its panel): no corners or outline left over
+  f:SetBackdrop(nil)
+  ok(not f.ring[1]:IsShown() and not f.fills[5]:IsShown(), "corners and bands hidden with the box")
   GetCVar = cvar
 end)
 

@@ -630,6 +630,7 @@ local function place(frame, tx, sp)
 end
 -- size the corners and the outline for the frame's scale now (again when it changed)
 local function fitRound(frame, force)
+  if frame.roundOff then return end
   local px = pixelOf(frame)
   if not force and frame.roundPx and math.abs(frame.roundPx - px) < 0.001 then return end
   frame.roundPx = px
@@ -689,6 +690,21 @@ local function round(frame)
   frame.GetBackdropBorderColor = function(self)
     local c = self.ringColor or { 0.18, 0.18, 0.2, 1 }
     return c[1], c[2], c[3], c[4]
+  end
+  -- SetBackdrop(nil): no box at all (a Settings section over its panel), so
+  -- the corners, bands and outline go too; any other: the rounded box again
+  frame.SetBackdrop = function(self, bd)
+    if bd == nil then
+      self.roundOff = true
+      self.setBackdrop(self, nil)
+      for _, t in ipairs(self.ring) do t:Hide() end
+      for _, t in ipairs(self.fills) do t:Hide() end
+      return
+    end
+    self.roundOff = nil
+    for _, t in ipairs(self.ring) do t:Show() end
+    for _, t in ipairs(self.fills) do t:Show() end
+    fitRound(self, true)
   end
   fitRound(frame, true)
 end

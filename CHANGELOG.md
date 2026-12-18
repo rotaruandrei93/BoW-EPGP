@@ -13,6 +13,7 @@
 - The minimap menu takes the accent colour too: its border, headings, the highlighted row and the arrows.
 - The minimap menu by the right edge of the screen opens its submenus to the left. Its rows now mirror that: the arrows are on the left, pointing where the submenu opens, and the icons are on the right.
 - The sliding fill in every view switch is full height again. The rounded edge had been drawn over the top and bottom of it, which made it look thin. Icon holders and the Calendar tiles' glow were affected the same way and are fixed too.
+- Settings pages: the stray corner by the page icon and the short line on the right are gone. They were the rounded corners of a section that has no box of its own.
 - More parts take the accent colour:
   - the dividers inside the view switches;
   - every page's title;
