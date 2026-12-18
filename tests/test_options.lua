@@ -661,11 +661,11 @@ test("settings: the window grows for a section that needs more room, and keeps t
   local s = p.sections.windows
   s.GetHeight = function() return 560 end
   p:Fit()
-  eq(hs[table.getn(hs)], 560 + 66 + 40 + 106, "taller (the section, under the rows of section buttons)")
+  eq(hs[table.getn(hs)], 560 + 44 + 40 + 106, "taller (the section, under its head)")
   local n = table.getn(hs)
   UI:ShowTab("standings")
   eq(table.getn(hs), n, "the same height on the other pages: no jump")
-  eq(UI:State().extraH, 560 + 66 + 40 + 106 - 600, "remembered for the next time the window opens")
+  eq(UI:State().extraH, 560 + 44 + 40 + 106 - 600, "remembered for the next time the window opens")
   f:Hide()
 end)
 

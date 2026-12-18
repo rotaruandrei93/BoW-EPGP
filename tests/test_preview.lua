@@ -140,9 +140,12 @@ test("closing the preview keeps it closed; Show preview brings it back", functio
   click(P.frame.closeBtn)
   ok(not P.frame:IsShown(), "closed")
   ok(p.showPreview:IsShown(), "Show preview button")
+  local found
+  for _, it in ipairs(p.head.moreFn()) do if it.text == "Show the Preview" then found = it end end
+  ok(found, "Show the Preview in \"...\"")
   click(p.sectionButtons.bid)
   ok(not P.frame:IsShown(), "stays closed")
-  click(p.showPreview)
+  found.func()
   ok(P.frame:IsShown() and P.current == "bid", "back")
   ok(not p.showPreview:IsShown(), "button gone")
   UI.frame:Hide()

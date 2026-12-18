@@ -4590,11 +4590,21 @@ local DOCKS = { { "off", "Off (it floats)" }, { "right", "pfUI: right chat panel
 local DOCK_ALIGN = { { "bottom", "Bottom" }, { "top", "Top" } }
 local DOCK_STYLES = { { "compact", "Compact (fits a dock)" }, { "slim", "Slim bar" }, { "same", "As outside the dock" } }
 
+-- in their groups, as the side menu shows them: key, name, icon, the grey
+-- line under the name on the head
 local SECTIONS = {
-  { "windows", "Windows" }, { "bid", "Bid window" }, { "dock", "Docking" }, { "colors", "Colours" },
-  { "anim", "Animations" }, { "alerts", "Alerts" }, { "sounds", "Sounds" },
-  { "loot", "Loot" }, { "calendar", "Calendar" }, { "rankings", "Rankings" }, { "share", "Share" },
-  { "raidtools", "Raid tools", officer = true },
+  { "windows", "Windows & Text", group = "Look", icon = "INV_Misc_Spyglass_02", sub = "Size, see-through and text of every window" },
+  { "colors", "Colours", icon = "INV_Misc_Gem_Opal_01", sub = "The accent and the window's colours" },
+  { "anim", "Animations", icon = "Spell_Nature_Lightning", sub = "How windows, lists and bars move" },
+  { "sounds", "Sounds", icon = "Ability_Warrior_BattleShout", sub = "What plays when you win, and with the banner" },
+  { "bid", "Bid Window", group = "Raid Night", icon = "INV_Misc_Coin_01", sub = "What every raider sees when an item is up for bids" },
+  { "loot", "Loot", icon = "INV_Misc_Bag_10", sub = "When you give items out (master looter)" },
+  { "dock", "Docking", icon = "INV_Misc_Gear_01", sub = "The bid window in a pfUI chat panel" },
+  { "alerts", "Alerts", icon = "Spell_Holy_BorrowedTime", sub = "Toasts, banners and the bid timer" },
+  { "calendar", "Calendar", group = "Pages", icon = "INV_Misc_Note_02", sub = "The calendar and soft-reserves" },
+  { "rankings", "Rankings", icon = "Ability_DualWield", sub = "Threat for the tank score" },
+  { "raidtools", "Raid Tools", officer = true, icon = "INV_Crown_01", sub = "For officers" },
+  { "share", "Share Settings", group = "Other", icon = "INV_Letter_01", sub = "Copy them from another character, or as text" },
 }
 -- a section this player gets: Raid tools for officers; the rest for all
 -- (Loot too: anyone can set it up before they loot a raid)
@@ -4607,13 +4617,13 @@ local AUTO_HIDE = { { "never", "Never" }, { "bid", "5 s after you bid" }, { "clo
 -- The Settings tab: a sidebar of sections on the left, one section shown
 -- on the right, the preview buttons under it.
 function UI.builders.prefs(p)
-  -- the sections' buttons: rows across the top (the window is taller
-  -- than it is wide, so the sections get the whole width beside the preview)
-  local PER_ROW = 6
-  local BW = math.floor((UI.SETTINGS_W - (PER_ROW - 1) * 4) / PER_ROW)
-  local TOP = 2 * 30 + 6               -- where the sections start
-  local PX = 0
-  local PW = UI.SETTINGS_W            -- their width
+  -- the side menu on the left, in groups (as Raid / Guild / Officer have
+  -- theirs); the shown section on its right, under its head
+  local K = UI.kit
+  local SIDE = 128
+  local TOP = 44                       -- where the sections start
+  local PX = SIDE + 10
+  local PW = UI.SETTINGS_W - PX        -- their width
   local COL2 = math.floor(PW / 2) + 6  -- a second column inside a card
   p.opts, p.sections, p.sectionButtons, p.cards = {}, {}, {}, {}
 
@@ -4631,7 +4641,9 @@ function UI.builders.prefs(p)
     c:SetBackdrop(nil)
     c.flatBg = nil
     if c.SetFrameLevel and back.GetFrameLevel then c:SetFrameLevel((back:GetFrameLevel() or 1) + 2) end
-    c:SetPoint("TOPLEFT", p, "TOPLEFT", PX, -TOP)
+    -- (the head has the section's name: the card's own title goes)
+    if c.title then c.title:Hide() headings[c.title] = nil end
+    c:SetPoint("TOPLEFT", p, "TOPLEFT", PX, -TOP + 18)
     c:SetWidth(PW) c:SetHeight(height)
     c.flowSection = c
     c:Hide()
@@ -4644,36 +4656,68 @@ function UI.builders.prefs(p)
       if sct[1] == key and not sectionShown(sct) then key = "windows" end
     end
     if not p.sections[key] then key = "windows" end
+    local was = p.section
     p.section = key
     UI:State().prefsSection = key
     for k, s in pairs(p.sections) do if k == key then s:Show() else s:Hide() end end
+    for _, sct in ipairs(SECTIONS) do
+      if sct[1] == key then p.head:Set(sct[2], sct.sub .. "  ·  this character only", sct.icon) end
+    end
+    -- a new section fades in from a little lower
+    local s = p.sections[key]
+    if was and was ~= key and s and A:On("tabs") and p:IsVisible() then
+      A:Tween(s, "reveal", 0, 1, A:Dur("tabs", 0.22), function(o, v)
+        o:SetAlpha(v)
+        o:ClearAllPoints()
+        o:SetPoint("TOPLEFT", p, "TOPLEFT", PX, -TOP + 18 - (1 - v) * 10)
+      end, nil, A.ease.out)
+    end
     p:Fit()
     -- its animated preview, on the right (preview.lua)
     if sepgp_preview and p:IsVisible() then sepgp_preview:Show(key) end
     p:PaintSections()
   end
   function p:PaintSections()
-    -- the sections this player gets, in rows across the top
-    local i = 0
+    -- the sections this player gets, down the side menu under their
+    -- groups' names (a group with none shown loses its name too)
+    local y, t, bg, bd = 0, UI:Accent()
+    local groupL
     for _, sct in ipairs(SECTIONS) do
+      if sct.group then
+        groupL = p.groupLabels[sct.group]
+        groupL:Hide()
+      end
       local b = p.sectionButtons[sct[1]]
-      if b then
-        local on = sectionShown(sct)
-        UI.ShowIf(b, on)
-        if on then
-          b:ClearAllPoints()
-          b:SetPoint("TOPLEFT", p, "TOPLEFT", math.mod(i, PER_ROW) * (BW + 4), -math.floor(i / PER_ROW) * 30)
-          i = i + 1
+      local on = sectionShown(sct)
+      UI.ShowIf(b, on)
+      if on then
+        if groupL and not groupL:IsShown() then
+          if y > 0 then y = y + 6 end
+          groupL:ClearAllPoints()
+          groupL:SetPoint("TOPLEFT", p, "TOPLEFT", 4, -y - 2)
+          groupL:Show()
+          y = y + 16
         end
+        b:ClearAllPoints()
+        b:SetPoint("TOPLEFT", p, "TOPLEFT", 0, -y)
+        y = y + 28
       end
     end
     for k, b in pairs(p.sectionButtons) do
       local on = k == p.section
-      local t, bg, bd = UI:Accent()
       b.bgColor = on and bg or { 0.08, 0.08, 0.09 }
       UI.SetBg(b, b.bgColor)
       if on then b:SetBackdropBorderColor(bd[1], bd[2], bd[3], 1) else b:SetBackdropBorderColor(0.23, 0.23, 0.25, 1) end
       if on then b.label:SetTextColor(t[1], t[2], t[3]) else b.label:SetTextColor(0.8, 0.8, 0.8) end
+      b.icon:SetVertexColor(on and 1 or 0.6, on and 1 or 0.6, on and 1 or 0.6)
+      if on then b.stripe:SetVertexColor(t[1], t[2], t[3], 1) b.stripe:Show() else b.stripe:Hide() end
+    end
+    -- the chosen one's stripe grows in, its icon pops
+    local sb = p.sectionButtons[p.section]
+    if sb and p.paintedSection ~= p.section then
+      p.paintedSection = p.section
+      A:Tween(sb.icon, "pop", 22, 16, A:Dur("tabs", 0.25), function(o, v) o:SetWidth(v) o:SetHeight(v) end)
+      A:Tween(sb.stripe, "grow", 2, 20, A:Dur("tabs", 0.2), function(o, v) o:SetHeight(v) end)
     end
   end
   p.ShowSection = function(_, key) showSection(key) end
@@ -4690,27 +4734,49 @@ function UI.builders.prefs(p)
     if p:IsVisible() then UI:Grow(need) end
   end
 
-  -- the sidebar
-  local y = 0
+  -- the side menu: an icon, a name; the chosen one has a stripe on its left
+  p.groupLabels = {}
   for _, sct in ipairs(SECTIONS) do
     local key = sct[1]
+    if sct.group then p.groupLabels[sct.group] = K.lbl(p, sct.group) end
     local b = button(p, sct[2], function() showSection(key) end)
-    b:SetWidth(BW) b:SetHeight(26)
-    b:SetPoint("TOPLEFT", p, "TOPLEFT", 0, -y)
+    b:SetWidth(SIDE) b:SetHeight(25)
+    b.label:ClearAllPoints()
+    b.label:SetPoint("LEFT", b, "LEFT", 28, 0)
+    b.label:SetPoint("RIGHT", b, "RIGHT", -4, 0)
+    b.label:SetJustifyH("LEFT")
+    local ic = b:CreateTexture(nil, "ARTWORK")
+    ic:SetTexture("Interface\\Icons\\" .. sct.icon)
+    ic:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+    ic:SetWidth(16) ic:SetHeight(16)
+    ic:SetPoint("CENTER", b, "LEFT", 15, 0)
+    b.icon = ic
+    local stripe = b:CreateTexture(nil, "OVERLAY")
+    stripe:SetTexture("Interface\\Buttons\\WHITE8X8")
+    stripe:SetWidth(3) stripe:SetHeight(20)
+    stripe:SetPoint("LEFT", b, "LEFT", 1, 0)
+    stripe:Hide()
+    b.stripe = stripe
     p.sectionButtons[key] = b
-    y = y + 30
   end
-  local side = text(p, "GameFontDisableSmall", 0.66, 0.66, 0.66, "RIGHT")
-  p.sideNote = side
-  side:SetText("For this character only.")
+  -- the head: the section's name, its grey line, "..." (Show the Preview;
+  -- Back to Defaults, red, asks first)
+  local head = K.head(p)
+  head:ClearAllPoints()
+  head:SetPoint("TOPLEFT", p, "TOPLEFT", PX, 0)
+  head:SetPoint("TOPRIGHT", p, "TOPRIGHT", 0, 0)
+  p.head = head
+  -- (kept for old callers: the line on the head says it now)
+  p.sideNote = K.null
   -- the preview panel, if it was closed
-  local showPreview = button(p, "Show preview", function()
+  local function showPreviewNow()
     UI:State().previewHidden = nil
     if sepgp_preview then sepgp_preview:Show(p.section) end
     p:Refresh()
-  end)
-  showPreview:SetPoint("TOPLEFT", side, "BOTTOMLEFT", -2, -10)
-  p.showPreview = showPreview
+  end
+  p.showPreview = { click = showPreviewNow, shown = false,
+    IsShown = function(self) return self.shown end, Show = function(self) self.shown = true end,
+    Hide = function(self) self.shown = false end }
   p:SetScript("OnShow", function()
     if sepgp_preview then sepgp_preview:Show(p.section) end
     p:Fit()
@@ -5188,8 +5254,20 @@ function UI.builders.prefs(p)
     p:Refresh()
     say("Settings back to their defaults.")
   end)
-  reset:SetPoint("BOTTOMRIGHT", p, "BOTTOMRIGHT", 0, 0)
-  p.sideNote:SetPoint("RIGHT", reset, "LEFT", -10, 0)
+  -- (Defaults is in "..." now, red, asking first: this button stays for
+  -- that menu and old callers, out of sight)
+  reset:Hide()
+  K.headMore(head, function()
+    local items = {}
+    if UI:State().previewHidden then table.insert(items, { text = "Show the Preview", func = showPreviewNow }) end
+    table.insert(items, { text = "Share These Settings", func = function() showSection("share") end })
+    table.insert(items, { text = "Back to Defaults (All Settings)", danger = true, func = function()
+      this = reset
+      reset:GetScript("OnClick")()
+    end })
+    return items
+  end)
+  head:PlaceMore()
   p.master, p.speed, p.fps, p.toastS, p.bannerS, p.soundPick, p.play = master, speed, fps, toastS, bannerS, soundPick, play
   p.previews = { bid = pb, won = pw, toast = pt, loot = pl, reset = reset }
   p.uiScale, p.popScale, p.style, p.dock, p.styleText, p.dockText = uiScale, popScale, style, dock, styleText, dockText
@@ -5240,7 +5318,7 @@ function UI.builders.prefs(p)
     extraPick:SetEnabledState(celebrate)
     amountPick:SetEnabledState(celebrate)
     amL:SetTextColor(celebrate and 1 or 0.5, celebrate and 1 or 0.5, celebrate and 1 or 0.5)
-    if UI:State().previewHidden then showPreview:Show() else showPreview:Hide() end
+    if UI:State().previewHidden then p.showPreview:Show() else p.showPreview:Hide() end
     fromPick:SetLabel(p.copyFrom or (table.getn(UI:OtherChars()) > 0 and "Pick a character" or "No other character yet"))
     copyBtn:SetEnabledState(p.copyFrom and true or false)
     UI:SnapshotPrefs()
