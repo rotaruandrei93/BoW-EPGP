@@ -128,11 +128,12 @@ local PRICE_ROW = 24
 
 UI.builders.market = function(p)
   p.offset = 0
-  local head = text(p, "GameFontHighlightSmall", 0.75, 0.75, 0.75, "LEFT")
-  head:SetPoint("TOPLEFT", p, "TOPLEFT", 0, -4)
-  head:SetText("Item")
-  local box = K.linkBox and K.linkBox(p, 330) or K.editbox(p, 330)
-  box:SetPoint("TOPLEFT", p, "TOPLEFT", 32, 0)
+  -- the head: AH Prices, where the prices come from; the item box and
+  -- Search are its Find
+  local head = K.head(p, "INV_Misc_Coin_05", "AH Prices")
+  head:Set(nil, "From WrynnPost: the 30-day auction-house average. Type a name, or Shift-click an item.")
+  p.head = head
+  local box = K.linkBox and K.linkBox(head, 230) or K.editbox(head, 230)
   p.box = box
   -- type-ahead: the rest of a name we know, in grey after what's typed;
   -- Tab or Enter takes it (raw font strings: names keep their own case)
@@ -192,20 +193,20 @@ UI.builders.market = function(p)
     p.note = (not ok) and why or nil
     p:Refresh()
   end
-  local go = button(p, "Search", search)
-  go:SetWidth(80)
-  go:SetPoint("LEFT", box, "RIGHT", 6, 0)
+  local go = K.primary(head, "Search", search)
+  go:SetPoint("TOPRIGHT", head, "TOPRIGHT", 0, -5)
+  box:SetPoint("RIGHT", go, "LEFT", -6, 0)
+  local boxL = text(head, "GameFontNormalSmall", 0.7, 0.7, 0.7)
+  boxL:SetText("Item")
+  boxL:SetPoint("RIGHT", box, "LEFT", -6, 0)
+  head.rightmost = boxL
+  head:Fit()
   p.go = go
-  local hint = text(p, "GameFontDisableSmall", 0.6, 0.6, 0.6, "LEFT")
-  hint:SetPoint("LEFT", go, "RIGHT", 10, 0)
-  hint:SetWidth(W - 32 - 330 - 96 - 10)
-  hint:SetText("Type a name, or Shift-click an item.  From WrynnPost: the 30-day auction-house average.")
-  p.hint = hint
 
   -- left: the item picked, then what the name matched
   local L = card(p, "Price")
-  L:SetPoint("TOPLEFT", p, "TOPLEFT", 0, -30)
-  L:SetWidth(LEFT_W) L:SetHeight(338 + GROW)
+  L:SetPoint("TOPLEFT", p, "TOPLEFT", 0, -44)
+  L:SetWidth(LEFT_W) L:SetHeight(324 + GROW)
   p.left = L
   L.icon = iconBox(L, 40)
   L.icon.frame:SetPoint("TOPLEFT", L, "TOPLEFT", 14, -36)
@@ -239,7 +240,7 @@ UI.builders.market = function(p)
   L.matchHead = text(L, "GameFontNormalSmall", 1, 0.72, 0.3, "LEFT")
   L.matchHead:SetPoint("TOPLEFT", L, "TOPLEFT", 14, -188)
   L.matches = {}
-  for k = 1, math.floor((338 + GROW - 204 - 8) / PRICE_ROW) do
+  for k = 1, math.floor((324 + GROW - 204 - 8) / PRICE_ROW) do
     L.matches[k] = row(L, LEFT_W, -204 - (k - 1) * PRICE_ROW, PRICE_ROW)
   end
   L.none = text(L, "GameFontDisableSmall", 0.6, 0.6, 0.6, "CENTER")
@@ -248,13 +249,13 @@ UI.builders.market = function(p)
 
   -- right: every price the guild has looked up
   local R = card(p, "Looked Up by the Guild")
-  R:SetPoint("TOPLEFT", p, "TOPLEFT", LEFT_W + 8, -30)
-  R:SetWidth(RIGHT_W) R:SetHeight(338 + GROW)
+  R:SetPoint("TOPLEFT", p, "TOPLEFT", LEFT_W + 8, -44)
+  R:SetWidth(RIGHT_W) R:SetHeight(324 + GROW)
   p.right = R
   R.more = text(R, "GameFontDisableSmall", 0.55, 0.55, 0.55, "RIGHT")
   R.more:SetPoint("TOPRIGHT", R, "TOPRIGHT", -12, -12)
   R.rows = {}
-  for k = 1, math.floor((338 + GROW - 34 - 8) / PRICE_ROW) do
+  for k = 1, math.floor((324 + GROW - 34 - 8) / PRICE_ROW) do
     R.rows[k] = row(R, RIGHT_W, -34 - (k - 1) * PRICE_ROW, PRICE_ROW)
   end
   R:EnableMouseWheel(true)
@@ -466,44 +467,37 @@ end
 UI.builders.census = function(p)
   p.side = "all"
   p.max = false
-  -- the side shown, level 60 only, and the bot's buttons
-  p.sides = {}
-  local prev
-  for _, s in ipairs({ { "all", "Everyone" }, { "alliance", "Alliance" }, { "horde", "Horde" } }) do
-    local key = s[1]
-    local b = button(p, s[2], function() p.side = key p.grow = true p:Refresh() p.grow = nil end)
-    b:SetWidth(84)
-    if prev then b:SetPoint("LEFT", prev, "RIGHT", 4, 0) else b:SetPoint("TOPLEFT", p, "TOPLEFT", 0, 0) end
-    p.sides[key] = b
-    prev = b
+  -- the head: Census, the sides as one switch, Level 60 Only; Refresh
+  -- and New Scan in "..."
+  local head = K.head(p, "INV_Misc_Spyglass_02", "Census")
+  head:Set(nil, "Who's online on the realm, from WrynnPost's own /who scans")
+  p.head = head
+  local function askCensus(fresh)
+    local ok, why = BX:AskCensus(fresh)
+    if ok or why ~= "One moment..." then p.note = (not ok) and why or nil end
+    p:Refresh()
   end
-  local m60 = button(p, "Level 60 Only", function() p.max = not p.max p.grow = true p:Refresh() p.grow = nil end)
-  m60:SetWidth(110)
-  m60:SetPoint("LEFT", prev, "RIGHT", 12, 0)
+  K.headMore(head, function()
+    return { { text = "Refresh", func = function() askCensus(false) end },
+      { text = "New Scan", func = function() askCensus(true) end } }
+  end)
+  local m60 = K.checkbox(head, "Level 60 Only", function(_, v) p.max = v and true or false p.grow = true p:Refresh() p.grow = nil end)
+  m60:SetPoint("RIGHT", head.more, "LEFT", -m60.labelText:GetStringWidth() - 16, 0)
   p.m60 = m60
-  local scan = button(p, "New Scan", function()
-    local ok, why = BX:AskCensus(true)
-    if ok or why ~= "One moment..." then p.note = (not ok) and why or nil end
-    p:Refresh()
+  local seg = K.headSeg(head, { { "all", "Everyone" }, { "alliance", "Alliance" }, { "horde", "Horde" } }, function(key)
+    p.side = key p.grow = true p:Refresh() p.grow = nil
   end)
-  scan:SetWidth(90)
-  scan:SetPoint("TOPRIGHT", p, "TOPRIGHT", 0, 0)
-  p.scan = scan
-  local ask = button(p, "Refresh", function()
-    local ok, why = BX:AskCensus(false)
-    if ok or why ~= "One moment..." then p.note = (not ok) and why or nil end
-    p:Refresh()
-  end)
-  ask:SetWidth(84)
-  ask:SetPoint("RIGHT", scan, "LEFT", -4, 0)
-  p.ask = ask
+  p.seg = seg
+  -- (by name, for anything that asks for them)
+  p.scan = { click = function() askCensus(true) end }
+  p.ask = { click = function() askCensus(false) end }
 
   -- the numbers across the top
   p.tiles = {}
   local tw = math.floor((W - 18) / 4)
   for k = 1, 4 do
     local t = CreateFrame("Frame", nil, p)
-    t:SetPoint("TOPLEFT", p, "TOPLEFT", (k - 1) * (tw + 6), -30)
+    t:SetPoint("TOPLEFT", p, "TOPLEFT", (k - 1) * (tw + 6), -44)
     t:SetWidth(tw) t:SetHeight(54)
     K.flat(t, 0.06, 0.06, 0.07, 0.95, 0.2, 0.2, 0.22)
     t.head = text(t, "GameFontNormalSmall", 1, 0.72, 0.3, "LEFT")
@@ -519,7 +513,7 @@ UI.builders.census = function(p)
   -- the realm by race: Alliance's races from the left, Horde's from the
   -- right, each in a shade of its side with its portrait
   p.split = CreateFrame("Frame", nil, p)
-  p.split:SetPoint("TOPLEFT", p, "TOPLEFT", 0, -89)
+  p.split:SetPoint("TOPLEFT", p, "TOPLEFT", 0, -103)
   p.split:SetWidth(W) p.split:SetHeight(SPLIT_H)
   p.split.segs = {}
   for k = 1, 12 do
@@ -545,15 +539,15 @@ UI.builders.census = function(p)
     p.split.segs[k] = g
   end
 
-  local H = 338 + GROW - 72 - (SPLIT_H - 7)
+  local H = 324 + GROW - 72 - (SPLIT_H - 7)
   local cw = math.floor((W - 8) / 2)
   local C = card(p, "Classes")
-  C:SetPoint("TOPLEFT", p, "TOPLEFT", 0, -89 - SPLIT_H - 6)
+  C:SetPoint("TOPLEFT", p, "TOPLEFT", 0, -103 - SPLIT_H - 6)
   C:SetWidth(cw) C:SetHeight(H)
   C.rows = bars(C, cw, 9, -34)
   p.classes = C
   local R = card(p, "Races")
-  R:SetPoint("TOPLEFT", p, "TOPLEFT", cw + 8, -89 - SPLIT_H - 6)
+  R:SetPoint("TOPLEFT", p, "TOPLEFT", cw + 8, -103 - SPLIT_H - 6)
   R:SetWidth(cw) R:SetHeight(H)
   R.rows = bars(R, cw, 10, -34)
   p.races = R
@@ -585,15 +579,15 @@ UI.builders.census = function(p)
   p.none:SetPoint("CENTER", C, "CENTER", 0, 0)
   p.none:SetWidth(cw - 60)
   p.foot = text(p, "GameFontDisableSmall", 0.6, 0.6, 0.6, "LEFT")
-  p.foot:SetPoint("TOPLEFT", p, "TOPLEFT", 0, -89 - SPLIT_H - 6 - H - 8)
+  p.foot:SetPoint("TOPLEFT", p, "TOPLEFT", 0, -103 - SPLIT_H - 6 - H - 8)
   p.foot:SetWidth(W)
 
   function p:Refresh()
     -- (bars grow on the way in, on a new view, and when the first census comes)
     local g = self.grow or (BX:Census() and not self.hadCensus) or nil
     self.hadCensus = BX:Census() and true or nil
-    for k, b in pairs(self.sides) do K.paintViewTab(b, k == self.side) end
-    K.paintViewTab(self.m60, self.max)
+    self.seg:Set(self.side)
+    self.m60:SetChecked(self.max and true or false)
     local c = BX:Census()
     local side, max = self.side, self.max
     local function want(cell)

@@ -3532,14 +3532,15 @@ function UI.builders.wishlist(p)
     GameTooltip:Show()
   end
 
-  local a = card(p, "Find an item")
-  a:SetPoint("TOPLEFT", p, "TOPLEFT", 0, 0)
-  a:SetPoint("BOTTOM", p, "BOTTOM", 0, 18)
+  -- the head: Wishlist, how it works; the item search is its Find
+  local head = UI.kit.head(p, "INV_Scroll_03", "Wishlist")
+  local find = UI.kit.find(head, 180, function() p:Refresh() end, "Find Item")
+  local a = card(p, "Items")
+  a:SetPoint("TOPLEFT", p, "TOPLEFT", 0, -44)
+  a:SetPoint("BOTTOM", p, "BOTTOM", 0, 0)
   a:SetWidth(cw)
-  local find = editbox(a, cw - 24, function() p:Refresh() end)
-  find:SetPoint("TOPLEFT", a, "TOPLEFT", 12, -32)
   local found = list(a, { { title = "Item", width = cw - 120 }, { title = "GP", width = 50, justify = "RIGHT" } }, 14)
-  found:SetPoint("TOPLEFT", a, "TOPLEFT", 8, -62)
+  found:SetPoint("TOPLEFT", a, "TOPLEFT", 8, -32)
   found:SetPoint("BOTTOMRIGHT", a, "BOTTOMRIGHT", -8, 8)
   found.onClick = function(row, item, mouse)
     if mouse == "RightButton" and admin() then UI:ItemDialog(item.id) return end
@@ -3547,9 +3548,9 @@ function UI.builders.wishlist(p)
   end
   found.onEnter = itemTip
 
-  local b = card(p, "My wishlist")
+  local b = card(p, "My Wishlist")
   b:SetPoint("TOPLEFT", a, "TOPRIGHT", 14, 0)
-  b:SetPoint("BOTTOM", p, "BOTTOM", 0, 18)
+  b:SetPoint("BOTTOM", p, "BOTTOM", 0, 0)
   b:SetWidth(cw)
   local mine = list(b, { { title = "Item", width = cw - 120 }, { title = "GP", width = 50, justify = "RIGHT" } }, 16)
   mine:SetPoint("TOPLEFT", b, "TOPLEFT", 8, -32)
@@ -3560,10 +3561,8 @@ function UI.builders.wishlist(p)
   end
   mine.onEnter = itemTip
 
-  local note = text(p, "GameFontDisableSmall", 0.66, 0.66, 0.66)
-  note:SetPoint("BOTTOMLEFT", p, "BOTTOMLEFT", 0, 0)
-  note:SetText("Type part of a name, click to add; click your item to remove. The master looter sees it when that item is up for bids.")
-  p.find, p.found, p.mine = find, found, mine
+  local note = { SetText = function(_, t) head:Set(nil, t) end }
+  p.find, p.found, p.mine, p.head = find, found, mine, head
 
   local function cells(it, on)
     local IT = sepgp_itemInfo
@@ -3573,8 +3572,8 @@ function UI.builders.wishlist(p)
       it.gp and ((own and "|cffffd100" or "") .. tostring(it.gp) .. (own and "|r" or "")) or "-" }
   end
   function p:Refresh()
-    note:SetText(admin() and "Click to add or remove. Right-click: the item's GP price and priority note for the guild (gold = set by officers)."
-      or "Type part of a name, click to add; click your item to remove. The master looter sees it when that item is up for bids.")
+    note:SetText(admin() and "Click to add or remove · right-click: the item's GP and note for the guild (gold: set by officers)"
+      or "Click to add or remove · the master looter sees it when the item is up for bids")
     local data = {}
     for _, it in ipairs(sepgp_prices:Search(self.find:GetText() or "", 60)) do
       local on = WL:Has(it.id)
