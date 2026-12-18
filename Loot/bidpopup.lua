@@ -680,40 +680,13 @@ end
 -- countdown along the bottom, in the gold border with the dragon over its
 -- left side. Bidding again changes your bid; PASS closes it.
 local ROLL_W, ROLL_H = 300, 124
--- (the window's dark inside; its gold frame is our own, drawn sharp, in
--- nine pieces: the game's gold border is blurred at this size)
+-- (the game's gold border, a size smaller than its own: sharper)
 local ROLL_BD = {
   bgFile = "Interface\\DialogFrame\\UI-DialogBox-Background",
-  tile = true, tileSize = 32,
-  insets = { left = 5, right = 5, top = 5, bottom = 5 },
+  edgeFile = "Interface\\DialogFrame\\UI-DialogBox-Gold-Border",
+  tile = true, tileSize = 32, edgeSize = 24,
+  insets = { left = 8, right = 8, top = 8, bottom = 8 },
 }
-local GOLD = "Interface\\AddOns\\BoW-EPGP\\Textures\\goldframe"
-local function goldFrame(holder, f)
-  local C, a, b = 16, 0.25, 0.75
-  local parts = {}
-  local function piece(l, r, t, bm)
-    local tx = holder:CreateTexture(nil, "ARTWORK")
-    tx:SetTexture(GOLD)
-    tx:SetTexCoord(l, r, t, bm)
-    table.insert(parts, tx)
-    return tx
-  end
-  local tl, tr = piece(0, a, 0, a), piece(b, 1, 0, a)
-  local bl, br = piece(0, a, b, 1), piece(b, 1, b, 1)
-  for _, c in ipairs({ tl, tr, bl, br }) do c:SetWidth(C) c:SetHeight(C) end
-  tl:SetPoint("TOPLEFT", f, "TOPLEFT", 0, 0) tr:SetPoint("TOPRIGHT", f, "TOPRIGHT", 0, 0)
-  bl:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 0, 0) br:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", 0, 0)
-  local top, bot = piece(a, b, 0, a), piece(a, b, b, 1)
-  top:SetPoint("TOPLEFT", tl, "TOPRIGHT", 0, 0) top:SetPoint("BOTTOMRIGHT", tr, "BOTTOMLEFT", 0, 0)
-  bot:SetPoint("TOPLEFT", bl, "TOPRIGHT", 0, 0) bot:SetPoint("BOTTOMRIGHT", br, "BOTTOMLEFT", 0, 0)
-  local left, right = piece(0, a, a, b), piece(b, 1, a, b)
-  left:SetPoint("TOPLEFT", tl, "BOTTOMLEFT", 0, 0) left:SetPoint("BOTTOMRIGHT", bl, "TOPRIGHT", 0, 0)
-  right:SetPoint("TOPLEFT", tr, "BOTTOMLEFT", 0, 0) right:SetPoint("BOTTOMRIGHT", br, "TOPRIGHT", 0, 0)
-  local g = { parts = parts }
-  function g:Show() for _, x in ipairs(self.parts) do x:Show() end end
-  function g:Hide() for _, x in ipairs(self.parts) do x:Hide() end end
-  return g
-end
 local function rollArt(f)
   if f.roll then return f.roll end
   local r = {}
@@ -722,7 +695,6 @@ local function rollArt(f)
   holder:SetAllPoints(f)
   if holder.SetFrameLevel then holder:SetFrameLevel((f.iconFrame:GetFrameLevel() or 1) + 1) end
   r.holder = holder
-  r.gold = goldFrame(holder, f)
   local dragon = holder:CreateTexture(nil, "OVERLAY")
   dragon:SetTexture("Interface\\DialogFrame\\UI-DialogBox-Gold-Dragon")
   dragon:SetWidth(128) dragon:SetHeight(128)
@@ -756,7 +728,7 @@ local function rollOn(f, on)
   local r = rollArt(f)
   if (f.rollShown and true or false) == (on and true or false) then return end
   f.rollShown = on and true or nil
-  for _, t in pairs({ r.dragon, r.slot, r.plate, r.rim, r.secs, r.gold }) do if on then t:Show() else t:Hide() end end
+  for _, t in pairs({ r.dragon, r.slot, r.plate, r.rim, r.secs }) do if on then t:Show() else t:Hide() end end
   f.blzStoneOff = on and true or nil
   if on then
     f:SetBackdrop(ROLL_BD)
