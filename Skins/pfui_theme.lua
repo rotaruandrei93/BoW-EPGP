@@ -41,6 +41,8 @@ end
 -- (normally "pfUI"), with a `.api` table full of skinning helpers once
 -- its own files have finished loading. Both must be present.
 function sepgp_pfui.IsEnabled()
+  -- (the Blizzard look keeps the game's frames, pfUI or not)
+  if sepgp_ui and sepgp_ui.Blizz and sepgp_ui.Blizz() then return false end
   if type(_G.pfUI) ~= "table" or type(_G.pfUI.api) ~= "table" then
     return false
   end

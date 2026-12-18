@@ -26,7 +26,7 @@ and keeps the <b>guild bank, crafters and attunements</b> one click away. You do
 - 🎲 **Soft-reserve rolls done for you.** No more RollFor. Rolls, SR+ and winners are handled for you.
 - 🏦 **Guild bank, crafters, attunements.** Find who has an item, who can craft it, and who's attuned.
 - ⏰ **Resets, world bosses and world buffs.** When things reset, what you can still kill, when heads go up.
-- 🎨 **Make it yours.** Colours, sizes, animations, sounds, and a "You won!" banner.
+- 🎨 **Make it yours.** Colours, sizes, animations, sounds, a "You won!" banner, and a classic Blizzard look if you prefer the game's own frames.
 
 ---
 

@@ -1,6 +1,13 @@
 # Changelog
 
 ## 5.8.31
+- **New: a Blizzard look.** Settings → Windows & Text → **Look**: **Modern** (the addon's own look, as before) or **Blizzard**, for those who prefer the classic UI:
+  - the game's own dialog frame on the windows and its tooltip border on cards, menus and inputs;
+  - its red panel buttons, with the pressed and disabled states and the glow on hover; the selected tab stays lit;
+  - its tick boxes, dropdown arrow and close button, and no rounded corners;
+  - the game's gold for headings and the selected tab (the accent colour only applies to the Modern look), and no pfUI skin.
+
+  It uses the textures already in the game client, so nothing of Blizzard's is shipped with the addon. The look applies after a reload: click **Reload Now** under it, or type `/reload`.
 - **Raid Night → After is now an overview instead of plain text:**
   - Four tiles at the top: bosses killed (and wipes), EP per raider, loot and GP, and players (who left early or missed on-time EP).
   - The bosses in order, each with its wipes as red marks, Killed or Not Killed, and who left early.

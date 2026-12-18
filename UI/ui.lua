@@ -76,8 +76,17 @@ UI.ACCENTS = {
   { "red", "Red", 1, 0.42, 0.42 }, { "white", "Silver", 0.85, 0.85, 0.88 },
   { "class", "Your class colour" },
 }
+-- The look (Settings > Windows): "modern", the addon's own, or "blizzard",
+-- the game's own frames, buttons and tick boxes (its textures, read from the
+-- client: nothing of the game's is in the addon). Read once a session:
+-- frames already made keep theirs, so a change applies after a reload.
+function UI.Blizz()
+  if UI.blizzLatched == nil then UI.blizzLatched = (A:Pref("theme") == "blizzard") end
+  return UI.blizzLatched
+end
 -- text colour, button background, button border
 function UI:Accent()
+  if UI.Blizz() then return { 1, 0.82, 0 }, { 0.16, 0.14, 0.06 }, { 0.42, 0.35, 0.12 } end
   local key = A:Pref("accent")
   if key == "gold" or not key then
     return { 1, 0.82, 0 }, { 0.16, 0.14, 0.06 }, { 0.42, 0.35, 0.12 }
@@ -133,6 +142,17 @@ function UI:LookFrame(f)
   local kind = scaled[f]
   if not kind or noLook[f] or not f.SetBackdropColor then return end
   local a = self:Opacity(kind)
+  -- the Blizzard look: the game's dialog frame, in its own colours
+  if UI.Blizz() and not f.backdrop then
+    if not f.blzWin then
+      f.blzWin = true
+      f:SetBackdrop(UI.BLZ_WIN)
+    end
+    f:SetBackdropColor(1, 1, 1, a)
+    f.flatBg = { 1, 1, 1, a };
+    (f.blzSetBorder or f.SetBackdropBorderColor)(f, 1, 1, 1, 1)
+    return
+  end
   local bd = f.backdrop
   if bd and bd.GetBackdropColor then
     -- pfUI's skin: its colours unless you picked one (kept, to go back to)
@@ -717,8 +737,32 @@ end
 
 -- frame.square = true before flat(): square corners (thin strips, a frame
 -- shorter than two corners)
+-- The Blizzard look's boxes: the tooltip's border and background. A grey
+-- edge asked for comes out the game's light grey; a coloured one (a pick, a
+-- bid's colour) keeps its hue, brightened to show on the texture.
+UI.BLZ_BOX = { bgFile = "Interface\\Tooltips\\UI-Tooltip-Background", edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
+  tile = true, tileSize = 16, edgeSize = 12, insets = { left = 3, right = 3, top = 3, bottom = 3 } }
+UI.BLZ_WIN = { bgFile = "Interface\\DialogFrame\\UI-DialogBox-Background", edgeFile = "Interface\\DialogFrame\\UI-DialogBox-Border",
+  tile = true, tileSize = 32, edgeSize = 24, insets = { left = 7, right = 7, top = 7, bottom = 7 } }
+local function blizzBox(frame)
+  if frame.blzBox then return end
+  frame.blzBox = true
+  if not frame.blzWin then frame:SetBackdrop(UI.BLZ_BOX) end
+  local set = frame.SetBackdropBorderColor
+  frame.blzSetBorder = set
+  frame.SetBackdropBorderColor = function(self, r, g, b, a)
+    r, g, b = r or 0, g or 0, b or 0
+    local hi, lo = math.max(r, g, b), math.min(r, g, b)
+    if hi - lo < 0.08 then r, g, b = 0.7, 0.7, 0.7
+    elseif hi > 0 then r, g, b = r / hi, g / hi, b / hi end
+    set(self, r, g, b, a or 1)
+  end
+end
+UI.BlizzBox = blizzBox
 local function flat(frame, r, g, b, a, br, bg, bb)
-  if frame.square then
+  if UI.Blizz() and not frame.square then
+    blizzBox(frame)
+  elseif frame.square then
     frame:SetBackdrop(FLAT)
   else
     round(frame)
@@ -748,6 +792,9 @@ end
 -- moves the label's own anchors 1 px right and down, and back: a dropdown's
 -- left-aligned text stays left-aligned
 function UI.Press(b, down)
+  if b.blzUp then
+    if down and b.enabledState ~= false then b.blzUp:Hide() b.blzDown:Show() else b.blzDown:Hide() b.blzUp:Show() end
+  end
   if not b.label or (b.pressed and true or false) == (down and true or false) then return end
   if down and not A:On("press") then return end
   local l = b.label
@@ -797,6 +844,7 @@ function UI.AccentTex(tx, a)
   tx:SetVertexColor(c[1], c[2], c[3], a or 1)
   return tx
 end
+function UI.UnAccentTex(tx) accentTex[tx] = nil end
 function UI.AccentHex()
   local c = UI:Accent()
   return string.format("|cff%02x%02x%02x", math.floor(c[1] * 255 + 0.5), math.floor(c[2] * 255 + 0.5), math.floor(c[3] * 255 + 0.5))
@@ -821,6 +869,26 @@ function UI:ApplyColors()
   self:ApplyAccent()
 end
 
+-- The Blizzard look's button: the game's red panel button (up, pressed,
+-- disabled, its glow on hover); the colour calls made on a button do nothing
+local BLZ_BTN = "Interface\\Buttons\\UI-Panel-Button-"
+local nop = function() end
+function UI.BlizzButton(b)
+  if b.blzUp then return end
+  b:SetBackdrop(nil)
+  b.SetBackdropColor, b.SetBackdropBorderColor = nop, nop
+  local function tex(layer, name)
+    local t = b:CreateTexture(nil, layer)
+    t:SetTexture(BLZ_BTN .. name)
+    t:SetTexCoord(0, 0.625, 0, 0.6875)
+    t:SetAllPoints(b)
+    return t
+  end
+  b.blzUp, b.blzDown = tex("BACKGROUND", "Up"), tex("BACKGROUND", "Down")
+  b.blzDown:Hide()
+  b.blzHl = tex("HIGHLIGHT", "Highlight")
+  if b.blzHl.SetBlendMode then b.blzHl:SetBlendMode("ADD") end
+end
 local function button(parent, label, onClick, danger)
   local b = CreateFrame("Button", nil, parent)
   b:SetHeight(22)
@@ -837,6 +905,7 @@ local function button(parent, label, onClick, danger)
     buttons[b] = true
     paintAccent(b)
   end
+  if UI.Blizz() then UI.BlizzButton(b) end
   fs:SetPoint("CENTER", b, "CENTER", 0, 0)
   -- as wide as its text, unless given a width (then it keeps it when the
   -- text size changes)
@@ -849,6 +918,7 @@ local function button(parent, label, onClick, danger)
   function b:SetEnabledState(on)
     self.enabledState = on
     if on then self:Enable() fs:SetAlpha(1) else self:Disable() fs:SetAlpha(0.4) end
+    if self.blzUp then self.blzUp:SetTexture(BLZ_BTN .. (on == false and "Disabled" or "Up")) end
   end
   -- hover eases the colour in and out; a press sinks the text 1 px
   b:SetScript("OnEnter", function()
@@ -880,6 +950,16 @@ local function closeButton(parent, onClick)
   c:SetScript("OnClick", function() if onClick then onClick(this) else A:Close(parent) end end)
   c:SetScript("OnEnter", function() this:SetBackdropColor(0.3, 0.1, 0.1, 1) end)
   c:SetScript("OnLeave", function() this:SetBackdropColor(0.16, 0.07, 0.07, 1) end)
+  -- the Blizzard look: the game's own close button
+  if UI.Blizz() then
+    c:SetBackdrop(nil)
+    c.SetBackdropColor, c.SetBackdropBorderColor = nop, nop
+    x:Hide()
+    c:SetWidth(26) c:SetHeight(26)
+    c:SetNormalTexture("Interface\\Buttons\\UI-Panel-MinimizeButton-Up")
+    c:SetPushedTexture("Interface\\Buttons\\UI-Panel-MinimizeButton-Down")
+    c:SetHighlightTexture("Interface\\Buttons\\UI-Panel-MinimizeButton-Highlight", "ADD")
+  end
   return c
 end
 
@@ -1031,6 +1111,20 @@ local function checkbox(parent, label, onClick)
   tick:SetWidth(12) tick:SetHeight(12)
   tick:SetPoint("CENTER", rim, "CENTER", 0, 0)
   tick:Hide()
+  -- the Blizzard look: the game's tick box and tick
+  local blz = UI.Blizz()
+  if blz then
+    rim:SetTexture("Interface\\Buttons\\UI-CheckBox-Up")
+    rim:SetWidth(22) rim:SetHeight(22)
+    rim:ClearAllPoints() rim:SetPoint("LEFT", c, "LEFT", 0, 0)
+    inner:Hide()
+    tick:SetTexture("Interface\\Buttons\\UI-CheckBox-Check")
+    tick:SetWidth(22) tick:SetHeight(22)
+    local hl = c:CreateTexture(nil, "HIGHLIGHT")
+    hl:SetTexture("Interface\\Buttons\\UI-CheckBox-Highlight")
+    hl:SetAllPoints(rim)
+    if hl.SetBlendMode then hl:SetBlendMode("ADD") end
+  end
   c.rim, c.inner, c.tick = rim, inner, tick
   local t = UI.TitleText(text(c, "GameFontHighlightSmall"))
   t:SetPoint("LEFT", c, "RIGHT", 2, 0)
@@ -1050,7 +1144,7 @@ local function checkbox(parent, label, onClick)
   c:SetScript("OnClick", function()
     paint(this)
     -- ticked: it pops in
-    if this:GetChecked() and A and A.Tween then
+    if this:GetChecked() and A and A.Tween and not blz then
       A:Tween(this.tick, "pop", 19, 12, A:Dur("hover", 0.22), function(o, v) o:SetWidth(v) o:SetHeight(v) end)
     end
     if onClick then onClick(this, this:GetChecked() and true or false) end
@@ -1059,6 +1153,11 @@ local function checkbox(parent, label, onClick)
   -- the tick the colour itself; hover: the square lights up
   function c:PaintAccent()
     local ac, bg, br = UI:Accent()
+    if blz then
+      rim:SetVertexColor(1, 1, 1, 1) tick:SetVertexColor(1, 1, 1)
+      if self.boxed then self:SetBackdropColor(0, 0, 0, 0.6) self:SetBackdropBorderColor(0.5, 0.5, 0.5, 1) end
+      return
+    end
     local function mix(k) return { ac[1] + (1 - ac[1]) * k, ac[2] + (1 - ac[2]) * k, ac[3] + (1 - ac[3]) * k } end
     local m = mix(self.hover and 0.45 or 0.2)
     rim:SetVertexColor(m[1], m[2], m[3], self.hover and 1 or 0.9)
@@ -1078,10 +1177,11 @@ local function checkbox(parent, label, onClick)
     if self.boxed then return self end
     self.boxed = true
     flat(self, 0.16, 0.14, 0.06, 1, 0.42, 0.35, 0.12)
-    rim:ClearAllPoints() rim:SetPoint("LEFT", self, "LEFT", 7, 0)
-    t:ClearAllPoints() t:SetPoint("LEFT", self, "LEFT", 25, 0)
+    local ins = blz and 4 or 0
+    rim:ClearAllPoints() rim:SetPoint("LEFT", self, "LEFT", 7 - (blz and 4 or 0), 0)
+    t:ClearAllPoints() t:SetPoint("LEFT", self, "LEFT", 25 + ins, 0)
     t:SetTextColor(0.93, 0.93, 0.93)
-    self:SetWidth(math.floor((t:GetStringWidth() or 60) + 34))
+    self:SetWidth(math.floor((t:GetStringWidth() or 60) + 34 + ins))
     self:PaintAccent()
     return self
   end
@@ -1360,6 +1460,23 @@ local function dropdown(parent, width, choices, onPick, onHover, onClose)
   UI.AccentTex(arrow)
   arrow:SetPoint("RIGHT", b, "RIGHT", -3, 0)
   b.arrow = arrow
+  -- the Blizzard look: a dark box with the game's round arrow button
+  if UI.Blizz() then
+    b.blzUp:Hide() b.blzDown:Hide() b.blzUp, b.blzDown = nil, nil
+    b.blzHl:SetTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight")
+    b.blzHl:SetTexCoord(0, 1, 0, 1)
+    b.SetBackdropColor, b.SetBackdropBorderColor = nil, nil
+    blizzBox(b)
+    b:SetBackdropColor(0, 0, 0, 0.7)
+    b:SetBackdropBorderColor(0.5, 0.5, 0.5, 1)
+    b.SetBackdropColor, b.SetBackdropBorderColor = nop, nop
+    UI.UnAccentTex(arrow)
+    arrow:SetTexture("Interface\\ChatFrame\\UI-ChatIcon-ScrollDown-Up")
+    arrow:SetVertexColor(1, 1, 1, 1)
+    arrow:SetWidth(20) arrow:SetHeight(20)
+    arrow:ClearAllPoints() arrow:SetPoint("RIGHT", b, "RIGHT", -1, 0)
+    b.label:SetPoint("RIGHT", b, "RIGHT", -20, 0)
+  end
   function b:SetLabel(t) self.label:SetText(t) end
   b.choices, b.pick = choices, onPick -- (what it offers, and picking one without the menu)
   b:SetScript("OnClick", function()
@@ -2550,8 +2667,10 @@ function UI:PaintTabs(key)
   if ENTRY[key] and ENTRY[key].navAs then key = ENTRY[key].navAs end
   local g = GROUP_OF[key]
   local t, bg, bd = UI:Accent()
+  local blz = UI.Blizz()
   for gk, b in pairs(self.groupButtons or {}) do
     local on = g and gk == g.key
+    if blz and b.LockHighlight then if on then b:LockHighlight() else b:UnlockHighlight() end end
     if on then
       b.bgColor = bg
       UI.SetBg(b, b.bgColor) b:SetBackdropBorderColor(bd[1], bd[2], bd[3], 1)
@@ -2567,6 +2686,7 @@ function UI:PaintTabs(key)
   for k, b in pairs(self.tabButtons) do
     if b.entry then
       local on = k == key
+      if blz and b.LockHighlight then if on then b:LockHighlight() else b:UnlockHighlight() end end
       if on then
         b.bgColor = bg
         UI.SetBg(b, b.bgColor) b:SetBackdropBorderColor(bd[1], bd[2], bd[3], 1)
@@ -5250,7 +5370,7 @@ function UI.builders.prefs(p)
   local look = function() UI:ApplyLook() end
 
   -- Windows: sizes
-  local wc = section("windows", "Windows and text", 340)
+  local wc = section("windows", "Windows and text", 420)
   -- a slider for A:Pref(key) in the card's right column; `scale`: stored
   -- as v / scale (percentages)
   local function slide(parent, y, key, min, max, step, fmt, live, after, scale)
@@ -5287,6 +5407,18 @@ function UI.builders.prefs(p)
     say("Bid window and roll popup back in place: at the top of the screen, or in their dock.")
   end)
   resetPos:SetPoint("TOPLEFT", wc, "TOPLEFT", 12, -284)
+  -- the look: the addon's own, or the game's frames and buttons
+  local THEMES = { { "modern", "Modern" }, { "blizzard", "Blizzard" } }
+  local themeL = lbl(wc, "Look", 12, -326)
+  local theme = at(pick(wc, themeL, 150, THEMES, "theme", nil, function(v)
+    if v ~= (UI.Blizz() and "blizzard" or "modern") then
+      say("The " .. (v == "blizzard" and "Blizzard" or "Modern") .. " look applies after a reload: click Reload Now, or type /reload.")
+    end
+  end, nil, function() end, function() end), wc, -326)
+  grey(wc, "Modern: the addon's own look, in your colours. Blizzard: the game's own frames, buttons and tick boxes, in its gold, for those who like the classic look. Applies after a reload.", 12, -346)
+  local reload = button(wc, "Reload Now", function() ReloadUI() end)
+  reload:SetPoint("TOPLEFT", wc, "TOPLEFT", 12, -384)
+  p.themeReload = reload
 
   -- Bid window: style and dock
   local bc = section("bid", "Bid window", 316)
@@ -5718,6 +5850,8 @@ function UI.builders.prefs(p)
   function p:Refresh()
     p:Fit()
     local animOn = not sepgp_anim_off
+    -- (Reload Now: only while the look picked isn't the one in use)
+    UI.ShowIf(p.themeReload, (A:Pref("theme") == "blizzard") ~= UI.Blizz())
     -- Rankings: did the server answer
     local LL, rk = sepgp_livelog, self.rankings
     if LL and rk then

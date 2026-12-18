@@ -57,6 +57,7 @@ A.DEFAULTS = {
   bidSound = "off",     -- a sound when the bid window pops up
   urgentSound = "off",  -- a sound in the last 5 seconds, if you haven't bid
   accent = "gold",      -- buttons, tabs and headings
+  theme = "modern",     -- the look: modern (the addon's) or blizzard (the game's frames and buttons)
   textSize = 1,         -- the windows' text, x this
   listRowH = 18,        -- list rows: 16 compact, 18 normal, 22 comfortable
   listStripes = false,  -- every other list row a little lighter
