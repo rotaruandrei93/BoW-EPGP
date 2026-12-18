@@ -8,7 +8,7 @@
   - the game's gold for headings and the selected tab (the accent colour only applies to the Modern look), and no pfUI skin.
   - laid out like the game's own windows: the name on the dialog header at the top, the menus as tabs under the window (as the auction house), the side menu as the game's category list with the picked one on a gold bar, and page icons in action-button slots;
   - the game's scroll bars (arrows and knob), options sliders, status bars and close buttons, in every window: the bid window, the roll popup, the loot window, the "You Won" banner and the Settings preview too;
-  - solid windows, as the game's old ones: the dialog background on black, whatever the see-through setting;
+  - solid windows on the game's textured stone background (as the quest log and the options window), whatever the see-through setting;
   - no animations: things appear at once, as the game's windows do.
   - the tabs under the window sit close together and hang below its border, the picked one doesn't light up on hover, and the switches (In the Raid / Guild / Alts) keep their gold bar inside the box.
 

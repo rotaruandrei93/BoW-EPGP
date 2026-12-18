@@ -150,20 +150,21 @@ function UI:LookFrame(f)
       f.blzWin = true
       f:SetBackdrop(UI.BLZ_SOLID)
       local rock = f:CreateTexture(nil, "BACKGROUND")
-      rock:SetTexture("Interface\\DialogFrame\\UI-DialogBox-Background")
+      UI.BlizzStone(rock)
       rock:SetPoint("TOPLEFT", f, "TOPLEFT", 7, -7)
       rock:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -7, 7)
       f.blzRock = rock
       local function tile()
         local w, h = f:GetWidth() or 64, f:GetHeight() or 64
-        rock:SetTexCoord(0, math.max(1, (w - 14) / 64), 0, math.max(1, (h - 14) / 64))
+        local t = rock.tileSize or 64
+        rock:SetTexCoord(0, math.max(1, (w - 14) / t), 0, math.max(1, (h - 14) / t))
       end
       tile()
       local was = f:GetScript("OnSizeChanged")
       f:SetScript("OnSizeChanged", function() tile() if was then was() end end)
     end
-    f:SetBackdropColor(0, 0, 0, 1)
-    f.flatBg = { 0, 0, 0, 1 };
+    f:SetBackdropColor(0.11, 0.1, 0.09, 1)
+    f.flatBg = { 0.11, 0.1, 0.09, 1 };
     (f.blzSetBorder or f.SetBackdropBorderColor)(f, 1, 1, 1, 1)
     return
   end
@@ -758,6 +759,22 @@ UI.BLZ_BOX = { bgFile = "Interface\\Tooltips\\UI-Tooltip-Background", edgeFile =
   tile = true, tileSize = 16, edgeSize = 12, insets = { left = 3, right = 3, top = 3, bottom = 3 } }
 UI.BLZ_WIN = { bgFile = "Interface\\DialogFrame\\UI-DialogBox-Background", edgeFile = "Interface\\DialogFrame\\UI-DialogBox-Border",
   tile = true, tileSize = 32, edgeSize = 24, insets = { left = 7, right = 7, top = 7, bottom = 7 } }
+-- The Blizzard look's window background: the game's textured stone (the
+-- quest log's and the options window's), tiled. Older clients without it:
+-- the dialog background. (SetTexture says whether the file loaded, when the
+-- client reports it at all: a file every client has is tried first.)
+UI.BLZ_STONES = { { "Interface\\FrameGeneral\\UI-Background-Rock", 256 },
+  { "Interface\\FrameGeneral\\UI-Background-Marble", 256 } }
+function UI.BlizzStone(tx)
+  local reports = tx:SetTexture("Interface\\DialogFrame\\UI-DialogBox-Background")
+  tx.tileSize = 64
+  for _, st in ipairs(UI.BLZ_STONES) do
+    local loaded = tx:SetTexture(st[1])
+    if loaded or not reports then tx.tileSize = st[2] tx.stone = st[1] return st[1] end
+  end
+  tx:SetTexture("Interface\\DialogFrame\\UI-DialogBox-Background")
+  return nil
+end
 UI.BLZ_SOLID = { bgFile = "Interface\\Buttons\\WHITE8X8", edgeFile = "Interface\\DialogFrame\\UI-DialogBox-Border",
   tile = false, edgeSize = 24, insets = { left = 6, right = 6, top = 6, bottom = 6 } }
 local function blizzBox(frame)
@@ -2015,7 +2032,8 @@ local function list(parent, columns, nrows, decorate)
     tr:SetPoint("TOPLEFT", sb, "TOPLEFT", 1, 0) tr:SetPoint("BOTTOMRIGHT", sb, "BOTTOMRIGHT", -1, 0)
     sb:SetThumbTexture("Interface\\Buttons\\UI-ScrollBar-Knob")
     thumb = sb:GetThumbTexture()
-    if thumb then thumb:SetWidth(16) thumb:SetHeight(24) thumb:SetTexCoord(0.25, 0.75, 0.125, 0.875) end
+    -- (its own colours: the Modern brown tint is on the same texture)
+    if thumb then thumb:SetVertexColor(1, 1, 1, 1) thumb:SetWidth(16) thumb:SetHeight(24) thumb:SetTexCoord(0.25, 0.75, 0.125, 0.875) end
     local holder = CreateFrame("Frame", nil, L)
     holder:SetWidth(16)
     holder:SetPoint("TOPRIGHT", L, "TOPRIGHT", 0, -18)
@@ -2216,7 +2234,7 @@ function UI.BlizzTab(b)
     m:SetPoint("TOPLEFT", l, "TOPRIGHT", 0, 0) m:SetPoint("TOPRIGHT", r, "TOPLEFT", 0, 0)
     return { l, m, r }
   end
-  b.tabOff, b.tabOn = three("InActiveTab", 0), three("ActiveTab", 2)
+  b.tabOff, b.tabOn = three("InActiveTab", 0), three("ActiveTab", 0)
   local hl = b:CreateTexture(nil, "HIGHLIGHT")
   hl:SetTexture(TAB_TEX .. "Tab-Highlight")
   if hl.SetBlendMode then hl:SetBlendMode("ADD") end
@@ -2226,7 +2244,7 @@ function UI.BlizzTab(b)
     for _, t in ipairs(self.tabOn) do if on then t:Show() else t:Hide() end end
     for _, t in ipairs(self.tabOff) do if on then t:Hide() else t:Show() end end
     self.label:ClearAllPoints()
-    self.label:SetPoint("CENTER", self, "CENTER", 0, on and 1 or 2)
+    self.label:SetPoint("CENTER", self, "CENTER", 0, on and 0 or 2)
     if on then self.label:SetTextColor(1, 1, 1) else self.label:SetTextColor(1, 0.82, 0) end
     -- (the picked tab doesn't light up on hover, as the game's)
     hl:SetAlpha(on and 0 or 1)
@@ -2580,7 +2598,7 @@ function UI:LayoutTabs()
       if g.officer and not officer then b:Hide()
       else
         b:ClearAllPoints()
-        b:SetPoint("TOPLEFT", self.frame, "BOTTOMLEFT", x, -2)
+        b:SetPoint("TOPLEFT", self.frame, "BOTTOMLEFT", x, 3)
         b.tabX = x
         b:Show()
         x = x + b:GetWidth() - 16
