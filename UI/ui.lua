@@ -1466,9 +1466,10 @@ local function dropdown(parent, width, choices, onPick, onHover, onClose)
     b.blzHl:SetTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight")
     b.blzHl:SetTexCoord(0, 1, 0, 1)
     b.SetBackdropColor, b.SetBackdropBorderColor = nil, nil
-    blizzBox(b)
+    -- (button() made it a box, then took the box away for the panel button)
+    b:SetBackdrop(UI.BLZ_BOX)
     b:SetBackdropColor(0, 0, 0, 0.7)
-    b:SetBackdropBorderColor(0.5, 0.5, 0.5, 1)
+    b:SetBackdropBorderColor(0.6, 0.6, 0.6, 1)
     b.SetBackdropColor, b.SetBackdropBorderColor = nop, nop
     UI.UnAccentTex(arrow)
     arrow:SetTexture("Interface\\ChatFrame\\UI-ChatIcon-ScrollDown-Up")
@@ -5418,7 +5419,7 @@ function UI.builders.prefs(p)
   grey(wc, "Modern: the addon's own look, in your colours. Blizzard: the game's own frames, buttons and tick boxes, in its gold, for those who like the classic look. Applies after a reload.", 12, -346)
   local reload = button(wc, "Reload Now", function() ReloadUI() end)
   reload:SetPoint("TOPLEFT", wc, "TOPLEFT", 12, -384)
-  p.themeReload = reload
+  p.themeReload, p.themePick = reload, theme
 
   -- Bid window: style and dock
   local bc = section("bid", "Bid window", 316)
@@ -5872,7 +5873,7 @@ function UI.builders.prefs(p)
       enable(c, on)
     end
     for _, d in ipairs({ speed, fps, toastS, bannerS, soundPick, style, dock, dockAlign, dockStyle,
-        bidSoundPick, urgentPick, autoHide, bannerStyle, extraPick, amountPick, self.awardMode }) do d:SetLabel(label(d)) end
+        bidSoundPick, urgentPick, autoHide, bannerStyle, extraPick, amountPick, self.awardMode, self.themePick }) do d:SetLabel(label(d)) end
     for _, sl in ipairs(self.sliders) do sl:SetTo((tonumber(A:Pref(sl.key)) or 0) * sl.scale) end
     bannerStyle:SetEnabledState(A:Pref("banner"))
     tryBanner:SetEnabledState(A:Pref("banner"))

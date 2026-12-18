@@ -56,14 +56,19 @@ test("every page opens in it", function()
     local okS, err = pcall(function() UI:ShowTab(k) wow.advance(0.5) end)
     ok(okS, k .. ": " .. tostring(err))
   end
-  -- a dropdown: a dark box with the game's arrow
-  local d
-  for _, k in ipairs(keys) do
-    local p = UI.pages[k]
-    if p then
-      for _, kid in ipairs({ p:GetChildren() }) do if kid.arrow and kid.choices then d = kid end end
-    end
+  -- a dropdown: a dark box (the tooltip's border) with the game's arrow
+  local d = UI.kit.dropdown and UI.kit.dropdown(UI.frame, 120, function() return {} end, function() end)
+  if d then
+    ok(d.__backdrop and string.find(d.__backdrop.edgeFile or "", "UI%-Tooltip%-Border"), "a box")
+    ok(string.find(d.arrow.__tex or "", "ScrollDown"), "the game's arrow")
   end
+  -- Settings: the Look dropdown says which look is picked
+  A:SetPref("theme", "blizzard")
+  UI:ShowTab("prefs") UI.pages.prefs:Refresh()
+  eq(UI.pages.prefs.themePick.label:GetText(), "Blizzard")
+  ok(not UI.pages.prefs.themeReload.__shown, "no Reload Now: it's the look in use")
+  A:SetPref("theme", "modern") UI.pages.prefs:Refresh()
+  ok(UI.pages.prefs.themeReload.__shown, "Reload Now once another is picked")
   UI.frame:Hide()
 end)
 
