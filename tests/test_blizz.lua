@@ -44,12 +44,13 @@ test("the window: the game's dialog frame; buttons, tick boxes and dropdowns the
   eq(UI.blzTitle:GetText(), "BoW-EPGP")
   local cp = { UI.closeBtn:GetPoint(1) }
   eq(cp[2], bar)
-  -- the switches on top: the game's red buttons, the picked one held down
+  -- the switches on top: the Friends list's small tabs, the picked one open
   local seg = UI.pages.standings.seg
   local sw = seg.btns[seg.current]
-  ok(sw.blzDown and sw.blzDown:IsShown() and not sw.blzUp:IsShown(), "the picked one pressed")
+  ok(string.find(sw.blzTabOn.parts[2].__tex or "", "HelpFrameTab%-Active"), "the game's tab art")
+  ok(sw.blzTabOn:IsShown() and not sw.blzTabOff:IsShown(), "the picked one open")
   local other = seg.btns[seg.current == "alts" and "guild" or "alts"]
-  ok(other.blzUp:IsShown() and not other.blzDown:IsShown(), "the others up")
+  ok(other.blzTabOff:IsShown() and not other.blzTabOn:IsShown(), "the others not")
 
   -- no modern motion
   ok(not A:Enabled(), "animations off")
@@ -122,11 +123,25 @@ test("the bid window and the loot window", function()
   local okB, err = pcall(function()
     local f = sepgp:CreateBidPopup()
     sepgp:ShowBidPopup(ITEM, "[Ashkandi]", "50", "Lootmaster")
-    ok(f.closeBtn.__w == 32 and f.closeBtn.__backdrop, "the game's close button, in its rim")
-    ok(f.blzBar and f.blzBar.__shown ~= false, "the title bar, the close button at its end")
-    local _, rel = f.closeBtn:GetPoint(1)
-    eq(rel, f.blzBar)
-    ok(f.minBtn.blzUp, "fold: a panel button")
+    -- the game's group loot roll frame: one item, five bid buttons
+    eq(f.mode, "roll")
+    ok(string.find(f.__backdrop.edgeFile or "", "Gold%-Border"), "the gold border")
+    ok(string.find(f.roll.dragon.__tex or "", "Gold%-Dragon"), "the dragon over its side")
+    ok(f.closeBtn.__shown == false and f.minBtn.__shown == false, "no close or fold: PASS closes it")
+    ok(f.blzStoneOff, "no stone")
+    eq(f.__h, 112)
+    for _, b in ipairs(f.bidButtons) do ok(b.blzUp and b.__shown ~= false, b.keyword .. ": a red button") end
+    sepgp:PlaceBid("FLEX")
+    ok(f.bidButtons[2].blzDown:IsShown() and not f.bidButtons[1].blzDown:IsShown(), "your bid held down")
+    ok(string.find(f.slimInfo:GetText() or "", "FLEX"), "and said under the name")
+    sepgp:SetBidPopupClosed(true)
+    ok(string.find(string.lower(f.slimInfo:GetText() or ""), "closed"), "closed")
+    -- the master looter's award box: the window again
+    sepgp:ShowAwardWindow({ rows = {}, list = {}, copies = 1 })
+    eq(f.mode, "normal")
+    ok(not f.blzStoneOff and string.find(f.__backdrop.edgeFile or "", "UI%-DialogBox%-Border"), "the stone window")
+    ok(f.roll.dragon.__shown == false and f.closeBtn.__shown ~= false, "no dragon; its close button")
+    sepgp:HideAwardWindow()
     f:Hide()
   end)
   ok(okB, tostring(err))

@@ -417,6 +417,12 @@ function sepgp:CreateBidPopup()
       sepgp:PlaceBid(this.keyword)
     end)
     f.bidButtons[i] = b
+    -- the Blizzard look: the game's red buttons, the keyword in its colour
+    if S().Blizz() then
+      S().BlizzButton(b)
+      b:SetScript("OnMouseDown", function() if not this.pressLock then this.blzUp:Hide() this.blzDown:Show() end end)
+      b:SetScript("OnMouseUp", function() if not this.pressLock then this.blzDown:Hide() this.blzUp:Show() end end)
+    end
   end
 
   -- "Your bid" box (replaces the buttons once you bid)
@@ -668,6 +674,151 @@ local function anchorMode(f, mode)
   end
 end
 
+-- The Blizzard look: the game's group loot roll frame. One item: its icon
+-- in a slot, its name in its colour on the name plate, a line under it (the
+-- costs, then your bid and place), the five bid buttons in a row and the
+-- countdown along the bottom, in the gold border with the dragon over its
+-- left side. Bidding again changes your bid; PASS closes it.
+local ROLL_W, ROLL_H = 300, 112
+local ROLL_BD = {
+  bgFile = "Interface\\DialogFrame\\UI-DialogBox-Background",
+  edgeFile = "Interface\\DialogFrame\\UI-DialogBox-Gold-Border",
+  tile = true, tileSize = 32, edgeSize = 32,
+  insets = { left = 11, right = 12, top = 12, bottom = 11 },
+}
+local function rollArt(f)
+  if f.roll then return f.roll end
+  local r = {}
+  local dragon = f:CreateTexture(nil, "OVERLAY")
+  dragon:SetTexture("Interface\\DialogFrame\\UI-DialogBox-Gold-Dragon")
+  dragon:SetWidth(128) dragon:SetHeight(128)
+  dragon:SetPoint("TOPLEFT", f, "TOPLEFT", -30, 15)
+  r.dragon = dragon
+  local holder = CreateFrame("Frame", nil, f)
+  holder.blzSkip = true
+  holder:SetAllPoints(f)
+  if holder.SetFrameLevel then holder:SetFrameLevel((f.iconFrame:GetFrameLevel() or 1) + 1) end
+  r.holder = holder
+  local slot = holder:CreateTexture(nil, "OVERLAY")
+  slot:SetTexture("Interface\\Buttons\\UI-Quickslot2")
+  slot:SetWidth(66) slot:SetHeight(66)
+  slot:SetPoint("CENTER", f.iconFrame, "CENTER", 0, 0)
+  r.slot = slot
+  local plate = f:CreateTexture(nil, "BORDER")
+  plate:SetTexture("Interface\\QuestFrame\\UI-QuestItemNameFrame")
+  plate:SetWidth(ROLL_W - 76) plate:SetHeight(62)
+  plate:SetPoint("LEFT", f.iconFrame, "RIGHT", -10, 0)
+  r.plate = plate
+  -- the countdown's frame: the game's skill bar border
+  local rim = holder:CreateTexture(nil, "OVERLAY")
+  rim:SetTexture("Interface\\PaperDollInfoFrame\\UI-Character-Skills-BarBorder")
+  rim:SetPoint("TOPLEFT", f.timerFill, "TOPLEFT", -5, 7)
+  rim:SetPoint("BOTTOMRIGHT", f.timerFill, "BOTTOMRIGHT", 5, -7)
+  r.rim = rim
+  local secs = S().text(holder, "GameFontHighlightSmall", 1, 1, 1, "CENTER")
+  secs:SetPoint("CENTER", f.timerFill, "CENTER", 0, 0)
+  secs.SetTextColor = function() end
+  r.secs = secs
+  f.roll = r
+  return r
+end
+local function rollOn(f, on)
+  local r = rollArt(f)
+  if (f.rollShown and true or false) == (on and true or false) then return end
+  f.rollShown = on and true or nil
+  for _, t in pairs({ r.dragon, r.slot, r.plate, r.rim, r.secs }) do if on then t:Show() else t:Hide() end end
+  f.blzStoneOff = on and true or nil
+  if on then
+    f:SetBackdrop(ROLL_BD)
+    if f.blzSetBorder then f:blzSetBorder(1, 1, 1, 1) else f:SetBackdropBorderColor(1, 1, 1, 1) end
+    f:SetBackdropColor(1, 1, 1, 1)
+    if f.blzRim then f.blzRim:Hide() end
+  else
+    f:SetBackdrop(S().BLZ_SOLID)
+    f:SetBackdropColor(0.11, 0.1, 0.09, 1)
+    if f.blzRim then f.blzRim:Show() end
+  end
+  if f.blzTile then f.blzTile() end
+end
+local function anchorRoll(f)
+  f.mode = "roll"
+  f:SetWidth(ROLL_W)
+  f.title:Hide() f.subTitle:Hide() f.headLine:Hide() f.gpText:Hide() f.itemSub:Hide()
+  f.minBtn:Hide() f.closeBtn:Hide()
+  -- the seconds on the bar, in white (the countdown writes to f.timerText)
+  local r = rollArt(f)
+  if f.timerText ~= r.secs then
+    f.headTimer = f.timerText
+    f.headTimer:Hide()
+    r.secs:SetText(f.headTimer:GetText() or "")
+    f.timerText = r.secs
+  end
+  if f.blzBar then f.blzBar:Hide() end
+  f.prioText:Hide() f.historyText:Hide() f.equipped:Hide() f.prText:Hide() f.standText:Hide()
+  f.yourBid:Hide() f.listSep:Hide() f.statusText:Hide()
+  for _, row in ipairs(f.listRows) do row:Hide() end
+  f.iconFrame:SetWidth(40) f.iconFrame:SetHeight(40)
+  f.iconFrame:ClearAllPoints()
+  f.iconFrame:SetPoint("TOPLEFT", f, "TOPLEFT", 20, -18)
+  f.itemName:ClearAllPoints()
+  f.itemName:SetPoint("TOPLEFT", f.iconFrame, "TOPRIGHT", 10, -1)
+  f.itemName:SetWidth(ROLL_W - 98) f.itemName:SetHeight(26)
+  f.itemName.sepgpTruncates = nil
+  if f.itemName.SetJustifyV then f.itemName:SetJustifyV("TOP") end
+  f.slimInfo:ClearAllPoints()
+  f.slimInfo:SetPoint("BOTTOMLEFT", f.iconFrame, "BOTTOMRIGHT", 10, 1)
+  f.slimInfo:SetWidth(ROLL_W - 98) f.slimInfo:SetHeight(12)
+  f.slimInfo.sepgpTruncates = true
+  f.slimInfo:Show()
+  f.itemBtn:ClearAllPoints()
+  f.itemBtn:SetPoint("TOPLEFT", f.iconFrame, "TOPLEFT", 0, 0)
+  f.itemBtn:SetWidth(ROLL_W - 40) f.itemBtn:SetHeight(40)
+  -- five across, a small gap between
+  local inner, gap = ROLL_W - 40, 3
+  local bw = math.floor((inner - 4 * gap) / 5)
+  f.buttonBar:ClearAllPoints()
+  f.buttonBar:SetPoint("TOPLEFT", f, "TOPLEFT", 20, -66)
+  f.buttonBar:SetWidth(inner) f.buttonBar:SetHeight(22)
+  for i, b in ipairs(f.bidButtons) do
+    b:SetWidth(i == 5 and (inner - 4 * (bw + gap)) or bw) b:SetHeight(22)
+    b:ClearAllPoints()
+    b:SetPoint("TOPLEFT", f.buttonBar, "TOPLEFT", (i - 1) * (bw + gap), 0)
+    b.label:ClearAllPoints() b.label:SetPoint("CENTER", b, "CENTER", 0, 1)
+    b.label:SetWidth(bw - 4) b.label:SetJustifyH("CENTER")
+    b.cost:Hide()
+  end
+  f.buttonBar:Show()
+  f.timerFill:ClearAllPoints()
+  f.timerFill:SetHeight(10)
+  f.timerFill:FitTo(f, 46)
+  f.timerFill:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 23, 15)
+  f.timerFill:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -23, 15)
+  rollOn(f, true)
+end
+-- what the line under the name says, and the buttons: yours held down
+local function layoutRoll(f)
+  local txt
+  if f.closed then
+    txt = f.currentBid and ("Your bid: " .. f.currentBid .. " · bidding closed") or "Bidding closed"
+  elseif f.currentBid then
+    local c = SPEC[f.currentBid] or SPEC.PASS
+    txt = string.format("Your bid: |cff%s%s|r · %s", c.hex, f.currentBid, f.placeText or "")
+  else
+    txt = f.costText or ""
+  end
+  f.slimInfo:SetText(txt)
+  for _, b in ipairs(f.bidButtons) do
+    local on = f.currentBid == b.keyword
+    b.pressLock = on or nil
+    if on then b.blzUp:Hide() b.blzDown:Show() else b.blzDown:Hide() b.blzUp:Show() end
+    if on and b.LockHighlight then b:LockHighlight() elseif b.UnlockHighlight then b:UnlockHighlight() end
+    b:SetAlpha(f.closed and 0.5 or 1)
+    if f.closed then b:Disable() else b:Enable() end
+  end
+  f:SetHeight(ROLL_H)
+  f.contentH, f.dockFilled = ROLL_H, nil
+end
+
 -- The award box docked in a chat panel: the header is one row (a small icon,
 -- the item's name, the close button) so the box is short and can be bigger
 -- in the panel. off: the usual header again.
@@ -747,7 +898,29 @@ function sepgp:LayoutBidPopup()
   local style = shownStyle(f)
   -- the master looter's award box needs the full window
   local mode = (style == "slim" and not award) and "slim" or "normal"
+  -- the Blizzard look: the game's roll frame (the award box: the window)
+  if S().Blizz() and not award then mode = "roll" end
   local was = f.mode
+  if mode == "roll" then
+    if was ~= "roll" then anchorRoll(f) end
+    paintButtons(f)
+    layoutRoll(f)
+    if was ~= mode then self:PlaceBidPopup() end
+    return
+  end
+  if was == "roll" then
+    rollOn(f, false)
+    f.closeBtn:Show() f.itemName:SetWidth(INNER - 46)
+    if f.headTimer then
+      f.headTimer:SetText(f.timerText:GetText() or "")
+      f.timerText:SetText("")
+      f.timerText = f.headTimer
+      f.timerText:Show()
+      f.headTimer = nil
+    end
+    for _, b in ipairs(f.bidButtons) do b.cost:Show() b.pressLock = nil b:Enable() if b.UnlockHighlight then b:UnlockHighlight() end end
+    f.timerFill:SetHeight(8)
+  end
   if was ~= mode then f.tightHead = nil anchorMode(f, mode) end
   local tight = award and f.docked and mode == "normal"
   tightHeader(f, tight)
@@ -888,7 +1061,7 @@ function sepgp:PlaceBidPopup()
   local scale = sepgp_ui and sepgp_ui.ScaleOf and sepgp_ui:ScaleOf("popup") or 1
   local a = self:BidDockArea()
   if sepgp_anim then sepgp_anim:Stop(f, "slide") end
-  local normal = f.mode ~= "slim"
+  local normal = f.mode ~= "slim" and f.mode ~= "roll"
   -- a new width changes how the text wraps: lay out again, no re-placing
   local function widen(fw)
     if not normal or math.abs((f.fw or W) - fw) < 1 then return end
@@ -1152,6 +1325,8 @@ function sepgp:ShowBidPopup(itemLink, itemName, gpCost, mlName)
   local shown = (itemName and itemName ~= "") and itemName or "|cffff00ffUnknown Item|r"
   local _, _, cp = string.find(shown, " x(%d+)$")
   f.copies = tonumber(cp) or 1
+  -- (the Blizzard look: the name without its brackets, as the game's roll frame)
+  if S().Blizz() then shown = string.gsub(shown, "^%[(.-)%]", "%1") end
   f.itemName:SetText(shown)
 
   -- icon, quality colour and type from the client's item cache
@@ -1163,6 +1338,8 @@ function sepgp:ShowBidPopup(itemLink, itemName, gpCost, mlName)
   end
   f.icon:SetTexture(tex or "Interface\\Icons\\INV_Misc_QuestionMark")
   local qc = quality and ITEM_QUALITY_COLORS and ITEM_QUALITY_COLORS[quality]
+  -- the name in its colour (as the game's loot windows)
+  if qc then f.itemName:SetTextColor(qc.r, qc.g, qc.b) else f.itemName:SetTextColor(0.75, 0.55, 1) end
   if qc then f.iconFrame:SetBackdropBorderColor(qc.r, qc.g, qc.b, 1)
   else f.iconFrame:SetBackdropBorderColor(0.64, 0.21, 0.93, 1) end
   local typeText = iSub or iType or "Loot"

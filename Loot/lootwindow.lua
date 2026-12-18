@@ -606,7 +606,21 @@ function LW:Frame()
   -- the Blizzard look: the title on the auction house's title bar, the
   -- close button at its end ("..." just inside it)
   if blz then
-    U.BlizzTitleBar(f, close, 28)
+    -- the game's loot window: dark, see-through a little, in the thin
+    -- grey border; no stone, no rim inside
+    f:SetBackdrop({
+      bgFile = "Interface\\Tooltips\\UI-Tooltip-Background",
+      edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
+      tile = true, tileSize = 16, edgeSize = 16,
+      insets = { left = 4, right = 4, top = 4, bottom = 4 },
+    })
+    f.blzOwnBg = { 0.04, 0.04, 0.04, 0.9 }
+    f:SetBackdropColor(0.04, 0.04, 0.04, 0.9)
+    if f.blzSetBorder then f:blzSetBorder(0.6, 0.6, 0.6, 1) else f:SetBackdropBorderColor(0.6, 0.6, 0.6, 1) end
+    f.blzStoneOff = true
+    if f.blzTile then f.blzTile() end
+    U.BlizzTitleBar(f, close, 28, 0.7)
+    if f.blzRim then f.blzRim:Hide() end
     f.blzBar:SetPoint("TOPLEFT", f, "TOPLEFT", 52, -8)
     more:ClearAllPoints()
     more:SetPoint("RIGHT", f.blzBar, "RIGHT", -6, 0)

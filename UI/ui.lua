@@ -205,6 +205,11 @@ function UI.BlizzWindow(f)
     f.blzTiles = {}
     f.blzRock = probe
     local function tile()
+      -- (a window that wears other art for a while: no stone)
+      if f.blzStoneOff then
+        for _, t in ipairs(f.blzTiles) do t:Hide() end
+        return
+      end
       local w, h = (f:GetWidth() or 64) - 2 * IN, (f:GetHeight() or 64) - 2 * IN
       local n = 0
       for y = 0, h - 1, T do
@@ -227,6 +232,7 @@ function UI.BlizzWindow(f)
       for i = n + 1, table.getn(f.blzTiles) do f.blzTiles[i]:Hide() end
     end
     tile()
+    f.blzTile = tile
     -- what is placed just inside its edge moves in past the thick border,
     -- whenever it shows (a child frame's OnShow comes with its window's)
     local watch = CreateFrame("Frame", nil, f)
@@ -237,6 +243,12 @@ function UI.BlizzWindow(f)
     UI.BlizzInset(f)
     local was = f:GetScript("OnSizeChanged")
     f:SetScript("OnSizeChanged", function() tile() if was then was() end end)
+  end
+  -- (a window in other art keeps its own colour)
+  if f.blzOwnBg then
+    f:SetBackdropColor(unpack(f.blzOwnBg))
+    f.flatBg = f.blzOwnBg
+    return
   end
   f:SetBackdropColor(0.11, 0.1, 0.09, 1)
   f.flatBg = { 0.11, 0.1, 0.09, 1 };
@@ -2672,13 +2684,47 @@ end
 -- The Blizzard look: a switch's buttons (In the Raid / Guild / Alts, the
 -- Rankings tabs) as the game's red buttons; the picked one held down, lit,
 -- its name white
+-- (as the Friends list's Friends / Ignore: the game's small tabs, the
+-- picked one open, lit, its name white; the others dimmer, gold)
+local HELP_TAB = "Interface\\HelpFrame\\HelpFrameTab-"
 function UI.BlizzToggle(b)
-  UI.BlizzButton(b)
+  if b.blzUp then b.blzUp:Hide() b.blzDown:Hide() end
+  b.blzUp, b.blzDown = nil, nil
+  UI.NoDepth(b)
+  b.SetBackdropColor, b.SetBackdropBorderColor = nil, nil
+  b:SetBackdrop(nil)
+  b.SetBackdropColor, b.SetBackdropBorderColor = nop, nop
+  if b.stripe then b.stripe:Hide() b.stripe.Show = function() end end
+  -- the tab's art in three: its ends 16 wide, the middle stretched; a bit
+  -- taller than the button, its open foot at the button's bottom
+  local function slices(name)
+    local l, m, r = b:CreateTexture(nil, "BACKGROUND"), b:CreateTexture(nil, "BACKGROUND"), b:CreateTexture(nil, "BACKGROUND")
+    for _, t in ipairs({ l, m, r }) do t:SetTexture(HELP_TAB .. name) end
+    l:SetWidth(16) l:SetTexCoord(0, 0.25, 0, 1)
+    l:SetPoint("TOPLEFT", b, "TOPLEFT", -2, 7) l:SetPoint("BOTTOMLEFT", b, "BOTTOMLEFT", -2, -3)
+    r:SetWidth(16) r:SetTexCoord(0.75, 1, 0, 1)
+    r:SetPoint("TOPRIGHT", b, "TOPRIGHT", 2, 7) r:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", 2, -3)
+    m:SetTexCoord(0.25, 0.75, 0, 1)
+    m:SetPoint("TOPLEFT", l, "TOPRIGHT", 0, 0) m:SetPoint("BOTTOMRIGHT", r, "BOTTOMLEFT", 0, 0)
+    local g = { parts = { l, m, r } }
+    function g:Show() for _, x in ipairs(self.parts) do x:Show() end self.shown = true end
+    function g:Hide() for _, x in ipairs(self.parts) do x:Hide() end self.shown = false end
+    function g:IsShown() return self.shown end
+    g.shown = true
+    return g
+  end
+  if not b.blzTabOn then
+    b.blzTabOn, b.blzTabOff = slices("Active"), slices("Inactive")
+    local hl = b:CreateTexture(nil, "HIGHLIGHT")
+    hl:SetTexture("Interface\\PaperDollInfoFrame\\UI-Character-Tab-Highlight")
+    if hl.SetBlendMode then hl:SetBlendMode("ADD") end
+    hl:SetPoint("TOPLEFT", b, "TOPLEFT", 2, 4) hl:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", -2, -4)
+    b.blzTabHl = hl
+  end
   function b:SetTabActive(on)
-    self.pressLock = on and true or nil
-    if on then self.blzUp:Hide() self.blzDown:Show() else self.blzDown:Hide() self.blzUp:Show() end
-    if on and self.LockHighlight then self:LockHighlight() elseif self.UnlockHighlight then self:UnlockHighlight() end
+    if on then self.blzTabOff:Hide() self.blzTabOn:Show() else self.blzTabOn:Hide() self.blzTabOff:Show() end
     if on then self.label:SetTextColor(1, 1, 1) else self.label:SetTextColor(1, 0.82, 0) end
+    if self.UnlockHighlight then self:UnlockHighlight() end
   end
   b:SetTabActive(false)
 end

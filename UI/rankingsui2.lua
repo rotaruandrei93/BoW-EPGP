@@ -93,6 +93,30 @@ local function tipCard()
   f.foots = cells(f.foot, -2, "GameFontNormalSmall", 0.9, 0.9, 0.9)
   f.note = text(f, "GameFontHighlightSmall", 0.75, 0.75, 0.75, "LEFT")
   f.note:SetWidth(TIP_W - 24)
+  -- the Blizzard look: the game's tooltip (its dark body and grey border),
+  -- the column heads over a thin gold rule, the bars the game's status bar
+  if UI.Blizz() then
+    f:SetBackdrop({
+      bgFile = "Interface\\Tooltips\\UI-Tooltip-Background",
+      edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
+      tile = true, tileSize = 16, edgeSize = 16,
+      insets = { left = 4, right = 4, top = 4, bottom = 4 },
+    })
+    f.blzOwnBg = { 0.03, 0.03, 0.05, 0.94 }
+    f:SetBackdropColor(0.03, 0.03, 0.05, 0.94)
+    if f.blzSetBorder then f:blzSetBorder(1, 1, 1, 1) else f:SetBackdropBorderColor(1, 1, 1, 1) end
+    f.blzStoneOff = true
+    if f.blzTile then f.blzTile() end
+    if f.blzDepth then for _, d in ipairs(f.blzDepth) do d:Hide() end end
+    f.headBg:SetTexture(1, 0.82, 0, 0.6)
+    f.headBg:ClearAllPoints()
+    f.headBg:SetPoint("BOTTOMLEFT", f.head, "BOTTOMLEFT", 0, 0)
+    f.headBg:SetPoint("BOTTOMRIGHT", f.head, "BOTTOMRIGHT", 0, 0)
+    f.headBg:SetHeight(1)
+    for k in ipairs(COLS) do f.heads[k]:SetTextColor(1, 0.82, 0) end
+    for _, row in ipairs(f.rows) do row.bar:SetTexture("Interface\\TargetingFrame\\UI-StatusBar") end
+    f.footBg:SetTexture(1, 1, 1, 0.08)
+  end
   f:Hide()
   R2.tip = f
   return f
