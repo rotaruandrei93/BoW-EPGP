@@ -587,7 +587,7 @@ test("one place for soft-reserves: the Soft-res page; the Calendar sends you the
   p:More("Loot Master Tools").func()
   ok(page.setup:IsShown() and not page.reserve:IsShown(), "the loot master side")
   ok(page.mode and page.localSR, "its parts on the page")
-  click(page.setup.back)
+  page.setup.back.click()
   ok(page.reserve:IsShown() and not page.setup:IsShown(), "back")
   UI.frame:Hide()
   wow.canEditOfficerNote = 1

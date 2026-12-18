@@ -4304,49 +4304,84 @@ end
 ---------------------------------------------------------------------------
 local function buildSetup(p)
   local SR, R = sepgp_softresMod, sepgp_rollsMod
-  local ml = text(p, "GameFontDisableSmall", 0.66, 0.66, 0.66)
-  ml:SetText("Loot mode")
-  ml:SetPoint("TOPLEFT", p, "TOPLEFT", 0, -4)
-  local mode = dropdown(p, 190, function()
+  local K = UI.kit
+  local PW = W - 28
+  -- the head: Soft-Res, the switch back to the sheets, "..." for the rest
+  local head = K.head(p, "Spell_Holy_SealOfMight", "Soft-Res")
+  p.head = head
+  local seg = K.headSeg(head, { { "reserve", "Sheet" }, { "setup", "Loot Master Tools" } }, function(key)
+    local page = UI.pages.softres
+    page:ShowView(key) page:Refresh()
+  end)
+  seg:Set("setup", true)
+  p.seg = seg
+  p:SetScript("OnShow", function() seg:Set("setup", true) end)
+  local function clearAll() SR:Clear() p:Refresh() end
+  p.clear = { click = clearAll }
+  K.headMore(head, function()
+    return {
+      { text = "Roll Window", func = function() R:ShowWindow(GetNumLootItems() > 0 and R:LootItems() or nil) end },
+      { text = "Clear the Soft-Reserves", danger = true, func = clearAll },
+    }
+  end)
+  head:PlaceMore()
+  -- (the old way back to the sheets: the switch now)
+  p.back = { click = function() seg.btns.reserve:GetScript("OnClick")() end }
+
+  -- three cards side by side: how loot goes out, what happens by itself,
+  -- where the soft-reserves come from
+  local GAPC = 8
+  local CW = math.floor((PW - 2 * GAPC) / 3)
+  local CH = 140
+  local function box(i, title, sub)
+    local c = card(p, title)
+    c:SetPoint("TOPLEFT", p, "TOPLEFT", (i - 1) * (CW + GAPC), -44)
+    c:SetWidth(CW) c:SetHeight(CH)
+    local s = text(c, "GameFontHighlightSmall", 0.6, 0.6, 0.6, "LEFT")
+    s.SetText = nil
+    s:SetPoint("TOPLEFT", c, "TOPLEFT", 12, -28)
+    s:SetWidth(CW - 24) s:SetHeight(12)
+    s.sepgpTruncates = true
+    s:SetText(sub)
+    return c
+  end
+  local c1 = box(1, "How Loot Goes Out", "For this raid.")
+  local ml = K.lbl(c1, "Mode")
+  ml:SetPoint("TOPLEFT", c1, "TOPLEFT", 12, -54)
+  local mode = dropdown(c1, CW - 24 - 44, function()
     local m = SR:Mode()
     return { { text = "Auto (soft-reserve in ZG, AQ20, Lower Kara)", value = "auto", checked = m == "auto" },
              { text = "EPGP bids", value = "epgp", checked = m == "epgp" },
              { text = "Soft-reserve rolls", value = "sr", checked = m == "sr" } }
   end, function(v) SR:SetMode(v) p:Refresh() end)
-  mode:SetPoint("LEFT", ml, "RIGHT", 6, 0)
-  local secL = text(p, "GameFontDisableSmall", 0.66, 0.66, 0.66)
-  secL:SetText("Roll time (s)")
-  secL:SetPoint("LEFT", mode, "RIGHT", 12, 0)
-  local secs = editbox(p, 36, function()
+  mode:SetPoint("TOPLEFT", c1, "TOPLEFT", 56, -48)
+  local secL = K.lbl(c1, "Roll")
+  secL:SetPoint("TOPLEFT", c1, "TOPLEFT", 12, -80)
+  local secs = editbox(c1, 36, function()
     local n = tonumber(this:GetText() or "")
     if n and n >= 3 and n <= 60 then sepgp_roll_seconds = n end
   end)
-  secs:SetPoint("LEFT", secL, "RIGHT", 6, 0)
-  local announce = checkbox(p, "List loot in raid chat", function(_, v) sepgp_roll_announce = v end)
-  announce:SetPoint("LEFT", secs, "RIGHT", 8, 0)
-  local win = button(p, "Roll window", function() R:ShowWindow(GetNumLootItems() > 0 and R:LootItems() or nil) end)
-  win:SetPoint("TOPRIGHT", p, "TOPRIGHT", 0, 0)
-  -- back to the sheets (this is the Soft-res page's loot master side)
-  local back = button(p, "Back to soft-reserves", function() UI:ShowTab("softres", "reserve") end)
-  back:SetPoint("RIGHT", win, "LEFT", -6, 0)
-  p.back = back
+  secs:SetPoint("TOPLEFT", c1, "TOPLEFT", 56, -75)
+  local sL = text(c1, "GameFontHighlightSmall", 0.6, 0.6, 0.6)
+  sL.SetText = nil
+  sL:SetText("s")
+  sL:SetPoint("LEFT", secs, "RIGHT", 4, 0)
+  local announce = checkbox(c1, "List loot in raid chat", function(_, v) sepgp_roll_announce = v end)
+  announce:SetPoint("TOPLEFT", c1, "TOPLEFT", 8, -96)
+  local popup = checkbox(c1, "Roll popup for raiders", function(_, v) sepgp_roll_popup = v end)
+  popup:SetPoint("TOPLEFT", c1, "TOPLEFT", 8, -116)
 
-  -- RollFor's automation (autoloot.lua) and the raiders' roll popup
-  local autoLoot = checkbox(p, "Auto-loot trash to me", function(_, v) sepgp_autoloot = v end)
-  autoLoot:SetPoint("TOPLEFT", p, "TOPLEFT", -4, -28)
-  local autoMaster = checkbox(p, "Master loot when I target a boss", function(_, v) sepgp_auto_master = v end)
-  autoMaster:SetPoint("LEFT", autoLoot.labelText, "RIGHT", 14, 0)
-  local autoGroup = checkbox(p, "Group loot once the boss is looted", function(_, v) sepgp_auto_group = v end)
-  autoGroup:SetPoint("LEFT", autoMaster.labelText, "RIGHT", 14, 0)
-  local popup = checkbox(p, "Roll popup", function(_, v) sepgp_roll_popup = v end)
-  popup:SetPoint("LEFT", autoGroup.labelText, "RIGHT", 14, 0)
+  -- RollFor's automation (autoloot.lua): only where its ticks sit changed
+  local c2 = box(2, "Automatic", "What happens by itself, as before.")
+  local autoLoot = checkbox(c2, "Auto-loot trash to me", function(_, v) sepgp_autoloot = v end)
+  autoLoot:SetPoint("TOPLEFT", c2, "TOPLEFT", 8, -50)
+  local autoMaster = checkbox(c2, "Master loot when I target a boss", function(_, v) sepgp_auto_master = v end)
+  autoMaster:SetPoint("TOPLEFT", c2, "TOPLEFT", 8, -72)
+  local autoGroup = checkbox(c2, "Group loot once the boss is looted", function(_, v) sepgp_auto_group = v end)
+  autoGroup:SetPoint("TOPLEFT", c2, "TOPLEFT", 8, -94)
 
   -- import
-  local a = card(p)
-  a:SetPoint("TOPLEFT", p, "TOPLEFT", 0, -54)
-  a:SetPoint("RIGHT", p, "RIGHT", 0, 0)
-  a:SetHeight(118)
-  local at = text(a, "GameFontNormal") at:SetPoint("TOPLEFT", a, "TOPLEFT", 12, -10) at:SetText("Soft-reserves")
+  local a = box(3, "Import Soft-Reserves", "A raidres.fly.dev export, or a local sheet.")
   local box = CreateFrame("EditBox", uname("SRImport"), a)
   box:SetMultiLine(false)
   box:SetAutoFocus(false)
@@ -4355,18 +4390,19 @@ local function buildSetup(p)
   box:SetTextInsets(6, 6, 0, 0)
   flat(box, 0.02, 0.02, 0.03, 1, 0.27, 0.27, 0.29)
   box:SetHeight(22)
-  box:SetPoint("TOPLEFT", a, "TOPLEFT", 12, -30)
-  box:SetPoint("RIGHT", a, "RIGHT", -430, 0)
+  box:SetPoint("TOPLEFT", a, "TOPLEFT", 12, -48)
+  box:SetWidth(CW - 24)
   box:SetScript("OnEscapePressed", function() this:ClearFocus() end)
   -- select what's there, so a paste replaces it instead of adding to it
   box:SetScript("OnEditFocusGained", function() this:HighlightText() end)
   box:SetScript("OnEnterPressed", function() this:ClearFocus() end)
-  local imp = button(a, "Import", function()
+  local imp = K.primary(a, "Import", function()
     local okImp, why = SR:Import(box:GetText())
     if okImp then
       box:SetText("")
       local i = SR:Info()
       say(string.format("Soft-reserves imported: %d players.", i.players))
+      if this and this.Flash then this:Flash() end
     else
       say(why)
       -- select the text, so the next paste replaces it instead of going into it
@@ -4375,10 +4411,11 @@ local function buildSetup(p)
     end
     p:Refresh()
   end)
+  imp:SetHeight(22)
   -- or the guild's own SR sheets (Calendar tab): pick one, the rolls use it
   -- and follow its picks
   local SS = sepgp_srsheet
-  local localSR = dropdown(a, 166, function()
+  local localSR = dropdown(a, CW - 24, function()
     local out = {}
     local cur = SS:Applied()
     for _, s in ipairs(SS:List()) do
@@ -4402,50 +4439,53 @@ local function buildSetup(p)
     say(string.format("Soft-reserves from the local SR sheet %s: %d players.", s.title or s.zone or "?", SS:Count(s)))
     p:Refresh()
   end)
-  localSR:SetPoint("LEFT", box, "RIGHT", 6, 0)
-  imp:SetPoint("LEFT", localSR, "RIGHT", 6, 0)
-  local clr = button(a, "Clear", function() SR:Clear() p:Refresh() end, true)
-  clr:SetPoint("LEFT", imp, "RIGHT", 6, 0)
+  localSR:SetPoint("TOPLEFT", a, "TOPLEFT", 12, -76)
+  imp:SetPoint("TOPRIGHT", a, "TOPRIGHT", -12, -106)
   local remind = button(a, "Remind", function()
     local n = SR:Remind()
     say(n > 0 and string.format("Whispered %d raiders who haven't soft-reserved.", n) or "Everyone in the raid has soft-reserved.")
   end)
-  remind:SetPoint("LEFT", clr, "RIGHT", 6, 0)
-  local info = text(a, "GameFontHighlightSmall", 0.66, 0.66, 0.66, "LEFT")
-  info:SetPoint("TOPLEFT", a, "TOPLEFT", 12, -56)
-  info:SetWidth(W - 28 - 24)
-  local hint = text(a, "GameFontDisableSmall", 0.66, 0.66, 0.66, "RIGHT")
-  hint:SetPoint("TOPRIGHT", a, "TOPRIGHT", -12, -12)
-  hint:SetText("Paste a raidres.fly.dev export (Ctrl+V) and Import, or use a local SR sheet")
+  remind:SetHeight(22)
+  remind:SetPoint("TOPLEFT", a, "TOPLEFT", 12, -106)
 
   -- misspelled names: a reservation counts for the raider it was meant for
-  local fixL = text(a, "GameFontDisableSmall", 0.66, 0.66, 0.66)
-  fixL:SetText("Reserved as")
-  fixL:SetPoint("TOPLEFT", a, "TOPLEFT", 12, -78)
-  local resName = editbox(a, 110)
-  resName:SetPoint("LEFT", fixL, "RIGHT", 6, 0)
-  local isL = text(a, "GameFontDisableSmall", 0.66, 0.66, 0.66)
-  isL:SetText("counts for raider")
-  isL:SetPoint("LEFT", resName, "RIGHT", 6, 0)
-  local raider = editbox(a, 110)
-  raider:SetPoint("LEFT", isL, "RIGHT", 6, 0)
-  local match = button(a, "Match", function()
+  local nm = card(p, "Names That Didn't Match")
+  nm:SetPoint("TOPLEFT", p, "TOPLEFT", 0, -44 - CH - GAPC)
+  nm:SetWidth(PW) nm:SetHeight(76)
+  local nmSub = text(nm, "GameFontHighlightSmall", 0.6, 0.6, 0.6, "LEFT")
+  nmSub.SetText = nil
+  nmSub:SetPoint("LEFT", nm.title, "RIGHT", 10, 0)
+  nmSub:SetText("a reserve under another name: type it, then the raider it counts for")
+  local resName = editbox(nm, 130)
+  resName:SetPoint("TOPLEFT", nm, "TOPLEFT", 12, -30)
+  local isL = text(nm, "GameFontHighlightSmall", 0.6, 0.6, 0.6)
+  isL:SetText("counts for")
+  isL:SetPoint("LEFT", resName, "RIGHT", 8, 0)
+  local raider = editbox(nm, 130)
+  raider:SetPoint("LEFT", isL, "RIGHT", 8, 0)
+  local match = K.primary(nm, "Match", function()
     local okM, why = SR:Match(resName:GetText(), raider:GetText())
     if okM then resName:SetText("") raider:SetText("") else say(why) end
     p:Refresh()
   end)
-  match:SetPoint("LEFT", raider, "RIGHT", 6, 0)
-  local unmatch = button(a, "Unmatch", function()
+  match:SetHeight(22)
+  match:SetPoint("LEFT", raider, "RIGHT", 8, 0)
+  local unmatch = button(nm, "Unmatch", function()
     if (resName:GetText() or "") ~= "" then SR:Unmatch(resName:GetText()) resName:SetText("") end
     p:Refresh()
   end, true)
+  unmatch:SetHeight(22)
   unmatch:SetPoint("LEFT", match, "RIGHT", 6, 0)
-  local matched = text(a, "GameFontHighlightSmall", 0.66, 0.66, 0.66, "LEFT")
-  matched:SetPoint("TOPLEFT", a, "TOPLEFT", 12, -100)
-  matched:SetWidth(W - 28 - 24)
-
+  local matched = text(nm, "GameFontHighlightSmall", 0.66, 0.66, 0.66, "LEFT")
+  matched:SetPoint("TOPLEFT", nm, "TOPLEFT", 12, -58)
+  matched:SetWidth(PW - 24) matched:SetHeight(12)
+  matched.sepgpTruncates = true
+  -- how the soft-reserves stand: who is missing, who has none
+  local info = text(p, "GameFontHighlightSmall", 0.66, 0.66, 0.66, "LEFT")
+  info:SetPoint("TOPLEFT", nm, "BOTTOMLEFT", 2, -6)
+  info:SetWidth(PW - 4)
   local L = list(p, { { title = "Item", width = 240 }, { title = "Soft-reserved by", width = 460 } }, 14)
-  L:SetPoint("TOPLEFT", a, "BOTTOMLEFT", 0, -8)
+  L:SetPoint("TOPLEFT", p, "TOPLEFT", 0, -44 - 140 - 8 - 76 - 34)
   L:SetPoint("BOTTOMRIGHT", p, "BOTTOMRIGHT", 0, 18)
   L.onEnter = function(row, item)
     GameTooltip:SetOwner(row, "ANCHOR_CURSOR")
@@ -4454,14 +4494,30 @@ local function buildSetup(p)
   end
   local note = text(p, "GameFontDisableSmall", 0.66, 0.66, 0.66)
   note:SetPoint("BOTTOMLEFT", p, "BOTTOMLEFT", 0, 0)
-  note:SetText("Grey = not in the raid. Master looter: open a corpse to list and roll its loot. /rf, /rr, /fr, /cr, /rfal.")
-  p.mode, p.box, p.import, p.clear, p.list, p.info, p.secs, p.announce = mode, box, imp, clr, L, info, secs, announce
+  note:SetText("Grey = not in the raid. Master looter: open a corpse to list and roll its loot.")
+  -- the slash commands: on the head's tooltip
+  head:EnableMouse(true)
+  head:SetScript("OnEnter", function()
+    GameTooltip:SetOwner(this, "ANCHOR_BOTTOMLEFT")
+    GameTooltip:AddLine("Soft-Res: Loot Master Tools")
+    GameTooltip:AddLine("/rf, /rr, /fr, /cr, /rfal", 0.8, 0.8, 0.8)
+    GameTooltip:Show()
+  end)
+  head:SetScript("OnLeave", function() GameTooltip:Hide() end)
+  p.mode, p.box, p.import, p.list, p.info, p.secs, p.announce = mode, box, imp, L, info, secs, announce
   p.remind, p.localSR = remind, localSR
   p.autoLoot, p.autoMaster, p.autoGroup, p.popup = autoLoot, autoMaster, autoGroup, popup
   p.resName, p.raider, p.match, p.unmatch, p.matched = resName, raider, match, unmatch, matched
 
   function p:Refresh()
     mode:SetLabel(SR:ModeText())
+    -- the head's line: how loot goes out, who loots, what is imported
+    local lm = sepgp.lootMasterName and sepgp:lootMasterName()
+    local parts = { SR:ModeText() }
+    if lm then table.insert(parts, "master looter: " .. lm) end
+    table.insert(parts, SR:HasData() and string.format("%d players soft-reserved", SR:Info().players)
+      or "no soft-reserves (every item is a free roll)")
+    head:Set(nil, table.concat(parts, "  ·  "))
     local sheet = sepgp_srsheet:Applied()
     self.localSR:SetLabel(sheet and ("Local: " .. (sheet.title or sheet.zone or "?")) or "Use a local SR sheet")
     secs:SetText(tostring(R:Seconds()))
@@ -4548,6 +4604,9 @@ function UI.builders.softres(p)
   function p:ShowView(v) p.view = v st.srView = v end
   function p:Refresh()
     S:Refresh()
+    -- (each view's switch on itself, whichever was clicked last)
+    if S.seg then S.seg:Set("setup", true) end
+    if Rv.seg then Rv.seg:Set("reserve", true) end
     if p.view == "setup" then Rv:Hide() S:Show()
     else S:Hide() Rv:Show() Rv:Refresh() end
   end

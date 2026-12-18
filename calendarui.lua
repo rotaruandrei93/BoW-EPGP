@@ -663,6 +663,15 @@ function UI.builders.calendar(p)
   local KIT = UI.kit
   local head = KIT.head(p, srOnly and "Spell_Holy_SealOfMight" or "INV_Misc_PocketWatch_01", srOnly and "Soft-Res" or "Calendar")
   p.head = head
+  -- Soft-Res: the sheets, or the loot master's side of it (one switch)
+  if srOnly then
+    local seg = KIT.headSeg(head, { { "reserve", "Sheet" }, { "setup", "Loot Master Tools" } }, function(key)
+      local page = sepgp_ui.pages.softres
+      page:ShowView(key) page:Refresh()
+    end)
+    seg:Set("reserve", true)
+    p.seg = seg
+  end
   local status = { SetText = function(_, t) p.statusText = t head:Set(nil, t) end,
     GetText = function() return p.statusText end }
   -- the "..." items: what to do here, now
