@@ -537,6 +537,13 @@ local function viewTabs(p)
     uline:SetPoint("TOPLEFT", p, "TOPLEFT", x, -22)
     uline:SetWidth(math.max(1, w))
   end
+  -- (once there, it's tied to the tab itself: it moves with it)
+  local function pin(o, b)
+    o.ux, o.uw = b:GetLeft() and (b:GetLeft() - o:GetLeft()) or o.ux, b:GetWidth() or o.uw
+    uline:ClearAllPoints()
+    uline:SetPoint("BOTTOMLEFT", b, "BOTTOMLEFT", 0, 0)
+    uline:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", 0, 0)
+  end
   function p:SlideLine(b)
     if not (b and b:IsShown()) then uline:Hide() return end
     local okL, bx = pcall(function() return b:GetLeft() - self:GetLeft() end)
@@ -547,12 +554,12 @@ local function viewTabs(p)
     local from = self.ux and { self.ux, self.uw } or nil
     if not from or not self:IsVisible() or not (A and A.On and A:On("tabs")) then
       if A then A:Stop(self, "uline") end
-      put(self, x, w)
+      pcall(pin, self, b)
       return
     end
     A:Tween(self, "uline", 0, 1, A:Dur("tabs", 0.28), function(o, q)
       put(o, from[1] + (x - from[1]) * q, from[2] + (w - from[2]) * q)
-    end, nil, A.ease.back or A.ease.out)
+    end, function(o) pcall(pin, o, b) end, A.ease.back or A.ease.out)
   end
   local prev
   for _, m in ipairs({ { "records", "Records" }, { "consumes", "Consumes" }, { "tanks", "Tanks" }, { "hps", "Healing" }, { "dps", "Damage" } }) do
@@ -943,7 +950,8 @@ local function guildCards(p)
     t:SetWidth(tw) t:SetHeight(52)
     K.flat(t, 0.08, 0.08, 0.09, 0.95, 0.22, 0.22, 0.24)
     t.head = text(t, "GameFontNormalSmall", 1, 0.72, 0.3, "LEFT")
-    t.head:SetPoint("TOPLEFT", t, "TOPLEFT", 8, -6) t.head:SetWidth(tw - 16)
+    t.head:SetPoint("TOPLEFT", t, "TOPLEFT", 8, -6) t.head:SetWidth(tw - 16) t.head:SetHeight(12)
+    t.head.sepgpTruncates = true
     t.val = text(t, "GameFontHighlightLarge", 1, 1, 1, "LEFT")
     t.val:SetPoint("TOPLEFT", t, "TOPLEFT", 8, -20) t.val:SetWidth(tw - 16)
     t.sub = text(t, "GameFontDisableSmall", 0.65, 0.65, 0.65, "LEFT")
@@ -1048,15 +1056,16 @@ local function paintGuildExtra(p, metric, rows)
   for _, t in ipairs(tops) do if not best or t.value > best.value then best = t end end
   local n = table.getn(rows)
   local tiles = {
-    { metric == "hps" and "GUILD AVERAGE HPS" or tanks and "GUILD AVERAGE SCORE" or "GUILD AVERAGE DPS",
+    { metric == "hps" and "AVERAGE HPS" or tanks and "AVERAGE SCORE" or "AVERAGE DPS",
       n > 0 and num(math.floor(sum / n + 0.5)) or "-",
-      n .. (tanks and (n == 1 and " tank" or " tanks") or (n == 1 and " player" or " players")) .. " on the board" },
-    { "BEST SINGLE FIGHT", best and num(best.value) or "-",
+      n .. (tanks and (n == 1 and " tank" or " tanks") or (n == 1 and " player" or " players")) },
+    { "BEST FIGHT", best and num(best.value) or "-",
       best and (K.classText(best.name, best.class) .. "|cffa0a0a0 · " .. best.boss .. "|r") or "" },
-    { tanks and "BOSS KILLS TANKED" or "BOSS KILLS", tops.fights or 0, table.getn(tops) .. (table.getn(tops) == 1 and " boss" or " bosses") .. ", last " .. CH.BOARD_DAYS .. " days" },
+    { tanks and "KILLS TANKED" or "BOSS KILLS", tops.fights or 0, table.getn(tops) .. (table.getn(tops) == 1 and " boss" or " bosses") },
   }
   for k, t in ipairs(g.tiles) do
     t.head:SetText(tiles[k][1]) t.val:SetText(tiles[k][2]) t.sub:SetText(tiles[k][3])
+    if UI.FitText then UI.FitText(t.head) UI.FitText(t.sub) end
   end
   -- the best of each class: the board's first of each
   local seen, classes = {}, {}
@@ -1467,7 +1476,8 @@ local function showOnly(p, view)
   placeWipes(p, raid, (view == "raids" or (view == "tanks" and p.view == "raids")) and raid and true or false)
   vis(p.step1, p.bossDrop:IsShown())
   -- the bar: on the pages with pickers (their cards start under it)
-  p.barOn = view == "raids" or view == "tanks" or view == "youtanks" or view == "consumes"
+  -- (Consumes on Guild or You has nothing to pick: no bar, the cards move up)
+  p.barOn = view == "raids" or view == "tanks" or view == "youtanks" or (view == "consumes" and p.cScope == "raid")
   vis(p.bar, p.barOn)
   vis(p.left, view == "raids") vis(p.right, view == "raids")
   local picked = pickedBoard(p)
@@ -1528,7 +1538,6 @@ function UI.builders.rankings(p)
     elseif m == "consumes" then self.cScope = (view == "raids") and "raid" or view view = "consumes"
     elseif m == "records" then view = "records" end
     for k, b in pairs(self.metrics) do b:Paint(k == m) end
-    self:SlideLine(self.metrics[m])
     local raids = CH:Raids()
     if not CH:Raid(self.raidId) then self.raidId = raids[1] and raids[1].id self.boss = nil end
     local d = CH:DB()
@@ -1555,6 +1564,8 @@ function UI.builders.rankings(p)
     else paintRaid(self, grow) end
     if self.ext then self.ext:After(self) end
     fitRows(self)
+    -- (after fitRows: the tabs are where they'll stay, so the line goes to the right one)
+    self:SlideLine(self.metrics[m])
     -- another view: its cards fade in, top down (the bars grow on their own)
     if grow and view ~= self.lastShown and UI.IsCard then UI:Entrance(self, true, UI.IsCard) end
     self.lastShown = view

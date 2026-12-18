@@ -1,6 +1,10 @@
 # Changelog
 
 ## 5.8.31
+- Rankings fixes:
+  - The gold line under Damage / Healing / Tanks / Consumes / Records always ends under the tab you picked. It could stop between two tabs before.
+  - On Guild · 30 Days, the tile headings no longer run into the numbers: "Average DPS", "Best Fight", "Boss Kills".
+  - On Consumes for Guild or You, the empty bar is gone. The two lists move up and use the room.
 - Rankings → Tanks gets what Damage and Healing got in 5.8.30:
   - The same fight menu: Bosses + Trash, Bosses, Trash, then each boss, and the bosses wiped on but never killed. Picking a boss shows only its tanks.
   - The **Wipes** tick: each wipe's tanking counts too, scored against wipes on the same boss (boss kills' scores stay as they were). In the list, each wipe sits under its boss ("Wipe 2 · 1:00").

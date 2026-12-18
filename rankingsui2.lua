@@ -357,6 +357,11 @@ end
 function R2:ShowOnly(p, view)
   vis(p.records, view == "records")
   vis(p.cLeft, view == "consumes") vis(p.cRight, view == "consumes")
+  -- (under the bar on a raid; up in its place on Guild and You)
+  local top = (view == "consumes" and p.cScope ~= "raid") and -30 or -58
+  p.cLeft:ClearAllPoints() p.cLeft:SetPoint("TOPLEFT", p, "TOPLEFT", 0, top)
+  p.cRight:ClearAllPoints() p.cRight:SetPoint("TOPLEFT", p, "TOPLEFT", RK.LEFT_W + 8, top)
+  p.cLeft:SetHeight(310 + RK.GROW - 58 - top) p.cRight:SetHeight(310 + RK.GROW - 58 - top)
   vis(p.linkBtn, false) vis(p.checkBtn, false)
   if view ~= "raids" then self:HideTip() end
   if p.popup and view ~= "raids" and view ~= "consumes" then p.popup:Hide() end
