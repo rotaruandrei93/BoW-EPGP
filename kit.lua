@@ -789,11 +789,26 @@ end
 
 -- a head for two pages that are one (Raid Night: Before / After): its
 -- switch goes to the other page. items: { { entryKey, label }, ... }
+-- A switch shown on a page of its own for each of its views (Raid Night's
+-- Before / After, Guild Config, Soft-Res): it arrives on the view it was
+-- left on, then its fill slides to this one, as if it were the same switch.
+K.segLast = {}
+function K.segArrive(s, group, key)
+  if not s then return end
+  local from = K.segLast[group]
+  K.segLast[group] = key
+  if from and from ~= key and s.btns[from] and s:IsVisible() then
+    s:Set(from, true)
+    s:Set(key)
+  else
+    s:Set(key, true)
+  end
+end
 function K.pairHead(p, icon, title, items, current)
   local h = K.head(p, icon, title)
   local s = K.headSeg(h, items, function(key) UI:ShowTab(key) end)
   s:Set(current, true)
-  p:SetScript("OnShow", function() s:Set(current, true) end)
+  p:SetScript("OnShow", function() K.segArrive(s, title, current) end)
   h.seg = s
   return h
 end

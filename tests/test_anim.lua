@@ -644,4 +644,41 @@ test("another view of the same page: no page entrance, its head and switch never
   UI.frame:Hide()
 end)
 
+test("a switch on two pages (Raid Night, Guild Config, Soft-Res) slides from the view left", function()
+  on()
+  local function sliding()
+    for sg in pairs(UI.kitSegs) do
+      if sg:IsVisible() and (A:Busy(sg, "left") or A:Busy(sg, "right")) then return sg end
+    end
+  end
+  -- (the game runs a page's OnShow when it's shown; this harness doesn't)
+  local function show(key)
+    UI:ShowTab(key)
+    local pg = UI.pages[UI.shownPage]
+    if pg.__scripts and pg.__scripts.OnShow then this = pg pg.__scripts.OnShow() end
+  end
+  show("raidprep")
+  wow.advance(2)
+  show("raidnight")
+  local sg = sliding()
+  ok(sg, "Raid Night: After slides in from Before")
+  eq(sg and sg.current, "raidnight", "to After")
+  wow.advance(2)
+  ok(not sliding(), "and settles")
+  show("raidprep")
+  ok(sliding(), "and back")
+  wow.advance(2)
+  show("settings")
+  wow.advance(2)
+  show("backups")
+  ok(sliding(), "Guild Config: Decay & Backups slides in")
+  wow.advance(2)
+  local sr = UI.pages.softres
+  UI:ShowTab("softres")
+  wow.advance(2)
+  sr:ShowView(sr.view == "setup" and "reserve" or "setup") sr:Refresh()
+  ok(sliding(), "Soft-Res: the other view slides in")
+  UI.frame:Hide()
+end)
+
 runTests()

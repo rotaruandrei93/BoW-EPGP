@@ -4329,7 +4329,6 @@ local function buildSetup(p)
   end)
   seg:Set("setup", true)
   p.seg = seg
-  p:SetScript("OnShow", function() seg:Set("setup", true) end)
   local function clearAll() SR:Clear() p:Refresh() end
   p.clear = { click = clearAll }
   K.headMore(head, function()
@@ -4601,6 +4600,7 @@ function UI:GoSoftRes(sel, event)
 end
 
 function UI.builders.softres(p)
+  local K = UI.kit
   local S = CreateFrame("Frame", nil, p)
   S:SetAllPoints(p)
   buildSetup(S)
@@ -4618,11 +4618,9 @@ function UI.builders.softres(p)
   function p:ShowView(v) p.view = v st.srView = v end
   function p:Refresh()
     S:Refresh()
-    -- (each view's switch on itself, whichever was clicked last)
-    if S.seg then S.seg:Set("setup", true) end
-    if Rv.seg then Rv.seg:Set("reserve", true) end
-    if p.view == "setup" then Rv:Hide() S:Show()
-    else S:Hide() Rv:Show() Rv:Refresh() end
+    -- (each view's switch on itself; it slides there from the other's)
+    if p.view == "setup" then Rv:Hide() S:Show() K.segArrive(S.seg, "Soft-Res", "setup")
+    else S:Hide() Rv:Show() Rv:Refresh() K.segArrive(Rv.seg, "Soft-Res", "reserve") end
   end
 end
 
