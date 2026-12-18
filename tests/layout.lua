@@ -17,7 +17,7 @@ local FONT = {
 }
 -- LAYOUT_WIDE=1.3: every text that much wider (a bigger Text Size, a wider font)
 local WIDE = tonumber(os.getenv("LAYOUT_WIDE") or "") or 1
-local SW, SH = 1365, 768
+local SW, SH = tonumber(os.getenv("LAYOUT_SW") or "") or 1365, 768 -- (LAYOUT_SW=1024: a 4:3 screen)
 -- the fonts' own sizes (UI.FitText and the like read them)
 for name, size in pairs(FONT) do
   local f, sz = getglobal(name), size
