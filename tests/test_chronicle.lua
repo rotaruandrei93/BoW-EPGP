@@ -741,7 +741,7 @@ test("the Tanks view, the class filter, death and damage-taken notes, you agains
   ok(string.find(p.topTank.name:GetText(), "Carl"), "on a boss: that boss's best tank")
   p.boss = nil
   click(p.views.guild)
-  ok(p.metrics.dps.on and p.metrics.dps.line:IsShown(), "Guild: Damage underlined")
+  ok(p.metrics.dps.on and (p.metrics.dps.line:IsShown() or (p.uline:IsShown() and p.ux ~= nil)), "Guild: Damage underlined")
   ok(not p.metrics.hps.on and not p.metrics.hps.line:IsShown(), "and only Damage")
   ok(p.board.dps:IsShown() and not p.board.hps:IsShown(), "Guild: one board at a time")
   ok(p.gx:IsShown() and string.find(p.gx.title:GetText(), "Damage"), "beside it, more damage")

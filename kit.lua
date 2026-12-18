@@ -142,14 +142,16 @@ local primaries = {}
 local function paintPrimary(b)
   local t = UI:Accent()
   local on = b.enabledState ~= false
-  local fill = on and { t[1] * 0.86, t[2] * 0.86, t[3] * 0.86 } or { t[1] * 0.36, t[2] * 0.36, t[3] * 0.36 }
+  -- a warm dark fill in the accent, its text in the accent (black text
+  -- on a bright fill read badly); off: dimmer all round
+  local fill = on and { t[1] * 0.3, t[2] * 0.3, t[3] * 0.3 } or { t[1] * 0.13, t[2] * 0.13, t[3] * 0.13 }
   b.bgColor = fill
   b.curBg = nil
   A:Stop(b, "bg")
   b:SetBackdropColor(fill[1], fill[2], fill[3], 1)
-  local edge = on and lighten(t, 0.25) or { t[1] * 0.5, t[2] * 0.5, t[3] * 0.5 }
+  local edge = on and { t[1] * 0.85, t[2] * 0.85, t[3] * 0.85 } or { t[1] * 0.35, t[2] * 0.35, t[3] * 0.35 }
   b:SetBackdropBorderColor(edge[1], edge[2], edge[3], 1)
-  local tc = on and UI.TextOn(fill) or { 0.08, 0.07, 0.05 }
+  local tc = on and lighten(t, 0.15) or { t[1] * 0.5, t[2] * 0.5, t[3] * 0.5 }
   b.label:SetTextColor(tc[1], tc[2], tc[3])
   b.label:SetAlpha(1)
 end
@@ -157,13 +159,13 @@ function K.primary(parent, label, onClick)
   local b = button(parent, label, onClick)
   b.accentLabel = nil
   b.primary = true
-  b:SetHeight(24)
+  b:SetHeight(22)
   -- a little more room around its text than a plain button
   local set = b.SetLabel
   function b:SetLabel(t)
     set(self, t)
     if not self.fixedWidth then
-      self:SetWidth(math.max(56, sw(self.label) + 30))
+      self:SetWidth(math.max(56, sw(self.label) + 24))
       self.fixedWidth = nil
     end
   end
@@ -366,7 +368,7 @@ end
 
 -- the views, on the head line after the title (or anywhere: parent, point)
 function K.headSeg(h, items, onPick)
-  local s = K.seg(h, items, onPick, 26)
+  local s = K.seg(h, items, onPick, 22)
   h.seg = s
   s.head = h
   function s:Place()
@@ -674,18 +676,7 @@ function K.strip(parent, y)
   st.sel, st.line = sel, line
   st.left, st.right = {}, {}
   function st:Set(left, right) self.left, self.right = left or {}, right or {} self:Place() end
-  -- buttons on the strip are the page's main actions: as tall as in the
-  -- mockup, in the normal font (once each)
-  local function big(p)
-    if p.kitBig or not (p.label and p.SetLabel and p.GetObjectType and p:GetObjectType() == "Button") then return end
-    p.kitBig = true
-    p:SetHeight(24)
-    if p.label.SetFontObject then p.label:SetFontObject(GameFontNormal) end
-    if not p.fixedWidth and p.label.GetText then p:SetLabel(p.label:GetText() or "") end
-  end
   function st:Place()
-    for _, p in ipairs(self.left) do if p then big(p) end end
-    for _, p in ipairs(self.right) do if p then big(p) end end
     -- the right side, from the right edge inward
     local prev
     for i = table.getn(self.right), 1, -1 do

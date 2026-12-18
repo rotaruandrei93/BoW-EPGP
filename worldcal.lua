@@ -3,7 +3,8 @@
 -- characters are saved), the battleground of the day, where the Darkmoon
 -- Faire is, Edge of Madness' boss, world boss kills (7-day lockout) and
 -- world buff drops (Onyxia / Nefarian heads: 2 hours before the next).
--- The reset days per realm come from TurtleCalendar by sica42 and
+-- The reset days per realm come from TurtleCalendar by sica42 (and
+-- prodigeomix's fork: the Edge of Madness rotation on Eversong Wilds) and
 -- contributors (MIT); the rest is written for BoW-EPGP.
 --
 -- Messages (prefix "BoWWC"):
@@ -46,7 +47,16 @@ WC.REALMS = {
   ["Basin of Stars"] = EU2, ["Tel'Abim"] = EU2,
   ["Gehennas"] = EU, ["Nordanaar"] = EU, ["Ambershire"] = EU,
 }
-local EOM_ANCHOR = U(2025, 3, 10, 23)
+-- Edge of Madness: { days per boss, a turn's start, the order }.
+-- Eversong Wilds (Capycraft): 12 days (four Zul'Gurub resets), from Friday
+-- Oct 23 2026 04:00 UTC, Gri'lek > Wushoolay > Hazza'rah > Renataki: as
+-- TurtleCalendar (prodigeomix's) had it from its kill logs (Oct 6
+-- Hazza'rah, Oct 26 Gri'lek, Nov 4 Wushoolay), and Gri'lek on Dec 17.
+-- Other realms: the canonical 14 days.
+local EOM_CANON = { 14, U(2025, 3, 10, 23), { "Gri'lek", "Hazza'rah", "Renataki", "Wushoolay" } }
+WC.EOM_REALMS = {
+  ["Eversong Wilds"] = { 12, U(2026, 10, 23, 4), { "Gri'lek", "Wushoolay", "Hazza'rah", "Renataki" } },
+}
 
 -- the raids of each reset group (instance names as the game gives them)
 WC.GROUPS = {
@@ -58,7 +68,7 @@ WC.GROUPS = {
   { key = "tmh", label = "Timbermaw Hold", raids = { "Timbermaw Hold" } },
 }
 WC.BGS = { "Alterac Valley", "Warsong Gulch", "Arathi Basin", "Blood Ring Arena", "Thorn Gorge" }
-WC.EOM = { "Gri'lek", "Hazza'rah", "Renataki", "Wushoolay" }
+WC.EOM = { "Gri'lek", "Hazza'rah", "Renataki", "Wushoolay" } -- (the four; their order: WC:EomRule())
 WC.BOSSES = {
   { key = "azuregos", name = "Azuregos", zone = "Azshara" },
   { key = "kazzak", name = "Lord Kazzak", zone = "Blasted Lands" },
@@ -130,13 +140,48 @@ function WC:Faire(now)
   return place, ((week + 1) * 7 + 3) * DAY, off
 end
 
--- Edge of Madness: the boss these two weeks, and when it changes
+-- Edge of Madness: the boss these two weeks, when it changes, and how
+-- it's known ("seen": one of the four seen in Zul'Gurub lately, by you or
+-- a guildie; "set": an officer said which; nil: worked out from the
+-- calendar alone, which the server's rotation can drift from)
+function WC:EomRule() return self.EOM_REALMS[self:Realm()] or EOM_CANON end
+local function cycleAt(t)
+  local r = WC:EomRule()
+  return math.floor((t - r[2]) / (r[1] * DAY))
+end
+local function wrap4(i) i = math.mod(i, 4) if i < 0 then i = i + 4 end return i end
+function WC:EomIndex(name)
+  for i, n in ipairs(self:EomRule()[3]) do if n == name then return i end end
+end
 function WC:EdgeOfMadness(now)
   now = now or self:Now()
-  local cycle = math.floor((now - EOM_ANCHOR) / (14 * DAY))
-  local i = math.mod(cycle, 4)
-  if i < 0 then i = i + 4 end
-  return self.EOM[i + 1], EOM_ANCHOR + (cycle + 1) * 14 * DAY
+  local rule = self:EomRule()
+  local order, every, first = rule[3], rule[1] * DAY, rule[2]
+  local cycle = cycleAt(now)
+  local i, how = wrap4(cycle), nil
+  -- (what was seen or set moves the rotation along; it stays moved)
+  local e = self:DB().eom
+  if type(e) == "table" and e.i and e.t and e.t <= now + 600 then
+    i = wrap4(cycle + (e.i - 1) - wrap4(cycleAt(e.t)))
+    if cycleAt(e.t) == cycle then how = e.how or "seen" end
+  end
+  return order[i + 1], first + (cycle + 1) * every, how, every
+end
+-- one of the four seen (or set), at t: the newest counts; shared with the guild
+function WC:SawEom(name, t, how, quiet)
+  local i = self:EomIndex(name)
+  if not i then return end
+  t = tonumber(t) or self:Now()
+  local d = self:DB()
+  local e = d.eom
+  if type(e) == "table" and e.t and e.t >= t and not (how == "set" and e.i ~= i) then return end
+  if type(e) == "table" and e.i == i and e.t and t - e.t < 3600 and e.how == how then return end
+  d.eom = { i = i, t = t, how = how or "seen" }
+  if not quiet and IsInGuild and IsInGuild() then
+    SendAddonMessage(self.PREFIX, "E;" .. i .. ";" .. t .. ";" .. (how == "set" and "s" or "e"), "GUILD")
+  end
+  self:Changed()
+  return true
 end
 
 ---------------------------------------------------------------------------
@@ -249,6 +294,8 @@ f:RegisterEvent("UPDATE_INSTANCE_INFO")
 f:RegisterEvent("CHAT_MSG_COMBAT_HOSTILE_DEATH")
 f:RegisterEvent("CHAT_MSG_MONSTER_YELL")
 f:RegisterEvent("CHAT_MSG_ADDON")
+f:RegisterEvent("PLAYER_TARGET_CHANGED")
+f:RegisterEvent("UPDATE_MOUSEOVER_UNIT")
 f:SetScript("OnEvent", function()
   if event == "UPDATE_INSTANCE_INFO" then
     WC:ReadSaved()
@@ -259,6 +306,15 @@ f:SetScript("OnEvent", function()
     local _, _, who = string.find(arg1 or "", "^(.+) dies%.$")
     local b = who and WC:BossByName(who)
     if b then WC:Killed(b.key) end
+    if who and WC:EomIndex(who) then WC:SawEom(who) end
+  elseif event == "PLAYER_TARGET_CHANGED" or event == "UPDATE_MOUSEOVER_UNIT" then
+    -- one of Edge of Madness' four, in Zul'Gurub: that's the boss now
+    local unit = event == "PLAYER_TARGET_CHANGED" and "target" or "mouseover"
+    local name = UnitExists and UnitExists(unit) and UnitName(unit)
+    if name and WC:EomIndex(name) and not (UnitPlayerControlled and UnitPlayerControlled(unit))
+      and (GetRealZoneText and GetRealZoneText()) == "Zul'Gurub" then
+      WC:SawEom(name)
+    end
   elseif event == "CHAT_MSG_MONSTER_YELL" then
     for _, y in ipairs(WC.YELLS) do
       if string.find(arg1 or "", y.text, 1, true) then
@@ -279,6 +335,14 @@ f:SetScript("OnEvent", function()
         if math.abs(WC:Now() - t) < 120 then WC:Killed(key, t, true) end
       end
       WC:Changed()
+      return
+    end
+    local _, _, ei, et, eh = string.find(arg2 or "", "^E;([1-4]);(%d+);([se])$")
+    if ei and arg3 == "GUILD" then
+      et = tonumber(et)
+      if et <= WC:Now() + 600 and et > WC:Now() - 28 * DAY then
+        WC:SawEom(WC:EomRule()[3][tonumber(ei)], et, eh == "s" and "set" or "seen", true)
+      end
       return
     end
     local _, _, boss, side, t2 = string.find(arg2 or "", "^B;([ON]);([AH]);(%d+)$")

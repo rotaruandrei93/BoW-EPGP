@@ -39,6 +39,12 @@
   - The loot window's rows slide in; an item handed out washes green and greys.
   - Prompts drop in from the top.
 - Needs WrynnPost 5.8.31 for the wipes' tanks. Raids from an older WrynnPost are asked for again.
+- **Rankings**: Last Raids / Guild · 30 Days / You is the same sliding switch as on Standings, and the gold line under Damage / Healing / Tanks / Consumes / Records slides to the tab you pick.
+- Page animations are quicker (a page is whole in about half a second), and switching views on one page no longer fades the whole page.
+- **Settings**: the second column starts a little further left, so the menus with their buttons (Share: Copy) and the sliders with their values (Docking: "100% of its width") end inside the card.
+- **Resets → Edge of Madness** (Eversong Wilds): each boss stays 12 days (four Zul'Gurub resets), in the order Gri'lek > Wushoolay > Hazza'rah > Renataki. The old 14-day count said Renataki while Gri'lek was up. This follows the timings in prodigeomix's TurtleCalendar. Other realms keep 14 days.
+  - Target or mouse over one of the four in Zul'Gurub and the card corrects itself (SEEN), and your guild's BoW-EPGP corrects too.
+  - Officers: click the card to say which boss is up now (SET).
 
 ## 5.8.30
 - Rankings → Last Raids: the fight menu starts with **Bosses + Trash**, then Bosses and Trash, then the bosses.

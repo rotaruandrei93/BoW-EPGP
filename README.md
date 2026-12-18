@@ -275,7 +275,7 @@ Type `/bowepgp report <what happened>` in game, or tell us on our <a href="https
 BoW-EPGP grew out of the original EPGP addon by **Roadblock**, with thanks to **shooty** and **Qcat** (Chinese). It was rebuilt for the **Blades of Wrynn** guild.
 It also includes code and data from these MIT-licensed projects:
 - **GuildBankster** by Weird Vibes (with the author's permission);
-- **TurtleCalendar** by sica42 (reset days);
+- **TurtleCalendar** by sica42, and prodigeomix's fork (reset days, the Edge of Madness rotation);
 - **pfQuest** by Shagu (raid item lists);
 - **GuildBankViewer** and **Attunely**.
 

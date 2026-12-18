@@ -491,7 +491,10 @@ local function lineTab(parent, label, onClick)
   b.line = line
   function b:Paint(on)
     self.on = on and true or nil
-    if on then fs:SetTextColor(1, 0.82, 0) line:Show() else fs:SetTextColor(0.72, 0.72, 0.72) line:Hide() end
+    -- (the page's sliding line stands in for this one when it can)
+    local slides = parent.uline and parent.uline:IsShown()
+    if on then fs:SetTextColor(1, 0.82, 0) if slides then line:Hide() else line:Show() end
+    else fs:SetTextColor(0.72, 0.72, 0.72) line:Hide() end
   end
   b:SetScript("OnClick", function() if onClick then onClick(this) end end)
   b:SetScript("OnEnter", function() if not this.on then this.label:SetTextColor(1, 1, 1) end end)
@@ -503,18 +506,54 @@ end
 local function viewTabs(p)
   -- where you are: Last raids, the guild's 30 days, you (joined, as one control)
   local views = { { "raids", "Last raids" }, { "guild", "Guild  ·  30 days" }, { "you", "You" } }
+  -- (the kit's switch, as on Standings: its fill slides to the one picked)
+  local seg = K.seg(p, views, function(key)
+    p.view = key UI:State().rankView = key p.grow = true p:Refresh()
+  end, 22)
+  seg:SetPoint("TOPLEFT", p, "TOPLEFT", 0, 0)
+  seg.kitStatic = true
+  p.viewSeg = seg
   p.views = {}
-  local prev
   for _, v in ipairs(views) do
-    local key = v[1]
-    local b = button(p, v[2], function() p.view = key UI:State().rankView = key p.grow = true p:Refresh() end)
-    if prev then b:SetPoint("LEFT", prev, "RIGHT", -1, 0) else b:SetPoint("TOPLEFT", p, "TOPLEFT", 0, 0) end
-    p.views[key] = b
-    prev = b
+    local b = seg.btns[v[1]]
+    -- (fitRows shortens Guild's label when the row is short of room)
+    function b:SetLabel(t) self.label:SetText(t) seg:Layout() end
+    p.views[v[1]] = b
   end
+  seg:Layout()
   -- what the page measures: Damage, Healing, Tanks, Consumes or Records,
   -- tabs on the right (Last raids: that raid; Guild: the guild; You: yours)
   p.metrics = {}
+  -- one gold line under the tab picked: it slides to the next one picked
+  local uline = p:CreateTexture(nil, "OVERLAY")
+  uline:SetTexture(WHITE)
+  uline:SetVertexColor(1, 0.82, 0)
+  uline:SetHeight(2)
+  uline:Hide()
+  p.uline = uline
+  local function put(o, x, w)
+    o.ux, o.uw = x, w
+    uline:ClearAllPoints()
+    uline:SetPoint("TOPLEFT", p, "TOPLEFT", x, -22)
+    uline:SetWidth(math.max(1, w))
+  end
+  function p:SlideLine(b)
+    if not (b and b:IsShown()) then uline:Hide() return end
+    local okL, bx = pcall(function() return b:GetLeft() - self:GetLeft() end)
+    local x, w = okL and bx or nil, b:GetWidth() or 40
+    if not x then uline:Hide() if b.line then b.line:Show() end return end
+    if b.line then b.line:Hide() end
+    uline:Show()
+    local from = self.ux and { self.ux, self.uw } or nil
+    if not from or not self:IsVisible() or not (A and A.On and A:On("tabs")) then
+      if A then A:Stop(self, "uline") end
+      put(self, x, w)
+      return
+    end
+    A:Tween(self, "uline", 0, 1, A:Dur("tabs", 0.28), function(o, q)
+      put(o, from[1] + (x - from[1]) * q, from[2] + (w - from[2]) * q)
+    end, nil, A.ease.back or A.ease.out)
+  end
   local prev
   for _, m in ipairs({ { "records", "Records" }, { "consumes", "Consumes" }, { "tanks", "Tanks" }, { "hps", "Healing" }, { "dps", "Damage" } }) do
     local key = m[1]
@@ -1436,6 +1475,7 @@ local function showOnly(p, view)
   vis(p.gx, view == "guild")
   vis(p.youLeft, view == "you") vis(p.youRight, view == "you")
   for _, b in pairs(p.metrics) do vis(b, view ~= "empty") end
+  if view == "empty" and p.uline then p.uline:Hide() end
   if view == "empty" then vis(p.moreBtn, false) end
   vis(p.empty, view == "empty")
   if p.ext then p.ext:ShowOnly(p, view) end
@@ -1481,13 +1521,14 @@ function UI.builders.rankings(p)
   function p:Refresh()
     local grow = self.grow
     self.grow = nil
-    for k, b in pairs(self.views) do K.paintViewTab(b, k == self.view) end
+    self.viewSeg:Set(self.view, not self:IsVisible())
     -- the page shown: the tab and the button together
     local view, m = self.view, self.metric
     if m == "tanks" then view = (view == "you") and "youtanks" or (view == "guild") and "guild" or "tanks"
     elseif m == "consumes" then self.cScope = (view == "raids") and "raid" or view view = "consumes"
     elseif m == "records" then view = "records" end
     for k, b in pairs(self.metrics) do b:Paint(k == m) end
+    self:SlideLine(self.metrics[m])
     local raids = CH:Raids()
     if not CH:Raid(self.raidId) then self.raidId = raids[1] and raids[1].id self.boss = nil end
     local d = CH:DB()

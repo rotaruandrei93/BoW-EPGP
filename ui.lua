@@ -4697,7 +4697,9 @@ function UI.builders.prefs(p)
   local TOP = 44                       -- where the sections start
   local PX = SIDE + 10
   local PW = UI.SETTINGS_W - PX        -- their width
-  local COL2 = math.floor(PW / 2) + 6  -- a second column inside a card
+  -- a second column inside a card: a little left of the middle, so a menu
+  -- and its button, or a slider and what it says, end inside the card
+  local COL2 = math.floor(PW * 0.42) + 6
   p.opts, p.sections, p.sectionButtons, p.cards = {}, {}, {}, {}
 
   -- the grey panel behind the sections: placed by two corners, like Raid
@@ -4927,7 +4929,8 @@ function UI.builders.prefs(p)
   -- as v / scale (percentages)
   local function slide(parent, y, key, min, max, step, fmt, live, after, scale)
     scale = scale or 1
-    local sl = slider(parent, 190, min, max, step, fmt, function(v)
+    -- (as long as leaves room after it for what it says, "100% of its width")
+    local sl = slider(parent, math.min(190, PW - 12 - COL2 - 112), min, max, step, fmt, function(v)
       A:SetPref(key, v / scale)
       if after then after(v) end
       if not live then p:Refresh() end

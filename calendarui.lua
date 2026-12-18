@@ -1278,6 +1278,10 @@ function UI.builders.calendar(p)
         GameTooltip:Show()
       end
     end)
+    -- (a tile with choices: they open from it)
+    t:SetScript("OnClick", function()
+      if this.menuFn then GameTooltip:Hide() UI:OpenMenu(this, this.menuFn(), 170) end
+    end)
     t:SetScript("OnLeave", function()
       this.hot = nil
       local b = this.border
@@ -1448,11 +1452,29 @@ function UI.builders.calendar(p)
     setBar(RS.faire, 1 - (moves - now) / (7 * 86400), 0.8, 0.45, 1)
     RS.faire.tip = { "Darkmoon Faire", place .. (off and " (closed on Wednesdays)" or ""),
       "Moves on " .. date("%A %b %d", moves) .. "." }
-    local eom, eomAt = WC:EdgeOfMadness(now)
+    local eom, eomAt, eomHow, eomEvery = WC:EdgeOfMadness(now)
+    eomEvery = eomEvery or 14 * 86400
     RS.eom.big:SetText(eom)
     RS.eom.sub:SetText("Next boss in " .. inText(eomAt, now))
-    setBar(RS.eom, 1 - (eomAt - now) / (14 * 86400), 0.55, 0.9, 0.45)
-    RS.eom.tip = { "Edge of Madness", "In Zul'Gurub these two weeks: " .. eom, "Changes " .. date("%A %b %d", eomAt) .. "." }
+    RS.eom.chip:SetText(eomHow == "seen" and "|cff40ff40SEEN|r" or eomHow == "set" and "|cffffd100SET|r" or "")
+    setBar(RS.eom, 1 - (eomAt - now) / eomEvery, 0.55, 0.9, 0.45)
+    local days = math.floor(eomEvery / 86400 + 0.5)
+    RS.eom.tip = { "Edge of Madness", "In Zul'Gurub now: " .. eom .. " (each boss " .. days .. " days)",
+      "Changes " .. date("%A %b %d, %H:%M", eomAt) .. ".",
+      eomHow == "seen" and "Seen in Zul'Gurub lately (by you or a guildie)." or eomHow == "set" and "Set by an officer." or
+        "From the rotation; seeing one of the four in Zul'Gurub puts it right.",
+      admin() and "|cff8a8a8aClick: say which boss it is now (shared with the guild).|r" or nil }
+    RS.eom.menuFn = admin() and function()
+      local out = {}
+      for _, n in ipairs(WC:EomRule()[3]) do
+        local name = n
+        table.insert(out, { text = "It's " .. name .. " Now", checked = name == eom, func = function()
+          WC:SawEom(name, WC:Now(), "set")
+          if sepgp_ui.RefreshSoon then sepgp_ui:RefreshSoon() end
+        end })
+      end
+      return out
+    end or nil
 
     -- world buffs: your side's heads
     local heard = {}
