@@ -149,15 +149,35 @@ function UI:LookFrame(f)
     if not f.blzWin then
       f.blzWin = true
       f:SetBackdrop(UI.BLZ_SOLID)
-      local rock = f:CreateTexture(nil, "BACKGROUND")
-      UI.BlizzStone(rock)
-      rock:SetPoint("TOPLEFT", f, "TOPLEFT", 7, -7)
-      rock:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -7, 7)
-      f.blzRock = rock
+      -- (the client doesn't repeat a texture past its edge: one texture
+      -- per tile, in a grid, the last ones cut to fit)
+      local probe = f:CreateTexture(nil, "BACKGROUND")
+      local file = UI.BlizzStone(probe) or "Interface\\DialogFrame\\UI-DialogBox-Background"
+      local T = probe.tileSize or 64
+      probe:Hide()
+      f.blzTiles = {}
+      f.blzRock = probe
       local function tile()
-        local w, h = f:GetWidth() or 64, f:GetHeight() or 64
-        local t = rock.tileSize or 64
-        rock:SetTexCoord(0, math.max(1, (w - 14) / t), 0, math.max(1, (h - 14) / t))
+        local w, h = (f:GetWidth() or 64) - 14, (f:GetHeight() or 64) - 14
+        local n = 0
+        for y = 0, h - 1, T do
+          for x = 0, w - 1, T do
+            n = n + 1
+            local tx = f.blzTiles[n]
+            if not tx then
+              tx = f:CreateTexture(nil, "BACKGROUND")
+              tx:SetTexture(file)
+              f.blzTiles[n] = tx
+            end
+            local tw, th = math.min(T, w - x), math.min(T, h - y)
+            tx:SetWidth(tw) tx:SetHeight(th)
+            tx:SetTexCoord(0, tw / T, 0, th / T)
+            tx:ClearAllPoints()
+            tx:SetPoint("TOPLEFT", f, "TOPLEFT", 7 + x, -7 - y)
+            tx:Show()
+          end
+        end
+        for i = n + 1, table.getn(f.blzTiles) do f.blzTiles[i]:Hide() end
       end
       tile()
       local was = f:GetScript("OnSizeChanged")
@@ -503,9 +523,55 @@ function UI.FitText(fs)
     reset(fs)
   end
 end
+-- The Blizzard look: a list's column header as the auction house's sort
+-- tabs (WhoFrame-ColumnTabs: 5 / middle / 4 wide, 24 high, the top three
+-- quarters of the file), `w` wide; its label in white, inset
+local COLTAB = "Interface\\FriendsFrame\\WhoFrame-ColumnTabs"
+function UI.BlizzColumn(hb, w, label)
+  hb.blz = true
+  hb:SetWidth(w) hb:SetHeight(20)
+  local p, rel, rp, x, y = hb:GetPoint(1)
+  if p then hb:ClearAllPoints() hb:SetPoint(p, rel, rp, (x or 0) - 4, (y or 0) + 3) end
+  local l, m, r = hb:CreateTexture(nil, "BACKGROUND"), hb:CreateTexture(nil, "BACKGROUND"), hb:CreateTexture(nil, "BACKGROUND")
+  for _, t in ipairs({ l, m, r }) do t:SetTexture(COLTAB) t:SetHeight(20) end
+  l:SetWidth(5) l:SetTexCoord(0, 0.078125, 0, 0.75) l:SetPoint("TOPLEFT", hb, "TOPLEFT", 0, 0)
+  r:SetWidth(4) r:SetTexCoord(0.90625, 0.96875, 0, 0.75) r:SetPoint("TOPRIGHT", hb, "TOPRIGHT", 0, 0)
+  m:SetTexCoord(0.078125, 0.90625, 0, 0.75)
+  m:SetPoint("TOPLEFT", l, "TOPRIGHT", 0, 0) m:SetPoint("BOTTOMRIGHT", r, "BOTTOMLEFT", 0, 0)
+  local hl = hb:CreateTexture(nil, "HIGHLIGHT")
+  hl:SetTexture("Interface\\PaperDollInfoFrame\\UI-Character-Tab-Highlight")
+  if hl.SetBlendMode then hl:SetBlendMode("ADD") end
+  hl:SetPoint("TOPLEFT", hb, "TOPLEFT", 0, 0) hl:SetPoint("BOTTOMRIGHT", hb, "BOTTOMRIGHT", 0, 0)
+  if label then
+    headings[label] = nil
+    label:ClearAllPoints()
+    label:SetPoint("TOPLEFT", hb, "TOPLEFT", 8, 0)
+    label:SetPoint("BOTTOMRIGHT", hb, "BOTTOMRIGHT", -8, 0)
+    label:SetFontObject(GameFontHighlightSmall)
+    label:SetTextColor(1, 1, 1)
+  end
+end
 -- the sorted column's arrow (down: high to low), next to its title
 function UI.SortArrow(hb, desc)
   local a = hb.arrow
+  if not a and hb.blz then
+    -- the game's small yellow arrow
+    a = hb:CreateTexture(nil, "OVERLAY")
+    a:SetTexture("Interface\\Buttons\\UI-SortArrow")
+    a:SetWidth(9) a:SetHeight(8)
+    hb.arrow, hb.arrowBlz = a, true
+  end
+  if hb.arrowBlz then
+    local sw = hb.text:GetStringWidth() or 0
+    local j = hb.justify or "LEFT"
+    a:ClearAllPoints()
+    if j == "RIGHT" then a:SetPoint("RIGHT", hb, "RIGHT", -8 - sw - 3, 0)
+    elseif j == "CENTER" then a:SetPoint("LEFT", hb, "CENTER", sw / 2 + 3, 0)
+    else a:SetPoint("LEFT", hb, "LEFT", 8 + sw + 3, 0) end
+    if desc then a:SetTexCoord(0, 0.5625, 0, 1) else a:SetTexCoord(0, 0.5625, 1, 0) end
+    a:Show()
+    return
+  end
   if not a then
     a = hb:CreateTexture(nil, "OVERLAY")
     a:SetTexture("Interface\\AddOns\\BoW-EPGP\\Textures\\caret")
@@ -763,8 +829,8 @@ UI.BLZ_WIN = { bgFile = "Interface\\DialogFrame\\UI-DialogBox-Background", edgeF
 -- quest log's and the options window's), tiled. Older clients without it:
 -- the dialog background. (SetTexture says whether the file loaded, when the
 -- client reports it at all: a file every client has is tried first.)
-UI.BLZ_STONES = { { "Interface\\FrameGeneral\\UI-Background-Rock", 128 },
-  { "Interface\\FrameGeneral\\UI-Background-Marble", 128 } }
+UI.BLZ_STONES = { { "Interface\\FrameGeneral\\UI-Background-Rock", 256 },
+  { "Interface\\FrameGeneral\\UI-Background-Marble", 256 } }
 function UI.BlizzStone(tx)
   local reports = tx:SetTexture("Interface\\DialogFrame\\UI-DialogBox-Background")
   tx.tileSize = 64
@@ -792,6 +858,13 @@ local function blizzBox(frame)
   end
 end
 UI.BlizzBox = blizzBox
+-- The Blizzard look: a sunken box (the game's inset lists): a dark fill,
+-- the tooltip's border in grey
+function UI.BlizzSunken(fr)
+  fr:SetBackdrop(UI.BLZ_BOX)
+  fr:SetBackdropColor(0, 0, 0, 0.55)
+  fr:SetBackdropBorderColor(0.55, 0.55, 0.55, 1)
+end
 -- The Blizzard look: an icon `size` square on `box`, in the game's action
 -- button slot (UI-Quickslot2, 64 for a 36 icon), with no box of our own
 function UI.BlizzSlot(box, icon, size)
@@ -1925,7 +1998,8 @@ local function list(parent, columns, nrows, decorate)
   local L = CreateFrame("Frame", nil, parent)
   L.rows, L.data, L.offset = {}, {}, 0
   -- (the Blizzard look: rows inside the box's thick border, not over it)
-  local RX = UI.Blizz() and 4 or 0
+  local blz = UI.Blizz()
+  local RX = blz and 4 or 0
   -- rows for the shortest row height (Settings > Windows), so a compact list
   -- fills its space too
   nrows = math.ceil(nrows * ROW_H / 16)
@@ -1958,8 +2032,11 @@ local function list(parent, columns, nrows, decorate)
     h:SetText(col.title or "")
     hb.text, hb.title, hb.index, hb.justify = h, UI.Title(col.title or ""), i, col.justify
     hb:SetScript("OnClick", function() if L.onHeaderClick then L.onHeaderClick(this.index) end end)
-    hb:SetScript("OnEnter", function() if L.onHeaderClick then this.text:SetTextColor(1, 0.9, 0.6) end end)
-    hb:SetScript("OnLeave", function() local c = UI:Accent() this.text:SetTextColor(c[1], c[2], c[3]) end)
+    hb:SetScript("OnEnter", function() if L.onHeaderClick and not this.blz then this.text:SetTextColor(1, 0.9, 0.6) end end)
+    hb:SetScript("OnLeave", function() if this.blz then return end local c = UI:Accent() this.text:SetTextColor(c[1], c[2], c[3]) end)
+    -- the Blizzard look: the auction house's column tabs (WhoFrame's art),
+    -- joined end to end, the label in white, the sort arrow the game's
+    if blz then UI.BlizzColumn(hb, col.width + 8, h) end
     L.headers[i] = hb
     col.x = x
     x = x + col.width + 8
@@ -1976,6 +2053,7 @@ local function list(parent, columns, nrows, decorate)
   line:SetHeight(1)
   line:SetPoint("TOPLEFT", L, "TOPLEFT", RX, -15)
   line:SetPoint("TOPRIGHT", L, "TOPRIGHT", -14 - RX, -15)
+  if blz then line:Hide() end
   for r = 1, nrows do
     local row = CreateFrame("Button", nil, L)
     row:SetHeight(L.rowH)
@@ -2265,6 +2343,49 @@ function UI.BlizzTab(b)
   end
   b:SetTabActive(false)
 end
+-- The Blizzard look: a small tab on top of a panel (TabButtonTemplate's
+-- art, as the macro window's General / Character): 12-wide ends, 24 high;
+-- the picked one reaches 3 lower, into the panel. Without that art in the
+-- client: the character window's tabs turned upside down.
+local TOPTAB = "Interface\\OptionsFrame\\UI-OptionsFrame-"
+function UI.BlizzTopTab(b)
+  local flip
+  local function three(name, low)
+    local l, m, r = b:CreateTexture(nil, "BORDER"), b:CreateTexture(nil, "BORDER"), b:CreateTexture(nil, "BORDER")
+    for _, t in ipairs({ l, m, r }) do
+      local okT = t:SetTexture(TOPTAB .. name)
+      if okT == nil and flip == nil then
+        local reports = t:SetTexture("Interface\\DialogFrame\\UI-DialogBox-Background")
+        flip = reports and true or false
+        t:SetTexture(TOPTAB .. name)
+      end
+      if flip then t:SetTexture(TAB_TEX .. name) end
+      t:SetHeight(24)
+    end
+    local e = flip and 0.15625 or 0.09375
+    local function tc(t, a, z) if flip then t:SetTexCoord(a, z, 1, 0) else t:SetTexCoord(a, z, 0, 1) end end
+    l:SetWidth(12) tc(l, 0, e) l:SetPoint("BOTTOMLEFT", b, "BOTTOMLEFT", 0, low)
+    r:SetWidth(12) tc(r, 1 - e, 1) r:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", 0, low)
+    tc(m, e, 1 - e)
+    m:SetPoint("TOPLEFT", l, "TOPRIGHT", 0, 0) m:SetPoint("TOPRIGHT", r, "TOPLEFT", 0, 0)
+    return { l, m, r }
+  end
+  b.tabOff = three("InActiveTab", 0)
+  b.tabOn = three("ActiveTab", -3)
+  local hl = b:CreateTexture(nil, "HIGHLIGHT")
+  hl:SetTexture(TAB_TEX .. "Tab-Highlight")
+  if hl.SetBlendMode then hl:SetBlendMode("ADD") end
+  hl:SetPoint("TOPLEFT", b, "TOPLEFT", 3, 5) hl:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", -3, -7)
+  function b:SetTabActive(on)
+    for _, t in ipairs(self.tabOn) do if on then t:Show() else t:Hide() end end
+    for _, t in ipairs(self.tabOff) do if on then t:Hide() else t:Show() end end
+    hl:SetAlpha(on and 0 or 1)
+    self.label:ClearAllPoints()
+    self.label:SetPoint("CENTER", self, "CENTER", 0, on and -2 or 0)
+    if on then self.label:SetTextColor(1, 1, 1) else self.label:SetTextColor(1, 0.82, 0) end
+  end
+  b:SetTabActive(false)
+end
 function UI.BlizzNav(b)
   -- the side menus as the game's category lists (the auction house's
   -- filters, the Options window): the filter button's art, the game's
@@ -2274,11 +2395,6 @@ function UI.BlizzNav(b)
   b.SetBackdropColor, b.SetBackdropBorderColor = nil, nil
   b:SetBackdrop(nil)
   b.SetBackdropColor, b.SetBackdropBorderColor = nop, nop
-  local art = b:CreateTexture(nil, "BACKGROUND")
-  art:SetTexture("Interface\\AuctionFrame\\UI-AuctionFrame-FilterBg")
-  art:SetTexCoord(0, 0.53125, 0, 0.625)
-  art:SetAllPoints(b)
-  b.blzArt = art
   if not b.blzHl then
     b.blzHl = b:CreateTexture(nil, "HIGHLIGHT")
     b.blzHl:SetAllPoints(b)
@@ -2294,7 +2410,8 @@ function UI.BlizzNav(b)
   sel:SetPoint("TOPLEFT", b, "TOPLEFT", 1, -1) sel:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", -1, 1)
   sel:Hide()
   b.blzSel = sel
-  if b.stripe then b.stripe:SetAlpha(0) end
+  -- (the Modern stripe never shows)
+  if b.stripe then b.stripe:Hide() b.stripe.Show = function() end end
   function b:SetTabActive(on)
     if on then sel:Show() self.label:SetTextColor(1, 1, 1) else sel:Hide() self.label:SetTextColor(1, 0.82, 0) end
     if self.icon then self.icon:SetVertexColor(1, 1, 1) end
@@ -2398,6 +2515,15 @@ function UI:Create()
     if UI.Blizz() then UI.BlizzTab(b) end
     self.groupButtons[g.key] = b
   end
+  -- the Blizzard look: the side menu a list in a sunken box, as the game's
+  -- category lists (the options window, the quest log)
+  if UI.Blizz() then
+    local nb = CreateFrame("Frame", nil, f)
+    nb:SetWidth(NAV_W) nb:SetHeight(40)
+    UI.BlizzSunken(nb)
+    nb:Hide()
+    self.navBox = nb
+  end
   -- the side menus: an icon, a name, a count on the right; the chosen one
   -- has a stripe on its left
   for _, g in ipairs(GROUPS) do
@@ -2406,8 +2532,8 @@ function UI:Create()
       if g.noNav then
         self.tabButtons[key] = self.groupButtons[g.key]
       else
-        local b = button(f, e.label, function() UI:ShowTab(key) end)
-        b:SetWidth(NAV_W) b:SetHeight(30)
+        local b = button(self.navBox or f, e.label, function() UI:ShowTab(key) end)
+        b:SetWidth(self.navBox and NAV_W - 10 or NAV_W) b:SetHeight(30)
         b.entry, b.tab = e, e
         b.label:ClearAllPoints()
         b.label:SetPoint("LEFT", b, "LEFT", 36, 0)
@@ -2669,20 +2795,29 @@ function UI:LayoutNav()
   end
   local navW = g.noNav and 0 or (NAV_W + NAV_GAP)
   local y = 0
+  local nb = self.navBox
   if not g.noNav then
     for _, en in ipairs(g.entries) do
       local b = self.tabButtons[en.key]
       if (officer or not en.officer) and not en.navAs then
         b:ClearAllPoints()
-        b:SetPoint("TOPLEFT", f, "TOPLEFT", UI.PadX(), -UI.TopY() - y)
+        if nb then b:SetPoint("TOPLEFT", nb, "TOPLEFT", 5, -5 - y)
+        else b:SetPoint("TOPLEFT", f, "TOPLEFT", UI.PadX(), -UI.TopY() - y) end
         b:Show()
         local badge = UI.badges[en.key]
         local okB, txt = true, ""
         if badge then okB, txt = pcall(badge) end
         b.badge:SetText(okB and txt or "")
-        y = y + 34
+        y = y + (nb and 30 or 34)
       end
     end
+  end
+  if nb then
+    nb:ClearAllPoints()
+    nb:SetPoint("TOPLEFT", f, "TOPLEFT", UI.PadX(), -UI.TopY())
+    nb:SetHeight(y + 10)
+    UI.ShowIf(nb, not g.noNav and y > 0)
+    if y > 0 then y = y + 14 end
   end
   local sum = self.summary
   local fill = UI.summaries[g.key]
@@ -5526,15 +5661,17 @@ function UI.builders.prefs(p)
         if groupL and not groupL:IsShown() then
           if y > 0 then y = y + 6 end
           groupL:ClearAllPoints()
-          groupL:SetPoint("TOPLEFT", p, "TOPLEFT", 4, -y - 2)
+          if p.navBox then groupL:SetPoint("TOPLEFT", p.navBox, "TOPLEFT", 9, -y - 8)
+          else groupL:SetPoint("TOPLEFT", p, "TOPLEFT", 4, -y - 2) end
           groupL:Show()
-          y = y + 16
+          y = y + (p.navBox and 18 or 16)
         end
         b:ClearAllPoints()
-        b:SetPoint("TOPLEFT", p, "TOPLEFT", 0, -y)
-        y = y + 28
+        if p.navBox then b:SetPoint("TOPLEFT", p.navBox, "TOPLEFT", 5, -y - 6) y = y + 25
+        else b:SetPoint("TOPLEFT", p, "TOPLEFT", 0, -y) y = y + 28 end
       end
     end
+    if p.navBox then p.navBox:SetHeight(y + 12) end
     for k, b in pairs(p.sectionButtons) do
       local on = k == p.section
       b.bgColor = on and bg or { 0.08, 0.08, 0.09 }
@@ -5569,11 +5706,17 @@ function UI.builders.prefs(p)
 
   -- the side menu: an icon, a name; the chosen one has a stripe on its left
   p.groupLabels = {}
+  if UI.Blizz() then
+    p.navBox = CreateFrame("Frame", nil, p)
+    p.navBox:SetWidth(SIDE)
+    p.navBox:SetPoint("TOPLEFT", p, "TOPLEFT", 0, 0)
+    UI.BlizzSunken(p.navBox)
+  end
   for _, sct in ipairs(SECTIONS) do
     local key = sct[1]
-    if sct.group then p.groupLabels[sct.group] = K.lbl(p, sct.group) end
-    local b = button(p, sct[2], function() showSection(key) end)
-    b:SetWidth(SIDE) b:SetHeight(25)
+    if sct.group then p.groupLabels[sct.group] = K.lbl(p.navBox or p, sct.group) end
+    local b = button(p.navBox or p, sct[2], function() showSection(key) end)
+    b:SetWidth(p.navBox and SIDE - 10 or SIDE) b:SetHeight(25)
     b.label:ClearAllPoints()
     b.label:SetPoint("LEFT", b, "LEFT", 28, 0)
     b.label:SetPoint("RIGHT", b, "RIGHT", -4, 0)

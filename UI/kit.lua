@@ -399,9 +399,13 @@ function K.seg(parent, items, onPick, height)
   flat(s, 0.06, 0.06, 0.07, 1, 0.42, 0.35, 0.12)
   local fill = s:CreateTexture(nil, "BORDER")
   fill:SetTexture(WHITE)
-  -- the Blizzard look: the picked one on the game's blue bar (as the
-  -- auction house's filters)
+  -- the Blizzard look: the game's small tabs, no box of our own
   local blz = UI.Blizz()
+  if blz then
+    s.SetBackdropColor, s.SetBackdropBorderColor = nil, nil
+    s:SetBackdrop(nil)
+    s.SetBackdropColor, s.SetBackdropBorderColor = function() end, function() end
+  end
   -- (the Blizzard look: a solid gold bar, lighter at the top, under the
   -- game's highlight glow)
   local shine
@@ -426,6 +430,7 @@ function K.seg(parent, items, onPick, height)
     local fs = UI.TitleText(text(b, height >= 24 and "GameFontHighlight" or "GameFontHighlightSmall", 0.8, 0.8, 0.8))
     fs:SetPoint("CENTER", b, "CENTER", 0, 0)
     b.label, b.key = fs, key
+    if blz then UI.BlizzTopTab(b) end
     function b:SetEnabledState(on)
       on = on and true or false
       self.enabledState = on
@@ -503,6 +508,12 @@ function K.seg(parent, items, onPick, height)
   -- the fill: its two edges move on their own, the leading one first, so
   -- it stretches toward the one picked and catches up (with a little give)
   function s:Paint(instant)
+    -- the Blizzard look: the game's tabs, the picked one active
+    if blz then
+      fill:Hide() glow:Hide() if shine then shine:Hide() end
+      for key, b in pairs(self.btns) do b.div:Hide() b:SetTabActive(key == self.current) end
+      return
+    end
     local t, bg, bd = UI:Accent()
     local fc = { bg[1] * 1.25 + 0.02, bg[2] * 1.25 + 0.02, bg[3] * 1.25 + 0.02 }
     if blz then fc = { 1, 0.82, 0 } glow:Hide() end
