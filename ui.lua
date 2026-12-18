@@ -852,19 +852,68 @@ local function editbox(parent, width, onChange, onEnter)
 end
 
 -- Hand-built (no UICheckButtonTemplate: some clients strip UI templates, and a
--- missing one makes CreateFrame throw).
+-- missing one makes CreateFrame throw). The kit's tick, as on Rankings'
+-- Wipes: a small amber square, a gold tick in it. c:Boxed() puts it in a
+-- box like the pickers' (on a page's bar or head).
+local TICK = "Interface\\AddOns\\BoW-EPGP\\Textures\\tick"
 local function checkbox(parent, label, onClick)
   local c = CreateFrame("CheckButton", uname("Check"), parent)
   c:SetWidth(22) c:SetHeight(22)
-  c:SetNormalTexture("Interface\\Buttons\\UI-CheckBox-Up")
-  c:SetPushedTexture("Interface\\Buttons\\UI-CheckBox-Down")
-  c:SetHighlightTexture("Interface\\Buttons\\UI-CheckBox-Highlight")
-  c:SetCheckedTexture("Interface\\Buttons\\UI-CheckBox-Check")
+  local rim = c:CreateTexture(nil, "ARTWORK")
+  rim:SetTexture("Interface\\Buttons\\WHITE8X8")
+  rim:SetVertexColor(1, 0.78, 0.35, 0.9)
+  rim:SetWidth(12) rim:SetHeight(12)
+  rim:SetPoint("LEFT", c, "LEFT", 5, 0)
+  local inner = c:CreateTexture(nil, "OVERLAY")
+  inner:SetTexture("Interface\\Buttons\\WHITE8X8")
+  inner:SetVertexColor(0.1, 0.09, 0.05, 1)
+  inner:SetWidth(10) inner:SetHeight(10)
+  inner:SetPoint("CENTER", rim, "CENTER", 0, 0)
+  local tick = c:CreateTexture(nil, "OVERLAY")
+  tick:SetTexture(TICK)
+  tick:SetVertexColor(1, 0.82, 0)
+  tick:SetWidth(12) tick:SetHeight(12)
+  tick:SetPoint("CENTER", rim, "CENTER", 0, 0)
+  tick:Hide()
+  c.rim, c.inner, c.tick = rim, inner, tick
   local t = UI.TitleText(text(c, "GameFontHighlightSmall"))
   t:SetPoint("LEFT", c, "RIGHT", 2, 0)
   t:SetText(label)
   c.labelText = t
-  c:SetScript("OnClick", function() if onClick then onClick(this, this:GetChecked() and true or false) end end)
+  -- the tick follows the button's own checked state
+  local function paint(self)
+    if self:GetChecked() then tick:Show() else tick:Hide() end
+    local on = self.enabledState ~= false and (not self.IsEnabled or self:IsEnabled() ~= 0)
+    rim:SetAlpha(on and 1 or 0.4) tick:SetAlpha(on and 1 or 0.4)
+  end
+  local set = c.SetChecked
+  function c:SetChecked(v) set(self, v) paint(self) end
+  local en, dis = c.Enable, c.Disable
+  function c:Enable() en(self) paint(self) end
+  function c:Disable() dis(self) paint(self) end
+  c:SetScript("OnClick", function()
+    paint(this)
+    -- ticked: it pops in
+    if this:GetChecked() and A and A.Tween then
+      A:Tween(this.tick, "pop", 19, 12, A:Dur("hover", 0.22), function(o, v) o:SetWidth(v) o:SetHeight(v) end)
+    end
+    if onClick then onClick(this, this:GetChecked() and true or false) end
+  end)
+  -- hover: the square lights up
+  c:SetScript("OnEnter", function() rim:SetVertexColor(1, 0.9, 0.55, 1) end)
+  c:SetScript("OnLeave", function() rim:SetVertexColor(1, 0.78, 0.35, 0.9) end)
+  -- in a box like the pickers': the label inside
+  function c:Boxed()
+    if self.boxed then return self end
+    self.boxed = true
+    flat(self, 0.16, 0.14, 0.06, 1, 0.42, 0.35, 0.12)
+    rim:ClearAllPoints() rim:SetPoint("LEFT", self, "LEFT", 7, 0)
+    t:ClearAllPoints() t:SetPoint("LEFT", self, "LEFT", 25, 0)
+    t:SetTextColor(0.93, 0.93, 0.93)
+    self:SetWidth(math.floor((t:GetStringWidth() or 60) + 34))
+    return self
+  end
+  paint(c)
   return c
 end
 
@@ -935,7 +984,8 @@ function UI:OpenMenu(owner, items, width, atCursor, onClose)
       local check = r:CreateTexture(nil, "ARTWORK")
       check:SetWidth(14) check:SetHeight(14)
       check:SetPoint("LEFT", r, "LEFT", 4, 0)
-      check:SetTexture("Interface\\Buttons\\UI-CheckBox-Check")
+      check:SetTexture(TICK)
+      check:SetVertexColor(1, 0.82, 0)
       r.check = check
       r.label = UI.TitleText(text(r, "GameFontHighlightSmall", 0.93, 0.93, 0.93, "LEFT"))
       r.label:SetPoint("LEFT", r, "LEFT", 22, 0)
@@ -2496,7 +2546,7 @@ function UI.builders.standings(p)
     sepgp_groupbyarmor, sepgp_groupbyrole = false, false
     UI.kitReveal = GetTime()
     p:Refresh()
-  end)
+  end):Boxed()
   group.gap = 14
   bar:Set({ showL, cls, group })
   bar:Actions(function()

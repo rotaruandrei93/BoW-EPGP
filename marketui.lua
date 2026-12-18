@@ -481,8 +481,8 @@ UI.builders.census = function(p)
     return { { text = "Refresh", func = function() askCensus(false) end },
       { text = "New Scan", func = function() askCensus(true) end } }
   end)
-  local m60 = K.checkbox(head, "Level 60 Only", function(_, v) p.max = v and true or false p.grow = true p:Refresh() p.grow = nil end)
-  m60:SetPoint("RIGHT", head.more, "LEFT", -m60.labelText:GetStringWidth() - 16, 0)
+  local m60 = K.checkbox(head, "Level 60 Only", function(_, v) p.max = v and true or false p.grow = true p:Refresh() p.grow = nil end):Boxed()
+  m60:SetPoint("RIGHT", head.more, "LEFT", -8, 0)
   p.m60 = m60
   local seg = K.headSeg(head, { { "all", "Everyone" }, { "alliance", "Alliance" }, { "horde", "Horde" } }, function(key)
     p.side = key p.grow = true p:Refresh() p.grow = nil

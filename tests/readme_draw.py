@@ -172,15 +172,7 @@ def draw(path, out):
                 d.rectangle((x0, y0, x1, y1), fill=bg)
             if border:
                 d.rectangle((x0, y0, x1, y1), outline=border[:3] + (255,))
-            if row[6] == "CheckButton":
-                # the game's tick box: a dark square, gold edge, a tick when on
-                cx, cy = (x0 + x1) / 2, (y0 + y1) / 2
-                q = min(x1 - x0, y1 - y0) * 0.36
-                d.rounded_rectangle((cx - q, cy - q, cx + q, cy + q), 3, fill=(20, 18, 12, 255),
-                                    outline=(200, 160, 60, 255), width=2)
-                if len(row) > 9 and row[9] == "1":
-                    d.line(((cx - q * 0.55, cy), (cx - q * 0.1, cy + q * 0.5), (cx + q * 0.65, cy - q * 0.55)),
-                           fill=(255, 209, 0, 255), width=max(2, int(q * 0.35)), joint="curve")
+            # (a check button draws its own tick box: its textures follow)
         elif kind == "TEX":
             c = rgba(row[6])
             tex = row[7] if len(row) > 7 else ""
