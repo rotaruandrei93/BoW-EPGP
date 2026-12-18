@@ -693,17 +693,20 @@ function R:Window()
     l:Hide()
     f.lines[i] = l
   end
-  f.finish = button(f, "Finish now", function() R:FinishNow() end)
+  local K = sepgp_ui.kit
+  f.finish = K.primary(f, "Finish Now", function() R:FinishNow() end)
+  f.finish:SetHeight(22)
   f.cancel = button(f, "Cancel", function() R:Cancel() end, true)
   -- who gets it: picked from a menu; with Settings > Loot > "Award to the
   -- winner", one click to the next winner (right-click: the menu)
-  f.award = button(f, "Give to", function(b)
+  f.award = K.primary(f, "Give to", function(b)
     local res = R.result
     if sepgp:OneClickAward() and arg1 ~= "RightButton" and res and not res.none and res.winners[R.awardIndex or 1] then
       R:AwardNext()
     else R:GiveMenu(b) end
   end)
   f.award:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+  f.award:SetHeight(22)
   f.raidroll = button(f, "Raid roll", function()
     local r = R.result
     if r then R:RaidRoll({ link = r.link, slot = r.slot }, r.count) end
@@ -713,8 +716,7 @@ function R:Window()
   f.bank = button(f, "Bank", function() R:SendTo("bank") end)
   f.de = button(f, "D/E", function() R:SendTo("de") end)
   -- the master looter's own roll: here, not in a popup of its own
-  f.mineHead = text(f, "GameFontNormalSmall", 1, 0.82, 0, "LEFT")
-  f.mineHead:SetText("YOUR ROLL")
+  f.mineHead = K.lbl(f, "Your roll")
   f.mine = {}
   for i = 1, 3 do
     local b = button(f, "MS", function()
@@ -946,49 +948,59 @@ function R:Refresh()
     end
   end
   y = y + 6
-  -- your own roll, while it runs
+  -- the actions, from the right edge inward: the main one (gold) last
+  local order = { f.raidroll, f.bank, f.de, f.done, f.cancel, f.finish, f.award }
+  local acts, actW = {}, 0
+  for _, b in ipairs(order) do
+    sepgp_ui.ShowIf(b, want[b])
+    if want[b] then table.insert(acts, b) actW = actW + (b:GetWidth() or 60) + 6 end
+  end
+  -- your own roll, while it runs: one joined switch on the left
   local mine, clicked = self:MyButtons()
+  local mineW = 0
   if table.getn(mine) > 0 then
     f.mineHead:ClearAllPoints()
-    f.mineHead:SetPoint("TOPLEFT", f, "TOPLEFT", 10, -(y + 6))
+    f.mineHead:SetPoint("TOPLEFT", f, "TOPLEFT", 10, -(y + 7))
     f.mineHead:Show()
-    local bx = 10 + (f.mineHead:GetStringWidth() or 60) + 10
-    local bw = math.floor((FW - bx - 10 - 6 * (table.getn(mine) - 1)) / table.getn(mine))
+    local bx = 10 + (f.mineHead:GetStringWidth() or 60) + 8
     for i = 1, 3 do
       local b, def = f.mine[i], mine[i]
       if def then
         b.key = def.key
-        b:SetWidth(bw)
-        b.label:SetWidth(bw - 8)
         b:SetLabel(def.label)
+        local bw = math.max(40, (b.label:GetStringWidth() or 20) + 22)
+        b:SetWidth(bw)
+        b.label:SetWidth(bw - 6)
         b:SetEnabledState(not clicked[def.key])
         b:ClearAllPoints()
         b:SetPoint("TOPLEFT", f, "TOPLEFT", bx, -y)
         b:Show()
-        bx = bx + bw + 6
+        -- (joined: each one touches the next)
+        bx = bx + bw - 1
       else
         b:Hide()
       end
     end
-    y = y + 30
+    mineW = bx
+    -- no room beside it for the actions: they go under it
+    if mineW + 10 + actW > FW - 4 then y = y + 30 mineW = 0 end
   else
     f.mineHead:Hide()
     for i = 1, 3 do f.mine[i]:Hide() end
   end
-  -- the buttons: in rows, never past the window's edge
-  local W = FW
-  local x, rowH = 10, 0
-  for _, b in ipairs({ f.award, f.raidroll, f.bank, f.de, f.finish, f.cancel, f.done }) do
-    sepgp_ui.ShowIf(b, want[b])
-    if want[b] then
-      local bw = b:GetWidth() or 60
-      if x > 10 and x + bw > W - 10 then x = 10 y = y + 26 end
-      b:ClearAllPoints()
-      b:SetPoint("TOPLEFT", f, "TOPLEFT", x, -y)
-      x = x + bw + 6
-      rowH = 28
-    end
+  -- the actions, right-aligned, in rows that never run past the edge
+  local rowH = 0
+  local x = FW - 10
+  for i = table.getn(acts), 1, -1 do
+    local b = acts[i]
+    local bw = b:GetWidth() or 60
+    if x < FW - 10 and x - bw < 10 + (y == 0 and 0 or 0) + mineW then x = FW - 10 y = y + 26 mineW = 0 end
+    b:ClearAllPoints()
+    b:SetPoint("TOPRIGHT", f, "TOPLEFT", x, -y)
+    x = x - bw - 6
+    rowH = 28
   end
+  if table.getn(mine) > 0 and rowH == 0 then rowH = 30 end
   y = y + rowH
   f:SetHeight(y + 6)
   self:RefreshTimer()
