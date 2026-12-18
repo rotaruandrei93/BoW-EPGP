@@ -117,6 +117,9 @@ end
 function sepgp:CreateBidPopup()
   if sepgp_bid_popup then return sepgp_bid_popup end
   local text, flat, button = S().text, S().flat, S().button
+  -- (the Blizzard look: more room inside the game's thick border; read
+  -- here, once the settings are loaded)
+  if S().Blizz() then PAD = 14 INNER = W - 2 * PAD end
 
   local f = CreateFrame("Frame", "SepgpBidPopup", UIParent)
   if sepgp_scale then sepgp_scale(f, "popup") end

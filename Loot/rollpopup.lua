@@ -153,6 +153,9 @@ end
 function P:Frame()
   if self.frame then return self.frame end
   local U = sepgp_ui
+  -- (the Blizzard look: more room inside the game's thick border; read
+  -- here, once the settings are loaded)
+  if U.Blizz() then PAD = 14 INNER = W - 2 * PAD end
   local text, flat, button, glowBar = U.text, U.flat, U.button, U.glowBar
   local f = CreateFrame("Frame", "BoWEPGPRollPopup", UIParent)
   if sepgp_scale then sepgp_scale(f, "popup") end

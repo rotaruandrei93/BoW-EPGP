@@ -402,7 +402,17 @@ function K.seg(parent, items, onPick, height)
   -- the Blizzard look: the picked one on the game's blue bar (as the
   -- auction house's filters)
   local blz = UI.Blizz()
-  if blz then fill:SetTexture("Interface\\QuestFrame\\UI-QuestLogTitleHighlight") end
+  -- (the Blizzard look: a solid gold bar, lighter at the top, under the
+  -- game's highlight glow)
+  local shine
+  if blz then
+    shine = s:CreateTexture(nil, "ARTWORK")
+    shine:SetTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight")
+    shine:SetBlendMode("ADD")
+    shine:SetVertexColor(1, 0.82, 0, 0.6)
+    shine:SetPoint("TOPLEFT", fill, "TOPLEFT", 0, 0)
+    shine:SetPoint("BOTTOMRIGHT", fill, "BOTTOMRIGHT", 0, 0)
+  end
   local glow = s:CreateTexture(nil, "BORDER")
   glow:SetTexture(WHITE)
   glow:SetBlendMode("ADD")
@@ -496,7 +506,11 @@ function K.seg(parent, items, onPick, height)
     local t, bg, bd = UI:Accent()
     local fc = { bg[1] * 1.25 + 0.02, bg[2] * 1.25 + 0.02, bg[3] * 1.25 + 0.02 }
     if blz then fc = { 1, 0.82, 0 } glow:Hide() end
-    fill:SetVertexColor(fc[1], fc[2], fc[3], 1)
+    if blz then
+      fill:SetGradientAlpha("VERTICAL", 0.36, 0.26, 0.02, 1, 0.62, 0.47, 0.08, 1)
+    else
+      fill:SetVertexColor(fc[1], fc[2], fc[3], 1)
+    end
     self:SetBackdropBorderColor(bd[1], bd[2], bd[3], 1)
     for _, b in pairs(self.btns) do b.div:SetVertexColor(bd[1], bd[2], bd[3], 0.8) end
     for key, b in pairs(self.btns) do
@@ -505,7 +519,8 @@ function K.seg(parent, items, onPick, height)
       elseif key == self.current then b.label:SetTextColor(t[1], t[2], t[3]) else b.label:SetTextColor(0.78, 0.78, 0.78) end
     end
     local b = self.current and self.btns[self.current]
-    if not (b and b.x) then fill:Hide() glow:Hide() return end
+    if not (b and b.x) then fill:Hide() glow:Hide() if shine then shine:Hide() end return end
+    if shine then shine:Show() end
     fill:Show() if blz then glow:Hide() else glow:Show() end
     local to = { b.x, b.x + b.w }
     -- (already sliding to this very spot: a repaint lets it finish; a hover

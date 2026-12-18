@@ -763,8 +763,8 @@ UI.BLZ_WIN = { bgFile = "Interface\\DialogFrame\\UI-DialogBox-Background", edgeF
 -- quest log's and the options window's), tiled. Older clients without it:
 -- the dialog background. (SetTexture says whether the file loaded, when the
 -- client reports it at all: a file every client has is tried first.)
-UI.BLZ_STONES = { { "Interface\\FrameGeneral\\UI-Background-Rock", 256 },
-  { "Interface\\FrameGeneral\\UI-Background-Marble", 256 } }
+UI.BLZ_STONES = { { "Interface\\FrameGeneral\\UI-Background-Rock", 128 },
+  { "Interface\\FrameGeneral\\UI-Background-Marble", 128 } }
 function UI.BlizzStone(tx)
   local reports = tx:SetTexture("Interface\\DialogFrame\\UI-DialogBox-Background")
   tx.tileSize = 64
@@ -1924,6 +1924,8 @@ end
 local function list(parent, columns, nrows, decorate)
   local L = CreateFrame("Frame", nil, parent)
   L.rows, L.data, L.offset = {}, {}, 0
+  -- (the Blizzard look: rows inside the box's thick border, not over it)
+  local RX = UI.Blizz() and 4 or 0
   -- rows for the shortest row height (Settings > Windows), so a compact list
   -- fills its space too
   nrows = math.ceil(nrows * ROW_H / 16)
@@ -1948,7 +1950,7 @@ local function list(parent, columns, nrows, decorate)
   for i, col in ipairs(columns) do
     -- a header is a button: L.onHeaderClick(i), when set, sorts by it
     local hb = CreateFrame("Button", nil, L)
-    hb:SetPoint("TOPLEFT", L, "TOPLEFT", x, 2)
+    hb:SetPoint("TOPLEFT", L, "TOPLEFT", x + RX, 2)
     hb:SetWidth(col.width) hb:SetHeight(16)
     local h = UI.AccentText(text(hb, "GameFontNormalSmall", 1, 0.72, 0.3, col.justify or "LEFT"))
     h:SetAllPoints(hb)
@@ -1972,13 +1974,13 @@ local function list(parent, columns, nrows, decorate)
   local line = L:CreateTexture(nil, "ARTWORK")
   line:SetTexture(0.2, 0.2, 0.23, 1)
   line:SetHeight(1)
-  line:SetPoint("TOPLEFT", L, "TOPLEFT", 0, -15)
-  line:SetPoint("TOPRIGHT", L, "TOPRIGHT", -14, -15)
+  line:SetPoint("TOPLEFT", L, "TOPLEFT", RX, -15)
+  line:SetPoint("TOPRIGHT", L, "TOPRIGHT", -14 - RX, -15)
   for r = 1, nrows do
     local row = CreateFrame("Button", nil, L)
     row:SetHeight(L.rowH)
-    row:SetPoint("TOPLEFT", L, "TOPLEFT", 0, -18 - (r - 1) * L.rowH)
-    row:SetPoint("RIGHT", L, "RIGHT", -14, 0)
+    row:SetPoint("TOPLEFT", L, "TOPLEFT", RX, -18 - (r - 1) * L.rowH)
+    row:SetPoint("RIGHT", L, "RIGHT", -14 - RX, 0)
     row:RegisterForClicks("LeftButtonUp", "RightButtonUp")
     row.isListRow = true
     local hl = row:CreateTexture(nil, "BACKGROUND")
@@ -2104,8 +2106,8 @@ local function list(parent, columns, nrows, decorate)
       A:Stop(row, "reveal")
       row.revealAt, row.revealAt2 = nil, nil
       row:ClearAllPoints()
-      row:SetPoint("TOPLEFT", self, "TOPLEFT", 0, -18 - (r - 1) * step)
-      row:SetPoint("RIGHT", self, "RIGHT", -14, 0)
+      row:SetPoint("TOPLEFT", self, "TOPLEFT", RX, -18 - (r - 1) * step)
+      row:SetPoint("RIGHT", self, "RIGHT", -14 - RX, 0)
       for _, c in ipairs(row.cells) do c:SetHeight(step) end
     end
   end
@@ -2218,6 +2220,8 @@ end
 -- auction house's filters, gold names in a thin box, the picked one on a
 -- blue bar.
 function UI.TopY() return UI.Blizz() and 46 or 76 end
+-- the space inside the window's sides: more inside the game's thick border
+function UI.PadX() return UI.Blizz() and 18 or 14 end
 local TAB_TEX = "Interface\\PaperDollInfoFrame\\UI-Character-"
 function UI.BlizzTab(b)
   -- (the panel button's art off: a texture in the HIGHLIGHT layer shows on
@@ -2250,6 +2254,14 @@ function UI.BlizzTab(b)
     if on then self.label:SetTextColor(1, 1, 1) else self.label:SetTextColor(1, 0.82, 0) end
     -- (the picked tab doesn't light up on hover, as the game's)
     hl:SetAlpha(on and 0 or 1)
+    -- the others tucked behind the window, their tops under its border (so
+    -- they hang from it), the picked one in front of it, joined to it
+    self.tabIsOn = on and true or false
+    local p = self:GetParent()
+    if p and p.GetFrameLevel and self.SetFrameLevel then
+      local lv = p:GetFrameLevel() or 1
+      self:SetFrameLevel(on and lv + 5 or math.max(0, lv - 1))
+    end
   end
   b:SetTabActive(false)
 end
@@ -2294,7 +2306,7 @@ function UI:Create()
   if self.frame then return self.frame end
   local f = CreateFrame("Frame", "BoWEPGPMainFrame", UIParent)
   if sepgp_scale then sepgp_scale(f, "ui") end
-  f:SetWidth(FULL_W) f:SetHeight(H - (UI.Blizz() and 30 or 0))
+  f:SetWidth(FULL_W + (UI.Blizz() and 8 or 0)) f:SetHeight(H - (UI.Blizz() and 30 or 0))
   self.pendingH = tonumber(self:State().extraH)
   f:SetFrameStrata("HIGH")
   -- in front of other addons' frames on the same layer (Outfitter's bar,
@@ -2311,7 +2323,14 @@ function UI:Create()
     sepgp_ui_pos = { p, rp, x, y }
   end)
   f:SetScript("OnHide", function() UI:CloseMenu() end)
-  f:SetScript("OnShow", function() if this.Raise then this:Raise() end end)
+  -- (raising it moves its frames up: the tabs go back behind and in front)
+  local function relevel()
+    for _, b in pairs(UI.groupButtons or {}) do
+      if b.SetTabActive and b.tabIsOn ~= nil then b:SetTabActive(b.tabIsOn) end
+    end
+  end
+  f:SetScript("OnShow", function() if this.Raise then this:Raise() end relevel() end)
+  if UI.Blizz() then f:SetScript("OnMouseUp", function() relevel() end) end
   local pos = sepgp_ui_pos
   if type(pos) == "table" and pos[1] then
     f:SetPoint(pos[1], UIParent, pos[2], pos[3], pos[4])
@@ -2475,7 +2494,7 @@ function UI:Create()
   -- (its own size: the window widens for the Settings preview, the pages
   -- don't)
   local content = CreateFrame("Frame", nil, f)
-  content:SetPoint("TOPLEFT", f, "TOPLEFT", 14, -UI.TopY())
+  content:SetPoint("TOPLEFT", f, "TOPLEFT", UI.PadX(), -UI.TopY())
   self.navW = 0
   content:SetWidth(W - 28) content:SetHeight(H - 106)
   self.content = content
@@ -2483,10 +2502,10 @@ function UI:Create()
   if self.pendingH then local e = self.pendingH self.pendingH = nil self:Grow(e) end
 
   local foot = text(f, "GameFontDisableSmall", 0.66, 0.66, 0.66)
-  foot:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 14, 10)
+  foot:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", UI.PadX(), UI.Blizz() and 14 or 10)
   self.foot = foot
   local hint = text(f, "GameFontDisableSmall", 0.66, 0.66, 0.66, "RIGHT")
-  hint:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -14, 10)
+  hint:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -UI.PadX(), UI.Blizz() and 14 or 10)
   hint:SetText("/bowepgp  ·  drag the title to move")
 
   if sepgp_pfui and sepgp_pfui.Register then
@@ -2600,7 +2619,7 @@ function UI:LayoutTabs()
       if g.officer and not officer then b:Hide()
       else
         b:ClearAllPoints()
-        b:SetPoint("TOPLEFT", self.frame, "BOTTOMLEFT", x, 3)
+        b:SetPoint("TOPLEFT", self.frame, "BOTTOMLEFT", x, 8)
         b.tabX = x
         b:Show()
         x = x + b:GetWidth() - 16
@@ -2655,7 +2674,7 @@ function UI:LayoutNav()
       local b = self.tabButtons[en.key]
       if (officer or not en.officer) and not en.navAs then
         b:ClearAllPoints()
-        b:SetPoint("TOPLEFT", f, "TOPLEFT", 14, -UI.TopY() - y)
+        b:SetPoint("TOPLEFT", f, "TOPLEFT", UI.PadX(), -UI.TopY() - y)
         b:Show()
         local badge = UI.badges[en.key]
         local okB, txt = true, ""
@@ -2671,7 +2690,7 @@ function UI:LayoutNav()
   if fill then okS, ic, label, value, sub, tip, go = pcall(fill) end
   if okS and ic then
     sum:ClearAllPoints()
-    sum:SetPoint("TOPLEFT", f, "TOPLEFT", 14, -UI.TopY() - y - 6)
+    sum:SetPoint("TOPLEFT", f, "TOPLEFT", UI.PadX(), -UI.TopY() - y - 6)
     sum.icon:SetTexture(ICONS .. ic)
     sum.label:SetText(label or "") sum.value:SetText(value or "") sum.sub:SetText(sub or "")
     sum.tip = type(tip) == "table" and tip or nil
@@ -2682,7 +2701,7 @@ function UI:LayoutNav()
   end
   -- the pages keep their width; the window grows by the side menu
   self.content:ClearAllPoints()
-  self.content:SetPoint("TOPLEFT", f, "TOPLEFT", 14 + navW, -UI.TopY())
+  self.content:SetPoint("TOPLEFT", f, "TOPLEFT", UI.PadX() + navW, -UI.TopY())
   self.navW = navW
   self.content:SetWidth(g.noNav and UI.SETTINGS_W or (W - 28))
 end

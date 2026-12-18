@@ -27,7 +27,7 @@ test("the window: the game's dialog frame; buttons, tick boxes and dropdowns the
   ok(UI.groupButtons.guild.tabOff[1].__shown, "Guild's not")
   ok(not raidTab.blzHl, "no panel-button glow on a tab's hover")
   local _, _, _, _, ty = raidTab:GetPoint(1)
-  ok(ty <= 3, "the tabs hang from the window's bottom edge")
+  ok(ty > 0 and raidTab.tabIsOn, "the tabs tucked under the window's border, the picked one in front")
   -- the side menu: the picked one on the blue bar
   ok(UI.tabButtons.standings.SetTabActive, "side menu as the game's filters")
   -- no modern motion

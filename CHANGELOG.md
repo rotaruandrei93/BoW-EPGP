@@ -10,7 +10,8 @@
   - the game's scroll bars (arrows and knob), options sliders, status bars and close buttons, in every window: the bid window, the roll popup, the loot window, the "You Won" banner and the Settings preview too;
   - solid windows on the game's textured stone background (as the quest log and the options window), whatever the see-through setting;
   - no animations: things appear at once, as the game's windows do.
-  - the tabs under the window sit close together and hang below its border, the picked one doesn't light up on hover, and the switches (In the Raid / Guild / Alts) keep their gold bar inside the box.
+  - the tabs under the window sit close together, tucked under its border, with the picked one in front; it doesn't light up on hover;
+  - the switches (In the Raid / Guild / Alts) show the picked one on a solid gold bar inside the box; list highlights stay inside their box, and texts keep clear of the thick border.
 
   It uses the textures already in the game client, so nothing of Blizzard's is shipped with the addon. The look applies after a reload: click **Reload Now** under it, or type `/reload`.
 - **Raid Night → After is now an overview instead of plain text:**
