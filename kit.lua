@@ -169,6 +169,7 @@ function K.primary(parent, label, onClick)
   end
   local en = b.SetEnabledState
   function b:SetEnabledState(on)
+    on = on and true or false
     local was = self.enabledState
     en(self, on)
     paintPrimary(self)
@@ -404,6 +405,7 @@ function K.seg(parent, items, onPick, height)
     fs:SetPoint("CENTER", b, "CENTER", 0, 0)
     b.label, b.key = fs, key
     function b:SetEnabledState(on)
+      on = on and true or false
       self.enabledState = on
       if on then self:Enable() self.label:SetAlpha(1) else self:Disable() self.label:SetAlpha(0.4) end
     end
@@ -779,3 +781,19 @@ function K.headMore(h, fn)
   end
   return more
 end
+
+-- a head for two pages that are one (Raid Night: Before / After): its
+-- switch goes to the other page. items: { { entryKey, label }, ... }
+function K.pairHead(p, icon, title, items, current)
+  local h = K.head(p, icon, title)
+  local s = K.headSeg(h, items, function(key) UI:ShowTab(key) end)
+  s:Set(current, true)
+  p:SetScript("OnShow", function() s:Set(current, true) end)
+  h.seg = s
+  return h
+end
+
+-- something that takes any call and does nothing (a part a page no longer
+-- shows, still named by its code)
+local nothing = function() end
+K.null = setmetatable({}, { __index = function() return nothing end })

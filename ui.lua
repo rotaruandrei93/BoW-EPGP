@@ -353,9 +353,9 @@ local GROUPS = {
     { key = "points", label = "Points", icon = "INV_Misc_Coin_01", officer = true },
     { key = "loot", label = "Loot", icon = "INV_Misc_Bag_10", officer = true },
     { key = "raidnight", label = "Raid night", icon = "Spell_Nature_TimeStop", officer = true },
-    { key = "raidprep", label = "Raid prep", icon = "INV_Potion_41", officer = true },
+    { key = "raidprep", label = "Raid prep", icon = "INV_Potion_41", officer = true, navAs = "raidnight" },
     { key = "settings", label = "Guild config", icon = "INV_Misc_Book_11", officer = true },
-    { key = "backups", label = "Decay & Backups", icon = "INV_Misc_Book_07", officer = true },
+    { key = "backups", label = "Decay & Backups", icon = "INV_Misc_Book_07", officer = true, navAs = "settings" },
   } },
   { key = "prefs", label = "Settings", icon = "INV_Misc_Wrench_01", noNav = true, entries = {
     { key = "prefs", label = "Settings" },
@@ -2809,9 +2809,13 @@ end
 
 function UI.builders.points(p)
   local cw = (W - 28 - 14) / 2
+  local K = UI.kit
+  -- the head: Points, what's going on in the raid
+  local head = K.head(p, "INV_Misc_Coin_01", "Points")
+  p.head = head
   -- EP to the raid
-  local a = card(p, "EP to the raid")
-  a:SetPoint("TOPLEFT", p, "TOPLEFT", 0, 0)
+  local a = card(p, "The Raid")
+  a:SetPoint("TOPLEFT", p, "TOPLEFT", 0, -44)
   a:SetWidth(cw) a:SetHeight(220)
   p.reason = { text = "Raid EP", reason = "Raid EP" }
   local reason = dropdown(a, cw - 24, function()
@@ -2835,7 +2839,7 @@ function UI.builders.points(p)
     p:UpdateLabels()
   end)
   online:SetPoint("TOPLEFT", a, "TOPLEFT", 10, -120)
-  local award = button(a, "Award", function()
+  local award = K.primary(a, "Award", function(this)
     local n = tonumber(amount:GetText() or "")
     if not n or n <= 0 or n >= sepgp.VARS.max or n ~= math.floor(n) then
       say(string.format("Enter a whole number of EP from 1 to %d.", sepgp.VARS.max - 1))
@@ -2843,31 +2847,32 @@ function UI.builders.points(p)
     end
     if GetNumRaidMembers() == 0 then say("You are not in a raid.") return end
     sepgp:award_raid_ep(n, p.reason.reason)
+    this:Flash()
     p:Refresh()
   end)
   award:SetPoint("TOPLEFT", a, "TOPLEFT", 12, -152)
   p.reasonBtn, p.online, p.award = reason, online, award
 
   -- One player
-  local b = card(p, "One player")
+  local b = card(p, "One Player")
   b:SetPoint("TOPLEFT", a, "TOPRIGHT", 14, 0)
   b:SetWidth(cw) b:SetHeight(220)
   local player = editbox(b, 160, function() p:UpdateLabels() end)
   labelled(b, "Player", player, 12, -34)
   p.kind = "EP"
-  local epBox, gpBox
-  epBox = checkbox(b, "EP", function() p.kind = "EP" p:UpdateLabels() end)
-  gpBox = checkbox(b, "GP", function() p.kind = "GP" p:UpdateLabels() end)
-  epBox:SetPoint("TOPLEFT", b, "TOPLEFT", 10, -78)
-  gpBox:SetPoint("LEFT", epBox, "RIGHT", 40, 0)
+  -- EP or GP: one switch
+  local kindSeg = K.seg(b, { { "EP", "EP" }, { "GP", "GP" } }, function(k) p.kind = k p:UpdateLabels() end, 22)
+  kindSeg:SetPoint("TOPLEFT", b, "TOPLEFT", 12, -78)
+  local epBox, gpBox = kindSeg.btns.EP, kindSeg.btns.GP
+  p.kindSeg = kindSeg
   local amt = editbox(b, 70, function() p:UpdateLabels() end)
   local amtL = text(b, "GameFontDisableSmall", 0.66, 0.66, 0.66)
   amtL:SetText("Amount")
-  amtL:SetPoint("LEFT", gpBox, "RIGHT", 40, 0)
+  amtL:SetPoint("LEFT", kindSeg, "RIGHT", 16, 0)
   amt:SetPoint("LEFT", amtL, "RIGHT", 6, 0)
   local why = editbox(b, cw - 24)
   labelled(b, "Reason (shows in the log)", why, 12, -108)
-  local give = button(b, "Give", function()
+  local give = K.primary(b, "Give", function(this)
     local name = properName(player:GetText())
     local n = tonumber(amt:GetText() or "")
     if not name then say("Type a player name.") return end
@@ -2887,6 +2892,7 @@ function UI.builders.points(p)
       sepgp:givename_gp(name, n, "", nil, r)
     end
     say(string.format("%+d %s to %s (%s).", n, p.kind, name, r))
+    this:Flash()
     amt:SetText("")
     why:SetText("")
     p:UpdateLabels()
@@ -2940,7 +2946,7 @@ function UI.builders.points(p)
     p:Refresh()
   end)
   sbRemove:SetPoint("LEFT", sbAdd, "RIGHT", 6, 0)
-  local sbClear = button(sb, "Clear", function() SB:Clear() p:Refresh() end, true)
+  local sbClear = K.armed(button(sb, "Clear", nil, true), function() SB:Clear() p:Refresh() end)
   sbClear:SetPoint("LEFT", sbRemove, "RIGHT", 6, 0)
   local sbOnline = button(sb, "Add online", function()
     local n = 0
@@ -2957,11 +2963,11 @@ function UI.builders.points(p)
     p:Refresh()
   end)
   sbInclude:SetPoint("TOPLEFT", sb, "TOPLEFT", 356, -42)
-  local sbGive = button(sb, "Give EP to standby", function()
+  local sbGive = K.primary(sb, "Give EP to Standby", function(this)
     local n = tonumber(amount:GetText() or "")
     if not n or n <= 0 or n ~= math.floor(n) then say("Enter the EP amount in the EP to the raid box.") return end
     local got = sepgp:award_standby_ep(n, "Standby EP")
-    if got == 0 then say("Nobody on standby (outside the raid).") else say(string.format("%d EP to %d on standby.", n, got)) end
+    if got == 0 then say("Nobody on standby (outside the raid).") else say(string.format("%d EP to %d on standby.", n, got)) this:Flash() end
     p:Refresh()
   end)
   sbGive:SetPoint("TOPRIGHT", sb, "TOPRIGHT", -12, -44)
@@ -2989,8 +2995,7 @@ function UI.builders.points(p)
     self.sbGive:SetLabel(string.format("Give %d EP to %d on standby", n, sbn))
     self.sbGive:SetEnabledState(n > 0 and sbn > 0)
     self.award:SetEnabledState(inRaid and n > 0)
-    self.epBox:SetChecked(self.kind == "EP")
-    self.gpBox:SetChecked(self.kind == "GP")
+    self.kindSeg:Set(self.kind)
     local who = properName(self.player:GetText()) or "player"
     local a = tonumber(self.amt:GetText() or "") or 0
     self.give:SetLabel(string.format("Give %+d %s to %s", a, self.kind, who))
@@ -3012,6 +3017,11 @@ function UI.builders.points(p)
       or "Nobody on standby. Add players who are ready to come but not in the raid.")
     self.sbInclude:SetChecked(sepgp_standbyMod:IncludeInRaidEP())
     self:UpdateLabels()
+    -- the head's line: the raid now
+    local inRaid = GetNumRaidMembers() > 0
+    local n = table.getn(sepgp_standbyMod:NotInRaid())
+    self.head:Set(nil, (inRaid and string.format("%d in the raid", raidCount(false)) or "Not in a raid")
+      .. (n > 0 and string.format(" · %d on standby", n) or "") .. (sepgp_bossaward_auto and " · boss-kill EP automatic" or ""))
   end
 end
 
@@ -3250,40 +3260,41 @@ local function lootDayLabel(day)
 end
 
 function UI.builders.loot(p)
-  -- top: find (player or item), which bids, and the officer's buttons
-  local fl = text(p, "GameFontDisableSmall", 0.66, 0.66, 0.66)
-  fl:SetText("Find")
-  fl:SetPoint("TOPLEFT", p, "TOPLEFT", 0, -4)
-  local find = editbox(p, 140, function() p:Refresh() end)
-  find:SetPoint("LEFT", fl, "RIGHT", 6, 0)
-  p.find = find
+  local K = UI.kit
+  -- the head: Loot, the totals; Find (player or item). The bar: which bids;
+  -- Pending Trades and Clear in "..."
+  local head = K.head(p, "INV_Misc_Bag_10", "Loot")
+  local find = K.find(head, 150, function() p:Refresh() end)
+  p.find, p.head = find, head
+  local bar = K.bar(p)
   p.bidFilter = nil
-  local bids = dropdown(p, 110, function()
-    local out = { { text = "All bids", value = false, checked = not p.bidFilter } }
+  local bids = dropdown(bar, 130, function()
+    local out = { { text = "All Bids", value = false, checked = not p.bidFilter } }
     for _, b in ipairs(LOOT_BIDS) do
-      table.insert(out, { text = "|cff" .. b[3] .. b[1] .. "|r only", value = b[1], checked = p.bidFilter == b[1] })
+      table.insert(out, { text = "|cff" .. b[3] .. b[1] .. "|r Only", value = b[1], checked = p.bidFilter == b[1] })
     end
-    table.insert(out, { text = "Not handed out", value = "none", checked = p.bidFilter == "none" })
+    table.insert(out, { text = "Not Handed Out", value = "none", checked = p.bidFilter == "none" })
     return out
   end, function(v) p.bidFilter = v or nil p:Refresh() end)
-  bids:SetPoint("LEFT", find, "RIGHT", 10, 0)
+  bids.squeeze = true
   p.bids = bids
-  local clear = button(p, "Clear list", function() StaticPopup_Show("SEPGP_UI_CLEAR_LOOT") end)
-  clear:SetPoint("TOPRIGHT", p, "TOPRIGHT", 0, 0)
-  local trades = button(p, "Pending trades", function() sepgp:listPendingTrades() end)
-  trades:SetPoint("RIGHT", clear, "LEFT", -6, 0)
-  p.trades = trades
-
-  -- the totals: items, GP and how many of each bid
-  local sum = card(p)
-  sum:SetPoint("TOPLEFT", p, "TOPLEFT", 0, -30)
-  sum:SetPoint("TOPRIGHT", p, "TOPRIGHT", 0, -30)
-  sum:SetHeight(26)
-  local sumText = text(sum, "GameFontHighlightSmall")
-  sumText:SetPoint("LEFT", sum, "LEFT", 10, 0)
-  local sumRight = text(sum, "GameFontDisableSmall", 0.66, 0.66, 0.66, "RIGHT")
-  sumRight:SetPoint("RIGHT", sum, "RIGHT", -10, 0)
-  sumRight:SetText("Shift+click: link in chat · Ctrl+click: try on")
+  local hint = K.lbl(bar, "")
+  hint.SetText = nil
+  hint:SetText("Shift+click: link in chat · Ctrl+click: try on")
+  hint.gap = 16
+  bar:Set({ K.lbl(bar, "Show"), bids, hint })
+  local trades = { label = "Pending Trades" }
+  function trades:SetLabel(t) self.label = t end
+  bar:Actions(function()
+    return { { text = trades.label, func = function() sepgp:listPendingTrades() end },
+      { text = "Clear the List", danger = true, func = function()
+        sepgp_looted = {}
+        sepgp:defaultPrint("Loot info cleared")
+        UI:Refresh("loot")
+      end } }
+  end)
+  p.trades, p.bar = trades, bar
+  local sumText = { SetText = function(self, t) self.t = t head:Set(nil, t) end, GetText = function(self) return self.t end }
   p.sumText = sumText
 
   local L = list(p, {
@@ -3301,7 +3312,7 @@ function UI.builders.loot(p)
     if ic.SetTexCoord then ic:SetTexCoord(0.08, 0.92, 0.08, 0.92) end
     row.icon = ic
   end)
-  L:SetPoint("TOPLEFT", p, "TOPLEFT", 0, -64)
+  L:SetPoint("TOPLEFT", p, "TOPLEFT", 0, -78)
   L:SetPoint("BOTTOMRIGHT", p, "BOTTOMRIGHT", 0, 0)
   p.list = L
   L.renderRow = function(row, item)
@@ -3413,7 +3424,9 @@ function UI.builders.loot(p)
     if counts.none then table.insert(parts, string.format("|cffff6a6anot given|r %d", counts.none)) end
     self.sumText:SetText(table.concat(parts, "   "))
     local n = table.getn(sepgp._pendingTrades or {})
-    trades:SetLabel(n > 0 and string.format("Pending trades (|cffffaa33%d|r)", n) or "Pending trades (0)")
+    trades:SetLabel(n > 0 and string.format("Pending Trades (|cffffaa33%d|r)", n) or "Pending Trades (0)")
+    bids:SetLabel(({ MS = "MS Only", FLEX = "FLEX Only", OS = "OS Only", TM = "TM Only", ["D/E"] = "D/E Only", none = "Not Handed Out" })[self.bidFilter or ""] or "All Bids")
+    bar:Place()
     if table.getn(sepgp_looted or {}) == 0 then
       self.empty:SetText("No loot yet. Items you hand out as master looter show up here, by night.")
       self.empty:Show()
@@ -3431,11 +3444,18 @@ end
 ---------------------------------------------------------------------------
 function UI.builders.raidnight(p)
   local I = sepgp_insights
-  local nl = text(p, "GameFontDisableSmall", 0.66, 0.66, 0.66)
-  nl:SetText("Night")
-  nl:SetPoint("TOPLEFT", p, "TOPLEFT", 0, -4)
+  local K = UI.kit
+  -- the head: Raid Night, Before (Raid Prep) / After; Thank the Raid
+  local head = K.pairHead(p, "Spell_Nature_TimeStop", "Raid Night", { { "raidprep", "Before" }, { "raidnight", "After" } }, "raidnight")
+  head:Set(nil, "The night in one text: copy it to Discord, or thank the raid")
+  local thank = K.primary(head, "Thank the Raid", function(this) UI:ThankRaid() this:Flash() end)
+  thank:SetPoint("TOPRIGHT", head, "TOPRIGHT", 0, -5)
+  head.rightmost = thank
+  head:Fit()
+  local bar = K.bar(p)
+  local nl = K.lbl(bar, "Night")
   p.night = nil
-  local pick = dropdown(p, 150, function()
+  local pick = dropdown(bar, 170, function()
     local out = {}
     for _, n in ipairs(I:Nights(20)) do
       table.insert(out, { text = n.label, value = n.key, checked = p.night == n.key })
@@ -3446,28 +3466,29 @@ function UI.builders.raidnight(p)
     table.insert(out, 1, { text = "Attendance report", value = "attendance", checked = p.night == "attendance" })
     return out
   end, function(v) if v then p.night = v p:Refresh() end end)
-  pick:SetPoint("LEFT", nl, "RIGHT", 6, 0)
-  local hint = text(p, "GameFontDisableSmall", 0.66, 0.66, 0.66)
-  local sel = button(p, "Select all", function()
+  pick.squeeze = true
+  local sel = button(bar, "Select All", function()
     p.box:SetFocus()
     p.box:HighlightText()
   end)
-  sel:SetPoint("LEFT", pick, "RIGHT", 10, 0)
-  hint:SetPoint("LEFT", sel, "RIGHT", 8, 0)
-  hint:SetText("Ctrl+C")
-  local check = button(p, "Addon check", function() UI:RaidCheck() end)
-  check:SetPoint("TOPRIGHT", p, "TOPRIGHT", 0, 0)
-  local wanted = button(p, "Wanted tonight", function() UI:WantedTonight() end)
-  wanted:SetPoint("RIGHT", check, "LEFT", -6, 0)
-  -- end of the raid: thank the raid with the night in one line
-  local thank = button(p, "Thank the raid", function() UI:ThankRaid() end)
-  thank:SetPoint("RIGHT", wanted, "LEFT", -6, 0)
-  local list = button(p, "Checklist", function() UI:Checklist() end)
-  list:SetPoint("RIGHT", thank, "LEFT", -6, 0)
+  sel.gap = 10
+  local hint = K.lbl(bar, "Ctrl+C")
+  hint.SetText = nil
+  hint:SetText("then Ctrl+C")
+  bar:Set({ nl, pick, sel, hint })
+  bar:Actions(function()
+    return { { text = "Checklist", func = function() UI:Checklist() end },
+      { text = "Wanted Tonight", func = function() UI:WantedTonight() end },
+      { text = "Addon Check", func = function() UI:RaidCheck() end } }
+  end)
+  p.bar = bar
+  local check = { click = function() UI:RaidCheck() end }
+  local wanted = { click = function() UI:WantedTonight() end }
+  local list = { click = function() UI:Checklist() end }
   p.raidCheck, p.wanted, p.thank, p.checklist = check, wanted, thank, list
 
   local bg = card(p)
-  bg:SetPoint("TOPLEFT", p, "TOPLEFT", 0, -32)
+  bg:SetPoint("TOPLEFT", p, "TOPLEFT", 0, -78)
   bg:SetPoint("BOTTOMRIGHT", p, "BOTTOMRIGHT", 0, 0)
   local sf = CreateFrame("ScrollFrame", uname("Scroll"), bg)
   sf:SetPoint("TOPLEFT", bg, "TOPLEFT", 10, -10)
@@ -5295,10 +5316,13 @@ end
 
 function UI.builders.settings(p)
   p.keepEdits = true -- roster updates must not wipe what is being typed
+  -- the head: Guild Config, Settings / Decay & Backups
+  local head = UI.kit.pairHead(p, "INV_Misc_Book_11", "Guild Config", { { "settings", "Settings" }, { "backups", "Decay & Backups" } }, "settings")
+  head:Set(nil, "The guild's EPGP rules: saved in the guild info, the same for every officer")
   local cw = (W - 28 - 28) / 3
   local function col(title, i)
     local c = card(p, title)
-    c:SetPoint("TOPLEFT", p, "TOPLEFT", (i - 1) * (cw + 14), 0)
+    c:SetPoint("TOPLEFT", p, "TOPLEFT", (i - 1) * (cw + 14), -44)
     c:SetWidth(cw) c:SetHeight(250)
     return c
   end
@@ -5331,7 +5355,7 @@ function UI.builders.settings(p)
   local info = text(p, "GameFontDisableSmall", 0.66, 0.66, 0.66)
   info:SetPoint("TOPLEFT", prices, "BOTTOMLEFT", 0, -16)
   info:SetWidth(W - 230) info:SetJustifyH("LEFT")
-  local save = button(p, "Save and push to guild", function() p:Save() end)
+  local save = UI.kit.primary(p, "Save and Push to Guild", function(this) p:Save() this:Flash() end)
   save:SetPoint("TOPRIGHT", raid, "BOTTOMRIGHT", 0, -12)
   -- do the other officers have the same settings?
   local oc = card(p)
@@ -5418,8 +5442,10 @@ end
 ---------------------------------------------------------------------------
 function UI.builders.backups(p)
   local cw = (W - 28 - 14) / 2
+  local head = UI.kit.pairHead(p, "INV_Misc_Book_11", "Guild Config", { { "settings", "Settings" }, { "backups", "Decay & Backups" } }, "backups")
+  head:Set(nil, "Decay, reset, and the officer-note backups (a backup is saved before each change)")
   local a = card(p, "Decay")
-  a:SetPoint("TOPLEFT", p, "TOPLEFT", 0, 0)
+  a:SetPoint("TOPLEFT", p, "TOPLEFT", 0, -44)
   a:SetWidth(cw) a:SetHeight(330)
   local last = text(a, "GameFontHighlightSmall") last:SetPoint("TOPLEFT", a, "TOPLEFT", 12, -34)
   last:SetWidth(cw - 24) last:SetJustifyH("LEFT")

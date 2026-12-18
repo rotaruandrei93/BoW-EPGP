@@ -61,7 +61,9 @@ test("officers get all six tabs and each one opens", function()
   UI:Open()
   for _, k in ipairs({ "standings", "points", "log", "loot", "settings", "backups" }) do
     UI:ShowTab(k)
-    ok(shown(k), k .. " tab shown")
+    -- (Decay & Backups: Guild Config's other view, lit as Guild Config)
+    local nav = (k == "backups") and "settings" or k
+    ok(shown(nav), nav .. " tab shown")
     eq(UI.current, k)
     ok(UI.pages[k].__shown, k .. " page shown")
   end

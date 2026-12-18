@@ -222,47 +222,42 @@ local W = K.W
 local GREEN, ORANGE, GREY = "|cff7bd88f", "|cffff9a4a", "|cff808080"
 
 function UI.builders.raidprep(p)
-  local check = button(p, "Check raid", function()
+  -- the head: Raid Night, Before (this) / After; how ready the raid is.
+  -- The bar: Check Raid, Tell the Raid, the resistance needed; groups in "..."
+  local head = K.pairHead(p, "Spell_Nature_TimeStop", "Raid Night", { { "raidprep", "Before" }, { "raidnight", "After" } }, "raidprep")
+  local status = { SetText = function(_, t) head:Set(nil, t) end }
+  local bar = K.bar(p)
+  local check = K.primary(bar, "Check Raid", function(this)
     local okC, err = PREP:Check()
-    if not okC then say(err) end
+    if not okC then say(err) else this:Flash() end
     p:Refresh()
   end)
-  check:SetPoint("TOPLEFT", p, "TOPLEFT", 0, 0)
-  local announce = button(p, "Tell the raid", function() PREP:Announce() end)
-  announce:SetPoint("LEFT", check, "RIGHT", 6, 0)
-  local sortB = button(p, "Sort groups", function()
-    local okS, err = sepgp_invite:SortGroups()
-    if not okS and err then say(err) end
-  end)
-  sortB:SetPoint("LEFT", announce, "RIGHT", 6, 0)
-  -- C'Thun: every group alike, one group per spot around the room
-  local cthunB = button(p, "C'Thun groups", function()
-    local okS, err = sepgp_invite:SortGroups("cthun")
-    if not okS and err then say(err) end
-  end)
-  cthunB:SetPoint("LEFT", sortB, "RIGHT", 6, 0)
-  p.cthunB = cthunB
-  -- after C'Thun: the groups back as they were, the marks off
-  local undoB = button(p, "Undo C'Thun", function()
-    local okU, err = sepgp_invite:UndoCthun()
-    if not okU and err then say(err) end
-  end)
-  undoB:SetPoint("LEFT", cthunB, "RIGHT", 6, 0)
-  p.undoCthunB = undoB
-  local status = text(p, "GameFontDisableSmall", 0.66, 0.66, 0.66)
-  status:SetPoint("LEFT", undoB, "RIGHT", 10, 0)
-
+  check:SetHeight(22)
+  local announce = button(bar, "Tell the Raid", function() PREP:Announce() end)
+  announce.gap = 6
   -- the mark resistance: type what the boss needs, lower shows orange
-  local need = editbox(p, 46, function() p:Refresh() end)
-  need:SetPoint("TOPRIGHT", p, "TOPRIGHT", 0, 0)
+  local needL = text(bar, "GameFontDisableSmall", 0.66, 0.66, 0.66, "RIGHT")
+  needL.kitLabel, needL.gap = true, 18
+  local need = editbox(bar, 46, function() p:Refresh() end)
   need:SetNumeric(true)
-  local needL = text(p, "GameFontDisableSmall", 0.66, 0.66, 0.66, "RIGHT")
-  needL:SetPoint("RIGHT", need, "LEFT", -6, 0)
-  -- (the status keeps clear of it: cut short when the buttons leave no room)
-  status:SetPoint("RIGHT", needL, "LEFT", -12, 0)
-  status:SetJustifyH("LEFT")
-  status:SetHeight(12)
-  status.sepgpTruncates = true
+  need.gap = 6
+  bar:Set({ check, announce, needL, need })
+  local function groups(how, undo)
+    local okS, err
+    if undo then okS, err = sepgp_invite:UndoCthun() else okS, err = sepgp_invite:SortGroups(how) end
+    if not okS and err then say(err) end
+  end
+  bar:Actions(function()
+    return { { text = "Sort Groups", func = function() groups() end },
+      -- C'Thun: every group alike, one group per spot around the room
+      { text = "C'Thun Groups", func = function() groups("cthun") end },
+      -- after C'Thun: the groups back as they were, the marks off
+      { text = "Undo C'Thun", func = function() groups(nil, true) end } }
+  end)
+  local sortB = { click = function() groups() end }
+  p.cthunB = { click = function() groups("cthun") end }
+  p.undoCthunB = { click = function() groups(nil, true) end }
+  p.bar = bar
 
   -- (the page is W - 28 wide: 8 between columns)
   local cols = { { title = "Name", width = 100 }, { title = "Flask", width = 120 }, { title = "Elixirs", width = 150 },
@@ -270,7 +265,7 @@ function UI.builders.raidprep(p)
   for _, x in ipairs(PREP.RES) do table.insert(cols, { title = x.label, width = 38, justify = "RIGHT" }) end
   table.insert(cols, { title = "Ready", width = 36, justify = "RIGHT" })
   local L = list(p, cols, 18)
-  L:SetPoint("TOPLEFT", p, "TOPLEFT", 0, -34)
+  L:SetPoint("TOPLEFT", p, "TOPLEFT", 0, -78)
   L:SetPoint("BOTTOMRIGHT", p, "BOTTOMRIGHT", 0, 34)
   L.onEnter = function(row, item)
     local r = item.r
@@ -281,21 +276,18 @@ function UI.builders.raidprep(p)
     GameTooltip:Show()
   end
 
-  -- EP for coming prepared (off until an amount is typed)
-  local epL = text(p, "GameFontHighlightSmall", 0.85, 0.85, 0.85)
-  epL:SetPoint("BOTTOMLEFT", p, "BOTTOMLEFT", 0, 8)
-  epL:SetText("EP for coming prepared")
-  local ep = editbox(p, 46, function() p:Refresh() end)
-  ep:SetPoint("LEFT", epL, "RIGHT", 8, 0)
+  -- EP for coming prepared (off until an amount is typed): the strip
+  local strip = K.strip(p)
+  local epL = text(strip, "GameFontDisableSmall", 0.66, 0.66, 0.66)
+  epL:SetText("EP Each")
+  local ep = editbox(strip, 46, function() p:Refresh() end)
   ep:SetNumeric(true)
-  local give = button(p, "Give", function()
+  local give = K.primary(strip, "Give EP to the Prepared", function(this)
     local got, err = PREP:Reward(ep:GetText())
-    if not got then say(err) end
+    if not got then say(err) else this:Flash() end
   end)
-  give:SetPoint("LEFT", ep, "RIGHT", 6, 0)
-  local note = text(p, "GameFontDisableSmall", 0.6, 0.6, 0.6)
-  note:SetPoint("LEFT", give, "RIGHT", 10, 0)
-  note:SetText("Prepared = a flask or an elixir, and food. World buffs aren't counted (they don't work in raids).")
+  strip:Set({ epL, ep }, { give })
+  strip:Say("Prepared = a flask or an elixir, and food (world buffs don't count in raids).")
   p.check, p.announce, p.sortB, p.need, p.list, p.ep, p.give = check, announce, sortB, need, L, ep, give
   PREP.onChange = function() if p:IsShown() then p:Refresh() end end
 
@@ -337,12 +329,14 @@ function UI.builders.raidprep(p)
     L:SetData(data)
     local n = table.getn(PREP.order or {})
     if n == 0 then
-      status:SetText("Click Check raid before a pull.")
+      status:SetText("Click Check Raid before a pull.")
     else
       status:SetText(string.format("%d of %d ready · %d with BoW-EPGP · checked %s", ready, n, answered,
         K.ago(PREP.at or time())))
     end
     local epN = tonumber(ep:GetText() or "")
     give:SetEnabledState(epN and epN > 0 and n > 0)
+    give:SetLabel(ready > 0 and string.format("Give EP to the %d Prepared", ready) or "Give EP to the Prepared")
+    bar:Place() strip:Place()
   end
 end
