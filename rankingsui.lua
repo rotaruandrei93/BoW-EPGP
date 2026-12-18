@@ -246,7 +246,7 @@ local function paintRows(rows, items, offset, grow)
       paintFill(r.fill, it.r, it.g, it.b)
       r.fillW = r.barW * math.max(0, math.min(1, it.share or 0))
       r.tipLines = it.tip
-      if grow then play(r, "in", (i - 1) * 0.05, 0.6, rowAt) else settle(r, "in", rowAt) end
+      if grow then play(r, "in", math.min(i - 1, 12) * 0.03, 0.45, rowAt) else settle(r, "in", rowAt) end
     end
   end
   if rows.bar then rows.bar:Update(offset or 0, table.getn(items), table.getn(rows)) end
@@ -464,7 +464,7 @@ local function paintPodium(P, rows, metric, grow)
       s.score:SetText("")
       if not r.score then s.chip:Hide() end
       -- third first, the winner last
-      if grow then play(s, "enter", (3 - place) * 0.22, 0.75, placeAt) else settle(s, "enter", placeAt) end
+      if grow then play(s, "enter", (3 - place) * 0.14, 0.55, placeAt) else settle(s, "enter", placeAt) end
     end
   end
 end
@@ -1363,7 +1363,7 @@ local function paintYou(p, grow)
       o:SetText(n)
       o:SetTextColor(CH.color(n))
     end
-    if grow then play(p.big, "count", 0.1, 1.1, bigAt) else settle(p.big, "count", bigAt) end
+    if grow then play(p.big, "count", 0.05, 0.7, bigAt) else settle(p.big, "count", bigAt) end
     p.bigSub:SetText("average score")
     -- my place on the guild board
     local place
@@ -1400,7 +1400,7 @@ local function paintYou(p, grow)
         o.num:SetText(math.floor(o.score * q + 0.5))
         o.num:SetAlpha(math.min(1, q * 2))
       end
-      if grow then play(c, "rise", 0.15 + (i - 1) * 0.07, 0.6, colAt) else settle(c, "rise", colAt) end
+      if grow then play(c, "rise", 0.1 + math.min(i - 1, 10) * 0.04, 0.45, colAt) else settle(c, "rise", colAt) end
       c.lab:SetText(CH.short(rr.raid) .. "\n" .. date("%d/%m", rr.t))
     else
       for _, o in pairs(c) do if type(o) == "table" then o:Hide() end end

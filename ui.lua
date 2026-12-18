@@ -1617,6 +1617,7 @@ local function list(parent, columns, nrows, decorate)
           local d = 0.2 + delay
           local lead = delay / d
           row.revealAt = p1 and { p1, rel, rp, x0 or 0, y0 or 0 } or nil
+          A:Stop(row, "entrance")
           row:SetAlpha(0)
           A:Tween(row, "reveal", 0, 1, A:Dur("tabs", d), function(o, v)
             local t = math.max(0, (v - lead) / (1 - lead))
@@ -2137,6 +2138,12 @@ function UI:ShowTab(key, view)
   if key ~= "prefs" and sepgp_preview then sepgp_preview:Hide() end
   -- and so does the room a Settings section may need
   local changed = self.shownEntry ~= e.key
+  -- another view of the same page (Guild Bank's Items / Requests / Boards /
+  -- Templates, Raid Night's Before / After): the page stays, only its list
+  -- comes in. A whole-page fade here faded the switch just clicked.
+  local function family(k) local en = ENTRY[k or ""] return en and (en.navAs or en.key) or k end
+  local sameFamily = self.shownEntry and family(self.shownEntry) == family(e.key)
+  if sameFamily then UI.kitReveal = UI.kitReveal or GetTime() end
   self:LayoutNav()
   self:PaintTabs(e.key)
   self:MoveUnderline(g.key)
@@ -2153,10 +2160,12 @@ function UI:ShowTab(key, view)
   self.shownEntry = e.key
   if e.view and page.ShowView then page:ShowView(e.view) end
   -- the new page's content fades in
-  if changed and ENTRANCE[e.key] then page.grow = true end
-  if changed and not ENTRANCE[e.key] then A:Tween(page, "alpha", 0, 1, A:Dur("tabs", 0.15), function(f, v) f:SetAlpha(v) end) end
+  local entrance = changed and not sameFamily
+  if entrance and ENTRANCE[e.key] then page.grow = true end
+  if entrance and not ENTRANCE[e.key] then A:Tween(page, "alpha", 0, 1, A:Dur("tabs", 0.15), function(f, v) f:SetAlpha(v) end) end
+  if not entrance then A:Stop(page, "alpha") page:SetAlpha(1) end
   if page.Refresh then page:Refresh() end
-  if changed and ENTRANCE[e.key] then UI:Entrance(page, ENTRANCE[e.key] == "cards") end
+  if entrance and ENTRANCE[e.key] then UI:Entrance(page, ENTRANCE[e.key] == "cards") end
   page.grow = nil
   UI:CloseMenu()
 end
@@ -2176,7 +2185,7 @@ local function shownKids(f)
   local out = {}
   local kids = { f:GetChildren() }
   for _, c in ipairs(kids) do
-    if c:IsShown() and c.GetTop and c:GetTop() and (c:GetWidth() or 0) > 30 then table.insert(out, c) end
+    if c:IsShown() and c.GetTop and c:GetTop() and (c:GetWidth() or 0) > 30 and not c.kitStatic then table.insert(out, c) end
   end
   table.sort(out, function(x, y)
     local tx, ty = math.floor(x:GetTop() or 0), math.floor(y:GetTop() or 0)
@@ -2192,6 +2201,8 @@ end
 local function enter(f, delay, dur)
   local d, dl = A:Dur("tabs", dur), A:Dur("tabs", delay)
   if d <= 0 then return end
+  -- (a list row already sliding in: one animation on it, not two)
+  if A:Busy(f, "reveal") then return end
   f:SetAlpha(0)
   local total = d + dl
   A:Tween(f, "entrance", 0, total, total, function(o, v)
@@ -2206,8 +2217,9 @@ function UI:Entrance(page, cardsOnly, pick)
   local t = 0
   for _, card in ipairs(shownKids(page)) do
    if not pick or pick(card) then
-    enter(card, t, 0.3)
-    -- the card's rows, one after another (the first 18; the rest with the last)
+    enter(card, t, 0.2)
+    -- the card's rows, one after another (the first 12; the rest with the
+    -- last), quick: the page is whole in about half a second
     local rows, n = {}, 0
     for _, r in ipairs(shownKids(card)) do
       if (r:GetHeight() or 0) <= 44 then table.insert(rows, r) end
@@ -2218,11 +2230,11 @@ function UI:Entrance(page, cardsOnly, pick)
     end
     if cardsOnly then rows = {} end
     for i, r in ipairs(rows) do
-      n = math.min(i, 18)
-      enter(r, t + 0.08 + n * 0.035, 0.35)
+      n = math.min(i, 12)
+      enter(r, t + 0.04 + n * 0.02, 0.2)
     end
     -- (a page of many parts: the later ones together, not ever later)
-    t = math.min(t + 0.05, 0.3)
+    t = math.min(t + 0.04, 0.12)
    end
   end
 end
@@ -3119,8 +3131,10 @@ function UI.builders.log(p)
   -- the list: click a line to pick it; what it can do is in the strip
   local L = list(p, {
     { title = "Time", width = 76 }, { title = "Player", width = 140 },
-    { title = "Change", width = 66, justify = "RIGHT" }, { title = "For", width = 300 },
-    { title = "By", width = 80 }, { title = "", width = 60, justify = "RIGHT" },
+    { title = "Change", width = 66, justify = "RIGHT" }, { title = "For", width = 290 },
+    -- (an undone line says so after who gave it: a column of its own ran
+    -- past the list's edge)
+    { title = "By", width = 130 },
   }, 19)
   L:SetPoint("TOPLEFT", p, "TOPLEFT", 0, -78)
   L:SetPoint("BOTTOMRIGHT", p, "BOTTOMRIGHT", 0, 34)
@@ -3183,7 +3197,7 @@ function UI.builders.log(p)
         table.insert(data, { entry = e, rows = rows, officer = officer, key = e.id,
           alpha = e.undone and 0.55 or 1, bg = picked and UI.SelBg() or nil,
           cells = { "|cffa8a8a8" .. date("%b/%d %H:%M", e.t) .. "|r", H:whoText(e, rows), change, forText,
-            "|cffa8a8a8" .. (e.by or "") .. "|r", e.undone and "|cffff8a8aundone|r" or "" } })
+            "|cffa8a8a8" .. (e.by or "") .. "|r" .. (e.undone and "  |cffff8a8aUndone|r" or "") } })
       end
     end
     self.list:SetData(data)

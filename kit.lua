@@ -142,14 +142,14 @@ local primaries = {}
 local function paintPrimary(b)
   local t = UI:Accent()
   local on = b.enabledState ~= false
-  local fill = on and { t[1] * 0.86, t[2] * 0.86, t[3] * 0.86 } or { 0.16, 0.16, 0.17 }
+  local fill = on and { t[1] * 0.86, t[2] * 0.86, t[3] * 0.86 } or { t[1] * 0.36, t[2] * 0.36, t[3] * 0.36 }
   b.bgColor = fill
   b.curBg = nil
   A:Stop(b, "bg")
   b:SetBackdropColor(fill[1], fill[2], fill[3], 1)
-  local edge = on and lighten(t, 0.25) or { 0.28, 0.28, 0.3 }
+  local edge = on and lighten(t, 0.25) or { t[1] * 0.5, t[2] * 0.5, t[3] * 0.5 }
   b:SetBackdropBorderColor(edge[1], edge[2], edge[3], 1)
-  local tc = on and UI.TextOn(fill) or { 0.55, 0.55, 0.55 }
+  local tc = on and UI.TextOn(fill) or { 0.08, 0.07, 0.05 }
   b.label:SetTextColor(tc[1], tc[2], tc[3])
   b.label:SetAlpha(1)
 end
@@ -285,6 +285,7 @@ end
 ---------------------------------------------------------------------------
 function K.head(parent, icon, title)
   local h = CreateFrame("Frame", nil, parent)
+  h.kitStatic = true
   h:SetHeight(34)
   h:SetPoint("TOPLEFT", parent, "TOPLEFT", 0, 0)
   h:SetPoint("TOPRIGHT", parent, "TOPRIGHT", 0, 0)
@@ -365,13 +366,13 @@ end
 
 -- the views, on the head line after the title (or anywhere: parent, point)
 function K.headSeg(h, items, onPick)
-  local s = K.seg(h, items, onPick, 21)
+  local s = K.seg(h, items, onPick, 26)
   h.seg = s
   s.head = h
   function s:Place()
     self:ClearAllPoints()
     local tw = math.max(sw(h.title), 90)
-    self:SetPoint("TOPLEFT", h.box, "TOPRIGHT", 10 + tw + 22, 1)
+    self:SetPoint("TOPLEFT", h.box, "TOPRIGHT", 10 + tw + 22, 2)
     h:Fit()
   end
   s:Place()
@@ -401,7 +402,7 @@ function K.seg(parent, items, onPick, height)
     local key = it[1]
     local b = CreateFrame("Button", nil, s)
     b:SetHeight(height)
-    local fs = UI.TitleText(text(b, "GameFontHighlightSmall", 0.8, 0.8, 0.8))
+    local fs = UI.TitleText(text(b, height >= 24 and "GameFontHighlight" or "GameFontHighlightSmall", 0.8, 0.8, 0.8))
     fs:SetPoint("CENTER", b, "CENTER", 0, 0)
     b.label, b.key = fs, key
     function b:SetEnabledState(on)
@@ -445,7 +446,7 @@ function K.seg(parent, items, onPick, height)
         b:Hide() b.div:Hide()
       else
         b:Show()
-        local w = math.floor(sw(b.label) + 26)
+        local w = math.floor(sw(b.label) + ((self:GetHeight() or 0) >= 24 and 32 or 26))
         b:SetWidth(w)
         b:ClearAllPoints()
         b:SetPoint("TOPLEFT", self, "TOPLEFT", x, 0)
@@ -538,6 +539,7 @@ end
 ---------------------------------------------------------------------------
 function K.bar(parent, y)
   local bar = CreateFrame("Frame", nil, parent)
+  bar.kitStatic = true
   bar:SetPoint("TOPLEFT", parent, "TOPLEFT", 0, y or -42)
   bar:SetPoint("TOPRIGHT", parent, "TOPRIGHT", 0, y or -42)
   bar:SetHeight(28)
@@ -657,6 +659,7 @@ end
 ---------------------------------------------------------------------------
 function K.strip(parent, y)
   local st = CreateFrame("Frame", nil, parent)
+  st.kitStatic = true
   st:SetPoint("BOTTOMLEFT", parent, "BOTTOMLEFT", 0, y or 0)
   st:SetPoint("BOTTOMRIGHT", parent, "BOTTOMRIGHT", 0, y or 0)
   st:SetHeight(26)
@@ -671,7 +674,18 @@ function K.strip(parent, y)
   st.sel, st.line = sel, line
   st.left, st.right = {}, {}
   function st:Set(left, right) self.left, self.right = left or {}, right or {} self:Place() end
+  -- buttons on the strip are the page's main actions: as tall as in the
+  -- mockup, in the normal font (once each)
+  local function big(p)
+    if p.kitBig or not (p.label and p.SetLabel and p.GetObjectType and p:GetObjectType() == "Button") then return end
+    p.kitBig = true
+    p:SetHeight(24)
+    if p.label.SetFontObject then p.label:SetFontObject(GameFontNormal) end
+    if not p.fixedWidth and p.label.GetText then p:SetLabel(p.label:GetText() or "") end
+  end
   function st:Place()
+    for _, p in ipairs(self.left) do if p then big(p) end end
+    for _, p in ipairs(self.right) do if p then big(p) end end
     -- the right side, from the right edge inward
     local prev
     for i = table.getn(self.right), 1, -1 do

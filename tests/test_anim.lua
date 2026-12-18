@@ -179,7 +179,7 @@ test("Guild and Raid pages: cards fade in from the top, then their rows, and not
     end
     ok(faded > 2, "cards start hidden: " .. faded)
     ok(table.getn(rows) > 2, "rows come in too")
-    wow.advance(0.5)
+    wow.advance(0.2)
     local lo, hi = 2, -1
     for _, r in ipairs(rows) do lo = math.min(lo, r:GetAlpha()) hi = math.max(hi, r:GetAlpha()) end
     ok(hi > lo, "one after another: " .. lo .. " .. " .. hi)
@@ -624,6 +624,23 @@ test("a list's rows share the space left under the last one, so they reach the b
   wow.measure = nil
   eq(L.nrows, 20, "still 20")
   UI.lists[L] = nil
+  UI.frame:Hide()
+end)
+
+test("another view of the same page: no page entrance, its head and switch never fade", function()
+  on()
+  UI:Open("gbank")
+  wow.advance(2)
+  local p = UI.pages.gbank
+  UI:ShowTab("requests")
+  eq(p:GetAlpha(), 1, "the page stays")
+  ok(not A:Busy(p, "alpha"), "no page fade")
+  for _, c in ipairs({ p:GetChildren() }) do
+    if c.kitStatic and c:IsShown() then eq(c:GetAlpha(), 1, "head, bar and strip stay") end
+  end
+  wow.advance(2)
+  UI:ShowTab("gbank")
+  eq(p:GetAlpha(), 1, "and back")
   UI.frame:Hide()
 end)
 
