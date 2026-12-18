@@ -666,8 +666,9 @@ function UI.BlizzColumn(hb, w, label)
   if label then
     headings[label] = nil
     label:ClearAllPoints()
-    label:SetPoint("TOPLEFT", hb, "TOPLEFT", 8, 0)
-    label:SetPoint("BOTTOMRIGHT", hb, "BOTTOMRIGHT", -8, 0)
+    -- (4 in: level with the column's text in the rows)
+    label:SetPoint("TOPLEFT", hb, "TOPLEFT", 4, 0)
+    label:SetPoint("BOTTOMRIGHT", hb, "BOTTOMRIGHT", -4, 0)
     label:SetFontObject(GameFontHighlightSmall)
     label:SetTextColor(1, 1, 1)
   end
@@ -686,9 +687,9 @@ function UI.SortArrow(hb, desc)
     local sw = hb.text:GetStringWidth() or 0
     local j = hb.justify or "LEFT"
     a:ClearAllPoints()
-    if j == "RIGHT" then a:SetPoint("RIGHT", hb, "RIGHT", -8 - sw - 3, 0)
+    if j == "RIGHT" then a:SetPoint("RIGHT", hb, "RIGHT", -4 - sw - 3, 0)
     elseif j == "CENTER" then a:SetPoint("LEFT", hb, "CENTER", sw / 2 + 3, 0)
-    else a:SetPoint("LEFT", hb, "LEFT", 8 + sw + 3, 0) end
+    else a:SetPoint("LEFT", (hb.text or hb), "LEFT", sw + 3, 0) end
     if desc then a:SetTexCoord(0, 0.5625, 0, 1) else a:SetTexCoord(0, 0.5625, 1, 0) end
     a:Show()
     return
@@ -2351,8 +2352,8 @@ local function list(parent, columns, nrows, decorate)
         hb:ClearAllPoints() hb:SetPoint(p1, rel1, rp1, x1 - ind, y1)
         hb:SetWidth(col.width + 8 + ind)
         h:ClearAllPoints()
-        h:SetPoint("TOPLEFT", hb, "TOPLEFT", 8 + ind, 0)
-        h:SetPoint("BOTTOMRIGHT", hb, "BOTTOMRIGHT", -8, 0)
+        h:SetPoint("TOPLEFT", hb, "TOPLEFT", 4 + ind, 0)
+        h:SetPoint("BOTTOMRIGHT", hb, "BOTTOMRIGHT", -4, 0)
       end
     end
     L.headers[i] = hb
@@ -2366,17 +2367,17 @@ local function list(parent, columns, nrows, decorate)
   local last = L.headers[table.getn(L.headers)]
   if blz and last then
     local p1, rel1, rp1, x1, y1 = last:GetPoint(1)
-    last:SetPoint("TOPRIGHT", L, "TOPRIGHT", 0, y1)
+    last:SetPoint("TOPRIGHT", L, "TOPRIGHT", -2, y1)
     local first = L.headers[1]
     local fp, frel, frp, fx, fy = first:GetPoint(1)
+    -- (2 in: its edge on the box's own; its title over the rows' text)
     first:ClearAllPoints()
-    first:SetPoint(fp, frel, frp, 0, fy)
-    first:SetWidth(columns[1].width + 8 + (columns.indent or 0) + (fx or 0))
+    first:SetPoint(fp, frel, frp, 2, fy)
+    first:SetWidth(columns[1].width + 8 + (columns.indent or 0) + (fx or 0) - 2)
     if first.text then
-      local tp, trel, trp, tx, ty = first.text:GetPoint(1)
       first.text:ClearAllPoints()
-      first.text:SetPoint("TOPLEFT", first, "TOPLEFT", (tx or 8) + (fx or 0), 0)
-      first.text:SetPoint("BOTTOMRIGHT", first, "BOTTOMRIGHT", -8, 0)
+      first.text:SetPoint("TOPLEFT", first, "TOPLEFT", 6 + (columns.indent or 0) + RX - 2, 0)
+      first.text:SetPoint("BOTTOMRIGHT", first, "BOTTOMRIGHT", -4, 0)
     end
     for _, hb in ipairs(L.headers) do
       local fill = hb:CreateTexture(nil, "BACKGROUND")
