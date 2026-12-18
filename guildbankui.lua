@@ -28,10 +28,10 @@ end
 
 -- the side menu: icons are the game's own (Interface\\Icons)
 local VIEWS = {
-  { key = "alts", label = "Guild bank", title = "Guild bank", icon = "INV_Misc_Bag_08" },
-  { key = "requests", label = "Requests", title = "Requests", icon = "INV_Letter_01" },
-  { key = "boards", label = "Boards", title = "For sale and wanted", icon = "INV_Misc_Note_01" },
-  { key = "templates", label = "Templates", title = "Vault templates", icon = "INV_Misc_Gear_01", officer = true },
+  { key = "alts", label = "Guild bank", title = "Guild Bank", icon = "INV_Misc_Bag_08" },
+  { key = "requests", label = "Requests", title = "Guild Bank", icon = "INV_Misc_Bag_08" },
+  { key = "boards", label = "Boards", title = "Guild Bank", icon = "INV_Misc_Bag_08" },
+  { key = "templates", label = "Templates", title = "Guild Bank", icon = "INV_Misc_Bag_08", officer = true },
   { key = "crafters", label = "Crafters", title = "Crafters", icon = "Trade_BlackSmithing" },
   { key = "attunes", label = "Attunements", title = "Attunements", icon = "INV_Misc_Key_01" },
 }
@@ -88,22 +88,18 @@ function UI.builders.gbank(p)
     p.view = key st.gbankView = key
   end
 
-  -- the view's header: its icon, its title, a line about it; Find on the right
-  local hframe = CreateFrame("Frame", nil, c)
-  hframe:SetWidth(34) hframe:SetHeight(34)
-  hframe:SetPoint("TOPLEFT", c, "TOPLEFT", 0, 0)
-  K.flat(hframe, 0, 0, 0, 0.8, 0.42, 0.35, 0.12)
-  local hicon = hframe:CreateTexture(nil, "ARTWORK")
-  hicon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
-  hicon:SetPoint("TOPLEFT", hframe, "TOPLEFT", 2, -2)
-  hicon:SetPoint("BOTTOMRIGHT", hframe, "BOTTOMRIGHT", -2, 2)
-  local title = text(c, "GameFontNormalLarge", 1, 0.82, 0, "LEFT")
-  title:SetPoint("TOPLEFT", hframe, "TOPRIGHT", 10, -1)
-  local find = editbox(c, 130, function() p:Refresh() end)
-  find:SetPoint("TOPRIGHT", c, "TOPRIGHT", 0, 0)
-  local findL = label(c, "Find")
-  findL:SetPoint("RIGHT", find, "LEFT", -6, 0)
-  p.title, p.headIcon = title, hicon
+  -- the head: the view's icon, title and a line about it; the bank's views
+  -- (Items, Requests, Boards, officers' Templates) as one switch; Find
+  local head = K.head(c, "INV_Misc_Bag_08", "Guild Bank")
+  local BANK = { alts = true, requests = true, boards = true, templates = true }
+  local seg = K.headSeg(head, { { "alts", "Items" }, { "requests", "Requests" }, { "boards", "Boards" }, { "templates", "Templates" } },
+    function(key) UI:ShowTab(key == "alts" and "gbank" or key) end)
+  local find = K.find(head, 130, function() p:Refresh() end)
+  local bar = K.bar(c)
+  local strip = K.strip(c)
+  local title = { SetText = function(_, t) head:Set(t) end, GetText = function() return head.title:GetText() end }
+  local hicon = { SetTexture = function(_, t) head:Set(nil, nil, t) end }
+  p.title, p.headIcon, p.head, p.seg, p.bar, p.strip = title, hicon, head, seg, bar, strip
 
   -- item icons in front of the rows
   local function decorate(row)
@@ -123,8 +119,8 @@ function UI.builders.gbank(p)
   local function mk(key, cols, top, bottom)
     if cols.indent == nil then cols.indent = 22 end
     local L = list(c, cols, 15, cols.indent > 0 and decorate or nil)
-    L:SetPoint("TOPLEFT", c, "TOPLEFT", 0, top or -44)
-    L:SetPoint("BOTTOMRIGHT", c, "BOTTOMRIGHT", 0, bottom or 62)
+    L:SetPoint("TOPLEFT", c, "TOPLEFT", 0, top or -76)
+    L:SetPoint("BOTTOMRIGHT", c, "BOTTOMRIGHT", 0, bottom or 34)
       for _, row in ipairs(L.rows) do for _, cell in ipairs(row.cells) do cell.sepgpTruncates = true end end
     L.onEnter = function(row, item)
       if not item.id then return end
@@ -154,11 +150,10 @@ function UI.builders.gbank(p)
   table.insert(acols, { title = "Seen", width = 90 })
   mk("attunes", acols)
   mk("templates", { { title = "Slot", width = 30, justify = "RIGHT" }, { title = "Item", width = 300 },
-    { title = "Want", width = 40, justify = "RIGHT" }, { title = "Have", width = 40, justify = "RIGHT" }, { title = "", width = 230 } }, -44, 92)
+    { title = "Want", width = 40, justify = "RIGHT" }, { title = "Have", width = 40, justify = "RIGHT" }, { title = "", width = 230 } })
 
   -- the header's second line: per view
-  local info = line(c, "GameFontHighlightSmall", CW - 44, 0.75, 0.75, 0.75)
-  info:SetPoint("TOPLEFT", hframe, "TOPRIGHT", 10, -21)
+  local info = { SetText = function(self, t) self.t = t head:Set(nil, t or "") end, GetText = function(self) return self.t end }
 
   -- the bottom: per view
   local bottom = {}
@@ -184,7 +179,7 @@ function UI.builders.gbank(p)
   row2(noteL, qty, 10)
   local note = at("alts", editbox(c, 150))
   row2(note, noteL)
-  local ask = at("alts", button(c, "Ask for it", function()
+  local ask = at("alts", K.primary(c, "Ask for It", function()
     local e = p.selItem
     if not e then say("Click an item first.") return end
     -- the place picked, else the one with the most of it (the vault: the officers give it)
@@ -205,7 +200,7 @@ function UI.builders.gbank(p)
 
 
   -- requests: officers answer
-  local approve = at("requests", button(c, "Approve", function() if p.sel then GB:Answer(p.sel, "approved") end p:Refresh() end))
+  local approve = at("requests", K.primary(c, "Approve", function() if p.sel then GB:Answer(p.sel, "approved") end p:Refresh() end))
   row2(approve)
   local deny = at("requests", button(c, "Deny", function() if p.sel then GB:Answer(p.sel, "denied") end p:Refresh() end, true))
   row2(deny, approve)
@@ -247,7 +242,7 @@ function UI.builders.gbank(p)
   row1(sell, bp, 8)
   local want = at("boards", button(c, "Wanted", function() post("want") end))
   row1(want, sell, 4)
-  local whisper = at("boards", button(c, "Whisper", function()
+  local whisper = at("boards", K.primary(c, "Whisper", function()
     local e = p.sel and GB:DB().board[p.sel]
     if e and ChatFrame_OpenChat then
       local id, suffix = sepgp_gbank.unkey(e.item)
@@ -324,7 +319,7 @@ function UI.builders.gbank(p)
     end
     return link and UI:TakeLink(link) or false
   end
-  local restock = at("templates", button(c, "Restock", function()
+  local restock = at("templates", K.primary(c, "Restock", function()
     if GB.restock then GB:StopRestock("stopped.")
     elseif sepgp_gbankster and GB:VaultOpen() then
       -- the guild bank window's own restock (merges stacks, clears wrong items)
@@ -350,7 +345,7 @@ function UI.builders.gbank(p)
   row1(profDrop)
   local craftSel = at("crafters", line(c, "GameFontHighlightSmall", 410))
   row1(craftSel, profDrop, 10)
-  local askCraft = at("crafters", button(c, "Whisper a crafter", function()
+  local askCraft = at("crafters", K.primary(c, "Whisper a Crafter", function()
     local e = p.selCraft
     if not (e and ChatFrame_OpenChat) then return end
     local who = e.who[1]
@@ -403,7 +398,7 @@ function UI.builders.gbank(p)
     if not okA then say(why) end
   end))
   refreshAt:SetPoint("BOTTOMRIGHT", c, "BOTTOMRIGHT", 0, 32)
-  local setAtt = at("attunes", button(c, "Mark attuned", function()
+  local setAtt = at("attunes", K.primary(c, "Mark Attuned", function()
     local n = p.selName
     if not n then say("Click a player first.") return end
     local okS, why = AT:Set(n, p.aRaid, true)
@@ -431,6 +426,97 @@ function UI.builders.gbank(p)
   p.boardItem, p.bq, p.bp, p.sell, p.want, p.whisper, p.takeDown = boardItem, bq, bp, sell, want, whisper, takeDown
   p.tabDrop, p.active, p.copy, p.tItem, p.tSlot, p.tCount, p.setSlot, p.clearSlot, p.restock =
     tabDrop, active, copy, tItem, tSlot, tCount, setSlot, clearSlot, restock
+  -- each view: its bar (filters), its "..." items, its strip (what's
+  -- picked, its boxes, the main button last)
+  local hidden = { isBank, sendNow, forget, copy, purge, forgetC, shareMine, postMissing, refreshAt,
+    selL, reqHint, boardHint, tHint, craftSel, attHint }
+  local L_WHERE, L_SHOW, L_WHO, L_MISSING, L_TAB = K.lbl(bar, "Where"), K.lbl(bar, "Show"), K.lbl(bar, "Who"), K.lbl(bar, "Missing"), K.lbl(bar, "Tab")
+  -- (the bar's own labels: drawn over its background)
+  local B_ITEM, B_QTY, B_PRICE = K.lbl(bar, "Item"), K.lbl(bar, "Qty"), K.lbl(bar, "Price (g)")
+  local labels = { L_WHERE, L_SHOW, L_WHO, L_MISSING, L_TAB, B_ITEM, B_QTY, B_PRICE }
+  table.insert(hidden, itemL) table.insert(hidden, bqL) table.insert(hidden, bpL)
+  B_QTY.gap, B_PRICE.gap, sell.gap = 12, 12, 10
+  local function sayOf(fs) return fs and fs.GetText and fs:GetText() or "" end
+  local ARR = {
+    alts = function(officer)
+      local out = { bar = { L_WHERE, altDrop }, left = { qtyL, qty, noteL, note }, right = { ask }, say = sayOf(selL) }
+      out.more = {
+        (officer or GB:IsBankAlt()) and { text = "This Is a Bank Alt", checked = GB:IsBankAlt(), func = function() GB:SetBankAlt(not GB:IsBankAlt()) p:Refresh() end } or {},
+        GB:IsBankAlt() and { text = "Send Now", func = function() GB:Scan(true) p:Refresh() end } or {},
+        (officer and p.alt and p.alt ~= GB.VAULT) and { text = "Forget This Alt", danger = true, func = function()
+          local okF, why = GB:Forget(p.alt) if not okF then say(why) end p.alt = nil p:Refresh() end } or {},
+      }
+      return out
+    end,
+    requests = function(officer)
+      return { right = { cancel, deny, done, approve }, say = sayOf(reqHint) }
+    end,
+    boards = function(officer)
+      return { bar = officer and { B_ITEM, boardItem, B_QTY, bq, B_PRICE, bp, sell, want } or {}, right = { takeDown, whisper },
+        say = officer and sayOf(boardHint) or "Click one, then Whisper who posted it." }
+    end,
+    templates = function(officer)
+      return { bar = { L_TAB, tabDrop, active }, left = { tItemL, tItem, tSlotL, tSlot, tCountL, tCount, setSlot, clearSlot }, right = { restock },
+        more = { { text = "Copy the Vault's Layout", func = function()
+          local n, why = GB:CopyLayout(p.tab)
+          if n then say(n .. " slots copied to the template.") else say(why) end
+          p:Refresh()
+        end } } }
+    end,
+    crafters = function(officer)
+      return { bar = { L_SHOW, profDrop }, right = { askCraft }, say = sayOf(craftSel),
+        more = { { text = "Send My Recipes", func = function() CR:Share(UnitName("player")) say("Your recipes went to the guild.") end },
+          officer and p.selCraft and { text = "Forget " .. p.selCraft.who[1], officer = true, danger = true, func = function()
+            local who = p.selCraft and p.selCraft.who[1]
+            if who then local okF, why = CR:Forget(who) say(okF and (who .. "'s recipes removed.") or why) end
+            p:Refresh() end } or {},
+          officer and { text = "Purge Who Left", danger = true, func = function()
+            local n, why = CR:Purge()
+            say(n and (n .. " characters no longer in the guild removed.") or why)
+            p:Refresh() end } or {} } }
+    end,
+    attunes = function(officer)
+      setAtt:SetEnabledState(p.selName ~= nil) unsetAtt:SetEnabledState(p.selName ~= nil)
+      return { bar = { L_WHO, whoDrop, L_MISSING, raidDrop }, right = officer and { unsetAtt, setAtt } or {},
+        say = p.selName and ("Selected: " .. p.selName) or sayOf(attHint),
+        more = { { text = "Post Who's Missing", func = function() AT:PostMissing(p.aRaid, p.attNames or {}) end },
+          officer and { text = "Ask Everyone", officer = true, func = function()
+            local okA, why = AT:RequestAll()
+            if not okA then say(why) end end } or {} } }
+    end,
+  }
+  for _, l in ipairs(labels) do l:Hide() end
+  -- (their text goes to the strip as a sentence, not in Title Case)
+  for _, fs in ipairs({ selL, reqHint, boardHint, tHint, craftSel, attHint }) do fs.SetText = nil end
+  L_MISSING.gap, raidDrop.gap = 16, 8
+  for _, f in ipairs({ altDrop, profDrop, whoDrop, raidDrop, tabDrop }) do f.squeeze = true end
+  function p:Arrange(officer)
+    for _, f in ipairs(hidden) do f:Hide() end
+    for _, l in ipairs(labels) do l:Hide() end
+    local a = ARR[p.view](officer)
+    p.moreNow = a.more or {}
+    for _, f in ipairs(a.bar or {}) do f:Show() end
+    bar:Actions(function() return p.moreNow end)
+    bar:Set(a.bar or {})
+    local barOn = table.getn(a.bar or {}) > 0 or table.getn(bar:MenuItems()) > 0
+    K.vis(bar, barOn)
+    local L = lists[p.view]
+    L:ClearAllPoints()
+    L:SetPoint("TOPLEFT", c, "TOPLEFT", 0, barOn and -76 or -44)
+    L:SetPoint("BOTTOMRIGHT", c, "BOTTOMRIGHT", 0, 34)
+    strip:Set(a.left, a.right)
+    strip:Say(a.say)
+    -- the bank's views: the switch (Templates for officers)
+    K.vis(seg, BANK[p.view] and true or false)
+    seg:Only("templates", officer)
+    seg:SetText("requests", (p.reqWaiting or 0) > 0 and ("Requests " .. p.reqWaiting) or "Requests")
+    if BANK[p.view] then seg:Set(p.view) seg:Place() end
+    head:Fit()
+  end
+  function p:More(label)
+    for _, it in ipairs(p.moreNow or {}) do if it.text == label then return it end end
+  end
+
   local function paintHeader()
     for _, v in ipairs(VIEWS) do
       if v.key == p.view then title:SetText(v.title) hicon:SetTexture(ICONS .. v.icon) end
@@ -449,22 +535,20 @@ function UI.builders.gbank(p)
     -- the header's line: the vault, then each bank alt
     local parts = {}
     if (not p.alt or p.alt == GB.VAULT) and v then
-      table.insert(parts, string.format("%s: read by %s %s", GB.VAULT, v.by or "?", when(v.at)))
+      table.insert(parts, string.format("Vault read %s", when(v.at)))
     end
     if not p.alt or p.alt ~= GB.VAULT then
       for _, a in ipairs(alts) do
         if not p.alt or p.alt == a.name then
-          table.insert(parts, string.format("%s: %d items, %s, %s%s", a.name, a.count, GB.money(a.gold), when(a.at),
-            a.relayedBy and (" (passed on by " .. a.relayedBy .. ")") or ""))
+          table.insert(parts, string.format("%s: %d items, %s, %s", a.name, a.count, GB.money(a.gold), when(a.at)))
         end
       end
     end
-    if table.getn(parts) > 0 then info:SetText(table.concat(parts, "  ·  "))
+    if table.getn(parts) > 0 then info:SetText(table.concat(parts, " · "))
     elseif p.alt == GB.VAULT then
-      info:SetText(GB.HasVault() and "Open the guild bank at a banker once: its contents show here, and an officer's copy goes to the guild."
-        or "No guild bank seen yet. When someone opens the guild bank at a banker, everyone sees it here.")
+      info:SetText(GB.HasVault() and "Not read yet: open the guild bank at a banker." or "No guild bank seen yet.")
     else
-      info:SetText("Nothing yet. Open the guild bank at a banker, or on a bank alt tick \"This is a bank alt\" and open its bank.")
+      info:SetText("Nothing yet: open the guild bank, or a bank alt's bank.")
     end
     p.selItem = nil
     for _, e in ipairs(GB:BankStock(q, p.alt)) do
@@ -507,7 +591,7 @@ function UI.builders.gbank(p)
         table.insert(rows, row)
       end
     end
-    info:SetText(pending > 0 and (pending .. " waiting for an officer.") or "No requests waiting. Ask for items on Guild bank.")
+    info:SetText(pending > 0 and (pending .. " waiting for an officer") or "No requests waiting")
     local sel = p.sel and GB:DB().requests[p.sel]
     for _, b in ipairs({ approve, deny, done }) do
       if officer then b:Show() b:SetEnabledState(sel ~= nil and sel.status ~= "cancelled") else b:Hide() end
@@ -526,7 +610,7 @@ function UI.builders.gbank(p)
       or "Officers answer requests; you're told when yours is. Click one of yours to cancel it.")
   end
   p.fills.boards = function(rows, q, officer)
-    info:SetText("What the guild bank sells, and what it wants (with a reward). Click one and Whisper the officer who posted it.")
+    info:SetText("For sale, and wanted (with a reward)")
     for _, kind in ipairs({ "sell", "want" }) do
       for _, e in ipairs(GB:Board(kind)) do
         local id, suffix = sepgp_gbank.unkey(e.item)
@@ -559,8 +643,7 @@ function UI.builders.gbank(p)
     local open = GB:VaultOpen()
     local short = 0
     for _, s in ipairs(GB:Shortfall()) do short = short + 1 end
-    info:SetText(open and string.format("The guild bank is open. %d slot(s) below their template in the tabs to restock.", short)
-      or "Open the guild bank at a banker to restock. Templates are kept per guild.")
+    info:SetText(open and string.format("Open: %d slot(s) to restock", short) or "Open the guild bank to restock")
     for _, r in ipairs(GB:TemplateRows(p.tab)) do
       local have
       if open then
@@ -589,7 +672,7 @@ function UI.builders.gbank(p)
     local all = CR:All(q, p.prof)
     local chars = 0
     for _ in pairs(CR:DB().chars) do chars = chars + 1 end
-    info:SetText(table.getn(all) .. " recipes from " .. chars .. " characters. Yours are read and sent by themselves; \"?prof item\" in guild chat asks.")
+    info:SetText(table.getn(all) .. " recipes from " .. chars .. " characters · \"?prof item\" in guild chat asks")
     p.selCraft = nil
     for _, e in ipairs(all) do
       local who = e.who
@@ -641,7 +724,7 @@ function UI.builders.gbank(p)
     end
     if not p.sel then p.selName = nil end
     local rd = AT:Raid(p.aRaid)
-    info:SetText(string.format("%d of %d known (their addon, or the boss kills you saw). %d of them not attuned to %s.",
+    info:SetText(string.format("%d of %d known · %d not attuned to %s",
       have, table.getn(p.attNames), missing, rd.label))
     whoDrop:SetLabel(p.who == "raid" and "In the raid" or (p.who == "online" and "Online" or "Guild"))
     raidDrop:SetLabel(rd.label)
@@ -666,6 +749,10 @@ function UI.builders.gbank(p)
     local fill = p.fills[p.view]
     if fill then fill(rows, q, officer) end
     L:SetData(rows)
+    local waiting = 0
+    for _, r in pairs(GB:DB().requests or {}) do if r.status == "pending" then waiting = waiting + 1 end end
+    p.reqWaiting = officer and waiting or 0
+    p:Arrange(officer)
   end
 end
 

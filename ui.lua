@@ -340,8 +340,10 @@ local GROUPS = {
   } },
   { key = "guild", label = "Guild", icon = "INV_Shirt_GuildTabard_01", entries = {
     { key = "gbank", label = "Guild bank", icon = "INV_Misc_Bag_08", view = "alts" },
-    { key = "requests", tab = "gbank", label = "Requests", icon = "INV_Letter_01", view = "requests" },
-    { key = "boards", tab = "gbank", label = "Boards", icon = "INV_Misc_Note_01", view = "boards" },
+    -- (the Guild bank's views: picked on its page, not in the side menu)
+    { key = "requests", tab = "gbank", label = "Requests", icon = "INV_Letter_01", view = "requests", navAs = "gbank" },
+    { key = "boards", tab = "gbank", label = "Boards", icon = "INV_Misc_Note_01", view = "boards", navAs = "gbank" },
+    { key = "templates", tab = "gbank", label = "Vault templates", icon = "INV_Misc_Gear_01", view = "templates", officer = true, navAs = "gbank" },
     { key = "crafters", tab = "gbank", label = "Crafters", icon = "Trade_BlackSmithing", view = "crafters" },
     { key = "attunes", tab = "gbank", label = "Attunements", icon = "INV_Misc_Key_01", view = "attunes" },
     { key = "market", label = "AH Prices", icon = "INV_Misc_Coin_05" },
@@ -352,7 +354,6 @@ local GROUPS = {
     { key = "loot", label = "Loot", icon = "INV_Misc_Bag_10", officer = true },
     { key = "raidnight", label = "Raid night", icon = "Spell_Nature_TimeStop", officer = true },
     { key = "raidprep", label = "Raid prep", icon = "INV_Potion_41", officer = true },
-    { key = "templates", tab = "gbank", label = "Vault templates", icon = "INV_Misc_Gear_01", view = "templates", officer = true },
     { key = "settings", label = "Guild config", icon = "INV_Misc_Book_11", officer = true },
     { key = "backups", label = "Decay & Backups", icon = "INV_Misc_Book_07", officer = true },
   } },
@@ -1952,7 +1953,7 @@ function UI:LayoutNav()
   if not g.noNav then
     for _, en in ipairs(g.entries) do
       local b = self.tabButtons[en.key]
-      if officer or not en.officer then
+      if (officer or not en.officer) and not en.navAs then
         b:ClearAllPoints()
         b:SetPoint("TOPLEFT", f, "TOPLEFT", 14, -76 - y)
         b:Show()
@@ -2231,6 +2232,8 @@ function UI.IsCard(f) return cards[f] and true or false end
 -- the selected tab in the accent colour
 function UI:PaintTabs(key)
   key = (ENTRY[key] and key) or self.currentEntry or key
+  -- (a view picked on its page: its page's entry is lit)
+  if ENTRY[key] and ENTRY[key].navAs then key = ENTRY[key].navAs end
   local g = GROUP_OF[key]
   local t, bg, bd = UI:Accent()
   for gk, b in pairs(self.groupButtons or {}) do

@@ -144,8 +144,8 @@ test("minimap menu: grouped under headings, Raid night first; raiders get a shor
   -- FuBarPlugin adds the "Close" line itself: ours would show it twice
   for _, it in ipairs(UI:MenuFlat()) do ok(it.text ~= "Close", "no Close of our own") end
   eq(table.getn(subs["Raid"]), 7, "the window's menus, each with its pages")
-  eq(table.getn(subs["Guild"]), 7, "with AH Prices and Census (the vault in Guild bank)")
-  eq(table.getn(subs["Officer"]), 7)
+  eq(table.getn(subs["Guild"]), 8, "with AH Prices and Census, and the bank's views (Templates with them)")
+  eq(table.getn(subs["Officer"]), 6)
   eq(subs["Raid"][1].text, "Standings")
   ok(subs["Raid"][1].icon, "with icons")
   local flat = {}

@@ -200,7 +200,7 @@ test("the Guild tab: views, asking for an item, shift-click into a box", functio
   local p = UI.pages.gbank
   p.view = "alts" p:Refresh()
   eq(table.getn(p.lists.alts.data), 2, "the stock")
-  ok(string.find(p.info:GetText(), "Banky: 2 Items, 1g 0s"), "the Alt, Its Gold")
+  ok(string.find(p.info:GetText(), "Banky: 2 items, 1g 0s"), "the alt, its gold: " .. tostring(p.info:GetText()))
   p.lists.alts.onClick(p.lists.alts.rows[1], p.lists.alts.data[1])
   ok(p.ask.enabledState, "Ask enabled")
   p.qty:SetText("3")
@@ -214,7 +214,8 @@ test("the Guild tab: views, asking for an item, shift-click into a box", functio
   ok(UI:TakeLink(link(14047, 0, "Runecloth")), "taken")
   ok(string.find(p.boardItem:GetText(), "14047"), "into the box")
   UI:ShowTab("templates")
-  ok(UI.tabButtons.templates.__shown and p.view == "templates", "officers see Templates (Officer menu)")
+  ok(p.view == "templates" and p.seg.btns.templates.__shown, "officers see Templates (the bank's switch)")
+  ok(UI.tabButtons.gbank.stripe.__shown, "Guild bank lit in the side menu")
   wow.canEditOfficerNote = nil
   UI:LayoutTabs()
   ok(not UI.groupButtons.officer.__shown, "raiders have no Officer menu")
@@ -222,10 +223,10 @@ test("the Guild tab: views, asking for an item, shift-click into a box", functio
   ok(UI.current == "standings", "nor Templates")
   p.view = "templates" p:Refresh()
   ok(p.view == "alts", "the page won't show it either")
-  ok(not p.isBank.__shown, "raiders don't get the bank alt tick box")
+  ok(not p:More("This Is a Bank Alt"), "raiders don't get the bank alt tick")
   wow.canEditOfficerNote = 1
   p:Refresh()
-  ok(p.isBank.__shown, "officers do")
+  ok(p:More("This Is a Bank Alt"), "officers do (in ...)")
   UI.frame:Hide()
 end)
 

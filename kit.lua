@@ -335,9 +335,12 @@ function K.head(parent, icon, title)
     local right = self.rightmost
     self.sub:ClearAllPoints()
     self.sub:SetPoint("TOPLEFT", self.box, "TOPRIGHT", 10, -21)
+    -- (the views sit on the title's row: the line runs under them)
     if self.seg and self.seg:IsShown() then
-      self.sub:SetPoint("RIGHT", self.seg, "LEFT", -12, 0)
-    elseif right and right:IsShown() then
+      self.sub:ClearAllPoints()
+      self.sub:SetPoint("TOPLEFT", self.box, "TOPRIGHT", 10, -23)
+    end
+    if right and right:IsShown() then
       self.sub:SetPoint("RIGHT", right, "LEFT", -12, 0)
     else
       self.sub:SetPoint("RIGHT", self, "RIGHT", -4, 0)
@@ -361,13 +364,13 @@ end
 
 -- the views, on the head line after the title (or anywhere: parent, point)
 function K.headSeg(h, items, onPick)
-  local s = K.seg(h, items, onPick)
+  local s = K.seg(h, items, onPick, 21)
   h.seg = s
   s.head = h
   function s:Place()
     self:ClearAllPoints()
     local tw = math.max(sw(h.title), 90)
-    self:SetPoint("LEFT", h.box, "RIGHT", 10 + tw + 22, 0)
+    self:SetPoint("TOPLEFT", h.box, "TOPRIGHT", 10 + tw + 22, 1)
     h:Fit()
   end
   s:Place()
