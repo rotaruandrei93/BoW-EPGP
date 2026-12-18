@@ -1858,9 +1858,11 @@ function UI.ScrollBar(parent, onScroll, top, bottom)
     track:ClearAllPoints()
     track:SetPoint("TOP", b, "TOP", 0, -pad)
     track:SetPoint("BOTTOM", b, "BOTTOM", 0, pad)
+    -- (as UIPanelScrollBarTemplate's thumb: 18 x 24, the same cut)
     tt:SetTexture("Interface\\Buttons\\UI-ScrollBar-Knob")
-    tt:SetTexCoord(0.25, 0.75, 0.125, 0.875)
-    tt:SetWidth(16)
+    tt:SetTexCoord(0.2, 0.8, 0.125, 0.875)
+    tt:SetVertexColor(1, 1, 1, 1)
+    tt:SetWidth(18)
     local keep = function() end
     th:SetScript("OnEnter", keep) th:SetScript("OnLeave", keep)
     b.blz = true
@@ -2033,7 +2035,7 @@ local function list(parent, columns, nrows, decorate)
     sb:SetThumbTexture("Interface\\Buttons\\UI-ScrollBar-Knob")
     thumb = sb:GetThumbTexture()
     -- (its own colours: the Modern brown tint is on the same texture)
-    if thumb then thumb:SetVertexColor(1, 1, 1, 1) thumb:SetWidth(16) thumb:SetHeight(24) thumb:SetTexCoord(0.25, 0.75, 0.125, 0.875) end
+    if thumb then thumb:SetVertexColor(1, 1, 1, 1) thumb:SetWidth(18) thumb:SetHeight(24) thumb:SetTexCoord(0.2, 0.8, 0.125, 0.875) end
     local holder = CreateFrame("Frame", nil, L)
     holder:SetWidth(16)
     holder:SetPoint("TOPRIGHT", L, "TOPRIGHT", 0, -18)
