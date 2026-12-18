@@ -909,7 +909,9 @@ UI.BLZ_SOLID = { bgFile = "Interface\\Buttons\\WHITE8X8", edgeFile = "Interface\
 -- a box sunk into the window, as the auction house's panels: a shadow
 -- inside its top and left edges, a faint light on its bottom and right
 function UI.BlizzDepth(frame)
-  if frame.blzDepth or not frame.CreateTexture then return end
+  frame.blzNoDepth = nil
+  if frame.blzDepth then for _, x in ipairs(frame.blzDepth) do x:Show() end return end
+  if not frame.CreateTexture then return end
   local function t() local x = frame:CreateTexture(nil, "BACKGROUND") x:SetTexture("Interface\\Buttons\\WHITE8X8") return x end
   local top, left, bottom, right = t(), t(), t(), t()
   top:SetPoint("TOPLEFT", frame, "TOPLEFT", 3, -3) top:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -3, -3)
@@ -928,6 +930,7 @@ function UI.BlizzDepth(frame)
 end
 -- (a frame that turns out to be a button, a tab or a slot: no depth)
 function UI.NoDepth(frame)
+  frame.blzNoDepth = true
   if frame.blzDepth then for _, x in ipairs(frame.blzDepth) do x:Hide() end end
 end
 local function blizzBox(frame)
@@ -944,7 +947,17 @@ local function blizzBox(frame)
     frame.SetBackdropBorderColor = function() end
     return
   end
-  if not frame.blzWin then frame:SetBackdrop(UI.BLZ_BOX) UI.BlizzDepth(frame) end
+  if not frame.blzWin then
+    frame:SetBackdrop(UI.BLZ_BOX)
+    UI.BlizzDepth(frame)
+    -- (a box whose backdrop is taken away later, as Settings' sections:
+    -- its shadow goes with it, not left as lines and a dark corner)
+    local setBd = frame.SetBackdrop
+    frame.SetBackdrop = function(self, bd)
+      setBd(self, bd)
+      if self.blzDepth then for _, x in ipairs(self.blzDepth) do if bd and not self.blzNoDepth then x:Show() else x:Hide() end end end
+    end
+  end
   local set = frame.SetBackdropBorderColor
   frame.blzSetBorder = set
   frame.SetBackdropBorderColor = function(self, r, g, b, a)

@@ -18,7 +18,7 @@
   - dropdowns are the game's own, with its arrow button; filters stand on the window's stone with no box round them; "..." sits in the middle of its button;
   - the loot window looks like the game's loot window: each item in its slot, its name on the loot name plate, the slot lit on hover, with the addon's buttons beside it;
   - the bid window and roll popup: the name in the game's gold, the countdown bar inside the border; the Rankings bars and the timer bars are the game's status bar, without gloss or glow; toasts are the game's tooltip;
-  - panels sunk into the window, as the auction house's: a shadow inside their top and left edges, the stone showing through;
+  - panels sunk into the window, as the auction house's: a shadow inside their top and left edges, the stone showing through; Settings' sections, which have no panel of their own, no longer leave a dark corner and stray lines;
   - list highlights stay inside their box, and texts keep clear of the thick border.
 
   It uses the textures already in the game client, so nothing of Blizzard's is shipped with the addon. The look applies after a reload: click **Reload Now** under it, or type `/reload`.

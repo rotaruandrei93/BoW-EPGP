@@ -100,6 +100,8 @@ test("every page opens in it", function()
   ok(UI.pages.prefs.themeReload.__shown, "Reload Now once another is picked")
   ok(not UI.pages.prefs.sectionButtons.colors.__shown, "no Colours section: the game's own colours")
   ok(not UI.pages.prefs.sectionButtons.anim.__shown and not UI.pages.prefs.sectionButtons.dock.__shown, "no Animations or Docking")
+  local sec = UI.pages.prefs.sections.windows
+  ok(not (sec.blzDepth and sec.blzDepth[1].__shown), "a section without a box has no shadow lines either")
   A:SetPref("bidDock", "chat")
   eq(A:Pref("bidDock"), "off")
   A:SetPref("bidDock", "off")
