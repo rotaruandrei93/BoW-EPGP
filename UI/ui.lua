@@ -684,8 +684,9 @@ function UI.BlizzColumn(hb, w, label)
   m:SetTexCoord(0.078125, 0.90625, 0, 0.75)
   m:SetPoint("TOPLEFT", l, "TOPRIGHT", 0, 0) m:SetPoint("BOTTOMRIGHT", r, "BOTTOMLEFT", 0, 0)
   local hl = hb:CreateTexture(nil, "HIGHLIGHT")
-  hl:SetTexture("Interface\\PaperDollInfoFrame\\UI-Character-Tab-Highlight")
+  hl:SetTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight")
   if hl.SetBlendMode then hl:SetBlendMode("ADD") end
+  hl:SetAlpha(0.6)
   hl:SetPoint("TOPLEFT", hb, "TOPLEFT", 0, 0) hl:SetPoint("BOTTOMRIGHT", hb, "BOTTOMRIGHT", 0, 0)
   if label then
     headings[label] = nil
@@ -3022,8 +3023,9 @@ function UI.BlizzTab(b)
   end
   b.tabOff, b.tabOn = three("InActiveTab", 0), three("ActiveTab", 0)
   local hl = b:CreateTexture(nil, "HIGHLIGHT")
-  hl:SetTexture(TAB_TEX .. "Tab-Highlight")
+  hl:SetTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight")
   if hl.SetBlendMode then hl:SetBlendMode("ADD") end
+  hl:SetAlpha(0.6)
   hl:SetPoint("TOPLEFT", b, "TOPLEFT", 10, -2) hl:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", -10, 2)
   b.label:ClearAllPoints()
   function b:SetTabActive(on)
@@ -3056,8 +3058,9 @@ function UI.BlizzTopTab(b)
   b.tabOff = three("InActiveTab", 0)
   b.tabOn = three("ActiveTab", -3)
   local hl = b:CreateTexture(nil, "HIGHLIGHT")
-  hl:SetTexture(TAB_TEX .. "Tab-Highlight")
+  hl:SetTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight")
   if hl.SetBlendMode then hl:SetBlendMode("ADD") end
+  hl:SetAlpha(0.6)
   hl:SetTexCoord(0, 1, 1, 0)
   hl:SetPoint("TOPLEFT", b, "TOPLEFT", 6, -1) hl:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", -6, 1)
   function b:SetTabActive(on)
@@ -3105,9 +3108,12 @@ function UI.BlizzToggle(b)
   if not b.blzTabOn then
     b.blzTabOn, b.blzTabOff = slices("Active"), slices("Inactive")
     local hl = b:CreateTexture(nil, "HIGHLIGHT")
-    hl:SetTexture("Interface\\PaperDollInfoFrame\\UI-Character-Tab-Highlight")
+    -- (the gold glow the game puts on a hovered line: the character tab's
+    -- own highlight is a blue block on some clients)
+    hl:SetTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight")
     if hl.SetBlendMode then hl:SetBlendMode("ADD") end
-    hl:SetPoint("TOPLEFT", b, "TOPLEFT", 2, 4) hl:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", -2, -4)
+    hl:SetAlpha(0.6)
+    hl:SetPoint("TOPLEFT", b, "TOPLEFT", 8, 2) hl:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", -8, 0)
     b.blzTabHl = hl
   end
   function b:SetTabActive(on)
