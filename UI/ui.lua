@@ -1358,6 +1358,12 @@ function UI.BlizzDepth(frame)
   right:SetWidth(1)
   right:SetVertexColor(1, 1, 1, 0.06)
   frame.blzDepth = { top, left, bottom, right }
+  -- (and the deeper shadow the Resets cards have: everything laid on the
+  -- window's stone sits into it the same way; hidden and shown with these)
+  if UI.BlizzDeep then
+    UI.BlizzDeep(frame)
+    for _, x in ipairs(frame.blzDeep or {}) do table.insert(frame.blzDepth, x) end
+  end
   -- the inside: a darker, finer stone of its own, so a list or a panel
   -- stands apart from the window's stone round it
   if UI.BLZ_INSET and frame.GetScript then
