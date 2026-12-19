@@ -897,7 +897,7 @@ fitRows = function(p)
     d.cap = nil
     if shown(d) then table.insert(drops, d) end
   end
-  local fixed = UI.Blizz() and 12 or 4
+  local fixed = UI.Blizz() and 20 or 4
   if shown(p.step1) then fixed = fixed + 12 + sw(p.step1) end
   if shown(p.step2) then fixed = fixed + 12 + sw(p.step2) end
   if shown(p.wipeCheck) then fixed = fixed + 10 + wid(p.wipeCheck) end

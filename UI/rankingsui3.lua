@@ -713,7 +713,7 @@ function R3:After(p)
   if p.classDrop then
     p.classDrop:ClearAllPoints()
     if p.barOn then
-      p.classDrop:SetPoint("RIGHT", p.moreBtn:IsShown() and p.moreBtn or p.bar, p.moreBtn:IsShown() and "LEFT" or "RIGHT", p.moreBtn:IsShown() and -6 or (UI.Blizz() and -6 or -2), 0)
+      p.classDrop:SetPoint("RIGHT", p.moreBtn:IsShown() and p.moreBtn or p.bar, p.moreBtn:IsShown() and "LEFT" or "RIGHT", p.moreBtn:IsShown() and -6 or (UI.Blizz() and -14 or -2), 0)
     else
       p.classDrop:SetPoint("LEFT", p.views.you, "RIGHT", 10, 0)
     end
