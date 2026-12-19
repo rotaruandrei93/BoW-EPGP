@@ -537,6 +537,7 @@ local function viewTabs(p)
   -- (the Blizzard look: 5 down, the tabs' feet on the bar or the cards)
   seg:SetPoint("TOPLEFT", p, "TOPLEFT", 0, UI.Blizz() and -5 or 0)
   seg.kitStatic = true
+  seg:NoGround()
   p.viewSeg = seg
   p.views = {}
   for _, v in ipairs(views) do

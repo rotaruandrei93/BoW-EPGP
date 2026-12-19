@@ -374,6 +374,7 @@ end
 -- the views, on the head line after the title (or anywhere: parent, point)
 function K.headSeg(h, items, onPick)
   local s = K.seg(h, items, onPick, 22)
+  s:NoGround()
   h.seg = s
   s.head = h
   function s:Place()
@@ -427,6 +428,25 @@ function K.seg(parent, items, onPick, height)
     shine:SetVertexColor(1, 0.82, 0, 0.6)
     shine:SetPoint("TOPLEFT", fill, "TOPLEFT", 0, 0)
     shine:SetPoint("BOTTOMRIGHT", fill, "BOTTOMRIGHT", 0, 0)
+  end
+  -- (the Blizzard look: a free-standing row of tabs stands on a ledge,
+  -- a grey metal line under their feet; tabs on a panel's top hide it)
+  if blz then
+    local ground = s:CreateTexture(nil, "BACKGROUND")
+    ground:SetTexture(WHITE)
+    ground:SetVertexColor(0.45, 0.45, 0.45, 1)
+    ground:SetHeight(2)
+    ground:SetPoint("TOPLEFT", s, "BOTTOMLEFT", -4, -2)
+    ground:SetPoint("TOPRIGHT", s, "BOTTOMRIGHT", 4, -2)
+    local shade = s:CreateTexture(nil, "BACKGROUND")
+    shade:SetTexture(0, 0, 0, 0.6)
+    shade:SetHeight(2)
+    shade:SetPoint("TOPLEFT", ground, "BOTTOMLEFT", 0, 0)
+    shade:SetPoint("TOPRIGHT", ground, "BOTTOMRIGHT", 0, 0)
+    s.ground, s.groundShade = ground, shade
+    function s:NoGround() ground:Hide() shade:Hide() end
+  else
+    function s:NoGround() end
   end
   local glow = s:CreateTexture(nil, "BORDER")
   glow:SetTexture(WHITE)
