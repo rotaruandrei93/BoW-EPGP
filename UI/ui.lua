@@ -692,8 +692,9 @@ function UI.BlizzColumn(hb, w, label)
     headings[label] = nil
     label:ClearAllPoints()
     -- (4 in: level with the column's text in the rows)
-    label:SetPoint("TOPLEFT", hb, "TOPLEFT", 4, 0)
-    label:SetPoint("BOTTOMRIGHT", hb, "BOTTOMRIGHT", -4, 0)
+    -- (1 up: level with the middle of the tab's art, under its rim)
+    label:SetPoint("TOPLEFT", hb, "TOPLEFT", 4, 1)
+    label:SetPoint("BOTTOMRIGHT", hb, "BOTTOMRIGHT", -4, 1)
     label:SetFontObject(GameFontHighlightSmall)
     label:SetTextColor(1, 1, 1)
   end
@@ -2719,8 +2720,8 @@ local function list(parent, columns, nrows, decorate)
     local lc = columns[table.getn(columns)]
     if last.text and lc.justify == "RIGHT" then
       last.text:ClearAllPoints()
-      last.text:SetPoint("TOPLEFT", last, "TOPLEFT", 4, 0)
-      last.text:SetPoint("BOTTOMRIGHT", last, "BOTTOMLEFT", 4 + lc.width, 0)
+      last.text:SetPoint("TOPLEFT", last, "TOPLEFT", 4, 1)
+      last.text:SetPoint("BOTTOMRIGHT", last, "BOTTOMLEFT", 4 + lc.width, 1)
     end
     local first = L.headers[1]
     local fp, frel, frp, fx, fy = first:GetPoint(1)
@@ -2730,8 +2731,8 @@ local function list(parent, columns, nrows, decorate)
     first:SetWidth(columns[1].width + 8 + (columns.indent or 0) + (fx or 0) - 2)
     if first.text then
       first.text:ClearAllPoints()
-      first.text:SetPoint("TOPLEFT", first, "TOPLEFT", 6 + (columns.indent or 0) + RX - 2, 0)
-      first.text:SetPoint("BOTTOMRIGHT", first, "BOTTOMRIGHT", -4, 0)
+      first.text:SetPoint("TOPLEFT", first, "TOPLEFT", 6 + (columns.indent or 0) + RX - 2, 1)
+      first.text:SetPoint("BOTTOMRIGHT", first, "BOTTOMRIGHT", -4, 1)
     end
     for _, hb in ipairs(L.headers) do
       local fill = hb:CreateTexture(nil, "BACKGROUND")
@@ -2888,7 +2889,7 @@ local function list(parent, columns, nrows, decorate)
       row.revealAt, row.revealAt2 = nil, nil
       row:ClearAllPoints()
       row:SetPoint("TOPLEFT", self, "TOPLEFT", RX, -18 - (r - 1) * step)
-      row:SetPoint("RIGHT", self, "RIGHT", -14 - RX, 0)
+      row:SetPoint("RIGHT", self, "RIGHT", -(self.wideRows and 0 or 14) - RX, 0)
       for _, c in ipairs(row.cells) do c:SetHeight(step) end
     end
   end
@@ -2912,6 +2913,14 @@ local function list(parent, columns, nrows, decorate)
     self.scrollbar:SetMinMaxValues(0, max)
     self.scrollbar:SetValue(self.offset)
     if max == 0 then self.scrollbar:Hide() else self.scrollbar:Show() end
+    -- (the Blizzard look: with no scroll bar the rows' shading runs to the
+    -- box's right side, under the last column)
+    if blz and self.wideRows ~= (max == 0) then
+      self.wideRows = (max == 0)
+      for _, row in ipairs(self.rows) do
+        row:SetPoint("RIGHT", self, "RIGHT", -(max == 0 and 0 or 14) - RX, 0)
+      end
+    end
     local hb = self.scrollbar.blzHolder
     if hb then UI.ShowIf(hb, max > 0) hb.blzArrows(self.offset <= 0, self.offset >= max) end
     self:Render()
@@ -3418,11 +3427,11 @@ function UI:Create()
 
   local foot = text(f, "GameFontDisableSmall", 0.66, 0.66, 0.66)
   -- (the Blizzard look: on its strip under the pages' panel)
-  foot:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", UI.PadX(), UI.Blizz() and (UI.gameArt and 4 or 14) or 10)
+  foot:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", UI.PadX(), UI.Blizz() and (UI.gameArt and 7 or 14) or 10)
   self.foot = foot
   local hint = text(f, "GameFontDisableSmall", 0.66, 0.66, 0.66, "RIGHT")
   -- (Turtle's frame: in the middle of the strip between its two lines)
-  hint:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -UI.PadX(), UI.Blizz() and (UI.gameArt and 4 or 14) or 10)
+  hint:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -UI.PadX(), UI.Blizz() and (UI.gameArt and 7 or 14) or 10)
   hint:SetText("/bowepgp  ·  drag the title to move")
 
   if sepgp_pfui and sepgp_pfui.Register then
@@ -4191,13 +4200,18 @@ function UI.builders.standings(p)
     row.num.sepgpTruncates = true
     local x = COLS[5].x + PR_BAR_X
     row.prTrack = row:CreateTexture(nil, "BORDER")
+    -- (the Blizzard look: the game's status bar on a black track, as the
+    -- character sheet's reputation bars)
+    local blzBar = UI.Blizz()
     row.prTrack:SetTexture(1, 1, 1, 0.08)
-    row.prTrack:SetHeight(4) row.prTrack:SetWidth(PR_BAR_W)
+    if blzBar then row.prTrack:SetTexture(0, 0, 0, 0.6) end
+    row.prTrack:SetHeight(blzBar and 8 or 4) row.prTrack:SetWidth(PR_BAR_W)
     row.prTrack:SetPoint("LEFT", row, "LEFT", x, 0)
     row.prBar = row:CreateTexture(nil, "ARTWORK")
     local ac = UI:Accent()
     row.prBar:SetTexture(ac[1], ac[2], ac[3], 0.85)
-    row.prBar:SetHeight(4) row.prBar:SetWidth(1)
+    row.prBar:SetHeight(blzBar and 8 or 4) row.prBar:SetWidth(1)
+    row.prBlz = blzBar
     row.prBar:SetPoint("LEFT", row, "LEFT", x, 0)
   end
   local L = list(p, COLS, 18, decorate)
@@ -4206,7 +4220,11 @@ function UI.builders.standings(p)
   local function paintBar(row, item, maxPR)
     local w = (maxPR > 0 and item.pr > 0) and math.max(1, math.floor(PR_BAR_W * math.min(1, item.pr / maxPR) + 0.5)) or 0
     if w > 0 then row.prBar:SetWidth(w) row.prBar:Show() else row.prBar:Hide() end
-    if item.lowEP then row.prBar:SetTexture(0.5, 0.5, 0.5, 0.6) else local ac = UI:Accent() row.prBar:SetTexture(ac[1], ac[2], ac[3], 0.85) end
+    if row.prBlz then
+      row.prBar:SetTexture("Interface\\TargetingFrame\\UI-StatusBar")
+      row.prBar:SetTexCoord(0, (w > 0 and w or 1) / PR_BAR_W, 0, 1)
+      if item.lowEP then row.prBar:SetVertexColor(0.5, 0.5, 0.5, 1) else row.prBar:SetVertexColor(1, 0.82, 0, 1) end
+    elseif item.lowEP then row.prBar:SetTexture(0.5, 0.5, 0.5, 0.6) else local ac = UI:Accent() row.prBar:SetTexture(ac[1], ac[2], ac[3], 0.85) end
   end
   L.renderRow = function(row, item)
     row.num:SetText(item.place and tostring(item.place) or "")
