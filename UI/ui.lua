@@ -6503,13 +6503,86 @@ local FPS = { 10, 15, 20, 25, 30 }
 local TOAST_S = { 3, 4, 6, 8 }
 local BANNER_S = { 4, 6, 8, 10 }
 
+-- the bid window's preview: made-up raiders bid on the sample item, one
+-- after another, during its countdown (names that aren't real people)
+local PREVIEW_BIDS = {
+  { 1.5, "bids_main", { "Brightmantle", "PALADIN", 1840, 620, 2.97 } },
+  { 3.0, "bids_off", { "Oakenbrew", "DRUID", 960, 410, 2.34 } },
+  { 4.5, "bids_main", { "Frostwhisker", "MAGE", 2210, 930, 2.38 } },
+  { 6.0, "bids_flex", { "Thornwick", "ROGUE", 1500, 560, 2.68 } },
+  { 7.5, "bids_tm", { "Emberlyn", "WARLOCK", 700, 300, 2.33 } },
+  { 9.0, "bids_main", { "Stonebarrow", "WARRIOR", 1320, 700, 1.89 } },
+}
+local previewBids -- { saved = the real lists, fake = ours, at = start, next = index }
+local function previewBidsEnd()
+  local pb = previewBids
+  if not pb then return end
+  previewBids = nil
+  -- (only ours are put back: a real bid that began since keeps its own)
+  for k, list in pairs(pb.fake) do
+    if sepgp[k] == list then sepgp[k] = pb.saved[k] end
+  end
+  if sepgp.UpdateBidPopupList then sepgp:UpdateBidPopupList() end
+end
+local function previewBidsStart()
+  previewBidsEnd()
+  local pb = { saved = {}, fake = {}, at = GetTime(), next = 1 }
+  for _, k in ipairs({ "bids_main", "bids_flex", "bids_off", "bids_tm" }) do
+    pb.saved[k] = sepgp[k]
+    pb.fake[k] = {}
+    sepgp[k] = pb.fake[k]
+  end
+  previewBids = pb
+end
+
+-- a bid in the preview: yours among the made-up ones (true: it was one)
+local PREVIEW_LIST = { MS = "bids_main", FLEX = "bids_flex", OS = "bids_off", TM = "bids_tm" }
+function UI.PreviewBid(keyword)
+  local pb = previewBids
+  if not pb then return false end
+  -- (only on the sample item: a real bid window that opened since is real)
+  if not (sepgp_bid_popup and sepgp_bid_popup.itemLink == SAMPLE_ITEM) then return false end
+  local me = UnitName("player")
+  for k, list in pairs(pb.fake) do
+    for i = table.getn(list), 1, -1 do if list[i][1] == me then table.remove(list, i) end end
+  end
+  local k = PREVIEW_LIST[keyword]
+  if k and sepgp[k] == pb.fake[k] then
+    local _, cls = UnitClass("player")
+    table.insert(sepgp[k], { me, cls, 1500, 600, 2.50 })
+  end
+  return true
+end
+
 local previewTimer = CreateFrame("Frame")
 previewTimer:Hide()
 previewTimer:SetScript("OnUpdate", function()
+  local pb = previewBids
+  if pb then
+    local e = PREVIEW_BIDS[pb.next]
+    if e and GetTime() - pb.at >= e[1] then
+      pb.next = pb.next + 1
+      if sepgp[e[2]] == pb.fake[e[2]] then
+        local b = e[3]
+        table.insert(sepgp[e[2]], { b[1], b[2], b[3], b[4], b[5] })
+        if sepgp.UpdateBidPopupList then sepgp:UpdateBidPopupList() end
+      end
+    end
+  end
   if UI.previewEnds and GetTime() >= UI.previewEnds then
     UI.previewEnds = nil
     this:Hide()
     if not sepgp._runningBid then sepgp:StopBidTimer() end
+    -- (the made-up bids stay a moment after the bar drains, then go)
+    UI.previewBidsOff = GetTime() + 4
+    this.after = true
+  end
+end)
+local previewAfter = CreateFrame("Frame")
+previewAfter:SetScript("OnUpdate", function()
+  if UI.previewBidsOff and GetTime() >= UI.previewBidsOff and not UI.previewEnds then
+    UI.previewBidsOff = nil
+    previewBidsEnd()
   end
 end)
 
@@ -7223,6 +7296,8 @@ function UI.builders.prefs(p)
       say("A bid is open: no preview now.")
       return
     end
+    previewBidsStart()
+    UI.previewBidsOff = nil
     sepgp:ShowBidPopup(SAMPLE_ITEM, "[Choker of the Firelord]", 50, UnitName("player"))
     -- a short countdown to see the bar; at the end it drains, without
     -- closing bidding (no award buttons for a sample item)

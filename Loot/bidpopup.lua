@@ -487,6 +487,15 @@ end
 function sepgp:PlaceBid(keyword)
   local f = sepgp_bid_popup
   if not (f and sepgp_bid_popup_ml) or f.closed then return end
+  -- (the preview: your bid joins the made-up ones, no whisper sent)
+  local preview = sepgp_ui and sepgp_ui.PreviewBid and sepgp_ui.PreviewBid(keyword)
+  if preview then
+    f.changing = nil
+    if keyword == "PASS" then f.currentBid = nil f:Hide() return end
+    f.currentBid = keyword
+    self:UpdateBidPopupList()
+    return
+  end
   if keyword ~= "PASS" and f.currentBid and f.currentBid ~= keyword then
     SendChatMessage("PASS", "WHISPER", nil, sepgp_bid_popup_ml)
   end
@@ -742,6 +751,12 @@ local function rollArt(f)
   secs:SetPoint("CENTER", f.timerFill, "CENTER", 0, 0)
   secs.SetTextColor = function() end
   r.secs = secs
+  -- the bids so far: how many, and who leads (between the buttons and the bar)
+  local bids = S().text(holder, "GameFontHighlightSmall", 0.85, 0.85, 0.85, "CENTER")
+  bids:SetPoint("TOP", f, "TOP", 0, -96)
+  bids:SetWidth(ROLL_W - 44) bids:SetHeight(12)
+  bids.sepgpTruncates = true
+  r.bids = bids
   f.roll = r
   return r
 end
@@ -750,6 +765,7 @@ local function rollOn(f, on)
   if (f.rollShown and true or false) == (on and true or false) then return end
   f.rollShown = on and true or nil
   for _, t in pairs({ r.dragon, r.slot, r.plate, r.rim, r.secs }) do if on then t:Show() else t:Hide() end end
+  if not on then r.bids:Hide() end
   f.blzStoneOff = on and true or nil
   if on then
     f:SetBackdrop(ROLL_BD)
@@ -845,8 +861,34 @@ local function layoutRoll(f)
     b:SetAlpha(f.closed and 0.5 or 1)
     if f.closed then b:Disable() else b:Enable() end
   end
-  f:SetHeight(ROLL_H)
-  f.contentH, f.dockFilled = ROLL_H, nil
+  -- the bids so far, on a line of their own when there are any
+  local n, lead, leadSpec = 0, nil, nil
+  for _, g in ipairs({ { "bids_main", "MS" }, { "bids_flex", "FLEX" }, { "bids_off", "OS" } }) do
+    local list = sepgp[g[1]] or {}
+    n = n + table.getn(list)
+    if not lead and table.getn(list) > 0 then
+      local best = list[1]
+      for i = 2, table.getn(list) do if sepgp.bidSort and sepgp.bidSort(list[i], best) then best = list[i] end end
+      lead, leadSpec = best, g[2]
+    end
+  end
+  n = n + table.getn(sepgp.bids_tm or {})
+  local h = ROLL_H
+  local r = f.roll
+  if r and n > 0 then
+    local who = ""
+    if lead then
+      local c = SPEC[leadSpec] or SPEC.PASS
+      who = string.format("  ·  Leading: %s |cff%s%s|r", "|cff" .. classHex(lead[2]) .. lead[1] .. "|r", c.hex, leadSpec)
+    end
+    r.bids:SetText(string.format("|cffffd100%d bid%s|r%s", n, n == 1 and "" or "s", who))
+    r.bids:Show()
+    h = ROLL_H + 14
+  elseif r then
+    r.bids:Hide()
+  end
+  f:SetHeight(h)
+  f.contentH, f.dockFilled = h, nil
 end
 
 -- The award box docked in a chat panel: the header is one row (a small icon,
