@@ -623,6 +623,8 @@ function LW:Frame()
     title:SetPoint("LEFT", f.blzBar, "LEFT", 14, 0)
     more:ClearAllPoints()
     more:SetPoint("RIGHT", close, "LEFT", -U.BarGap(), 0)
+    -- (inside the band, as tall as the close button)
+    more:SetHeight(18)
     -- the game's loot window's portrait: the skull in a round rim,
     -- over the top-left corner
     local pf = CreateFrame("Frame", nil, f)
@@ -643,6 +645,15 @@ function LW:Frame()
     local ring = pf:CreateTexture(nil, "OVERLAY")
     ring:SetTexture("Interface\\AddOns\\BoW-EPGP\\Textures\\portring")
     ring:SetAllPoints(pf)
+    -- (Turtle's frame: the ring of its own character sheet, cut from the
+    -- same picture as the frame, its middle on the skull)
+    if U.GameArt() then
+      ring:SetTexture(U.BLZ_TW_L)
+      ring:SetTexCoord(11.5 / 720, 207.5 / 720, 6 / 720, 202 / 720)
+      ring:ClearAllPoints()
+      ring:SetWidth(70) ring:SetHeight(70)
+      ring:SetPoint("CENTER", pf, "CENTER", 0, 0)
+    end
     f.blzPortrait = pf
   end
   local count = text(blz and f.blzBar or f, "GameFontDisableSmall", 0.66, 0.66, 0.66, "LEFT")
@@ -650,6 +661,21 @@ function LW:Frame()
   count:SetPoint("RIGHT", more, "LEFT", -8, 0)
   count.sepgpTruncates = true
   f.count = count
+  -- the Blizzard look: the title, its source and count together in the
+  -- middle of the band (between the portrait and the "..." button)
+  if blz then
+    count:ClearAllPoints()
+    count:SetPoint("LEFT", sub, "RIGHT", 6, 0)
+    function f:CentreTitle()
+      local tw, sw2, cw = self.title:GetStringWidth() or 0, self.sub:GetStringWidth() or 0, self.count:GetStringWidth() or 0
+      local room = W - 52 - 14 - 21 - U.BarGap() - 34 - 8
+      local total = tw + 8 + sw2 + 6 + cw
+      if total > room then cw = math.max(20, cw - (total - room)) total = room end
+      self.count:SetWidth(cw + 2)
+      self.title:ClearAllPoints()
+      self.title:SetPoint("LEFT", self.blzBar, "LEFT", 14 + math.floor((room - total) / 2), 0)
+    end
+  end
   local line = f:CreateTexture(nil, "ARTWORK")
   line:SetTexture(0.2, 0.2, 0.23, 1)
   line:SetHeight(1)
@@ -733,6 +759,13 @@ function LW:Frame()
     r.take = button(r, "Take", function() LW:TakeOne(this.row.e) end)
     r.take.row = r
     r.take:SetHeight(20)
+    -- the Blizzard look: Call Bids, Roll, Bank, D/E and Take all as wide,
+    -- so every row's Give lines up under the one above
+    if blz then
+      local aw = math.max(r.act:GetWidth() or 0, r.take:GetWidth() or 0, 60)
+      r.act:SetWidth(aw) r.act.fixedWidth = true
+      r.take:SetWidth(aw)
+    end
     -- the countdown, along the bottom of the row
     local bar = r:CreateTexture(nil, "OVERLAY")
     bar:SetTexture(1, 0.82, 0, 0.85)
@@ -963,6 +996,7 @@ function LW:Refresh()
   f.sub:SetText(self.source or "")
   f.count:SetText(string.format("%s%d item%s · %d left", self.source and "· " or "",
     table.getn(items), table.getn(items) == 1 and "" or "s", left))
+  if f.CentreTitle then f:CentreTitle() end
   local y = HEAD
   local myName = me()
   local threshold = (GetLootThreshold and GetLootThreshold()) or 2

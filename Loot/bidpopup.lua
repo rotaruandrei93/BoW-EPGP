@@ -599,10 +599,12 @@ local function anchorMode(f, mode)
   f.closeBtn:ClearAllPoints()
   if f.blzBar and not slim then
     f.blzBar:Show()
+    if f.blzBar.metal then f.blzBar.metal:Show() end
     S().BlizzBarClose(f.closeBtn, f.blzBar)
   else
     if f.blzBar then
-      f.blzBar:Hide() f.closeBtn:SetWidth(30) f.closeBtn:SetHeight(30)
+      f.blzBar:Hide() if f.blzBar.metal then f.blzBar.metal:Hide() end
+      f.closeBtn:SetWidth(30) f.closeBtn:SetHeight(30)
       if f.closeBtn.blzMetal then f.closeBtn.blzMetal:Show() end
     end
     f.closeBtn:SetPoint("TOPRIGHT", f, "TOPRIGHT", S().Blizz() and -4 or -6, slim and (S().Blizz() and -7 or -9) or (S().Blizz() and -4 or -6))
@@ -743,7 +745,12 @@ local function rollOn(f, on)
     if f.blzSetBorder then f:blzSetBorder(1, 1, 1, 1) else f:SetBackdropBorderColor(1, 1, 1, 1) end
     f:SetBackdropColor(1, 1, 1, 1)
     if f.blzRim then f.blzRim:Hide() end
+    -- (no iron frame or title band inside the gold border: hidden even
+    -- while the window itself is, when the band's OnHide doesn't run)
+    if f.blzMetal then f.blzMetal:Hide() end
+    if f.blzBar and f.blzBar.metal then f.blzBar.metal:Hide() end
   else
+    if f.blzMetal then f.blzMetal:Show() end
     f:SetBackdrop(S().BLZ_SOLID)
     f:SetBackdropColor(0.11, 0.1, 0.09, 1)
     if f.blzRim then f.blzRim:Show() end
