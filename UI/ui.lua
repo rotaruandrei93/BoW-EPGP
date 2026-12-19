@@ -172,6 +172,8 @@ function UI.BlizzTiles(f, file, T, inset, layer, r, g, b)
             if r then tx:SetVertexColor(r, g, b, 1) end
             tiles[n] = tx
           end
+          -- (a frame can ask for its own shade: tiles.rgb)
+          if tiles.rgb then tx:SetVertexColor(tiles.rgb[1], tiles.rgb[2], tiles.rgb[3], 1) end
           local tw, th = math.min(T, w - x), math.min(T, h - y)
           tx:SetWidth(tw) tx:SetHeight(th)
           tx:SetTexCoord(0, tw / T, 0, th / T)
