@@ -383,7 +383,7 @@ function K.headSeg(h, items, onPick)
     if self.dockTo then self:NoGround() else self:Ground() end
     if self.dockTo then
       -- (clear of the column heads' own tabs, which stand 3 above the list)
-      self:SetPoint("BOTTOMLEFT", self.dockTo, "TOPLEFT", 8, 10)
+      self:SetPoint("BOTTOMLEFT", self.dockTo, "TOPLEFT", 8, UI.Blizz() and 3 or 10)
       if self.SetFrameLevel and self.dockTo.GetFrameLevel then self:SetFrameLevel((self.dockTo:GetFrameLevel() or 1) + 2) end
       h:Fit()
       return

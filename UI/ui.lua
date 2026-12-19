@@ -2699,11 +2699,11 @@ local function list(parent, columns, nrows, decorate)
   L.headers = {}
   -- (the Blizzard look's column tabs are taller: the rows start a little lower)
   -- (inside the box, under its top border: 4 lower, the rows too)
-  if blz then L.headH = 26 end
+  if blz then L.headH = 30 end
   for i, col in ipairs(columns) do
     -- a header is a button: L.onHeaderClick(i), when set, sorts by it
     local hb = CreateFrame("Button", nil, L)
-    hb:SetPoint("TOPLEFT", L, "TOPLEFT", x + RX, blz and -2 or 2)
+    hb:SetPoint("TOPLEFT", L, "TOPLEFT", x + RX, blz and -9 or 2)
     hb:SetWidth(col.width) hb:SetHeight(16)
     local h = UI.AccentText(text(hb, "GameFontNormalSmall", 1, 0.72, 0.3, col.justify or "LEFT"))
     h:SetAllPoints(hb)
@@ -2770,8 +2770,9 @@ local function list(parent, columns, nrows, decorate)
     -- (the box takes the column tabs in: its border round them, so they
     -- are its top row, not set on it; a view's tabs stand on its edge)
     panel:ClearAllPoints()
-    panel:SetPoint("TOPLEFT", L, "TOPLEFT", 0, (fy or 7) + 4)
-    panel:SetPoint("BOTTOMRIGHT", L, "BOTTOMRIGHT", 0, -4)
+    -- (exactly the list's own box: level with the cards beside it)
+    panel:SetPoint("TOPLEFT", L, "TOPLEFT", 0, (fy or -4) + 4)
+    panel:SetPoint("BOTTOMRIGHT", L, "BOTTOMRIGHT", 0, 0)
   end
   -- mark the sorted column with an arrow, by its title
   function L:MarkSorted(i, desc)
