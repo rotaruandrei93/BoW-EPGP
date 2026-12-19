@@ -689,6 +689,13 @@ function UI.BlizzColumn(hb, w, label)
   m:ClearAllPoints()
   m:SetPoint("TOPLEFT", hb, "TOPLEFT", 0, 0) m:SetPoint("TOPRIGHT", hb, "TOPRIGHT", 0, 0)
   m:SetHeight(24)
+  -- a divider at its right end: a thin groove, a dark line by a light one
+  -- (the list hides the last column's)
+  local d1, d2 = hb:CreateTexture(nil, "ARTWORK"), hb:CreateTexture(nil, "ARTWORK")
+  d1:SetTexture(0, 0, 0, 0.8) d2:SetTexture(0.6, 0.6, 0.6, 0.45)
+  d1:SetWidth(1) d2:SetWidth(1) d1:SetHeight(14) d2:SetHeight(14)
+  d1:SetPoint("RIGHT", hb, "RIGHT", -1, 1) d2:SetPoint("LEFT", d1, "RIGHT", 0, 0)
+  hb.blzDiv = { d1, d2 }
   local hl = hb:CreateTexture(nil, "HIGHLIGHT")
   hl:SetTexture("Interface\\PaperDollInfoFrame\\UI-Character-Tab-Highlight")
   if hl.SetBlendMode then hl:SetBlendMode("ADD") end
@@ -2776,6 +2783,7 @@ local function list(parent, columns, nrows, decorate)
   -- over the scroll bar; dark inside, as the list)
   local last = L.headers[table.getn(L.headers)]
   if blz and last then
+    if last.blzDiv then for _, d in ipairs(last.blzDiv) do d:Hide() end end
     local p1, rel1, rp1, x1, y1 = last:GetPoint(1)
     last:SetPoint("TOPRIGHT", L, "TOPRIGHT", -4, y1)
     -- (a right-aligned title still ends where its column's text does, not

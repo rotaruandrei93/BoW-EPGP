@@ -765,7 +765,10 @@ local function rollOn(f, on)
   if (f.rollShown and true or false) == (on and true or false) then return end
   f.rollShown = on and true or nil
   for _, t in pairs({ r.dragon, r.slot, r.plate, r.rim, r.secs }) do if on then t:Show() else t:Hide() end end
-  if not on then r.bids:Hide() end
+  if not on then
+    r.bids:Hide()
+    for _, row in ipairs(r.bidRows or {}) do row.l:Hide() row.r:Hide() end
+  end
   f.blzStoneOff = on and true or nil
   if on then
     f:SetBackdrop(ROLL_BD)
@@ -833,7 +836,14 @@ local function anchorRoll(f)
     b.cost:Hide()
   end
   f.buttonBar:Show()
-  if f.buttonBar.SetFrameLevel and r.holder.GetFrameLevel then f.buttonBar:SetFrameLevel((r.holder:GetFrameLevel() or 1) + 1) end
+  -- (the dragon well above the window's own border, which it lies over;
+  -- the buttons above the dragon's claw. Set each time: a window's levels
+  -- can be reset when it is raised)
+  if r.holder.SetFrameLevel and f.GetFrameLevel then
+    r.holder:SetFrameLevel((f:GetFrameLevel() or 1) + 10)
+    f.buttonBar:SetFrameLevel((f:GetFrameLevel() or 1) + 11)
+    for _, b in ipairs(f.bidButtons) do b:SetFrameLevel((f:GetFrameLevel() or 1) + 12) end
+  end
   f.timerFill:ClearAllPoints()
   f.timerFill:SetHeight(10)
   f.timerFill:FitTo(f, 50)
@@ -861,31 +871,69 @@ local function layoutRoll(f)
     b:SetAlpha(f.closed and 0.5 or 1)
     if f.closed then b:Disable() else b:Enable() end
   end
-  -- the bids so far, on a line of their own when there are any
-  local n, lead, leadSpec = 0, nil, nil
-  for _, g in ipairs({ { "bids_main", "MS" }, { "bids_flex", "FLEX" }, { "bids_off", "OS" } }) do
-    local list = sepgp[g[1]] or {}
-    n = n + table.getn(list)
-    if not lead and table.getn(list) > 0 then
-      local best = list[1]
-      for i = 2, table.getn(list) do if sepgp.bidSort and sepgp.bidSort(list[i], best) then best = list[i] end end
-      lead, leadSpec = best, g[2]
-    end
+  -- the bids so far: how many and who leads, then each bidder with their
+  -- bid (in winning order: MS, FLEX, OS by PR; TM rolls), as the master
+  -- looter has them
+  local rows = {}
+  local me = UnitName("player")
+  for _, g in ipairs({ { "bids_main", "MS", true }, { "bids_flex", "FLEX", true }, { "bids_off", "OS", true }, { "bids_tm", "TM" } }) do
+    local list = {}
+    for _, e in ipairs(sepgp[g[1]] or {}) do table.insert(list, e) end
+    if g[3] and sepgp.bidSort then table.sort(list, sepgp.bidSort) end
+    for _, e in ipairs(list) do table.insert(rows, { e = e, spec = g[2], pr = g[3] }) end
   end
-  n = n + table.getn(sepgp.bids_tm or {})
+  local n = table.getn(rows)
   local h = ROLL_H
   local r = f.roll
-  if r and n > 0 then
-    local who = ""
-    if lead then
-      local c = SPEC[leadSpec] or SPEC.PASS
-      who = string.format("  ·  Leading: %s |cff%s%s|r", "|cff" .. classHex(lead[2]) .. lead[1] .. "|r", c.hex, leadSpec)
+  if r then
+    r.bidRows = r.bidRows or {}
+    local MAXR = 8
+    local shown = math.min(n, MAXR)
+    for i = 1, math.max(shown, table.getn(r.bidRows)) do
+      local row = r.bidRows[i]
+      if i <= shown and not row then
+        row = {}
+        row.l = S().text(r.holder, "GameFontHighlightSmall", 1, 1, 1, "LEFT")
+        row.l:SetWidth(ROLL_W - 120) row.l:SetHeight(12)
+        row.l.sepgpTruncates = true
+        row.r = S().text(r.holder, "GameFontHighlightSmall", 0.75, 0.75, 0.75, "RIGHT")
+        row.r:SetWidth(70) row.r:SetHeight(12)
+        r.bidRows[i] = row
+      end
+      if row then
+        if i <= shown then
+          local x = rows[i]
+          local e = x.e
+          local c = SPEC[x.spec] or SPEC.PASS
+          row.l:ClearAllPoints() row.r:ClearAllPoints()
+          row.l:SetPoint("TOPLEFT", f, "TOPLEFT", 26, -110 - (i - 1) * 13)
+          row.r:SetPoint("TOPRIGHT", f, "TOPRIGHT", -26, -110 - (i - 1) * 13)
+          if i == MAXR and n > MAXR then
+            row.l:SetText(string.format("|cffa8a8a8+%d more|r", n - MAXR + 1)) row.r:SetText("")
+          else
+            row.l:SetText(string.format("|cff%s%s|r  |cff%s%s|r%s", classHex(e[2]), e[1] or "?", c.hex, x.spec,
+              (e[1] == me) and " |cffa8a8a8(you)|r" or ""))
+            row.r:SetText(x.pr and string.format("PR %.2f", tonumber(e[5]) or 0) or "roll")
+          end
+          row.l:Show() row.r:Show()
+        else
+          row.l:Hide() row.r:Hide()
+        end
+      end
     end
-    r.bids:SetText(string.format("|cffffd100%d bid%s|r%s", n, n == 1 and "" or "s", who))
-    r.bids:Show()
-    h = ROLL_H + 14
-  elseif r then
-    r.bids:Hide()
+    if n > 0 then
+      local lead = rows[1].pr and rows[1] or nil
+      local who = ""
+      if lead then
+        local c = SPEC[lead.spec] or SPEC.PASS
+        who = string.format("  ·  Leading: |cff%s%s|r |cff%s%s|r", classHex(lead.e[2]), lead.e[1], c.hex, lead.spec)
+      end
+      r.bids:SetText(string.format("|cffffd100%d bid%s|r%s", n, n == 1 and "" or "s", who))
+      r.bids:Show()
+      h = ROLL_H + 14 + shown * 13 + 2
+    else
+      r.bids:Hide()
+    end
   end
   f:SetHeight(h)
   f.contentH, f.dockFilled = h, nil
