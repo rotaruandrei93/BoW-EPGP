@@ -181,7 +181,12 @@ function UI.BlizzTiles(f, file, T, inset, layer, r, g, b)
     watch.blzSkip = true
     watch:SetWidth(1) watch:SetHeight(1)
     watch:SetPoint("TOPLEFT", f, "TOPLEFT", 0, 0)
-    watch:SetScript("OnShow", lay)
+    -- (and again a frame later: a box placed by its corners has its size
+    -- only then, and laid out early it stopped short of its right side)
+    watch:SetScript("OnShow", function()
+      lay()
+      this:SetScript("OnUpdate", function() this:SetScript("OnUpdate", nil) lay() end)
+    end)
   end
   return tiles
 end
@@ -1332,9 +1337,20 @@ function UI.NoDepth(frame)
   frame.blzNoDepth = true
   if frame.blzDepth then for _, x in ipairs(frame.blzDepth) do x:Hide() end end
 end
+-- the game's own menus: black, a thin grey border
+UI.BLZ_MENU = { bgFile = "Interface\\Tooltips\\UI-Tooltip-Background",
+  edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border", tile = true, tileSize = 16, edgeSize = 16,
+  insets = { left = 4, right = 4, top = 4, bottom = 4 } }
 local function blizzBox(frame)
   if frame.blzBox then return end
   frame.blzBox = true
+  if frame.blzMenu then
+    frame:SetBackdrop(UI.BLZ_MENU)
+    frame:SetBackdropColor(0, 0, 0, 0.9)
+    frame:SetBackdropBorderColor(0.8, 0.8, 0.8, 1)
+    frame.SetBackdropColor, frame.SetBackdropBorderColor = function() end, function() end
+    return
+  end
   -- (standing on its own: on the screen, or marked so; the window look)
   local standalone = frame.blzWindow or (frame.GetParent and frame:GetParent() == UIParent)
   if standalone and not frame.blzWin then
@@ -1884,6 +1900,8 @@ end
 -- items = { {text=, checked=, title=, func=} , ... }
 ---------------------------------------------------------------------------
 local MENU_ROW = 18
+-- (the Blizzard look: the game's own menus' 16)
+local function menuRow() return UI.Blizz() and 16 or MENU_ROW end
 local MENU_DIV = 7 -- a divider's row
 local menu
 local function menuFrame()
@@ -1901,6 +1919,7 @@ local function menuFrame()
   -- above everything else of ours, the bid window and roll popup included
   -- (they are FULLSCREEN_DIALOG)
   m:SetFrameStrata("TOOLTIP")
+  m.blzMenu = true
   flat(m, 0.05, 0.05, 0.06, 0.98, 0.42, 0.35, 0.12)
   m:EnableMouse(true)
   m:Hide()
@@ -1939,7 +1958,7 @@ function UI:OpenMenu(owner, items, width, atCursor, onClose)
     local r = m.rows[i]
     if not r then
       r = CreateFrame("Button", nil, m)
-      r:SetHeight(MENU_ROW)
+      r:SetHeight(menuRow())
       local hl = r:CreateTexture(nil, "BACKGROUND")
       hl:SetAllPoints(r)
       hl:SetTexture(1, 1, 1, 0)
@@ -1954,11 +1973,21 @@ function UI:OpenMenu(owner, items, width, atCursor, onClose)
       r.label:SetPoint("LEFT", r, "LEFT", 22, 0)
       r:SetScript("OnEnter", function()
         if this.isTitle then return end
-        local ac = UI:Accent()
-        this.hl:SetTexture(ac[1], ac[2], ac[3], 0.12)
+        if UI.Blizz() then
+          -- (the game's menus' glow)
+          this.hl:SetTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight")
+          this.hl:SetBlendMode("ADD")
+          this.hl:SetVertexColor(1, 1, 1, 1)
+        else
+          local ac = UI:Accent()
+          this.hl:SetTexture(ac[1], ac[2], ac[3], 0.12)
+        end
         if this.hover then this.hover() end
       end)
-      r:SetScript("OnLeave", function() this.hl:SetTexture(1, 1, 1, 0) end)
+      r:SetScript("OnLeave", function()
+        if this.hl.SetBlendMode then this.hl:SetBlendMode("BLEND") end
+        this.hl:SetTexture(1, 1, 1, 0)
+      end)
       r:SetScript("OnClick", function()
         -- a risky one asks first, in place: "Sure? Click again"
         if this.confirm and not (this.armedAt and GetTime() - this.armedAt < 3) then
@@ -1994,7 +2023,7 @@ function UI:OpenMenu(owner, items, width, atCursor, onClose)
         r.line:Show()
       else r.line:Hide() end
     end
-    r:SetHeight(it.divider and MENU_DIV or MENU_ROW)
+    r:SetHeight(it.divider and MENU_DIV or menuRow())
     r.label:SetText(it.divider and "" or it.text or "")
     local tc = it.color or (it.title and UI:Accent()) or { 0.93, 0.93, 0.93 }
     r.label:SetTextColor(tc[1], tc[2], tc[3])
@@ -2029,7 +2058,7 @@ function UI:OpenMenu(owner, items, width, atCursor, onClose)
       for i = 1, self.nItems do
         local r = self.rows[i]
         local it = self.items[i]
-        local h = it.divider and MENU_DIV or MENU_ROW
+        local h = it.divider and MENU_DIV or menuRow()
         if i < self.first or shownN >= MENU_MAX then
           r:Hide()
         else
@@ -3050,6 +3079,11 @@ function UI.BlizzToggle(b)
   function b:SetTabActive(on)
     if on then self.blzTabOff:Hide() self.blzTabOn:Show() else self.blzTabOn:Hide() self.blzTabOff:Show() end
     if on then self.label:SetTextColor(1, 1, 1) else self.label:SetTextColor(1, 0.82, 0) end
+    -- (in the middle of the tab as drawn: a tab not chosen is drawn lower)
+    if self.label.ClearAllPoints then
+      self.label:ClearAllPoints()
+      self.label:SetPoint("CENTER", self, "CENTER", 0, on and -1 or -3)
+    end
     if self.UnlockHighlight then self:UnlockHighlight() end
   end
   b:SetTabActive(false)
@@ -3173,7 +3207,8 @@ function UI:Create()
     local plate = CreateFrame("Frame", nil, f)
     plate.blzSkip = true
     plate:SetWidth(190) plate:SetHeight(UI.GameArt() and 34 or 36)
-    plate:SetPoint("TOP", f, "TOP", 0, UI.GameArt() and 9 or 10)
+    -- (the sheet's look: its middle on the title bar's, 12.8 down)
+    plate:SetPoint("TOP", f, "TOP", 0, UI.GameArt() and 4 or 10)
     plate:SetBackdrop(UI.BLZ_SOLID)
     plate:SetBackdropColor(0.05, 0.045, 0.04, 1)
     if plate.SetFrameLevel then plate:SetFrameLevel((f:GetFrameLevel() or 0) + 15) end
@@ -4739,7 +4774,7 @@ function UI.builders.log(p)
     -- past the list's edge)
     { title = "By", width = 130 },
   }, 19)
-  L:SetPoint("TOPLEFT", p, "TOPLEFT", 0, -78)
+  L:SetPoint("TOPLEFT", p, "TOPLEFT", 0, UI.Blizz() and -86 or -78) -- (the game's column tabs stand taller)
   L:SetPoint("BOTTOMRIGHT", p, "BOTTOMRIGHT", 0, 34)
   L.onClick = function(row, item, mouse)
     if mouse == "RightButton" then return end
@@ -4929,7 +4964,7 @@ function UI.builders.loot(p)
     if ic.SetTexCoord then ic:SetTexCoord(0.08, 0.92, 0.08, 0.92) end
     row.icon = ic
   end)
-  L:SetPoint("TOPLEFT", p, "TOPLEFT", 0, -78)
+  L:SetPoint("TOPLEFT", p, "TOPLEFT", 0, UI.Blizz() and -86 or -78)
   L:SetPoint("BOTTOMRIGHT", p, "BOTTOMRIGHT", 0, 0)
   p.list = L
   L.renderRow = function(row, item)
@@ -7009,15 +7044,9 @@ function UI.builders.prefs(p)
   -- that menu and old callers, out of sight)
   reset:Hide()
   K.headMore(head, function()
+    -- (no Hide the Preview: the window keeps its room for it, hidden it
+    -- left an empty box)
     local items = {}
-    if UI:State().previewHidden then table.insert(items, { text = "Show the Preview", func = showPreviewNow })
-    else
-      table.insert(items, { text = "Hide the Preview", func = function()
-        UI:State().previewHidden = true
-        if sepgp_preview then sepgp_preview:Hide() end
-        p:Refresh()
-      end })
-    end
     table.insert(items, { text = "Share These Settings", func = function() showSection("share") end })
     table.insert(items, { text = "Back to Defaults (All Settings)", danger = true, func = function()
       this = reset
@@ -7496,7 +7525,8 @@ UI.ordinal = ordinal
 -- a text bar for the tooltip: `n` of 24 blocks lit
 local function textBar(frac)
   local n = math.max(0, math.min(24, math.floor(24 * frac + 0.5)))
-  return "|cffffd100" .. string.rep("|", n) .. "|r|cff3a3a3a" .. string.rep("|", 24 - n) .. "|r"
+  -- (a bar is "||" in a game text: one alone starts a code, as |r)
+  return "|cffffd100" .. string.rep("||", n) .. "|r|cff3a3a3a" .. string.rep("||", 24 - n) .. "|r"
 end
 
 -- The tooltip is a small card: EP, GP and PR side by side, your place in the
@@ -7673,6 +7703,8 @@ local function mmBuild(name, withHeader)
   if sepgp_scale then sepgp_scale(m, "ui", true) end
   m:SetFrameStrata("TOOLTIP")
   m:SetClampedToScreen(true)
+  -- (the Blizzard look: the game's own menus, black in a thin grey border)
+  m.blzMenu = true
   flat(m, 0.05, 0.05, 0.06, 0.97, 0.55, 0.45, 0.14)
   m.accentParts = {}
   m:EnableMouse(true)

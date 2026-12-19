@@ -703,23 +703,19 @@ test("settings: the window grows for a section that needs more room, and keeps t
   f:Hide()
 end)
 
-test("the preview has no close button: Settings' \"...\" hides and shows it", function()
+test("the preview has no close button and always shows (an old hidden one comes back)", function()
   setup({})
-  UI:State().previewHidden = nil
+  UI:State().previewHidden = true
   UI:Open("prefs")
   local p = UI.pages.prefs
   p:ShowSection("windows")
   local P = sepgp_preview
   ok(not P.frame.closeBtn.__shown, "no X on the preview")
+  ok(P.current == "windows" and not UI:State().previewHidden, "shown again")
   local function item(name)
     for _, it in ipairs(p.head.moreFn()) do if it.text == name then return it end end
   end
-  ok(item("Hide the Preview") and not item("Show the Preview"), "Hide in the menu while it shows")
-  item("Hide the Preview").func()
-  ok(UI:State().previewHidden, "hidden")
-  ok(item("Show the Preview") and not item("Hide the Preview"), "then Show")
-  item("Show the Preview").func()
-  ok(not UI:State().previewHidden, "back")
+  ok(not item("Hide the Preview") and not item("Show the Preview"), "nothing in the menu to hide it")
   UI.frame:Hide()
 end)
 

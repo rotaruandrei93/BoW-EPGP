@@ -196,7 +196,9 @@ end
 function P:Show(section)
   self.section = section
   local scene = self.scenes[section]
-  if not scene or UI:State().previewHidden then self:Hide() return end
+  -- (always shown: a preview hidden by an older version comes back)
+  UI:State().previewHidden = nil
+  if not scene then self:Hide() return end
   local f = self:Panel()
   for k, s in pairs(self.scenes) do if s.frame and k ~= section then s.frame:Hide() end end
   if not scene.frame then
