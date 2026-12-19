@@ -647,12 +647,19 @@ function LW:Frame()
     ring:SetAllPoints(pf)
     -- (Turtle's frame: the ring of its own character sheet, cut from the
     -- same picture as the frame, its middle on the skull)
+    -- (its clean top-left quarter, mirrored into all four: the sheet has
+    -- frame and stone in the other corners, which lay over the rows)
     if U.GameArt() then
-      ring:SetTexture(U.BLZ_TW_L)
-      ring:SetTexCoord(11.5 / 720, 207.5 / 720, 6 / 720, 202 / 720)
-      ring:ClearAllPoints()
-      ring:SetWidth(70) ring:SetHeight(70)
-      ring:SetPoint("CENTER", pf, "CENTER", 0, 0)
+      ring:Hide()
+      local l, rr, t, b = 11.5 / 720, 109.5 / 720, 6 / 720, 104 / 720
+      for _, q in ipairs({ { "BOTTOMRIGHT", l, rr, t, b }, { "BOTTOMLEFT", rr, l, t, b },
+                           { "TOPRIGHT", l, rr, b, t }, { "TOPLEFT", rr, l, b, t } }) do
+        local tx = pf:CreateTexture(nil, "OVERLAY")
+        tx:SetTexture(U.BLZ_TW_L)
+        tx:SetTexCoord(q[2], q[3], q[4], q[5])
+        tx:SetWidth(35) tx:SetHeight(35)
+        tx:SetPoint(q[1], pf, "CENTER", 0, 0)
+      end
     end
     f.blzPortrait = pf
   end

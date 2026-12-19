@@ -922,6 +922,31 @@ local function popup(p)
   f.edit:SetScript("OnEscapePressed", function() this:ClearFocus() f:Hide() end)
   f.close = K.closeButton and K.closeButton(f, function() f:Hide() end)
   if f.close then f.close:SetPoint("TOPRIGHT", f, "TOPRIGHT", -6, -6) end
+  -- the Blizzard look: the game's own popup (the dialog border on its
+  -- dark background) and its plain close X in the corner
+  if UI.Blizz() then
+    f.blzSkip = true
+    f.SetBackdropColor, f.SetBackdropBorderColor = nil, nil
+    f:SetBackdrop(UI.BLZ_WIN)
+    f:SetBackdropColor(1, 1, 1, 1)
+    f:SetBackdropBorderColor(1, 1, 1, 1)
+    f.SetBackdropColor, f.SetBackdropBorderColor = function() end, function() end
+    if f.close then f.close:Hide() end
+    local c = CreateFrame("Button", nil, f)
+    c:SetWidth(32) c:SetHeight(32)
+    c:SetPoint("TOPRIGHT", f, "TOPRIGHT", -3, -3)
+    c:SetNormalTexture("Interface\\Buttons\\UI-Panel-MinimizeButton-Up")
+    c:SetPushedTexture("Interface\\Buttons\\UI-Panel-MinimizeButton-Down")
+    c:SetHighlightTexture("Interface\\Buttons\\UI-Panel-MinimizeButton-Highlight", "ADD")
+    c:SetScript("OnClick", function() f:Hide() end)
+    f.close = c
+    f.title:ClearAllPoints() f.title:SetPoint("TOPLEFT", f, "TOPLEFT", 20, -18)
+    f.body:ClearAllPoints() f.body:SetPoint("TOPLEFT", f, "TOPLEFT", 20, -40)
+    f.body:SetWidth(420)
+    f.edit:ClearAllPoints() f.edit:SetPoint("TOPLEFT", f, "TOPLEFT", 22, -60)
+    f.edit:SetWidth(416)
+    f.blzExtra = 18
+  end
   f:Hide()
   p.popup = f
   return f
@@ -940,7 +965,7 @@ function R2:ShowLink(p)
   f.edit:SetFocus()
   f.edit:HighlightText()
   f.edit:SetScript("OnTextChanged", function() if this:GetText() ~= url then this:SetText(url) this:HighlightText() end end)
-  f:SetHeight(86)
+  f:SetHeight(86 + (f.blzExtra or 0))
   f:Show()
 end
 
@@ -993,7 +1018,7 @@ function R2:ShowCheck(p)
     (table.getn(extra) > 0 and table.concat(extra, ", ") or "|cff66dd66nobody|r"))
   table.insert(lines, "|cff999999(Standby and late joiners show here too. Guild members only.)|r")
   f.body:SetText(table.concat(lines, "\n"))
-  f:SetHeight(math.max(110, 50 + (f.body.GetHeight and f.body:GetHeight() or 60)))
+  f:SetHeight(math.max(110, 50 + (f.blzExtra or 0) + (f.body.GetHeight and f.body:GetHeight() or 60)))
   f:Show()
   return missing, extra
 end

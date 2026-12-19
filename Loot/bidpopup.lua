@@ -707,19 +707,28 @@ local function rollArt(f)
   dragon:SetTexture("Interface\\DialogFrame\\UI-DialogBox-Gold-Dragon")
   -- (a little smaller than the game's, square as drawn: our window is
   -- taller, and at full size its tail lay across the bid buttons)
-  dragon:SetWidth(104) dragon:SetHeight(104)
-  dragon:SetPoint("TOPLEFT", f, "TOPLEFT", -24, 12)
+  -- (its claw clear of the bid buttons, which are drawn over it)
+  dragon:SetWidth(96) dragon:SetHeight(96)
+  dragon:SetPoint("TOPLEFT", f, "TOPLEFT", -24, 14)
   r.dragon = dragon
   local slot = holder:CreateTexture(nil, "OVERLAY")
   slot:SetTexture("Interface\\Buttons\\UI-Quickslot2")
   slot:SetWidth(66) slot:SetHeight(66)
   slot:SetPoint("CENTER", f.iconFrame, "CENTER", 0, 0)
   r.slot = slot
-  local plate = f:CreateTexture(nil, "BORDER")
-  plate:SetTexture("Interface\\QuestFrame\\UI-QuestItemNameFrame")
-  plate:SetHeight(62)
-  plate:SetPoint("LEFT", f.iconFrame, "RIGHT", -10, 0)
-  plate:SetPoint("RIGHT", f, "RIGHT", -8, 0)
+  -- (in three: its ends as drawn, only the middle stretched, so the
+  -- rounded left end still tucks under the icon)
+  local pl, pm, pr = f:CreateTexture(nil, "BORDER"), f:CreateTexture(nil, "BORDER"), f:CreateTexture(nil, "BORDER")
+  for _, t in ipairs({ pl, pm, pr }) do t:SetTexture("Interface\\QuestFrame\\UI-QuestItemNameFrame") t:SetHeight(62) end
+  pl:SetTexCoord(0, 0.6, 0, 1) pl:SetWidth(77)
+  pl:SetPoint("LEFT", f.iconFrame, "RIGHT", -10, 0)
+  pr:SetTexCoord(0.7, 1, 0, 1) pr:SetWidth(38)
+  pr:SetPoint("RIGHT", f, "RIGHT", -8, 0)
+  pm:SetTexCoord(0.6, 0.7, 0, 1)
+  pm:SetPoint("LEFT", pl, "RIGHT", 0, 0) pm:SetPoint("RIGHT", pr, "LEFT", 0, 0)
+  local plate = { parts = { pl, pm, pr } }
+  function plate:Show() for _, t in ipairs(self.parts) do t:Show() end end
+  function plate:Hide() for _, t in ipairs(self.parts) do t:Hide() end end
   r.plate = plate
   -- the countdown's frame: the game's skill bar border
   local rim = holder:CreateTexture(nil, "OVERLAY")
@@ -806,6 +815,7 @@ local function anchorRoll(f)
     b.cost:Hide()
   end
   f.buttonBar:Show()
+  if f.buttonBar.SetFrameLevel and r.holder.GetFrameLevel then f.buttonBar:SetFrameLevel((r.holder:GetFrameLevel() or 1) + 1) end
   f.timerFill:ClearAllPoints()
   f.timerFill:SetHeight(10)
   f.timerFill:FitTo(f, 50)
