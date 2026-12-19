@@ -145,10 +145,21 @@ function UI.MenuInset() return UI.Blizz() and 10 or 0 end
 -- its edge: one texture per tile, in a grid, the last ones cut to fit),
 -- `inset` in from f's edges; laid again when f changes size or shows.
 -- Returns the tiles' list.
+-- a frame's width and height, from its edges where it has them
+function UI.EdgeSize(f)
+  local w, h = f:GetWidth() or 0, f:GetHeight() or 0
+  local l, r, t, b = f.GetLeft and f:GetLeft(), f.GetRight and f:GetRight(), f.GetTop and f:GetTop(), f.GetBottom and f:GetBottom()
+  if l and r and r - l > 1 then w = r - l end
+  if t and b and t - b > 1 then h = t - b end
+  return w, h
+end
 function UI.BlizzTiles(f, file, T, inset, layer, r, g, b)
   local tiles = {}
   local function lay()
-    local w, h = (f:GetWidth() or 0) - 2 * inset, (f:GetHeight() or 0) - 2 * inset
+    -- (measured by its edges: the size a box placed by its corners reports
+    -- came back short on some clients, and the stone stopped short)
+    local fw, fh = UI.EdgeSize(f)
+    local w, h = fw - 2 * inset, fh - 2 * inset
     local n = 0
     if not tiles.off then
       for y = 0, h - 1, T do
@@ -220,7 +231,8 @@ function UI.BlizzWindow(f)
         return
       end
       if f.blzMetal then f.blzMetal:Show() end
-      local w, h = (f:GetWidth() or 64) - 2 * IN, (f:GetHeight() or 64) - 2 * IN
+      local ew, eh = UI.EdgeSize(f)
+      local w, h = (ew > 1 and ew or 64) - 2 * IN, (eh > 1 and eh or 64) - 2 * IN
       local n = 0
       for y = 0, h - 1, T do
         for x = 0, w - 1, T do
@@ -1035,7 +1047,8 @@ local function twStrip(m, f, key, fx, fy, layer, p, x, y, a, b, vert)
   local seg = vert and (pc[5] - pc[4]) * 512 / 2 or (pc[3] - pc[2]) * full
   local st = { pieces = {} }
   function st.lay()
-    local len = (vert and (f:GetHeight() or 0) or (f:GetWidth() or 0)) - a - b
+    local ew, eh = UI.EdgeSize(f)
+    local len = (vert and eh or ew) - a - b
     if len <= 0 then len = 0 end
     local n = math.max(1, math.ceil(len / seg - 0.01))
     for i = 1, math.max(n, table.getn(st.pieces)) do
@@ -3396,11 +3409,11 @@ function UI:Create()
 
   local foot = text(f, "GameFontDisableSmall", 0.66, 0.66, 0.66)
   -- (the Blizzard look: on its strip under the pages' panel)
-  foot:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", UI.PadX(), UI.Blizz() and (UI.gameArt and 9 or 14) or 10)
+  foot:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", UI.PadX(), UI.Blizz() and (UI.gameArt and 4 or 14) or 10)
   self.foot = foot
   local hint = text(f, "GameFontDisableSmall", 0.66, 0.66, 0.66, "RIGHT")
   -- (Turtle's frame: in the middle of the strip between its two lines)
-  hint:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -UI.PadX(), UI.Blizz() and (UI.gameArt and 9 or 14) or 10)
+  hint:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -UI.PadX(), UI.Blizz() and (UI.gameArt and 4 or 14) or 10)
   hint:SetText("/bowepgp  ·  drag the title to move")
 
   if sepgp_pfui and sepgp_pfui.Register then
@@ -4223,7 +4236,9 @@ function UI.builders.standings(p)
   -- the list's column heads; your own row under the list
   if UI.Blizz() then
     L:ClearAllPoints()
-    L:SetPoint("TOPLEFT", p, "TOPLEFT", 0, -100)
+    -- (room for the tabs between the filters and the list: they touched
+    -- the class menu)
+    L:SetPoint("TOPLEFT", p, "TOPLEFT", 0, -108)
     L:SetPoint("BOTTOMRIGHT", p, "BOTTOMRIGHT", 0, 46)
     pin:ClearAllPoints()
     pin:SetPoint("BOTTOMLEFT", p, "BOTTOMLEFT", 0, 20)
