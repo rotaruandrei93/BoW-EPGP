@@ -374,12 +374,13 @@ end
 -- the views, on the head line after the title (or anywhere: parent, point)
 function K.headSeg(h, items, onPick)
   local s = K.seg(h, items, onPick, 22)
-  s:NoGround()
   h.seg = s
   s.head = h
   function s:Place()
     self:ClearAllPoints()
     -- (the Blizzard look: standing on its list, as the Friends list's tabs)
+    -- (on a list: its box's edge under them; free: a ledge of their own)
+    if self.dockTo then self:NoGround() else self:Ground() end
     if self.dockTo then
       -- (clear of the column heads' own tabs, which stand 3 above the list)
       self:SetPoint("BOTTOMLEFT", self.dockTo, "TOPLEFT", 8, 10)
@@ -389,8 +390,8 @@ function K.headSeg(h, items, onPick)
     end
     local tw = math.max(sw(h.title), 60)
     -- (the Blizzard look: the game's tabs reach below their button; up a
-    -- little, clear of the line under the title)
-    self:SetPoint("TOPLEFT", h.box, "TOPRIGHT", 10 + tw + 12, UI.Blizz() and 6 or 2)
+    -- little, their ledge clear of the line under the title)
+    self:SetPoint("TOPLEFT", h.box, "TOPRIGHT", 10 + tw + 12, UI.Blizz() and 9 or 2)
     h:Fit()
   end
   s:Place()
@@ -445,8 +446,10 @@ function K.seg(parent, items, onPick, height)
     shade:SetPoint("TOPRIGHT", ground, "BOTTOMRIGHT", 0, 0)
     s.ground, s.groundShade = ground, shade
     function s:NoGround() ground:Hide() shade:Hide() end
+    function s:Ground() ground:Show() shade:Show() end
   else
     function s:NoGround() end
+    function s:Ground() end
   end
   local glow = s:CreateTexture(nil, "BORDER")
   glow:SetTexture(WHITE)

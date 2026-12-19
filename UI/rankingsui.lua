@@ -534,8 +534,8 @@ local function viewTabs(p)
   local seg = K.seg(p, views, function(key)
     p.view = key UI:State().rankView = key p.grow = true p:Refresh()
   end, 22)
-  -- (the Blizzard look: 5 down, the tabs' feet on the bar or the cards)
-  seg:SetPoint("TOPLEFT", p, "TOPLEFT", 0, UI.Blizz() and -5 or 0)
+  -- (the Blizzard look: 8 down, the tabs' feet over the bar's or the cards' top edge)
+  seg:SetPoint("TOPLEFT", p, "TOPLEFT", 0, UI.Blizz() and -8 or 0)
   seg.kitStatic = true
   seg:NoGround()
   p.viewSeg = seg
@@ -592,7 +592,7 @@ local function viewTabs(p)
   for _, m in ipairs({ { "records", "Records" }, { "consumes", "Consumes" }, { "tanks", "Tanks" }, { "hps", "Healing" }, { "dps", "Damage" } }) do
     local key = m[1]
     local b = lineTab(p, m[2], function() p.metric = key UI:State().rankMetric = key p.grow = true p:Refresh() end)
-    if prev then b:SetPoint("RIGHT", prev, "LEFT", UI.Blizz() and -2 or -14, 0) else b:SetPoint("TOPRIGHT", p, "TOPRIGHT", -2, UI.Blizz() and -5 or 0) end
+    if prev then b:SetPoint("RIGHT", prev, "LEFT", UI.Blizz() and -2 or -14, 0) else b:SetPoint("TOPRIGHT", p, "TOPRIGHT", -2, UI.Blizz() and -8 or 0) end
     p.metrics[key] = b
     prev = b
   end
@@ -712,8 +712,9 @@ local function pickers(p)
   -- the bar under the tabs: what you look at, as a path (Raid > Fight >
   -- Pull, then Wipes); the class and "..." (the actions) on its right
   local bar = CreateFrame("Frame", nil, p)
-  bar:SetPoint("TOPLEFT", p, "TOPLEFT", 0, -29)
-  bar:SetWidth(W) bar:SetHeight(26)
+  -- (the Blizzard look: a little taller, its menus clear of its edges)
+  bar:SetPoint("TOPLEFT", p, "TOPLEFT", 0, UI.Blizz() and -30 or -29)
+  bar:SetWidth(W) bar:SetHeight(UI.Blizz() and 28 or 26)
   K.flat(bar, 0.075, 0.07, 0.06, 1, 0.17, 0.16, 0.14)
   bar:SetFrameLevel(p:GetFrameLevel())
   p.bar = bar
@@ -722,7 +723,7 @@ local function pickers(p)
     for _, r in ipairs(CH:Raids()) do table.insert(out, { text = raidLabel(r), value = r.id }) end
     return out
   end, function(v) p.raidId = v p.boss = nil p.wipeK = nil p.attempt = nil p.offset = 0 p.grow = true p:Refresh() end)
-  p.raidDrop:SetPoint("LEFT", bar, "LEFT", 2, 0)
+  p.raidDrop:SetPoint("LEFT", bar, "LEFT", UI.Blizz() and 6 or 2, 0)
   fitting(p.raidDrop, 260)
   p.step1 = stepMark(p)
   p.step1:SetPoint("LEFT", p.raidDrop, "RIGHT", 6, 0)
@@ -788,7 +789,7 @@ local function pickers(p)
     UI:OpenMenu(this, items, 150)
   end)
   p.moreBtn:SetWidth(28)
-  p.moreBtn:SetPoint("RIGHT", bar, "RIGHT", -2, 0)
+  p.moreBtn:SetPoint("RIGHT", bar, "RIGHT", UI.Blizz() and -6 or -2, 0)
   p.moreBtn:Hide()
 end
 
@@ -882,7 +883,7 @@ fitRows = function(p)
   for _, b in ipairs(tabs) do
     b:SetWidth(math.floor(sw(b.label) + pad))
     b:ClearAllPoints()
-    if prev then b:SetPoint("RIGHT", prev, "LEFT", -gap, 0) else b:SetPoint("TOPRIGHT", p, "TOPRIGHT", -2, UI.Blizz() and -5 or 0) end
+    if prev then b:SetPoint("RIGHT", prev, "LEFT", -gap, 0) else b:SetPoint("TOPRIGHT", p, "TOPRIGHT", -2, UI.Blizz() and -8 or 0) end
     prev = b
   end
   -- the bar: Raid > Fight > Pull, Wipes, the class and "..." share its width;
@@ -893,7 +894,7 @@ fitRows = function(p)
     d.cap = nil
     if shown(d) then table.insert(drops, d) end
   end
-  local fixed = 4
+  local fixed = UI.Blizz() and 12 or 4
   if shown(p.step1) then fixed = fixed + 12 + sw(p.step1) end
   if shown(p.step2) then fixed = fixed + 12 + sw(p.step2) end
   if shown(p.wipeCheck) then fixed = fixed + 10 + wid(p.wipeCheck) end
