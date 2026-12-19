@@ -534,7 +534,8 @@ local function viewTabs(p)
   local seg = K.seg(p, views, function(key)
     p.view = key UI:State().rankView = key p.grow = true p:Refresh()
   end, 22)
-  seg:SetPoint("TOPLEFT", p, "TOPLEFT", 0, 0)
+  -- (the Blizzard look: 5 down, the tabs' feet on the bar or the cards)
+  seg:SetPoint("TOPLEFT", p, "TOPLEFT", 0, UI.Blizz() and -5 or 0)
   seg.kitStatic = true
   p.viewSeg = seg
   p.views = {}
@@ -590,7 +591,7 @@ local function viewTabs(p)
   for _, m in ipairs({ { "records", "Records" }, { "consumes", "Consumes" }, { "tanks", "Tanks" }, { "hps", "Healing" }, { "dps", "Damage" } }) do
     local key = m[1]
     local b = lineTab(p, m[2], function() p.metric = key UI:State().rankMetric = key p.grow = true p:Refresh() end)
-    if prev then b:SetPoint("RIGHT", prev, "LEFT", UI.Blizz() and -2 or -14, 0) else b:SetPoint("TOPRIGHT", p, "TOPRIGHT", -2, 0) end
+    if prev then b:SetPoint("RIGHT", prev, "LEFT", UI.Blizz() and -2 or -14, 0) else b:SetPoint("TOPRIGHT", p, "TOPRIGHT", -2, UI.Blizz() and -5 or 0) end
     p.metrics[key] = b
     prev = b
   end
@@ -880,7 +881,7 @@ fitRows = function(p)
   for _, b in ipairs(tabs) do
     b:SetWidth(math.floor(sw(b.label) + pad))
     b:ClearAllPoints()
-    if prev then b:SetPoint("RIGHT", prev, "LEFT", -gap, 0) else b:SetPoint("TOPRIGHT", p, "TOPRIGHT", -2, 0) end
+    if prev then b:SetPoint("RIGHT", prev, "LEFT", -gap, 0) else b:SetPoint("TOPRIGHT", p, "TOPRIGHT", -2, UI.Blizz() and -5 or 0) end
     prev = b
   end
   -- the bar: Raid > Fight > Pull, Wipes, the class and "..." share its width;
