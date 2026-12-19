@@ -6631,9 +6631,10 @@ function UI.builders.prefs(p)
   -- the side menu on the left, in groups (as Raid / Guild / Officer have
   -- theirs); the shown section on its right, under its head
   local K = UI.kit
-  local SIDE = 128
+  -- (the Blizzard look: as wide as the other pages' side menus, NAV_W)
+  local SIDE = UI.Blizz() and 150 or 128
   local TOP = 44                       -- where the sections start
-  local PX = SIDE + 10
+  local PX = SIDE + (UI.Blizz() and 12 or 10)
   local PW = UI.SETTINGS_W - PX        -- their width
   -- a second column inside a card: a little left of the middle, so a menu
   -- and its button, or a slider and what it says, end inside the card
@@ -7219,13 +7220,13 @@ function UI.builders.prefs(p)
     lootChanged()
     if sepgp._awardInfo and sepgp.LayoutAwardSection then sepgp:LayoutAwardSection() end
   end), loc, -38)
-  grey(loc, "Either way nothing is given until you click. With Award, right-click it for the Give to menu.", 12, -66, PW - 24)
+  grey(loc, "Nothing is given until you click. With Award, right-click it for the Give to menu.", 12, -66, PW - 24)
   opt(loc, "BoW-EPGP's loot window in master-loot raids (in place of the game's or pfUI's)", "lootWindow", -102).onChange = lootChanged
   opt(loc, "The roll window sits under the loot window, as one", "rollAttach", -128).onChange = lootChanged
   opt(loc, "Your own roll buttons in the roll window (no roll popup for you)", "mlRollHere", -154).onChange = lootChanged
   opt(loc, "Show who D/E and Bank are, under the loot window", "lootRoles", -180).onChange = lootChanged
   opt(loc, "Raid leader: whisper raiders with an older BoW-EPGP to update (once each)", "versionNudge", -206)
-  grey(loc, "D/E and Bank are only given to while they are in the group. Right-click a player to set them.", 12, -238, PW - 24)
+  grey(loc, "D/E and Bank only get items while in the group. Right-click a player to set them.", 12, -238, PW - 24)
   grey(loc, "Roll length, announces and auto loot: Soft-res page, Loot master tools.", 12, -260)
   grey(loc, "A give to put right: History page, Undo or Move on its GP charge.", 12, -282)
 
