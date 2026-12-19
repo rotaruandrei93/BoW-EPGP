@@ -238,7 +238,7 @@ test("the census: asked when the page opens, read and shown; sides and level 60"
     end
   end
   -- Horde only
-  click(p.sides.horde)
+  click(p.seg.btns.horde)
   eq(p.tiles[1].val:GetText(), 18)
   eq(p.tiles[2].val:GetText(), 0, "no Alliance on the Horde view")
   ok(string.find(p.races.rows[1].name:GetText(), "Orc"))
@@ -249,11 +249,11 @@ test("the census: asked when the page opens, read and shown; sides and level 60"
     if r:IsShown() then ok(r.a:GetAlpha() > 0, "every bar shows on one side: " .. r.name:GetText()) end
   end
   -- level 60 only
-  click(p.m60)
+  p.m60:SetChecked(not p.m60:GetChecked()) click(p.m60)
   eq(p.tiles[1].val:GetText(), 11, "Horde level 60s")
-  click(p.sides.all)
+  click(p.seg.btns.all)
   eq(p.tiles[1].val:GetText(), 27)
-  click(p.m60)
+  p.m60:SetChecked(not p.m60:GetChecked()) click(p.m60)
 end)
 
 test("the census: a new scan asked; an older census doesn't replace a newer one; only the bot", function()
@@ -263,7 +263,7 @@ test("the census: a new scan asked; an older census doesn't replace a newer one;
   send('CENSUS::{player="' .. me() .. '",sc=0,msg="",t=' .. (time() - 60) .. ',d=100,q=50,ap=1,c="1:1:60:3"}')
   wow.reset()
   BX.censusAt = nil
-  click(p.scan)
+  p.scan.click()
   ok(sent('^RCENSUS::.*"s"%]=1'), "a new scan")
   send('CENSUS::{player="' .. me() .. '",sc=1,msg="Census scan started, it takes a few minutes.",t=' .. (time() - 60) .. ',d=100,q=50,ap=1,c="1:1:60:3"}')
   p:Refresh()
@@ -276,7 +276,7 @@ test("the census: a new scan asked; an older census doesn't replace a newer one;
   end
   -- a second click too soon: no "One moment..." note
   BX.censusAt = GetTime()
-  click(p.ask)
+  p.ask.click()
   ok(not string.find(p.foot:GetText(), "One moment"), "no note for a double click")
   -- an older one: not kept
   send('CENSUS::{player="Bob",sc=0,msg="",t=' .. (time() - 9000) .. ',d=1,q=1,ap=0,c="2:1:60:99"}')

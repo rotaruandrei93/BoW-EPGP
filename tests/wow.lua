@@ -53,7 +53,7 @@ objMeta = {
       if k == "SetTexture" then self.__tex = type(arg[1]) == "string" and arg[1] or self.__tex
         if type(arg[1]) == "number" then self.__color = { arg[1], arg[2], arg[3], arg[4] } end return end
       -- (no backdrop: no colours to draw)
-      if k == "SetBackdrop" then if arg[1] == nil then self.__bg, self.__border = nil, nil end return end
+      if k == "SetBackdrop" then self.__backdrop = arg[1] if arg[1] == nil then self.__bg, self.__border = nil, nil end return end
       if k == "SetBackdropColor" then self.__bg = { arg[1], arg[2], arg[3], arg[4] } return end
       if k == "SetBackdropBorderColor" then self.__border = { arg[1], arg[2], arg[3], arg[4] } return end
       if k == "SetVertexColor" then self.__vcolor = { arg[1], arg[2], arg[3], arg[4] } return end
@@ -91,6 +91,7 @@ objMeta = {
       if k == "SetColorRGB" then self.__rgb = { arg[1], arg[2], arg[3] } return end
       if k == "GetColorRGB" then local c = self.__rgb or { 1, 1, 1 } return c[1], c[2], c[3] end
       if k == "SetText" then self.__text = arg[1] return end
+      if k == "SetFont" then self.__fontSize = arg[2] return end
       if k == "GetText" then return self.__text end
       if k == "SetChecked" then self.__checked = arg[1] and 1 or nil return end
       if k == "GetChecked" then return self.__checked end
@@ -118,7 +119,7 @@ objMeta = {
         or k == "GetNumLines" or k == "GetFrameLevel" or k == "GetScale"
         or k == "GetEffectiveScale" or k == "GetLeft" or k == "GetRight"
         or k == "GetTop" or k == "GetBottom" or k == "GetCenter" then return 1 end
-      if k == "GetParent" then return UIParent end
+      if k == "GetParent" then return self.__parent or UIParent end
       if k == "GetFont" then return "Fonts\\FRIZQT__.TTF", 12, "" end
       if k == "GetTextColor" then return 1, 1, 1, 1 end
       if k == "GetRegions" then return unpack(self.__regions or {}) end

@@ -61,7 +61,9 @@ test("officers get all six tabs and each one opens", function()
   UI:Open()
   for _, k in ipairs({ "standings", "points", "log", "loot", "settings", "backups" }) do
     UI:ShowTab(k)
-    ok(shown(k), k .. " tab shown")
+    -- (Decay & Backups: Guild Config's other view, lit as Guild Config)
+    local nav = (k == "backups") and "settings" or k
+    ok(shown(nav), nav .. " tab shown")
     eq(UI.current, k)
     ok(UI.pages[k].__shown, k .. " page shown")
   end
@@ -106,7 +108,7 @@ test("standings: In the raid / Guild / Alts, your row pinned, PR bars, the week'
   sepgp_ui_state = nil
   UI:Open("standings")
   local p = UI.pages.standings
-  click(p.views.guild)
+  click(p.seg.btns.guild)
   eq(p.view, "guild")
   eq(table.getn(p.list.data), 3, "Alice, Bob, Carl")
   local by = {}
@@ -128,11 +130,11 @@ test("standings: In the raid / Guild / Alts, your row pinned, PR bars, the week'
   eq(p.pin.num:GetText(), "2")
   ok(by.Alice.bg, "your row is marked in the list too")
   -- In the raid: Carl isn't in it
-  click(p.views.raid)
+  click(p.seg.btns.raid)
   eq(sepgp_raidonly, true)
   eq(table.getn(p.list.data), 2, "the raid only")
   -- Alts: each alt with its main's points
-  click(p.views.alts)
+  click(p.seg.btns.alts)
   eq(table.getn(p.list.data), 1)
   eq(p.list.data[1].name, "Altie")
   ok(string.find(p.list.data[1].cells[1], "Altie.*Alice"), p.list.data[1].cells[1])
@@ -141,7 +143,7 @@ test("standings: In the raid / Guild / Alts, your row pinned, PR bars, the week'
   -- the header line: the find box and class filter on the same line as the tabs
   local _, _, _, _, fy = p.find:GetPoint(1)
   ok(fy > -10, "find on the top line")
-  click(p.views.guild)
+  click(p.seg.btns.guild)
   sepgp_minep = 0
   wow.player.name = "Officer"
   UI.frame:Hide()
@@ -201,13 +203,16 @@ test("EP/GP Log: entries, filter, and Undo for officers", function()
   eq(table.getn(p.list.data), 2)
   type_(p.filter, "Bob")
   eq(table.getn(p.list.data), 1, "filtered to Bob")
+  ok(p.undo.enabledState == false, "nothing picked: Undo waits")
   local row = p.list.rows[1]
-  ok(row.undo.__shown and row.move.__shown, "Undo and Move on a GP charge")
-  click(row.undo)
+  click(row)
+  ok(p.undo.enabledState and p.move.enabledState, "Undo and Move on a GP charge")
+  ok(string.find(p.strip.sel:GetText(), "Bob"), "the strip says which")
+  click(p.undo)
   eq(wow.lastPopup, "SEPGP_HISTORY_UNDO")
   wow.canEditOfficerNote = nil
   p:Refresh()
-  ok(not p.list.rows[1].undo.__shown, "raiders get no Undo")
+  ok(not p.undo.__shown, "raiders get no Undo")
   wow.canEditOfficerNote = 1
   UI.frame:Hide()
 end)
@@ -415,17 +420,29 @@ test("a list text too wide for its column is written smaller, not cut off", func
   eq(fs.fitSize, 7.5)
 end)
 
-test("a long menu is laid out in columns, broken at its headings", function()
+test("a long menu is one column that scrolls, opening on the entry ticked", function()
   local items = {}
-  for c = 1, 8 do
-    table.insert(items, { text = "Class " .. c, title = true, color = { 1, 0, 0 } })
-    for s = 1, 3 do table.insert(items, { text = "spec " .. s, func = function() end }) end
-  end
+  for i = 1, 30 do table.insert(items, { text = "Raid " .. i, checked = i == 25, func = function() end }) end
   local m = UI:OpenMenu(UIParent, items, 150)
-  local cols = 0
-  for _, it in ipairs(items) do if it.newColumn then cols = cols + 1 ok(it.title, "a column starts at a heading") end end
-  ok(cols >= 1, "more than one column")
-  ok((m.__h or 0) <= 16 * 20 + 6, "no taller than a column: " .. tostring(m.__h))
+  local shown, xs = {}, {}
+  for i = 1, 30 do
+    local r = m.rows[i]
+    if r:IsShown() then table.insert(shown, i) local _, _, _, x = r:GetPoint(1) xs[x] = true end
+  end
+  eq(table.getn(shown), 16, "16 rows shown")
+  local n = 0 for _ in pairs(xs) do n = n + 1 end
+  eq(n, 1, "one column")
+  ok(shown[1] <= 25 and shown[16] >= 25, "the ticked one in view")
+  ok(m.sbar and m.sbar:IsShown(), "a scroll bar")
+  -- the wheel
+  this, arg1 = m, 10 m.__scripts.OnMouseWheel()
+  ok(m.rows[1]:IsShown() and not m.rows[17]:IsShown(), "up to the top")
+  this, arg1 = m, -20 m.__scripts.OnMouseWheel()
+  ok(m.rows[30]:IsShown() and not m.rows[14]:IsShown(), "down to the end")
+  UI:CloseMenu()
+  -- a short one: no bar
+  m = UI:OpenMenu(UIParent, { { text = "A" }, { text = "B" } }, 100)
+  ok(not (m.sbar and m.sbar:IsShown()), "no bar when it fits")
   UI:CloseMenu()
 end)
 

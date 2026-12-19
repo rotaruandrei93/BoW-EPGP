@@ -38,6 +38,30 @@ test("text size: every text follows it, and back", function()
   eq(sizes[1], 12)
 end)
 
+test("rounded corners: the outline one screen pixel at any UI scale; colours as before", function()
+  setup({})
+  local cvar = GetCVar
+  GetCVar = function(k) if k == "gxResolution" then return "1920x1200" end return cvar(k) end
+  local f = CreateFrame("Frame", nil, UIParent)
+  UI.kit.flat(f, 0.1, 0.1, 0.1, 1, 0.5, 0.4, 0.2)
+  ok(f.rounded, "rounded")
+  -- 768 units over 1200 pixels: a pixel is 0.64 of a unit (not 1, which the game could round away)
+  ok(math.abs(f.ring[5].__h - 0.64) < 0.001, "the top line: one pixel, " .. tostring(f.ring[5].__h))
+  ok(math.abs(f.ring[1].__w - 6 * 0.64) < 0.001, "a corner: six pixels")
+  eq(f.ring[5].__vcolor[1], 0.5, "the outline in the border colour")
+  -- the fill's rounded edge: textures in the lowest layer (the backdrop's own
+  -- edge is drawn over the BORDER layer, where a switch's sliding fill is)
+  eq(f.fills[1].__layer or "BACKGROUND", "BACKGROUND")
+  eq(f.fills[5].__vcolor[1], 0.1, "the bands in the fill colour")
+  ok(math.abs(f.fills[5].__h - 6 * 0.64) < 0.001, "a band as deep as a corner")
+  local r, g = f:GetBackdropBorderColor()
+  eq(g, 0.4, "and read back")
+  -- no box (a Settings section over its panel): no corners or outline left over
+  f:SetBackdrop(nil)
+  ok(not f.ring[1]:IsShown() and not f.fills[5]:IsShown(), "corners and bands hidden with the box")
+  GetCVar = cvar
+end)
+
 test("accent: buttons, headings and the selected tab", function()
   setup({})
   UI:Open("standings")
@@ -48,6 +72,14 @@ test("accent: buttons, headings and the selected tab", function()
   eq(t[1], 0.35)
   eq(b.bgColor[3], bg[3], "button background")
   eq(tab.bgColor[3], bg[3], "selected tab")
+  -- the ticks too, made before or after the change
+  local tick = UI.kit.checkbox(UIParent, "Tick")
+  tick:SetChecked(true)
+  eq(tick.tick.__vcolor[1], t[1], "a tick in the accent")
+  A:SetPref("accent", "green") UI:ApplyLook()
+  local t2 = UI:Accent()
+  eq(tick.tick.__vcolor[2], t2[2], "repainted with the accent")
+  A:SetPref("accent", "blue") UI:ApplyLook()
   -- a button coloured on purpose keeps its colour
   local chosen = UI.button(UIParent, "On")
   chosen.bgColor = { 0.3, 0.25, 0.08 }
@@ -485,6 +517,8 @@ test("Colours: a wheel and presets for background, border or accent; over pfUI t
   for _, sw in ipairs(p.presets) do if sw.id == "gold" then gold = sw end end
   click(gold)
   eq(A:Pref("borderColor"), "gold")
+  ok(gold.chip.__vcolor and gold.chip.__vcolor[1] > gold.chip.__vcolor[3], "the preset's colour (gold) on its chip")
+  ok(gold.__bg[1] ~= 0.3, "the one picked stands out")
   ok(string.find(p.colorName:GetText(), "Border: .*Gold"), p.colorName:GetText())
   -- the accent: on the wheel too
   click(p.colorTargets.accent)
@@ -661,12 +695,28 @@ test("settings: the window grows for a section that needs more room, and keeps t
   local s = p.sections.windows
   s.GetHeight = function() return 560 end
   p:Fit()
-  eq(hs[table.getn(hs)], 560 + 66 + 40 + 106, "taller (the section, under the rows of section buttons)")
+  eq(hs[table.getn(hs)], 560 + 44 + 40 + 106, "taller (the section, under its head)")
   local n = table.getn(hs)
   UI:ShowTab("standings")
   eq(table.getn(hs), n, "the same height on the other pages: no jump")
-  eq(UI:State().extraH, 560 + 66 + 40 + 106 - 600, "remembered for the next time the window opens")
+  eq(UI:State().extraH, 560 + 44 + 40 + 106 - 600, "remembered for the next time the window opens")
   f:Hide()
+end)
+
+test("the preview has no close button and always shows (an old hidden one comes back)", function()
+  setup({})
+  UI:State().previewHidden = true
+  UI:Open("prefs")
+  local p = UI.pages.prefs
+  p:ShowSection("windows")
+  local P = sepgp_preview
+  ok(not P.frame.closeBtn.__shown, "no X on the preview")
+  ok(P.current == "windows" and not UI:State().previewHidden, "shown again")
+  local function item(name)
+    for _, it in ipairs(p.head.moreFn()) do if it.text == name then return it end end
+  end
+  ok(not item("Hide the Preview") and not item("Show the Preview"), "nothing in the menu to hide it")
+  UI.frame:Hide()
 end)
 
 runTests()

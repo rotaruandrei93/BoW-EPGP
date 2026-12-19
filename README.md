@@ -26,7 +26,7 @@ and keeps the <b>guild bank, crafters and attunements</b> one click away. You do
 - 🎲 **Soft-reserve rolls done for you.** No more RollFor. Rolls, SR+ and winners are handled for you.
 - 🏦 **Guild bank, crafters, attunements.** Find who has an item, who can craft it, and who's attuned.
 - ⏰ **Resets, world bosses and world buffs.** When things reset, what you can still kill, when heads go up.
-- 🎨 **Make it yours.** Colours, sizes, animations, sounds, and a "You won!" banner.
+- 🎨 **Make it yours.** Colours, sizes, animations, sounds, a "You won!" banner, and a **new Blizzard look** (6.0) if you prefer the game's own frames.
 
 ---
 
@@ -159,7 +159,7 @@ Everything you used to check on a website or a spreadsheet:
 
 ## 🏦 Guild bank, crafters, attunements, prices and census
 
-**🏦 Bank**: see what the bank alts and the guild vault hold, even when they're offline. Click an item and **Ask for it**: officers get your request and you're whispered when it's handled. The bank's **for sale / wanted** board is here too.
+**🏦 Guild bank**: one list of what the guild vault and the bank alts hold, even when they're offline, with where each item is (filter to the vault or one alt). Click an item and **Ask for it**: officers get your request and you're whispered when it's handled. The bank's **for sale / wanted** board is here too.
 
 <p align="center"><img src="docs/images/guild-gbank.png" alt="Bank alts" width="95%"></p>
 
@@ -191,6 +191,17 @@ Open **Settings** to change almost everything, with a live preview as you go:
 - **Share**: copy your setup to another character.
 
 <p align="center"><img src="docs/images/settings-alerts.png" alt="Settings" width="95%"></p>
+
+### 🏰 New in 6.0: the Blizzard look
+
+Prefer the game's own windows? Open **Settings → Windows & Text → Look** and pick **Blizzard**, then click **Reload Now** (or type `/reload`). **Modern** switches back.
+
+- Every window gets Turtle WoW's iron frame on the textured stone, with the game's red buttons, tabs, tick boxes, dropdowns, scroll bars and close buttons.
+- The menus become tabs under the window, as in the auction house, and the side menus become the game's category list.
+- Lists and cards are sunk into the window on darker stone, so rows are easy to read.
+- The loot window looks like the game's loot window, with the skull portrait. The bid window is the game's loot roll frame with the dragon, and it lists every bid.
+- Nothing moves or animates. Things appear at once, as the game's windows do; only the "You won!" banner and the light behind the Rankings winner still play.
+- It uses the textures already in your game client. Nothing of Blizzard's is shipped with the addon.
 
 ---
 
@@ -270,12 +281,24 @@ Type `/bowepgp report <what happened>` in game, or tell us on our <a href="https
 - 📝 **[What's new](CHANGELOG.md)**: the changes in each version.
 - 💬 **[Discord](https://discord.gg/XDMJVczNcY)**: questions, ideas and raid talk.
 
+### 🗂️ What's in the folder
+
+| Folder | What it holds |
+| --- | --- |
+| `Core` | EP/GP, standings, logs, backups, alts, standby, settings checks and the error log |
+| `Loot` | Bids, the bid and loot windows, giving loot, rolls, soft-reserves and trades |
+| `Raid` | Boss kills and their EP, on-time EP, the raid calendar, invites, prep and the night's summary |
+| `Guild` | The guild bank, crafters, attunements, resets and world buffs, and the rankings, prices and census data |
+| `UI` | The main window and its pages, the shared parts, animations and alerts |
+| `Skins` | The pfUI look |
+| `Libs`, `Textures`, `Sounds` | Libraries, pictures and sounds |
+
 ## ❤️ Credits
 
 BoW-EPGP grew out of the original EPGP addon by **Roadblock**, with thanks to **shooty** and **Qcat** (Chinese). It was rebuilt for the **Blades of Wrynn** guild.
 It also includes code and data from these MIT-licensed projects:
 - **GuildBankster** by Weird Vibes (with the author's permission);
-- **TurtleCalendar** by sica42 (reset days);
+- **TurtleCalendar** by sica42, and prodigeomix's fork (reset days, the Edge of Madness rotation);
 - **pfQuest** by Shagu (raid item lists);
 - **GuildBankViewer** and **Attunely**.
 

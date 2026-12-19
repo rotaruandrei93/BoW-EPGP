@@ -8,6 +8,10 @@
 dofile((arg[1] or ".") .. "/tests/lib.lua")
 local OUT = arg[2] or "out/layout"
 os.execute("mkdir -p " .. OUT)
+-- LAYOUT_THEME=blizzard: the screens in the Blizzard look
+if os.getenv("LAYOUT_THEME") == "blizzard" then sepgp_ui.blizzLatched = true end
+-- LAYOUT_GAMEART=1: with the client's own metal frame (Turtle's FrameGeneral files)
+if os.getenv("LAYOUT_GAMEART") then sepgp_ui.gameArt = true end
 
 local FONT = {
   GameFontNormal = 12, GameFontHighlight = 12, GameFontDisable = 12, GameFontNormalLarge = 16,
@@ -15,7 +19,14 @@ local FONT = {
   GameFontHighlightSmall = 10, GameFontDisableSmall = 10, GameFontRedSmall = 10, GameFontGreenSmall = 10,
   NumberFontNormal = 12, NumberFontNormalSmall = 10, ChatFontNormal = 12, GameTooltipText = 12,
 }
-local SW, SH = 1365, 768 -- UIParent in its own units (16:9)
+-- LAYOUT_WIDE=1.3: every text that much wider (a bigger Text Size, a wider font)
+local WIDE = tonumber(os.getenv("LAYOUT_WIDE") or "") or 1
+local SW, SH = tonumber(os.getenv("LAYOUT_SW") or "") or 1365, 768 -- (LAYOUT_SW=1024: a 4:3 screen)
+-- the fonts' own sizes (UI.FitText and the like read them)
+for name, size in pairs(FONT) do
+  local f, sz = getglobal(name), size
+  if type(f) == "table" then rawset(f, "GetFont", function() return "Fonts\\FRIZQT__.TTF", sz, "" end) end
+end -- UIParent in its own units (16:9)
 
 local function plain(t)
   t = string.gsub(t or "", "|c%x%x%x%x%x%x%x%x", "")
@@ -37,7 +48,7 @@ end
 local function textW(o)
   local t, w = plain(o.__text), 0
   for l in string.gfind(t .. "\n", "(.-)\n") do w = math.max(w, string.len(l)) end
-  return w * fontSize(o) * 0.52
+  return w * fontSize(o) * 0.52 * WIDE
 end
 
 local function escale(o)
@@ -137,8 +148,8 @@ local function dump(root, name, extra)
           o.__tc and table.concat(o.__tc, ",") or ""))
       else
         -- (then whether a check button is ticked)
-        f:write(string.format("FRAME\t%d\t%.1f\t%.1f\t%.1f\t%.1f\t%s\t%s\t%s\t%s\n", depth, l, b, r, t, kind, col(o.__bg),
-          col(o.__border), o.__checked and "1" or ""))
+        f:write(string.format("FRAME\t%d\t%.1f\t%.1f\t%.1f\t%.1f\t%s\t%s\t%s\t%s\t%s\n", depth, l, b, r, t, kind, col(o.__bg),
+          col(o.__border), o.__checked and "1" or "", o.rounded and "1" or ""))
       end
     end
     for _, x in ipairs(o.__regions or {}) do walk(x, depth + 1) end
@@ -217,6 +228,9 @@ local GB = sepgp_gbank
 local g = GB:GuildKey()
 GB:DB().banks.Bankyalt = { items = { ["2589:0"] = 120, ["13444:0"] = 18, ["13446:0"] = 22, ["20725:0"] = 3, ["12360:0"] = 7 },
   gold = 2345678, at = time() - 7200, guild = g }
+-- the guild vault (Turtle's guild bank), read by an officer
+GB:DB().vault = { items = { ["2589:0"] = 60, ["13444:0"] = 10, ["14048:0"] = 40, ["12809:0"] = 12 }, tabs = {},
+  at = time() - 1800, by = "Ironshield", guild = g, gold = 8765432 }
 GB:DB().requests["Alice-1-1"] = { id = "Alice-1-1", item = "13444:0", qty = 5, alt = "Bankyalt", by = "Alice", status = "pending", at = time() - 600, note = "for Naxx", guild = g }
 GB:DB().board["b1"] = { id = "b1", kind = "want", item = "18562:0", qty = 4, price = 15000, by = "Benji", at = time() - 900, guild = g }
 -- crafters, attunements
@@ -583,13 +597,18 @@ pcall(function()
   rp:Refresh() pcall(shot, "rankings-boss-healing")
   -- the wipes: two on the first boss, three on one never killed (made up)
   local r1 = CH:Raid("bw1x")
-  r1.wp = { { n = r1.b[1].n, s = 150, c = 2, a = { 70, 80 }, d = r1.b[1].d, h = r1.b[1].h },
-    { n = "The Prophet of Old", s = 240, c = 3, a = { 60, 90, 90 }, d = r1.b[1].d, h = r1.b[1].h } }
+  r1.wp = { { n = r1.b[1].n, s = 150, c = 2, a = { 70, 80 }, d = r1.b[1].d, h = r1.b[1].h,
+      t = { { pu = 3, cl = 0, tp = 300, tk = "1:50:15:4:2:320:520:D" }, { pu = 6, cl = 1, tp = 320, tk = "1:20:5:1:1:350:480:D,10:30:9:0:3:300:410:F" } } },
+    { n = "The Prophet of Old", s = 240, c = 3, a = { 60, 90, 90 }, d = r1.b[1].d, h = r1.b[1].h,
+      t = { { tk = "" }, { pu = 2, cl = 0, tp = 280, tk = "10:40:12:0:2:260:430:F" }, { tk = "" } } } }
+  CH:Touch()
   rp.boss, rp.metric, rp.wipes = 1, "dps", true
   rp:Refresh() pcall(shot, "rankings-boss-wipes")
   rp.boss, rp.wipeK = nil, 2
   rp:Refresh() pcall(shot, "rankings-wiped-only")
-  rp.wipeK, rp.wipes = nil, nil
+  rp.metric, rp.wipeK, rp.boss, rp.scope = "tanks", nil, nil, "all"
+  rp:Refresh() pcall(shot, "rankings-tanks-wipes")
+  rp.metric, rp.wipeK, rp.wipes = "dps", nil, nil
   rp.view, rp.boss = "guild", nil
   rp:Refresh() pcall(shot, "rankings-guild")
   rp.metric = "dps"

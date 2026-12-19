@@ -569,8 +569,139 @@ def refresh():
     save_alpha("refresh.tga", (ring_ | head).astype(float), 32, 32)
 
 
+def stone():
+    """The Blizzard look's window background: dark, cloudy stone with faint
+    veins, 512 square (drawn 256 wide: twice as sharp) and seamless (the
+    game tiles it). Noise made in the frequency domain repeats at the edges
+    by itself."""
+    rng = np.random.default_rng(1993)
+    N = 512
+    fy = np.fft.fftfreq(N)[:, None]
+    fx = np.fft.fftfreq(N)[None, :]
+    f = np.hypot(fx, fy)
+    f[0, 0] = 1
+
+    def noise(power, lo=0.0):
+        spec = (rng.normal(size=(N, N)) + 1j * rng.normal(size=(N, N))) / f ** power
+        spec[f < lo] = 0
+        spec[0, 0] = 0
+        n = np.real(np.fft.ifft2(spec))
+        return (n - n.mean()) / n.std()
+
+    cloud = noise(1.15)                      # broad light and dark patches
+    grain = noise(0.35)                      # fine speckle
+    warp = noise(1.4)
+    veins = np.abs(np.sin(noise(1.25) * 2.2 + warp * 1.6))
+    veins = np.clip(1 - veins / 0.22, 0, 1) ** 2   # thin bright cracks
+    pits = np.clip(-noise(0.9) - 1.9, 0, 1)        # a few dark pits
+    # lit from the top left: the stone's bumps (the slope of a height map)
+    h = noise(1.6)
+    shade = (np.roll(h, 1, axis=0) - np.roll(h, -1, axis=0)) + (np.roll(h, 1, axis=1) - np.roll(h, -1, axis=1))
+    shade = shade / shade.std()
+    v = 0.12 + 0.04 * cloud + 0.014 * grain + 0.045 * veins - 0.05 * pits + 0.022 * shade
+    v = np.clip(v, 0.02, 0.4)
+    rgb = np.stack([v * 1.06, v * 1.0, v * 0.9], axis=-1)
+    img = np.zeros((N, N, 4), dtype=np.uint8)
+    img[..., :3] = (np.clip(rgb, 0, 1) * 255 + 0.5).astype(np.uint8)
+    img[..., 3] = 255
+    Image.fromarray(img, "RGBA").save(os.path.join(OUT, "stone.tga"))
+
+
+def portring():
+    """The Blizzard look's loot window portrait: a round metal rim (bright
+    on its top left, dark on its bottom right), clear inside and out."""
+    x, y = grid(128, 128)
+    r = np.hypot(x, y)
+    outer, inner = 0.97, 0.80
+    band = np.clip((outer - r) * 60, 0, 1) * np.clip((r - inner) * 60, 0, 1)
+    # light from the top left across the rim; a dark line at each edge
+    light = (-x + y) / np.maximum(r, 1e-6) * 0.5 + 0.5
+    mid = (outer + inner) / 2
+    curve = 1 - np.abs(r - mid) / ((outer - inner) / 2)
+    v = 0.28 + 0.42 * light * np.clip(curve, 0, 1) + 0.12 * np.clip(curve, 0, 1)
+    edge = np.clip(1 - np.minimum(np.abs(r - outer), np.abs(r - inner)) / 0.02, 0, 1)
+    v = v * (1 - 0.7 * edge)
+    rgba = np.stack([v * 1.0, v * 0.97, v * 0.9, band], axis=-1)
+    save_rgba("portring.tga", rgba)
+
+
+def inset():
+    """The Blizzard look's sunken panels (lists, cards): a darker, finer
+    stone than the window's, 256 square (drawn 128 wide: twice as sharp)
+    and seamless."""
+    rng = np.random.default_rng(2024)
+    N = 256
+    fy = np.fft.fftfreq(N)[:, None]
+    fx = np.fft.fftfreq(N)[None, :]
+    f = np.hypot(fx, fy)
+    f[0, 0] = 1
+
+    def noise(power):
+        spec = (rng.normal(size=(N, N)) + 1j * rng.normal(size=(N, N))) / f ** power
+        spec[0, 0] = 0
+        n = np.real(np.fft.ifft2(spec))
+        return (n - n.mean()) / n.std()
+
+    v = 0.055 + 0.018 * noise(1.2) + 0.012 * noise(0.4)
+    v = np.clip(v, 0.01, 0.2)
+    rgb = np.stack([v * 1.0, v * 0.98, v * 0.95], axis=-1)
+    img = np.zeros((N, N, 4), dtype=np.uint8)
+    img[..., :3] = (np.clip(rgb, 0, 1) * 255 + 0.5).astype(np.uint8)
+    img[..., 3] = 255
+    Image.fromarray(img, "RGBA").save(os.path.join(OUT, "inset.tga"))
+
+
+def metal_profile(d):
+    """Brightness across the iron frame's band, d pixels in from its outer
+    edge (0..8): a dark outline, a bright bevel, the dark iron, a light
+    inner bevel, a shadow inside."""
+    v = np.full(d.shape, 0.0)
+    v = np.where(d < 1, 0.05, v)
+    v = np.where((d >= 1) & (d < 2), 0.72, v)
+    v = np.where((d >= 2) & (d < 3), 0.47, v)
+    mid = (d >= 3) & (d < 6)
+    v = np.where(mid, 0.36 - (d - 3) * 0.04, v)
+    v = np.where((d >= 6) & (d < 7), 0.56, v)
+    v = np.where((d >= 7) & (d < 8), 0.05, v)
+    return v
+
+
+def metalframe():
+    """The Blizzard look's window frame (our own art): an iron band 8 pixels
+    wide with a cut corner, drawn as the frame's top-left 16x16 piece at 4
+    texels a pixel. The other corners are it mirrored; the edges are its
+    straight part (its right quarter, its bottom quarter) stretched."""
+    N, K, C = 64, 4.0, 5.0
+    s = (np.arange(N * SS) + 0.5) / SS / K          # pixels, 0..16
+    x, y = np.meshgrid(s, s)
+    d = np.minimum(np.minimum(x, y), (x + y - C) / math.sqrt(2))
+    a = ((d >= 0) & (d < 8)).astype(float)
+    v = metal_profile(d)
+    # the cut corner's bevel a little lighter, as metal catching the light
+    diag = (x + y - C) / math.sqrt(2) < np.minimum(x, y)
+    v = np.where(diag & (d >= 1) & (d < 3), v + 0.06, v)
+    rgba = np.stack([v * 1.0, v * 0.98, v * 0.94, a], axis=-1)
+    save_rgba("metalframe.tga", rgba)
+
+
+def metalknot():
+    """Where a bar meets the frame: a small diamond rivet, lit from the
+    top left, a dark dot in its middle."""
+    x, y = grid(32, 32)
+    r = np.abs(x) + np.abs(y)
+    a = np.clip((0.86 - r) * 30, 0, 1)
+    edge = np.clip(1 - np.abs(r - 0.8) / 0.08, 0, 1)
+    light = np.clip(0.5 + (-x + y) * 0.6, 0, 1)
+    v = 0.3 + 0.45 * light
+    v = v * (1 - 0.8 * edge)
+    dot = np.hypot(x, y) < 0.2
+    v = np.where(dot, 0.9, v)
+    rgba = np.stack([v, v * 0.98, v * 0.94, a], axis=-1)
+    save_rgba("metalknot.tga", rgba)
+
+
 if __name__ == "__main__":
     os.makedirs(OUT, exist_ok=True)
     glow(); star(); rays(); ring(); shine(); confetti(); thumb(); logo(); logo_fire(); flame(); coin(); snowflake(); banner()
-    sword(); gem(); sack(); petal(); balloon(); comet(); bolt(); lantern(); refresh()
+    sword(); gem(); sack(); petal(); balloon(); comet(); bolt(); lantern(); refresh(); stone(); portring(); inset(); metalframe(); metalknot()
     print("written to", OUT)

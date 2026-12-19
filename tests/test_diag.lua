@@ -144,8 +144,8 @@ test("minimap menu: grouped under headings, Raid night first; raiders get a shor
   -- FuBarPlugin adds the "Close" line itself: ours would show it twice
   for _, it in ipairs(UI:MenuFlat()) do ok(it.text ~= "Close", "no Close of our own") end
   eq(table.getn(subs["Raid"]), 7, "the window's menus, each with its pages")
-  eq(table.getn(subs["Guild"]), 8, "with AH Prices and Census")
-  eq(table.getn(subs["Officer"]), 7)
+  eq(table.getn(subs["Guild"]), 8, "with AH Prices and Census, and the bank's views (Templates with them)")
+  eq(table.getn(subs["Officer"]), 6)
   eq(subs["Raid"][1].text, "Standings")
   ok(subs["Raid"][1].icon, "with icons")
   local flat = {}
@@ -183,6 +183,9 @@ test("minimap menu: our own, with icons; submenus open on the side with room", f
   end
   ok(raidRow and raidRow.arrow.__shown, "a submenu shows its arrow")
   ok(openRow.icon.__shown, "lines have icons")
+  -- opening to the left: the arrows on the left, the icons on the right
+  eq(raidRow.arrow.__points[1][1], "LEFT", "the arrow on the left")
+  eq(openRow.icon.__points[1][1], "RIGHT", "the icon on the right")
   this = raidRow raidRow.__scripts.OnEnter()
   ok(UI.mmSub:IsShown(), "hover opens the submenu")
   local p, _, rp = UI.mmSub:GetPoint()
@@ -268,7 +271,7 @@ test("load check: quiet when every part loaded; names a part that didn't", funct
   sepgp.OpenMenu = nil -- as if ui.lua stopped before its end
   local m = sepgp_loadcheck()
   eq(table.getn(m), 1)
-  eq(m[1][1], "ui.lua")
+  eq(m[1][1], "UI\\ui.lua")
   sepgp.OpenMenu = was
 end)
 

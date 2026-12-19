@@ -168,23 +168,23 @@ def draw(path, out):
             continue
         if kind == "FRAME":
             bg, border = rgba(row[7]), rgba(row[8])
+            rounded = len(row) > 10 and row[10] == "1"
+            if rounded:
+                # (its outline: textures, drawn after it)
+                if bg:
+                    d.rounded_rectangle((x0, y0, x1 - 1, y1 - 1), min(6 * K, (y1 - y0) / 2), fill=bg)
+                continue
             if bg:
                 d.rectangle((x0, y0, x1, y1), fill=bg)
             if border:
                 d.rectangle((x0, y0, x1, y1), outline=border[:3] + (255,))
-            if row[6] == "CheckButton":
-                # the game's tick box: a dark square, gold edge, a tick when on
-                cx, cy = (x0 + x1) / 2, (y0 + y1) / 2
-                q = min(x1 - x0, y1 - y0) * 0.36
-                d.rounded_rectangle((cx - q, cy - q, cx + q, cy + q), 3, fill=(20, 18, 12, 255),
-                                    outline=(200, 160, 60, 255), width=2)
-                if len(row) > 9 and row[9] == "1":
-                    d.line(((cx - q * 0.55, cy), (cx - q * 0.1, cy + q * 0.5), (cx + q * 0.65, cy - q * 0.55)),
-                           fill=(255, 209, 0, 255), width=max(2, int(q * 0.35)), joint="curve")
+            # (a check button draws its own tick box: its textures follow)
         elif kind == "TEX":
             c = rgba(row[6])
             tex = row[7] if len(row) > 7 else ""
             iw, ih = int(round(x1 - x0)), int(round(y1 - y0))
+            if tex.endswith("roundfill"):
+                continue  # (a rounded frame's corners: drawn with the frame)
             if tex.startswith("Interface\\AddOns\\BoW-EPGP\\Textures"):
                 im = own_texture(tex, iw, ih, c)
                 tc = row[8] if len(row) > 8 else ""
@@ -197,6 +197,10 @@ def draw(path, out):
                         im = im.rotate(90)
                     elif tcs == [0, 1, 1, 0]:
                         im = im.transpose(Image.FLIP_TOP_BOTTOM)
+                    elif tcs == [1, 0, 0, 1]:
+                        im = im.transpose(Image.FLIP_LEFT_RIGHT)
+                    elif tcs == [1, 0, 1, 0]:
+                        im = im.transpose(Image.ROTATE_180)
                 if im:
                     img.paste(im, (int(x0), int(y0)), im)
             elif tex.startswith("Interface\\Icons"):

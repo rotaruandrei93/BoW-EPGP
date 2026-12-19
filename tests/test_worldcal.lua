@@ -56,8 +56,50 @@ test("the day's battleground, the faire and Edge of Madness rotate", function()
   ok(({ WC:Faire(moves) })[1] ~= place, "and then it is elsewhere")
   local boss, change = WC:EdgeOfMadness(now)
   ok(boss, "a boss")
-  ok(change > now and change - now <= 14 * DAY, "changes every two weeks")
+  ok(change > now and change - now <= 12 * DAY, "changes every 12 days (Eversong Wilds)")
   ok(WC:EdgeOfMadness(change) ~= boss, "the next one")
+end)
+
+test("Edge of Madness on Eversong Wilds: 12 days a boss; one seen or set puts it right, the guild hears", function()
+  fresh()
+  -- (TurtleCalendar's kill logs, and Gri'lek on Dec 17)
+  eq(WC:EdgeOfMadness(WC.utc(2026, 10, 6, 12)), "Hazza'rah", "Oct 6")
+  eq(WC:EdgeOfMadness(WC.utc(2026, 10, 26, 12)), "Gri'lek", "Oct 26")
+  eq(WC:EdgeOfMadness(WC.utc(2026, 11, 4, 12)), "Wushoolay", "Nov 4")
+  local b, at, how = WC:EdgeOfMadness(WC.utc(2026, 12, 17, 12))
+  eq(b, "Gri'lek", "Dec 17")
+  eq(at, WC.utc(2026, 12, 22, 4), "next on Dec 22, 04:00 UTC")
+  eq(how, nil, "from the rotation")
+  eq(WC:EdgeOfMadness(at), "Wushoolay", "then Wushoolay")
+  -- another realm: the canonical 14 days
+  local real = GetRealmName
+  GetRealmName = function() return "Nordanaar" end
+  local _, at2, _, every = WC:EdgeOfMadness(WC.utc(2026, 12, 17, 12))
+  eq(every, 14 * DAY, "14 days elsewhere")
+  GetRealmName = real
+  -- seen in Zul'Gurub: that's the boss, and the rotation moves with it
+  wow.time = WC.utc(2026, 12, 18, 12)
+  wow.addon = {}
+  WC:SawEom("Renataki")
+  local b2, _, how2 = WC:EdgeOfMadness(wow.time)
+  eq(b2, "Renataki", "seen")
+  eq(how2, "seen", "and says so")
+  ok(sent("^E;4;%d+;e$"), "the guild hears")
+  eq(WC:EdgeOfMadness(WC.utc(2026, 12, 24, 12)), "Gri'lek", "the next turn moves along with it")
+  -- an older sighting from a guildie doesn't undo a newer one
+  wc("E;1;" .. (wow.time - 3600) .. ";e", "Bob")
+  eq(WC:EdgeOfMadness(wow.time), "Renataki", "the newest counts")
+  -- an officer sets it
+  WC:SawEom("Gri'lek", wow.time + 60, "set")
+  local b3, _, how3 = WC:EdgeOfMadness(wow.time + 120)
+  eq(b3, "Gri'lek", "set")
+  eq(how3, "set", "says set")
+  -- a guildie's newer sighting
+  wc("E;2;" .. (wow.time + 600) .. ";e", "Bob")
+  eq(WC:EdgeOfMadness(wow.time + 700), "Wushoolay", "a guildie's sighting")
+  -- nothing from a whisper, nor a far future time
+  wc("E;3;" .. (wow.time + 900) .. ";e", "Bob", "WHISPER")
+  eq(WC:EdgeOfMadness(wow.time + 1000), "Wushoolay", "not from a whisper")
 end)
 
 test("a world boss dies near me: I'm locked, the guild and group hear", function()

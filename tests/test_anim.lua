@@ -179,7 +179,7 @@ test("Guild and Raid pages: cards fade in from the top, then their rows, and not
     end
     ok(faded > 2, "cards start hidden: " .. faded)
     ok(table.getn(rows) > 2, "rows come in too")
-    wow.advance(0.5)
+    wow.advance(0.2)
     local lo, hi = 2, -1
     for _, r in ipairs(rows) do lo = math.min(lo, r:GetAlpha()) hi = math.max(hi, r:GetAlpha()) end
     ok(hi > lo, "one after another: " .. lo .. " .. " .. hi)
@@ -216,9 +216,11 @@ test("dialogs fade in; buttons ease their hover colour and sink when pressed", f
   local c0 = b.bgColor
   fire(b, "OnEnter")
   wow.advance(0.05)
-  ok(b.curBg[1] > c0[1] and b.curBg[1] < c0[1] + 0.08, "on its way")
+  -- (lighter toward the accent)
+  local d = 0.04 + UI:Accent()[1] * 0.07
+  ok(b.curBg[1] > c0[1] and b.curBg[1] < c0[1] + d, "on its way")
   wow.advance(0.2)
-  ok(near(b.curBg[1], c0[1] + 0.08), "hover colour")
+  ok(near(b.curBg[1], c0[1] + d), "hover colour")
   local _, _, _, x0, y0 = b.label:GetPoint()
   fire(b, "OnMouseDown")
   local _, _, _, x, y = b.label:GetPoint()
@@ -624,6 +626,60 @@ test("a list's rows share the space left under the last one, so they reach the b
   wow.measure = nil
   eq(L.nrows, 20, "still 20")
   UI.lists[L] = nil
+  UI.frame:Hide()
+end)
+
+test("another view of the same page: no page entrance, its head and switch never fade", function()
+  on()
+  UI:Open("gbank")
+  wow.advance(2)
+  local p = UI.pages.gbank
+  UI:ShowTab("requests")
+  eq(p:GetAlpha(), 1, "the page stays")
+  ok(not A:Busy(p, "alpha"), "no page fade")
+  for _, c in ipairs({ p:GetChildren() }) do
+    if c.kitStatic and c:IsShown() then eq(c:GetAlpha(), 1, "head, bar and strip stay") end
+  end
+  wow.advance(2)
+  UI:ShowTab("gbank")
+  eq(p:GetAlpha(), 1, "and back")
+  UI.frame:Hide()
+end)
+
+test("a switch on two pages (Raid Night, Guild Config, Soft-Res) slides from the view left", function()
+  on()
+  local function sliding()
+    for sg in pairs(UI.kitSegs) do
+      if sg:IsVisible() and (A:Busy(sg, "left") or A:Busy(sg, "right")) then return sg end
+    end
+  end
+  -- (the game runs a page's OnShow when it's shown; this harness doesn't)
+  local function show(key)
+    UI:ShowTab(key)
+    local pg = UI.pages[UI.shownPage]
+    if pg.__scripts and pg.__scripts.OnShow then this = pg pg.__scripts.OnShow() end
+  end
+  show("raidprep")
+  wow.advance(2)
+  show("raidnight")
+  local sg = sliding()
+  ok(sg, "Raid Night: After slides in from Before")
+  eq(sg and sg.current, "raidnight", "to After")
+  wow.advance(2)
+  ok(not sliding(), "and settles")
+  show("raidprep")
+  ok(sliding(), "and back")
+  wow.advance(2)
+  show("settings")
+  wow.advance(2)
+  show("backups")
+  ok(sliding(), "Guild Config: Decay & Backups slides in")
+  wow.advance(2)
+  local sr = UI.pages.softres
+  UI:ShowTab("softres")
+  wow.advance(2)
+  sr:ShowView(sr.view == "setup" and "reserve" or "setup") sr:Refresh()
+  ok(sliding(), "Soft-Res: the other view slides in")
   UI.frame:Hide()
 end)
 

@@ -109,6 +109,18 @@ test("linking Discord and signing up", function()
   fromBot('SIGNUP_RESULT::{["success"]=true,["eventId"]="111",["player"]="Officer",["signUp"]={["i"]=1,["u"]="900",["cs"]="#40",["sp"]="#4"}}')
   eq(RC:MySignup(e).className, "Tank", "sign-up updated")
   ok(RC.pending == nil, "not pending")
+  -- a status goes with itself as its spec (an empty one was refused by
+  -- raid-helper: "Invalid Spec Name")
+  wow.reset()
+  ok(RC:SignUp("111", "Late"), "late sent")
+  m = sent("RaidCal", "^SIGNUP_EDIT::")
+  ok(m and string.find(m, '"specName"%]="Late"'), m)
+  RC.pending = nil
+  -- a role this raid doesn't have: asked again, nothing sent
+  wow.reset()
+  local okS, why = RC:SignUp("111", "Tank", "Guardian")
+  ok(not okS and string.find(why, "pick your role again"), why)
+  ok(not sent("RaidCal", "^SIGNUP"), "nothing sent")
 end)
 
 test("SR sheets: officers open, raiders pick, the rules hold", function()
@@ -561,11 +573,11 @@ test("one place for soft-reserves: the Soft-res page; the Calendar sends you the
   eq(page.view, "reserve", "reserving")
   ok(page.reserve:IsShown() and not page.setup:IsShown(), "the reserve view shown")
   local p = page.reserve
-  ok(p.lootTools.__shown, "loot master tools for everyone (set up before a raid)")
+  ok(p:More("Loot Master Tools"), "loot master tools for everyone (set up before a raid)")
   eq(table.getn(p.list.data), 1, "the sheet listed")
   ok(string.find(p.title:GetText(), "Molten Core"), p.title:GetText())
   ok(p.choose.__shown, "choose items")
-  ok(not p.unlink.__shown, "nothing of Discord here")
+  ok(not p:More("Unlink Discord"), "nothing of Discord here")
   click(p.choose)
   ok(p.picker.__shown, "the picker")
   local first = p.picker.data[1]
@@ -578,16 +590,16 @@ test("one place for soft-reserves: the Soft-res page; the Calendar sends you the
   UI:Open("calendar")
   local cp = UI.pages.calendar
   for _, r in ipairs(cp.list.data) do ok(not r.sheetId, "no sheet rows in the Calendar") end
-  ok(not cp.newSheet.__shown, "no New SR sheet in the Calendar")
+  ok(not cp:More("New SR Sheet"), "no New SR sheet in the Calendar")
   cp.sheet = s
   click(cp.go)
   eq(UI.current, "softres", "went to the Soft-res page")
   eq(page.reserve.sel, "s:" .. s.id, "on that sheet")
   ok(page.reserve.picking, "picking straight away")
-  click(p.lootTools)
+  p:More("Loot Master Tools").func()
   ok(page.setup:IsShown() and not page.reserve:IsShown(), "the loot master side")
   ok(page.mode and page.localSR, "its parts on the page")
-  click(page.setup.back)
+  page.setup.back.click()
   ok(page.reserve:IsShown() and not page.setup:IsShown(), "back")
   UI.frame:Hide()
   wow.canEditOfficerNote = 1

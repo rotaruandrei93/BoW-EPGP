@@ -3,7 +3,7 @@ dofile((arg[1] or ".") .. "/tests/lib.lua")
 
 test("no item ID is listed twice (only the last entry would count)", function()
   local seen, dupes = {}, {}
-  for line in io.lines((arg[1] or ".") .. "/prices.lua") do
+  for line in io.lines((arg[1] or ".") .. "/Loot/prices.lua") do
     local _, _, id = string.find(line, "^%s*%[(%d+)%]%s*=")
     if id then
       if seen[id] then table.insert(dupes, id) end

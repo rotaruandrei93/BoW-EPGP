@@ -43,16 +43,18 @@ test("master looter: the loot opens in BoW-EPGP's window, with GP, buttons and t
   ok(string.find(row(1).info:GetText(), "MS %d+ GP"), row(1).info:GetText())
   ok(row(1).act:IsShown() and row(1).give:IsShown(), "Call bids and Give")
   eq(row(1).act.label:GetText(), "Call Bids")
-  ok(not row(3):IsShown(), "the green isn't a row")
-  ok(f.smallText:IsShown() and string.find(f.smallText:GetText(), "Essence of Fire"), "below the bid line")
+  ok(row(3):IsShown() and string.find(row(3).name:GetText(), "Essence of Fire"), "the green has a row of its own")
+  ok(row(3).take:IsShown() and row(3).give:IsShown() and not row(3).act:IsShown(), "Take and Give on it, no Call Bids")
   ok(string.find(f.count:GetText(), "2 Items · 2 Left"), f.count:GetText())
+  eq(f.take.label:GetText(), "Take the Rest (1)")
   -- Take all: the green is at the loot threshold, so master loot assigns it
   -- to me (a loot click can't take it)
   click(f.take)
   eq(wow.given[1] and wow.given[1][1], "Officer", "the green assigned to me")
   eq(wow.looted[1], nil, "not a loot click")
   LW:Refresh()
-  ok(not f.smallText:IsShown(), "gone")
+  ok(not row(3).take:IsShown() and string.find(row(3).state:GetText() or "", "Given to"), "taken: it says so")
+  ok(not f.take:IsShown(), "nothing left to take")
   done()
 end)
 
@@ -140,7 +142,9 @@ test("raiders: Take all takes what the game lets them (quest items, under the th
   LW:Refresh()
   eq(table.getn(LW.items), 1, "only the Halo on the bid line")
   ok(f.take:IsShown(), "Take all")
-  ok(string.find(f.smallText:GetText(), "Insignia"), f.smallText:GetText())
+  ok(string.find(row(2).name:GetText(), "Insignia") and row(2).take:IsShown(), "the insignia: Take")
+  ok(string.find(row(2).info:GetText(), "Quest Item"), row(2).info:GetText())
+  ok(not row(2).give:IsShown(), "raiders can't give")
   wow.looted = {}
   click(f.take)
   eq(table.getn(wow.looted), 2, "the insignia and the cloth taken")
@@ -530,9 +534,38 @@ test("the preview with a banker or disenchanter set: drawn without an error, Ban
   local get = sepgp.GetNoBidRecipient
   sepgp.GetNoBidRecipient = function() return "Bob" end
   local okP, err = pcall(function() LW:Preview() LW:Refresh() end)
+  local found
+  for _, it in ipairs(LW:MoreItems()) do if string.find(it.text or "", "^Bank / D/E the Rest") then found = it end end
   sepgp.GetNoBidRecipient = get
   ok(okP, tostring(err))
-  ok(LW.frame.bankRest:IsShown(), "Bank / D/E the rest")
+  ok(found, "Bank / D/E the rest, in \"...\"")
+  done()
+end)
+
+test("Take on one row takes that slot alone; \"...\" sets the disenchanter", function()
+  masterRaid()
+  local LINEN = "|cffffffff|Hitem:2589:0:0:0|h[Linen Cloth]|h|r"
+  wow.loot = { ASHKANDI, LINEN, GREEN }
+  wow.lootQuality = { [2] = 1, [3] = 2 }
+  if LW.frame then LW.frame:Hide() end
+  wow.fire("LOOT_OPENED")
+  local f = LW.frame
+  eq(f.take.label:GetText(), "Take the Rest (2)")
+  ok(not row(2).give:IsShown(), "under the threshold: no Give, just Take")
+  click(row(2).take)
+  eq(wow.looted[1], 2, "the linen, a loot click")
+  eq(table.getn(wow.given), 0, "nothing else")
+  local set
+  for _, it in ipairs(LW:MoreItems()) do if it.text == "Set the Disenchanter" then set = it end end
+  ok(set, "Set the Disenchanter")
+  local list
+  local was = sepgp_ui.OpenMenu
+  sepgp_ui.OpenMenu = function(_, _, l) list = l end
+  set.func()
+  sepgp_ui.OpenMenu = was
+  for _, it in ipairs(list) do if it.text == "Bob" then it.func() end end
+  eq(sepgp:GetDisenchanter(), "Bob", "Bob is the disenchanter")
+  sepgp_de_roster, sepgp_de_primary = {}, nil
   done()
 end)
 

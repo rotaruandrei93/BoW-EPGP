@@ -1,5 +1,133 @@
 # Changelog
 
+## 6.0.0
+- **New: a Blizzard look.** Settings → Windows & Text → **Look**: **Modern** (the addon's own look, as before) or **Blizzard**, for those who prefer the classic UI:
+  - an iron frame on every window, popup and menu (the drop-down menus, the minimap menu, the soft-reserve prompts, the vault template), on the stone: a silver band with cut corners and rivets where bars meet it, Turtle WoW's own metal frame, cut from its character sheet's pictures (its silver line and cut corners, its title bar, the close button's box), so the windows match the game's; our own drawing of it with sepgp_ownFrame set; the tooltip border on cards and inputs; a lone close button in a small iron frame;
+  - its red panel buttons, drawn in three like the game's own (the rounded ends never stretch), with room for their text, the pressed and disabled states and the glow on hover;
+  - its tick boxes, dropdown arrow and close button, and no rounded corners;
+  - the game's gold for headings and the selected tab (the accent colour only applies to the Modern look), and no pfUI skin.
+  - laid out like the game's own windows: the name on the dialog header at the top, the menus as tabs under the window (as the auction house), the side menu as the game's category list with the picked one on a gold bar, and page icons in action-button slots;
+  - the game's scroll bars (arrows and knob), options sliders, status bars and close buttons, in every window: the bid window, the roll popup, the loot window, the "You Won" banner and the Settings preview too;
+  - solid windows on the game's textured stone background (as the quest log and the options window), laid tile by tile, whatever the see-through setting;
+  - no animations: things appear at once, as the game's windows do. The "You Won" banner still plays its own.
+  - the Settings preview has no close button (in either look): hide or show it from Settings' "..." menu;
+  - only the Settings that do something in it: no Colours, Animations or Docking sections (it keeps the game's colours and solid windows, and the bid window isn't docked in a pfUI chat panel).
+  - the main window: the iron frame round it; a title band across the top, closed off by an iron bar, the guild and version on its left, who you are on its right, the close button (the game's X) in a section of its own at its end behind an iron bar; the name on a plate of its own in the middle, standing over the frame's top edge; the footer on a band of its own under an iron bar. The loot window, the bid window and the roll popup have the same title band ("..." just before the close button's section); texts and buttons near any window's edge are moved in clear of the frame; the header shows the version alone;
+  - its own stone background, drawn for the addon (dark and rocky, tiled without seams), since not every client has the game's;
+  - the tabs under the window sit close together from its left corner, flush under its border; the picked one doesn't light up on hover;
+  - the switches (In the Raid / Guild / Alts) and the Rankings tabs (Damage, Healing, Tanks, Consumes, Records) are the game's small tabs, as the Friends list's Friends / Ignore: the picked one open, its name white (on Standings they stand on the list's column heads, as the Friends list's, your own row under the list); the side menu is one sunken box down the whole left side, the figure (Next Raid) at its foot; the side menus are the auction house's filter buttons, the picked one on the gold bar, in their sunken box (and the summary under them); list headers are the Who list's column tabs at their own size (24 high, the names centred in them, dark inside), forming the list's top: the list's box starts at their foot, the first from its left side, the last to its right edge over the scroll bar, with the yellow sort arrow, the first one covering the place numbers, the rows a little lower under them;
+  - dropdowns are the game's own, with its arrow button; filters stand on the window's stone with no box round them; "..." sits in the middle of its button;
+  - the loot window looks like the game's loot window: solid on the stone, the title centred in its bar, each name plate running across its row under the buttons (no empty column), Take the Rest and Call Bids on All at either side, the names without brackets, the skull portrait in a round rim over its top-left corner, each item in its slot, its name on the loot name plate, the slot lit on hover, with Give and Call Bids beside it;
+  - the bid window is the game's group loot roll frame: one item, shown once the master looter calls bids on it, in the game's gold border (a size smaller than its own, so it stays sharp) with the dragon over its left side; its icon in a slot, its name (in its colour) and the costs under it centred on the icon, on a name plate across the window, then your bid and place; MS, FLEX, OS, TM and PASS as the game's buttons in a row, your bid held down (click another to change it, PASS closes it); the countdown along the bottom in the skill bar's frame, the seconds on it. The master looter's award box still opens in the full window;
+  - the Rankings ability card (on hover) is the game's tooltip: dark, its grey border, the column heads over a gold rule;
+  - the roll popup: the name in the game's gold, the countdown bar inside the border; the Rankings bars and the timer bars are the game's status bar, without gloss or glow; toasts are the game's tooltip;
+  - lists and panels sunk into the window, as the auction house's: on a much darker stone of their own (the rows read clearly), a deeper shadow inside their top and left edges; Settings' sections, which have no panel of their own, no longer leave a dark corner and stray lines;
+  - list highlights stay inside their box, and texts keep clear of the thick border;
+  - menus (the dropdowns and the minimap menu) are the game's own: black in a thin grey border, 16 px rows, its hover glow;
+  - the tick boxes are the game's own with their label beside them; the Census bars are the game's status bar;
+  - Settings' preview always shows (hiding it left an empty box);
+  - the Resets cards: grey borders, the game's status bars; the loot window's item rows on a plain dark band; the bid window's dragon clear of its buttons; the Settings side menu as big as the other pages'; the stone drawn at twice the resolution;
+  - the title bar's texts (the main window's, the loot window's, the bid window's and the roll popup's) always show over its art.
+  - every box laid on the window (side menus, lists, cards, the Resets cards, Settings' sections) is sunk into it, with a deep shadow inside its edges and a light rim on its bottom and right, on the same dark stone as the loot window's rows;
+  - the loot window's rows in one sunken box with fine grooves between them, the names centred on their row, the skull on a solid black disc in Turtle's own ring;
+  - the roll popup lists every bid (name, bid and PR, rows shaded every other one, the winner in gold), the countdown bar fixed under the buttons, the name plate in the game's three pieces;
+  - the Rankings link and EP check popups are the game's dialog; the menus are nearly solid with the game's scroll knob and a groove as divider; dividers between every list column head; tab glows centred; Settings' side menu as wide and as tall as the other pages'; a little room under a list's last row and its scroll bar inside the box;
+  - on Rankings, the light behind the podium's winner turns slowly (the only animation in this look besides the "You Won" banner).
+- The bid window preview in Settings has made-up raiders bidding during the countdown; click a bid and you join them.
+
+  It uses the textures already in the game client, so nothing of Blizzard's is shipped with the addon. The look applies after a reload: click **Reload Now** under it, or type `/reload`.
+- **Raid Night → After is now an overview instead of plain text:**
+  - Four tiles at the top: bosses killed (and wipes), EP per raider, loot and GP, and players (who left early or missed on-time EP).
+  - The bosses in order, each with its wipes as red marks, Killed or Not Killed, and who left early.
+  - The EP awards, with undone ones greyed out.
+  - The loot with item icons, who got it, the spec and the GP. Hover a row for the item; Shift-click puts it in chat.
+  - On the latest night, the standings after tonight, in two columns: PR, how far each player moved, EP and GP.
+  - The text for Discord is still one click away: the **Overview / Text** switch on the bar. The attendance and loot reports stay as text.
+- Rounded corners on every button, card, box, input and menu, as in the mockups. The corners use the addon's own textures and follow the theme and accent colours. The outline is always one screen pixel wide, so it stays visible on a scaled-down UI.
+- Settings → Colours: each preset sits on a light plate, and a dark preset fades from its true colour at the bottom to a brighter version of the same hue at the top, so the dark background colours are easy to tell apart. Black stays black. The one picked sits on the accent colour. The swatches on Background, Border and Accent have a light rim too.
+- The minimap menu takes the accent colour too: its border, headings, the highlighted row and the arrows.
+- The minimap menu by the right edge of the screen opens its submenus to the left. Its rows now mirror that: the arrows are on the left, pointing where the submenu opens, and the icons are on the right.
+- The sliding fill in every view switch is full height again. The rounded edge had been drawn over the top and bottom of it, which made it look thin. Icon holders and the Calendar tiles' glow were affected the same way and are fixed too.
+- Settings pages: the stray corner by the page icon and the short line on the right are gone. They were the rounded corners of a section that has no box of its own.
+- More parts take the accent colour:
+  - the dividers inside the view switches;
+  - every page's title;
+  - the Rankings tabs, their sliding line, the Wipes tick and the Refresh arrow;
+  - "Guild Vault" in the guild bank;
+  - the PR bars and the weekly trend on Standings;
+  - the ticks and headings in dropdown menus;
+  - your row on a soft-reserve sheet;
+  - the zone's resistance column on Raid Prep.
+- Page heads: the view switch sits closer to the title. Find, "...", Search and Thank the Raid sit on the same line as the switch, on every page.
+- Loot window: the icons of small rows (Lava Core, Elemental Fire, coins) are a size smaller, so rows that follow each other no longer touch.
+- The ticks take the accent colour from Settings → Look, as buttons and headings do, and change with it at once. This covers the boxes, Group by Class and the ticks in menus.
+- Rankings fixes:
+  - The gold line under Damage / Healing / Tanks / Consumes / Records always ends under the tab you picked. It could stop between two tabs before.
+  - On Guild · 30 Days, the tile headings no longer run into the numbers: "Average DPS", "Best Fight", "Boss Kills".
+  - On Consumes for Guild or You, the empty bar is gone. The two lists move up and use the room.
+- Rankings → Tanks gets what Damage and Healing got in 5.8.30:
+  - The same fight menu: Bosses + Trash, Bosses, Trash, then each boss, and the bosses wiped on but never killed. Picking a boss shows only its tanks.
+  - The **Wipes** tick: each wipe's tanking counts too, scored against wipes on the same boss (boss kills' scores stay as they were). In the list, each wipe sits under its boss ("Wipe 2 · 1:00").
+  - The **pull picker** on a boss: All Pulls, the Kill, or one wipe on its own.
+  - Clicking a wipe's row opens Damage on that wipe.
+- Wipes stay off the 30-day guild tank board, which is boss kills only.
+- A boss opened from elsewhere stays picked when you switch to Tanks.
+- A tidier Rankings page:
+  - Top row: Last Raids / Guild · 30 Days / You on the left as one joined control; Damage, Healing, Tanks, Consumes and Records on the right as underlined tabs.
+  - Under it, a bar with what you're looking at as a path: **Raid > Fight > Pull**, each picker as wide as its text, then **Wipes**, now a box like the pickers.
+  - The class picker sits at the bar's right end (beside the views on Guild · 30 Days).
+  - Chronicle Link, Check EP and Consumes Check moved into a **"..."** menu at the bar's right end.
+  - Refresh is now a small arrow after "updated ... ago" at the bottom; hover it for its name.
+  - No more overlapping with a bigger Text Size or a wider font (pfUI and the like): the tabs close up and get smaller when they need the room, the bar's pickers cut their text short rather than run off, and the class picker no longer covers the Damage tab.
+- **Guild → Guild bank**: Bank alts and Vault are now one page. Each item is listed once with its total and a **Where** column ("Guild vault 40, Bankyalt 60"). The menu at the bottom shows everything, only the vault, or one bank alt. **Ask for it** goes to the place you picked, or else to the one holding the most (the vault: the officers). The gold card adds the vault's gold to the bank alts'.
+- **A new look, the same on every page.** Each page now starts with a head: its icon, its name and a grey line saying what's there, with **Find** and a **"..."** menu on the right. Under it, a bar with the page's filters; at the bottom, a strip with what you can do, the main button in gold on the right.
+  - Views of one page are one joined switch on the head (Standings: Raid / Guild / Alts; Guild bank: Items / Requests / Boards / Templates; Raid Night: Before / After; Guild Config: Settings / Decay).
+  - Less used buttons moved into "...". Ones that can't be undone are red there and ask "Sure? Click again" first.
+  - EP/GP Log: click a row, then Undo or Move to Another Player in the strip.
+  - **Settings**: the sections are a side menu now, in groups (Look, Raid Night, Pages, Other). Back to Defaults is in "...".
+  - **Soft-Res**: Sheet / Loot Master Tools is one switch. Loot Master Tools is three cards (How Loot Goes Out, Automatic, Import) plus Names That Didn't Match. What each tick does hasn't changed.
+- **The loot window shows everything.** Every item in the corpse has its own row, greens, mats and coins included (no more "below the bid line"):
+  - Blues and up: **Give** and **Call Bids**.
+  - Greens, mats and coins: **Take** (and Give to someone).
+  - **Take the Rest (N)** and **Call Bids on All, One by One** sit at the bottom.
+  - "..." has Bank / D/E the Rest, Set the Disenchanter, Set the Bank, Soft-Reserves and Loot Settings.
+  - The shortcuts (Alt+click, Shift+click, Ctrl+click) are on each item's tooltip.
+- The **bid window's** buttons and the **roll popup's** are one joined switch; your bid fills in its colour.
+- The roll board under the loot window: your own roll is one switch, then Cancel and a gold Finish Now.
+- Soft-reserve prompts: the plain answer first, the gold one last.
+- **Animations** (off with Settings > Animations, as before):
+  - Rows come in one after another.
+  - Switches slide to the one you pick.
+  - Gold buttons shine when they become usable.
+  - "..." menus drop open.
+  - The loot window's rows slide in; an item handed out washes green and greys.
+  - Prompts drop in from the top.
+- Needs WrynnPost 5.8.31 for the wipes' tanks. Raids from an older WrynnPost are asked for again.
+- **Rankings**: Last Raids / Guild · 30 Days / You is the same sliding switch as on Standings, and the gold line under Damage / Healing / Tanks / Consumes / Records slides to the tab you pick.
+- Raid Night (Before / After), Guild Config (Settings / Decay & Backups) and Soft-Res (Sheet / Loot Master Tools): the switch's gold now slides to the view you pick, as on the other pages.
+- Every tick box has the new look, the one from Rankings' Wipes: a small amber square with a gold tick that pops in. The ones on a page's bar or head (Standings' Group by Class, Census' Level 60 Only) sit in a box like the pickers. Menus' ticks match.
+- A long menu (Rankings' raid list, say) is one column that scrolls with the mouse wheel, a thin bar on its right showing where you are, and it opens on the entry picked, instead of two columns side by side.
+- Page animations are quicker (a page is whole in about half a second), and switching views on one page no longer fades the whole page.
+- **Settings**: the second column starts a little further left, so the menus with their buttons (Share: Copy) and the sliders with their values (Docking: "100% of its width") end inside the card.
+- **Resets → Edge of Madness** (Eversong Wilds): each boss stays 12 days (four Zul'Gurub resets), in the order Gri'lek > Wushoolay > Hazza'rah > Renataki. The old 14-day count said Renataki while Gri'lek was up. This follows the timings in prodigeomix's TurtleCalendar. Other realms keep 14 days.
+  - Target or mouse over one of the four in Zul'Gurub and the card corrects itself (SEEN), and your guild's BoW-EPGP corrects too.
+  - Officers: click the card to say which boss is up now (SET).
+
+- Calendar → Resets: a raid's countdown ("13h 20m") now fits beside its lockout tag instead of being cut off.
+- More of the window follows the accent colour: the Resets headings, countdowns and raid bars; the column headings and sort arrows on every list; the headings on the Rankings, AH Prices, Census, Calendar, Raid Night and award-box cards.
+- Loot window: every item's icon is the same, larger size now, so the icons line up in one column; the short rows (reagents, coins) are a little taller to fit it.
+- Bid window: the MS, FLEX, OS, TM and PASS buttons are fully in their colours again: a coloured edge and a fill tinted with the colour. Your bid fills in deeper, with a brighter edge. A small gap now separates the buttons, so each rounded edge shows whole.
+
+- The addon's files are sorted into folders (Core, Loot, Raid, Guild, UI and Skins) instead of 70 files side by side. **When updating, delete the old `BoW-EPGP` folder first**: copying over it leaves the old loose files behind. They don't load, but they clutter the folder.
+
+- Raid Night (Before / After) and Guild Config (Settings / Decay & Backups): the switch's fill always slides to the view picked now. It used to jump there when the mouse left the button mid-slide or the page refreshed, and on the first visit to a view in a session.
+
+- Standings: your pinned row reaches the right edge of the list now, instead of stopping short of it.
+
+- Calendar: Late, Maybe, Bench and Absent work again. They were refused by Raid-Helper with "Invalid Spec Name", because they went without a spec. A role remembered from another kind of raid, one this raid doesn't offer, now asks you to pick your role again instead of failing on Discord's side.
+- The accent colour now also covers the dropdown arrows, the loot window's Give arrow, the Calendar's "more below" arrow, the toasts' stripe and edge, the raid name under Next Raid in the side menu, the raid's title on the Calendar, and the hover colour of every button and tab (it lightens toward the accent instead of a fixed brown), the edge and dividers of the "..." and other pop-up menus, and the Settings preview's title and button.
+- Fixes: the minimap tooltip's PR bar showed "|r" codes; opening Settings no longer makes the window taller; the Calendar's "You" column had room for one letter.
+
 ## 5.8.30
 - Rankings → Last Raids: the fight menu starts with **Bosses + Trash**, then Bosses and Trash, then the bosses.
 - **Wipes** is now a tick beside the fight menu, not in it. It shows how many wipes the fight on screen had: the boss's own on a boss, the raid's on Bosses and Bosses + Trash. It doesn't show on Trash.
