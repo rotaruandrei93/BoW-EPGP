@@ -1,6 +1,6 @@
 # Changelog
 
-## 5.8.31
+## 6.0.0
 - **New: a Blizzard look.** Settings → Windows & Text → **Look**: **Modern** (the addon's own look, as before) or **Blizzard**, for those who prefer the classic UI:
   - an iron frame on every window, popup and menu (the drop-down menus, the minimap menu, the soft-reserve prompts, the vault template), on the stone: a silver band with cut corners and rivets where bars meet it, Turtle WoW's own metal frame, cut from its character sheet's pictures (its silver line and cut corners, its title bar, the close button's box), so the windows match the game's; our own drawing of it with sepgp_ownFrame set; the tooltip border on cards and inputs; a lone close button in a small iron frame;
   - its red panel buttons, drawn in three like the game's own (the rounded ends never stretch), with room for their text, the pressed and disabled states and the glow on hover;
@@ -28,6 +28,12 @@
   - Settings' preview always shows (hiding it left an empty box);
   - the Resets cards: grey borders, the game's status bars; the loot window's item rows on a plain dark band; the bid window's dragon clear of its buttons; the Settings side menu as big as the other pages'; the stone drawn at twice the resolution;
   - the title bar's texts (the main window's, the loot window's, the bid window's and the roll popup's) always show over its art.
+  - every box laid on the window (side menus, lists, cards, the Resets cards, Settings' sections) is sunk into it, with a deep shadow inside its edges and a light rim on its bottom and right, on the same dark stone as the loot window's rows;
+  - the loot window's rows in one sunken box with fine grooves between them, the names centred on their row, the skull on a solid black disc in Turtle's own ring;
+  - the roll popup lists every bid (name, bid and PR, rows shaded every other one, the winner in gold), the countdown bar fixed under the buttons, the name plate in the game's three pieces;
+  - the Rankings link and EP check popups are the game's dialog; the menus are nearly solid with the game's scroll knob and a groove as divider; dividers between every list column head; tab glows centred; Settings' side menu as wide and as tall as the other pages'; a little room under a list's last row and its scroll bar inside the box;
+  - on Rankings, the light behind the podium's winner turns slowly (the only animation in this look besides the "You Won" banner).
+- The bid window preview in Settings has made-up raiders bidding during the countdown; click a bid and you join them.
 
   It uses the textures already in the game client, so nothing of Blizzard's is shipped with the addon. The look applies after a reload: click **Reload Now** under it, or type `/reload`.
 - **Raid Night → After is now an overview instead of plain text:**

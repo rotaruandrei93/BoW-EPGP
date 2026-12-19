@@ -26,7 +26,7 @@ and keeps the <b>guild bank, crafters and attunements</b> one click away. You do
 - 🎲 **Soft-reserve rolls done for you.** No more RollFor. Rolls, SR+ and winners are handled for you.
 - 🏦 **Guild bank, crafters, attunements.** Find who has an item, who can craft it, and who's attuned.
 - ⏰ **Resets, world bosses and world buffs.** When things reset, what you can still kill, when heads go up.
-- 🎨 **Make it yours.** Colours, sizes, animations, sounds, a "You won!" banner, and a classic Blizzard look if you prefer the game's own frames.
+- 🎨 **Make it yours.** Colours, sizes, animations, sounds, a "You won!" banner, and a **new Blizzard look** (6.0) if you prefer the game's own frames.
 
 ---
 
@@ -191,6 +191,17 @@ Open **Settings** to change almost everything, with a live preview as you go:
 - **Share**: copy your setup to another character.
 
 <p align="center"><img src="docs/images/settings-alerts.png" alt="Settings" width="95%"></p>
+
+### 🏰 New in 6.0: the Blizzard look
+
+Prefer the game's own windows? Open **Settings → Windows & Text → Look** and pick **Blizzard**, then click **Reload Now** (or type `/reload`). **Modern** switches back.
+
+- Every window gets Turtle WoW's iron frame on the textured stone, with the game's red buttons, tabs, tick boxes, dropdowns, scroll bars and close buttons.
+- The menus become tabs under the window, as in the auction house, and the side menus become the game's category list.
+- Lists and cards are sunk into the window on darker stone, so rows are easy to read.
+- The loot window looks like the game's loot window, with the skull portrait. The bid window is the game's loot roll frame with the dragon, and it lists every bid.
+- Nothing moves or animates. Things appear at once, as the game's windows do; only the "You won!" banner and the light behind the Rankings winner still play.
+- It uses the textures already in your game client. Nothing of Blizzard's is shipped with the addon.
 
 ---
 
