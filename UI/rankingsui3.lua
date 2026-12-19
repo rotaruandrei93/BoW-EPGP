@@ -392,8 +392,11 @@ function R3:PaintTanks(p, grow)
     self:PaintYou(p, rows, grow)
   else
     L.you:Hide()
-    L.title:SetText(perRaid and ("Tanks  ·  " .. RK.shortName(raid.n) .. ((pick or scope or wipes) and ("  ·  " .. shown) or "") .. "  ·  Tank Score")
+    -- (kept inside its own panel: the right one's title starts just past it)
+    L.title:SetText(perRaid and ("Tanks  ·  " .. RK.shortName(raid.n) .. ((pick or scope or wipes) and ("  ·  " .. shown) or ""))
       or ("Tanks  ·  " .. CH.BOARD_DAYS .. " Days  ·  Tank Score"))
+    L.title:SetWidth(RK.LEFT_W - 24) L.title:SetHeight(16)
+    UI.FitText(L.title)
   end
   if mine then
     -- (PaintYou says when there's nothing)

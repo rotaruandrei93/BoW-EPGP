@@ -677,6 +677,21 @@ local function wipeBox(p, onClick)
   tick:SetWidth(12) tick:SetHeight(12)
   tick:SetPoint("CENTER", rim, "CENTER", 0, 0)
   tick:Hide()
+  -- the Blizzard look: the game's tick box and its label, no button behind
+  if UI.Blizz() then
+    for _, g in ipairs({ b.blzUp, b.blzDown, b.blzHl }) do if g then g:Hide() g.Show = function() end end end
+    rim:SetTexture("Interface\\Buttons\\UI-CheckBox-Up") rim:SetVertexColor(1, 1, 1, 1)
+    rim:SetWidth(22) rim:SetHeight(22)
+    rim:ClearAllPoints() rim:SetPoint("LEFT", b, "LEFT", 2, 0)
+    inner:Hide()
+    tick:SetTexture("Interface\\Buttons\\UI-CheckBox-Check") tick:SetVertexColor(1, 1, 1, 1)
+    tick:SetWidth(22) tick:SetHeight(22)
+    local hl = b:CreateTexture(nil, "HIGHLIGHT")
+    hl:SetTexture("Interface\\Buttons\\UI-CheckBox-Highlight")
+    hl:SetAllPoints(rim)
+    if hl.SetBlendMode then hl:SetBlendMode("ADD") end
+    b.label:SetTextColor(1, 0.82, 0)
+  end
   b.rim, b.tick = rim, tick
   function b:SetChecked(on) self.checked = on and 1 or nil if on then tick:Show() else tick:Hide() end end
   function b:GetChecked() return self.checked end
@@ -1228,6 +1243,11 @@ local function footer(p)
   rb.icon:SetWidth(14) rb.icon:SetHeight(14)
   rb.icon:SetPoint("CENTER", rb, "CENTER", 0, 0)
   UI.AccentTex(rb.icon)
+  -- (the Blizzard look: the arrow alone, gold, beside the line of text)
+  if UI.Blizz() then
+    for _, g in ipairs({ rb.blzUp, rb.blzDown }) do if g then g:Hide() g.Show = function() end end end
+    rb.icon:SetVertexColor(1, 0.82, 0)
+  end
   -- (its middle level with the line of text, which sits at the foot's bottom)
   rb:SetPoint("LEFT", p.foot, "BOTTOMRIGHT", 6, 6)
   -- (its name on hover)

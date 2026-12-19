@@ -3242,11 +3242,12 @@ function UI:Create()
     plate.blzSkip = true
     plate:SetWidth(190) plate:SetHeight(UI.GameArt() and 34 or 36)
     -- (the sheet's look: its middle on the title bar's, 12.8 down)
-    plate:SetPoint("TOP", f, "TOP", 0, UI.GameArt() and 4 or 10)
-    plate:SetBackdrop(UI.BLZ_SOLID)
+    plate:SetPoint("TOP", f, "TOP", 0, UI.GameArt() and 8 or 10)
+    -- (in Turtle's frame the fill stays inside its rounded corners)
+    plate:SetBackdrop(UI.GameArt() and UI.BLZ_SOLID_IN or UI.BLZ_SOLID)
     plate:SetBackdropColor(0.05, 0.045, 0.04, 1)
     if plate.SetFrameLevel then plate:SetFrameLevel((f:GetFrameLevel() or 0) + 15) end
-    UI.BlizzTiles(plate, UI.BLZ_STONE, 256, 3, nil, 0.45, 0.45, 0.45)
+    UI.BlizzTiles(plate, UI.BLZ_STONE, 256, UI.GameArt() and 5 or 3, nil, 0.45, 0.45, 0.45)
     UI.MetalFrame(plate)
     self.blzPlate = plate
     title:Hide()

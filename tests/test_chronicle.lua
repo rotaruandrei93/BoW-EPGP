@@ -756,7 +756,7 @@ test("the Tanks view, the class filter, death and damage-taken notes, you agains
   click(p.views.raids) click(p.metrics.tanks)
   ok(string.find(p.tLeft.title:GetText(), "Hakkar"), "the boss opened stays picked on Tanks (5.8.31)")
   p.bossDrop.pick(0)
-  ok(string.find(p.tLeft.title:GetText(), "Tank Score") and not string.find(p.tLeft.title:GetText(), "Days"),
+  ok(string.find(p.tLeft.title:GetText(), "^Tanks") and not string.find(p.tLeft.title:GetText(), "Days"),
     "Last raids: the podium is that raid's tanks")
   eq(CH:TankBoard(nil, CH:Raid("tank0001"))[1].n, table.getn(CH:Raid("tank0001").b) > 0 and CH:TankBoard(nil, CH:Raid("tank0001"))[1].n or 0)
   ok(table.getn(CH:TankBoard(nil, CH:Raid("tank0001"))) >= 1, "a boss is enough to be on a raid's podium")
