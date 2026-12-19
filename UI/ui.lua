@@ -3187,7 +3187,7 @@ function UI.BlizzToggle(b)
     hl:SetTexture("Interface\\PaperDollInfoFrame\\UI-Character-Tab-Highlight")
     if hl.SetBlendMode then hl:SetBlendMode("ADD") end
     -- (the glow is drawn high in its picture: set lower, its middle on the tab's)
-    hl:SetPoint("TOPLEFT", b, "TOPLEFT", 3, 1) hl:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", -1, -7)
+    hl:SetPoint("TOPLEFT", b, "TOPLEFT", 2, -3) hl:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", -2, -11)
     b.blzTabHl = hl
   end
   -- b:AsButton(true): the game's red panel button instead (a row of them
@@ -3226,7 +3226,7 @@ function UI.BlizzToggle(b)
       hl:SetTexture("Interface\\PaperDollInfoFrame\\UI-Character-Tab-Highlight")
       hl:SetTexCoord(0, 1, 0, 1)
       hl:SetAlpha(1)
-      hl:SetPoint("TOPLEFT", self, "TOPLEFT", 3, 1) hl:SetPoint("BOTTOMRIGHT", self, "BOTTOMRIGHT", -1, -7)
+      hl:SetPoint("TOPLEFT", self, "TOPLEFT", 2, -3) hl:SetPoint("BOTTOMRIGHT", self, "BOTTOMRIGHT", -2, -11)
     end
     self:SetTabActive(self.tabOn)
   end
