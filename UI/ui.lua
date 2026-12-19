@@ -229,6 +229,8 @@ function UI.BlizzWindow(f)
           if not tx then
             tx = f:CreateTexture(nil, "BACKGROUND")
             tx:SetTexture(file)
+            -- (darkened: the window's stone stays in the background)
+            tx:SetVertexColor(0.55, 0.55, 0.55, 1)
             f.blzTiles[n] = tx
           end
           local tw, th = math.min(T, w - x), math.min(T, h - y)
@@ -1327,7 +1329,7 @@ function UI.BlizzDepth(frame)
   -- stands apart from the window's stone round it
   if UI.BLZ_INSET and frame.GetScript then
     -- (darkened further: the rows' text reads clearly on it)
-    local tiles = UI.BlizzTiles(frame, UI.BLZ_INSET, 128, 3, nil, 0.5, 0.5, 0.5)
+    local tiles = UI.BlizzTiles(frame, UI.BLZ_INSET, 128, 3, nil, 0.35, 0.35, 0.35)
     frame.blzInsetTiles = tiles
     -- (hidden and shown with the shadows)
     local hold = { tiles = tiles }
