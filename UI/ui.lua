@@ -3025,8 +3025,9 @@ function UI.BlizzTab(b)
   local hl = b:CreateTexture(nil, "HIGHLIGHT")
   hl:SetTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight")
   if hl.SetBlendMode then hl:SetBlendMode("ADD") end
-  hl:SetAlpha(0.6)
-  hl:SetPoint("TOPLEFT", b, "TOPLEFT", 10, -2) hl:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", -10, 2)
+  hl:SetAlpha(0.45)
+  -- (inside the tab's art: its ends and foot have clear margins)
+  hl:SetPoint("TOPLEFT", b, "TOPLEFT", 14, -2) hl:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", -14, 11)
   b.label:ClearAllPoints()
   function b:SetTabActive(on)
     for _, t in ipairs(self.tabOn) do if on then t:Show() else t:Hide() end end
