@@ -25,7 +25,9 @@
   - list highlights stay inside their box, and texts keep clear of the thick border;
   - menus (the dropdowns and the minimap menu) are the game's own: black in a thin grey border, 16 px rows, its hover glow;
   - the tick boxes are the game's own with their label beside them; the Census bars are the game's status bar;
-  - Settings' preview always shows (hiding it left an empty box).
+  - Settings' preview always shows (hiding it left an empty box);
+  - the Resets cards: grey borders, the game's status bars; the loot window's item rows on a plain dark band; the bid window's dragon clear of its buttons; the Settings side menu as big as the other pages'; the stone drawn at twice the resolution;
+  - the title bar's texts (the main window's, the loot window's, the bid window's and the roll popup's) always show over its art.
 
   It uses the textures already in the game client, so nothing of Blizzard's is shipped with the addon. The look applies after a reload: click **Reload Now** under it, or type `/reload`.
 - **Raid Night → After is now an overview instead of plain text:**

@@ -1263,6 +1263,12 @@ function UI.builders.calendar(p)
     t.fill:SetPoint("BOTTOMLEFT", t, "BOTTOMLEFT", 7, 6)
     t.fill:Hide()
     t.barW = w - 14
+    -- (the Blizzard look: the game's status bar, a little taller, on a dark track)
+    if UI.Blizz() then
+      t.track:SetTexture(0, 0, 0, 0.6)
+      t.track:SetHeight(6) t.fill:SetHeight(6)
+      t.fill:SetTexture("Interface\\TargetingFrame\\UI-StatusBar")
+    end
     -- hover: the border lights in the accent, the tooltip says more
     t:SetScript("OnEnter", function()
       local a = UI:Accent()
@@ -1306,6 +1312,8 @@ function UI.builders.calendar(p)
     end
   end
   local function setBorder(t, r, g, b)
+    -- (the Blizzard look: the game's grey border on every card)
+    if UI.Blizz() then r, g, b = 0.5, 0.5, 0.5 end
     t.border = { r, g, b }
     -- (the cards refresh every second: a hovered one keeps its highlight)
     if t.hot then return end
@@ -1404,6 +1412,8 @@ function UI.builders.calendar(p)
 
   -- a head that can drop: its card breathes green
   local function breathe(t, on)
+    -- (the Blizzard look: no coloured wash; its green text says it)
+    if UI.Blizz() then on = false end
     if on then
       A:Loop(t, "breathe", function(o, tt)
         local v = tt and (0.08 + 0.08 * math.sin(tt * 3)) or 0.12

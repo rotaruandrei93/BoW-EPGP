@@ -703,8 +703,10 @@ local function rollArt(f)
   r.holder = holder
   local dragon = holder:CreateTexture(nil, "OVERLAY")
   dragon:SetTexture("Interface\\DialogFrame\\UI-DialogBox-Gold-Dragon")
-  dragon:SetWidth(128) dragon:SetHeight(128)
-  dragon:SetPoint("TOPLEFT", f, "TOPLEFT", -30, 15)
+  -- (a little smaller than the game's, square as drawn: our window is
+  -- taller, and at full size its tail lay across the bid buttons)
+  dragon:SetWidth(104) dragon:SetHeight(104)
+  dragon:SetPoint("TOPLEFT", f, "TOPLEFT", -24, 12)
   r.dragon = dragon
   local slot = holder:CreateTexture(nil, "OVERLAY")
   slot:SetTexture("Interface\\Buttons\\UI-Quickslot2")
@@ -786,13 +788,13 @@ local function anchorRoll(f)
   local inner, gap = ROLL_W - 40, 3
   local bw = math.floor((inner - 4 * gap) / 5)
   f.buttonBar:ClearAllPoints()
-  f.buttonBar:SetPoint("TOPLEFT", f, "TOPLEFT", 20, -66)
+  f.buttonBar:SetPoint("TOPLEFT", f, "TOPLEFT", 20, -70)
   f.buttonBar:SetWidth(inner) f.buttonBar:SetHeight(22)
   for i, b in ipairs(f.bidButtons) do
     b:SetWidth(i == 5 and (inner - 4 * (bw + gap)) or bw) b:SetHeight(22)
     b:ClearAllPoints()
     b:SetPoint("TOPLEFT", f.buttonBar, "TOPLEFT", (i - 1) * (bw + gap), 0)
-    b.label:ClearAllPoints() b.label:SetPoint("CENTER", b, "CENTER", 0, 1)
+    b.label:ClearAllPoints() b.label:SetPoint("CENTER", b, "CENTER", 0, 0)
     b.label:SetWidth(bw - 4) b.label:SetJustifyH("CENTER")
     b.cost:Hide()
   end

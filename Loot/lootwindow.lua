@@ -611,7 +611,15 @@ function LW:Frame()
     U.BlizzTitleBar(f, close, 28)
     if f.blzRim then f.blzRim:Hide() end
     f.blzBar:SetPoint("TOPLEFT", f, "TOPLEFT", 52, f.blzBar.game and -3 or -8)
-    title:ClearAllPoints()
+    -- (its texts on the bar's own frame: on the window they were under the
+    -- bar's art, which is above the window)
+    title:Hide() sub:Hide()
+    title = text(f.blzBar, "GameFontNormal")
+    title:SetText("Loot")
+    f.title = title
+    sub = text(f.blzBar, "GameFontHighlightSmall", 1, 1, 1)
+    sub:SetPoint("LEFT", title, "RIGHT", 8, 0)
+    f.sub = sub
     title:SetPoint("LEFT", f.blzBar, "LEFT", 14, 0)
     more:ClearAllPoints()
     more:SetPoint("RIGHT", close, "LEFT", -U.BarGap(), 0)
@@ -637,7 +645,7 @@ function LW:Frame()
     ring:SetAllPoints(pf)
     f.blzPortrait = pf
   end
-  local count = text(f, "GameFontDisableSmall", 0.66, 0.66, 0.66, "LEFT")
+  local count = text(blz and f.blzBar or f, "GameFontDisableSmall", 0.66, 0.66, 0.66, "LEFT")
   count:SetPoint("LEFT", sub, "RIGHT", 6, 0)
   count:SetPoint("RIGHT", more, "LEFT", -8, 0)
   count.sepgpTruncates = true
@@ -750,10 +758,11 @@ function LW:Frame()
       slot:SetPoint("CENTER", icon, "CENTER", 0, 0)
       r.slot = slot
       local plate = r:CreateTexture(nil, "BACKGROUND")
-      plate:SetTexture("Interface\\QuestFrame\\UI-QuestItemNameFrame")
-      -- (across the row, under its buttons: no empty column)
-      plate:SetHeight(62)
-      plate:SetPoint("LEFT", icon, "RIGHT", -10, 0)
+      -- (a dark band the icon's height, across the row under its buttons:
+      -- the quest name plate stretched that far went blurry and faded)
+      plate:SetTexture(0, 0, 0, 0.55)
+      plate:SetHeight(icon:GetHeight() or 36)
+      plate:SetPoint("LEFT", icon, "RIGHT", 4, 0)
       plate:SetPoint("RIGHT", r, "RIGHT", -(PAD - 8), 0)
       r.plate = plate
       local hl = r:CreateTexture(nil, "HIGHLIGHT")

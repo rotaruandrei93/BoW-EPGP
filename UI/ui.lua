@@ -1041,8 +1041,9 @@ local function twStrip(m, f, key, fx, fy, layer, p, x, y, a, b, vert)
     for i = 1, math.max(n, table.getn(st.pieces)) do
       local tx = st.pieces[i]
       if i > n then
-        if tx then tx:Hide() end
+        if tx then tx:Hide() tx.twCut = true end
       else
+        if tx then tx.twCut = nil end
         if not tx then tx = twTex(m, key, fx, fy, layer) st.pieces[i] = tx end
         local off = (i - 1) * seg
         local w = math.max(1, math.min(seg, len - off))
@@ -1062,7 +1063,7 @@ local function twStrip(m, f, key, fx, fy, layer, p, x, y, a, b, vert)
           tx:SetWidth(w)
           tx:SetPoint(p, f, p, x + sx * (a + off), y)
         end
-        tx:Show()
+        if m.off then tx:Hide() else tx:Show() end
       end
     end
   end
@@ -1222,14 +1223,17 @@ function UI.BlizzTitleBar(f, close, h, fill)
     bar:SetPoint("TOPLEFT", f, "TOPLEFT", 4, -4)
     bar:SetPoint("TOPRIGHT", f, "TOPRIGHT", -4, -4)
     bar:SetHeight(18)
-    -- (the sheet's bar under the band's texts: on a frame of its own just
-    -- above the window, the texts' frame over it; it shows and hides with
-    -- the band. The window's frame over both draws the same line there.)
-    local mt = CreateFrame("Frame", nil, f)
-    mt.blzSkip = true
-    mt:SetAllPoints(f)
+    -- (the sheet's bar drawn on the window itself, on its BORDER layer: over
+    -- its stone, under every text the window or its frames put there; it
+    -- shows and hides with the band)
+    local mt = { tex = {}, blzSkip = true }
+    function mt:CreateTexture(n) local t = f:CreateTexture(n, "BORDER") table.insert(self.tex, t) return t end
+    function mt:GetRegions() return unpack(self.tex) end
+    function mt:GetFrameLevel() return f.GetFrameLevel and f:GetFrameLevel() or 0 end
+    function mt:Show() self.off = nil for _, t in ipairs(self.tex) do if not t.twCut then t:Show() end end end
+    function mt:Hide() self.off = true for _, t in ipairs(self.tex) do t:Hide() end end
+    function mt:IsShown() return not self.off end
     local lv = f.GetFrameLevel and (f:GetFrameLevel() or 0) or 0
-    if mt.SetFrameLevel then mt:SetFrameLevel(lv + 1) end
     if bar.SetFrameLevel then bar:SetFrameLevel(lv + 2) end
     bar:SetScript("OnShow", function() mt:Show() end)
     bar:SetScript("OnHide", function() mt:Hide() end)
@@ -6455,7 +6459,7 @@ function UI.builders.prefs(p)
           y = y + (p.navBox and 18 or 16)
         end
         b:ClearAllPoints()
-        if p.navBox then b:SetPoint("TOPLEFT", p.navBox, "TOPLEFT", 5, -y - 6) y = y + 25
+        if p.navBox then b:SetPoint("TOPLEFT", p.navBox, "TOPLEFT", 5, -y - 6) y = y + 30
         else b:SetPoint("TOPLEFT", p, "TOPLEFT", 0, -y) y = y + 28 end
       end
     end
@@ -6474,7 +6478,8 @@ function UI.builders.prefs(p)
     local sb = p.sectionButtons[p.section]
     if sb and p.paintedSection ~= p.section then
       p.paintedSection = p.section
-      A:Tween(sb.icon, "pop", 22, 16, A:Dur("tabs", 0.25), function(o, v) o:SetWidth(v) o:SetHeight(v) end)
+      local isz = UI.Blizz() and 20 or 16
+      A:Tween(sb.icon, "pop", isz + 6, isz, A:Dur("tabs", 0.25), function(o, v) o:SetWidth(v) o:SetHeight(v) end)
       A:Tween(sb.stripe, "grow", 2, 20, A:Dur("tabs", 0.2), function(o, v) o:SetHeight(v) end)
     end
   end
@@ -6504,16 +6509,19 @@ function UI.builders.prefs(p)
     local key = sct[1]
     if sct.group then p.groupLabels[sct.group] = K.lbl(p.navBox or p, sct.group) end
     local b = button(p.navBox or p, sct[2], function() showSection(key) end)
-    b:SetWidth(p.navBox and SIDE - 10 or SIDE) b:SetHeight(25)
+    -- (the Blizzard look: as tall as the other pages' side buttons, their
+    -- icon's size and place)
+    local nbz = UI.Blizz()
+    b:SetWidth(p.navBox and SIDE - 10 or SIDE) b:SetHeight(nbz and 30 or 25)
     b.label:ClearAllPoints()
-    b.label:SetPoint("LEFT", b, "LEFT", 28, 0)
+    b.label:SetPoint("LEFT", b, "LEFT", nbz and 36 or 28, 0)
     b.label:SetPoint("RIGHT", b, "RIGHT", -4, 0)
     b.label:SetJustifyH("LEFT")
     local ic = b:CreateTexture(nil, "ARTWORK")
     ic:SetTexture("Interface\\Icons\\" .. sct.icon)
     ic:SetTexCoord(0.08, 0.92, 0.08, 0.92)
-    ic:SetWidth(16) ic:SetHeight(16)
-    ic:SetPoint("CENTER", b, "LEFT", 15, 0)
+    ic:SetWidth(nbz and 20 or 16) ic:SetHeight(nbz and 20 or 16)
+    ic:SetPoint("CENTER", b, "LEFT", nbz and 19 or 15, 0)
     b.icon = ic
     local stripe = b:CreateTexture(nil, "OVERLAY")
     stripe:SetTexture("Interface\\Buttons\\WHITE8X8")

@@ -571,10 +571,11 @@ def refresh():
 
 def stone():
     """The Blizzard look's window background: dark, cloudy stone with faint
-    veins, 256 square and seamless (the game tiles it). Noise made in the
-    frequency domain repeats at the edges by itself."""
+    veins, 512 square (drawn 256 wide: twice as sharp) and seamless (the
+    game tiles it). Noise made in the frequency domain repeats at the edges
+    by itself."""
     rng = np.random.default_rng(1993)
-    N = 256
+    N = 512
     fy = np.fft.fftfreq(N)[:, None]
     fx = np.fft.fftfreq(N)[None, :]
     f = np.hypot(fx, fy)
@@ -626,9 +627,10 @@ def portring():
 
 def inset():
     """The Blizzard look's sunken panels (lists, cards): a darker, finer
-    stone than the window's, 128 square and seamless."""
+    stone than the window's, 256 square (drawn 128 wide: twice as sharp)
+    and seamless."""
     rng = np.random.default_rng(2024)
-    N = 128
+    N = 256
     fy = np.fft.fftfreq(N)[:, None]
     fx = np.fft.fftfreq(N)[None, :]
     f = np.hypot(fx, fy)
