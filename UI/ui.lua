@@ -1016,6 +1016,66 @@ local function twTex(m, key, fx, fy, layer)
   if pc[7] > 0 then tx:SetHeight(pc[7]) end
   return tx
 end
+-- a piece repeated at its own size along a side of `f` (stretched, it went
+-- blurry): `p` the side's start ("TOPLEFT", ...), `x`, `y` its offset there,
+-- `a`, `b` the room left free at each end; `vert`: down the side. The
+-- last piece is cut short. Laid out again when `f` changes size.
+local function twStrip(m, f, key, fx, fy, layer, p, x, y, a, b, vert)
+  local pc = TW[key]
+  local full = (pc[1] == "L" and 512 or 256) / 2
+  local seg = vert and (pc[5] - pc[4]) * 512 / 2 or (pc[3] - pc[2]) * full
+  local st = { pieces = {} }
+  function st.lay()
+    local len = (vert and (f:GetHeight() or 0) or (f:GetWidth() or 0)) - a - b
+    if len <= 0 then len = 0 end
+    local n = math.max(1, math.ceil(len / seg - 0.01))
+    for i = 1, math.max(n, table.getn(st.pieces)) do
+      local tx = st.pieces[i]
+      if i > n then
+        if tx then tx:Hide() end
+      else
+        if not tx then tx = twTex(m, key, fx, fy, layer) st.pieces[i] = tx end
+        local off = (i - 1) * seg
+        local w = math.max(1, math.min(seg, len - off))
+        local k = w / seg
+        local l, r, tp, bt = pc[2], pc[3], pc[4], pc[5]
+        if vert then bt = tp + (bt - tp) * k else r = l + (r - l) * k end
+        if fx then l, r = r, l end
+        if fy then tp, bt = bt, tp end
+        tx:SetTexCoord(l, r, tp, bt)
+        tx:ClearAllPoints()
+        local sx = string.find(p, "RIGHT") and -1 or 1
+        local sy = string.find(p, "BOTTOM") and 1 or -1
+        if vert then
+          tx:SetHeight(w)
+          tx:SetPoint(p, f, p, x, y + sy * (a + off))
+        else
+          tx:SetWidth(w)
+          tx:SetPoint(p, f, p, x + sx * (a + off), y)
+        end
+        tx:Show()
+      end
+    end
+  end
+  st.lay()
+  m.twStrips = m.twStrips or {}
+  table.insert(m.twStrips, st)
+  if not f.twSized and f.SetScript then
+    f.twSized = true
+    local old = f.GetScript and f:GetScript("OnSizeChanged")
+    f:SetScript("OnSizeChanged", function()
+      if old then old() end
+      for _, h in ipairs(f.twHolders or {}) do
+        for _, s2 in ipairs(h.twStrips or {}) do s2.lay() end
+      end
+    end)
+  end
+  f.twHolders = f.twHolders or {}
+  local known
+  for _, h in ipairs(f.twHolders) do if h == m then known = true end end
+  if not known then table.insert(f.twHolders, m) end
+  return st
+end
 -- the frame round a window: the cut corner four ways, the top line along
 -- the top (turned over along the bottom), the edge down each side
 local function gameFrame(f, m)
@@ -1029,14 +1089,10 @@ local function gameFrame(f, m)
   corner("TOPRIGHT", false, false)
   corner("BOTTOMLEFT", true, true)
   corner("BOTTOMRIGHT", false, true)
-  local top = twTex(m, "line")
-  top:SetPoint("TOPLEFT", m, "TOPLEFT", C, 0) top:SetPoint("TOPRIGHT", m, "TOPRIGHT", -C, 0)
-  local bottom = twTex(m, "line", false, true)
-  bottom:SetPoint("BOTTOMLEFT", m, "BOTTOMLEFT", C, 0) bottom:SetPoint("BOTTOMRIGHT", m, "BOTTOMRIGHT", -C, 0)
-  local left = twTex(m, "edge", true)
-  left:SetPoint("TOPLEFT", m, "TOPLEFT", 0, -CH) left:SetPoint("BOTTOMLEFT", m, "BOTTOMLEFT", 0, CH)
-  local right = twTex(m, "edge")
-  right:SetPoint("TOPRIGHT", m, "TOPRIGHT", 0, -CH) right:SetPoint("BOTTOMRIGHT", m, "BOTTOMRIGHT", 0, CH)
+  twStrip(m, f, "line", false, false, nil, "TOPLEFT", 0, 0, C, C)
+  twStrip(m, f, "line", false, true, nil, "BOTTOMLEFT", 0, 0, C, C)
+  twStrip(m, f, "edge", true, false, nil, "TOPLEFT", 0, 0, CH, CH, true)
+  twStrip(m, f, "edge", false, false, nil, "TOPRIGHT", 0, 0, CH, CH, true)
   m.game = true
 end
 -- a title band over that (it hides with the band): the sheet's title bar
@@ -1044,9 +1100,7 @@ end
 local function gameTitle(holder, f)
   local box = twTex(holder, "box")
   box:SetPoint("TOPRIGHT", f, "TOPRIGHT", 0, 0)
-  local band = twTex(holder, "band")
-  band:SetPoint("TOPLEFT", f, "TOPLEFT", TW.edge[6], 0)
-  band:SetPoint("TOPRIGHT", f, "TOPRIGHT", -TW.box[6], 0)
+  twStrip(holder, f, "band", false, false, nil, "TOPLEFT", 0, 0, TW.edge[6], TW.box[6])
   -- (the cut corner again over the band's left end, the edge on down)
   local tl = twTex(holder, "corner", true)
   tl:SetPoint("TOPLEFT", f, "TOPLEFT", 0, 0)
@@ -1118,11 +1172,9 @@ function UI.MetalH(holder, f, y, bottom)
   if f.blzMetal and f.blzMetal.game then
     -- (the sheet's line across, from edge to edge)
     local p = bottom and "BOTTOM" or "TOP"
-    local tx = twTex(holder, "line", false, false, "ARTWORK")
     local yy = bottom and y + T / 2 - 3 or y - T / 2 + 3
-    tx:SetPoint(p .. "LEFT", f, p .. "LEFT", 2, yy)
-    tx:SetPoint(p .. "RIGHT", f, p .. "RIGHT", -2, yy)
-    return tx
+    local st = twStrip(holder, f, "line", false, false, "ARTWORK", p .. "LEFT", 0, yy, 2, 2)
+    return st.pieces[1]
   end
   local p = bottom and "BOTTOM" or "TOP"
   local tx = metalTex(holder, "ARTWORK", 0.75, 1, 0, 0.5)
@@ -1161,8 +1213,17 @@ function UI.BlizzTitleBar(f, close, h, fill)
     bar:SetPoint("TOPLEFT", f, "TOPLEFT", 4, -4)
     bar:SetPoint("TOPRIGHT", f, "TOPRIGHT", -4, -4)
     bar:SetHeight(18)
-    if bar.SetFrameLevel and f.GetFrameLevel then bar:SetFrameLevel((f:GetFrameLevel() or 0) + 1) end
-    local mt = UI.MetalHolder(bar, f)
+    -- (the sheet's bar under the band's texts: on a frame of its own just
+    -- above the window, the texts' frame over it; it shows and hides with
+    -- the band. The window's frame over both draws the same line there.)
+    local mt = CreateFrame("Frame", nil, f)
+    mt.blzSkip = true
+    mt:SetAllPoints(f)
+    local lv = f.GetFrameLevel and (f:GetFrameLevel() or 0) or 0
+    if mt.SetFrameLevel then mt:SetFrameLevel(lv + 1) end
+    if bar.SetFrameLevel then bar:SetFrameLevel(lv + 2) end
+    bar:SetScript("OnShow", function() mt:Show() end)
+    bar:SetScript("OnHide", function() mt:Hide() end)
     gameTitle(mt, f)
     bar.metal, bar.h, bar.game = mt, 18, true
     f.blzRim = nil
@@ -1219,6 +1280,9 @@ function UI.BlizzBarClose(close, bar)
   if close.SetFrameLevel and bar.GetFrameLevel then
     local lv = (bar:GetFrameLevel() or 0) + 2
     if bar.metal and bar.metal.GetFrameLevel then lv = (bar.metal:GetFrameLevel() or 0) + 1 end
+    -- (the sheet's box: over the window's frame, whose corner is there too)
+    local f = bar:GetParent()
+    if bar.game and f.blzMetal and f.blzMetal.GetFrameLevel then lv = (f.blzMetal:GetFrameLevel() or 0) + 1 end
     close:SetFrameLevel(lv)
   end
   if bar.metal and not bar.closeBar and not bar.game then
@@ -6497,7 +6561,7 @@ function UI.builders.prefs(p)
   local look = function() UI:ApplyLook() end
 
   -- Windows: sizes
-  local wc = section("windows", "Windows and text", 420)
+  local wc = section("windows", "Windows and text", 410)
   -- a slider for A:Pref(key) in the card's right column; `scale`: stored
   -- as v / scale (percentages)
   local function slide(parent, y, key, min, max, step, fmt, live, after, scale)
@@ -6533,18 +6597,18 @@ function UI.builders.prefs(p)
     if sepgp.ResetBidPopupPlace then sepgp:ResetBidPopupPlace() end
     say("Bid window and roll popup back in place: at the top of the screen, or in their dock.")
   end)
-  resetPos:SetPoint("TOPLEFT", wc, "TOPLEFT", 12, -284)
+  resetPos:SetPoint("TOPLEFT", wc, "TOPLEFT", 12, -280)
   -- the look: the addon's own, or the game's frames and buttons
   local THEMES = { { "modern", "Modern" }, { "blizzard", "Blizzard" } }
-  local themeL = lbl(wc, "Look", 12, -326)
+  local themeL = lbl(wc, "Look", 12, -318)
   local theme = at(pick(wc, themeL, 150, THEMES, "theme", nil, function(v)
     if v ~= (UI.Blizz() and "blizzard" or "modern") then
       say("The " .. (v == "blizzard" and "Blizzard" or "Modern") .. " look applies after a reload: click Reload Now, or type /reload.")
     end
-  end, nil, function() end, function() end), wc, -326)
-  grey(wc, "Modern: the addon's own look, in your colours. Blizzard: the game's own frames, buttons and tick boxes, in its gold, for those who like the classic look. Applies after a reload.", 12, -346)
+  end, nil, function() end, function() end), wc, -318)
+  grey(wc, "Modern: the addon's own look, in your colours. Blizzard: the game's own frames, buttons and tick boxes, in its gold, for those who like the classic look. Applies after a reload.", 12, -338)
   local reload = button(wc, "Reload Now", function() ReloadUI() end)
-  reload:SetPoint("TOPLEFT", wc, "TOPLEFT", 12, -384)
+  reload:SetPoint("TOPLEFT", wc, "TOPLEFT", 12, -374)
   p.themeReload, p.themePick = reload, theme
 
   -- Bid window: style and dock

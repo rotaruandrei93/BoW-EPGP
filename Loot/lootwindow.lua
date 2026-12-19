@@ -622,7 +622,7 @@ function LW:Frame()
     pf:SetWidth(64) pf:SetHeight(64)
     pf:SetPoint("TOPLEFT", f, "TOPLEFT", -8, 8)
     -- (over the iron bars)
-    if pf.SetFrameLevel then pf:SetFrameLevel((f.blzBar.metal:GetFrameLevel() or 0) + 2) end
+    if pf.SetFrameLevel then pf:SetFrameLevel(((f.blzMetal or f.blzBar.metal):GetFrameLevel() or 0) + 2) end
     local back = pf:CreateTexture(nil, "BACKGROUND")
     back:SetTexture("Interface\\AddOns\\BoW-EPGP\\Textures\\glow")
     back:SetVertexColor(0, 0, 0, 1)
