@@ -47,6 +47,19 @@ local function tex(parent, layer, r, g, b, a)
   return t
 end
 
+-- a bar: the Blizzard look draws it with the game's own status bar (the
+-- health bar's shading), not flat colour
+local function barTex(parent, r, g, b, a)
+  local t = tex(parent, "ARTWORK", r, g, b, a)
+  if sepgp_ui.Blizz() then t:SetTexture("Interface\\TargetingFrame\\UI-StatusBar") t:SetVertexColor(r, g, b, 1) end
+  return t
+end
+-- its track: dark, as the game's bars sit in
+local function trackTex(parent)
+  if sepgp_ui.Blizz() then return tex(parent, "BACKGROUND", 0, 0, 0, 0.5) end
+  return tex(parent, "BACKGROUND", 1, 1, 1, 0.05)
+end
+
 local function iconBox(parent, size)
   local fr = parent:CreateTexture(nil, "BORDER")
   fr:SetTexture(0, 0, 0, 0.9)
@@ -404,14 +417,14 @@ local function bars(parent, width, n, y)
     r.icon.frame:SetPoint("LEFT", r, "LEFT", 1, 0)
     r.name = text(r, "GameFontHighlightSmall", 1, 1, 1, "LEFT")
     r.name:SetPoint("LEFT", r, "LEFT", 24, 0) r.name:SetWidth(76)
-    r.track = tex(r, "BACKGROUND", 1, 1, 1, 0.05)
+    r.track = trackTex(r)
     r.track:SetPoint("LEFT", r, "LEFT", 104, 0)
     r.barW = width - 20 - 104 - 92
     r.track:SetWidth(r.barW) r.track:SetHeight(12)
     -- Alliance's part, then Horde's
-    r.a = tex(r, "ARTWORK", ALLIANCE_C[1], ALLIANCE_C[2], ALLIANCE_C[3], 0.9)
+    r.a = barTex(r, ALLIANCE_C[1], ALLIANCE_C[2], ALLIANCE_C[3], 0.9)
     r.a:SetPoint("LEFT", r.track, "LEFT", 0, 0) r.a:SetHeight(12) r.a:SetWidth(1)
-    r.h = tex(r, "ARTWORK", HORDE_C[1], HORDE_C[2], HORDE_C[3], 0.9)
+    r.h = barTex(r, HORDE_C[1], HORDE_C[2], HORDE_C[3], 0.9)
     r.h:SetPoint("LEFT", r.a, "RIGHT", 0, 0) r.h:SetHeight(12) r.h:SetWidth(1)
     r.value = text(r, "GameFontHighlightSmall", 0.93, 0.93, 0.93, "RIGHT")
     r.value:SetPoint("RIGHT", r, "RIGHT", -40, 0) r.value:SetWidth(48)
@@ -519,7 +532,7 @@ UI.builders.census = function(p)
   for k = 1, 12 do
     local g = CreateFrame("Frame", nil, p.split)
     g:SetHeight(SPLIT_H)
-    g.bg = tex(g, "ARTWORK", 1, 1, 1, 0.9)
+    g.bg = barTex(g, 1, 1, 1, 0.9)
     g.bg:SetAllPoints(g)
     g.icon = g:CreateTexture(nil, "OVERLAY")
     g.icon:SetWidth(SPLIT_H - 4) g.icon:SetHeight(SPLIT_H - 4)
@@ -561,10 +574,10 @@ UI.builders.census = function(p)
   local colW = math.floor((cw - 24 - 6 * 6) / 7)
   for k = 1, 7 do
     local c = {}
-    c.track = tex(R, "BACKGROUND", 1, 1, 1, 0.05)
+    c.track = trackTex(R)
     c.track:SetWidth(colW) c.track:SetHeight(math.max(10, colH))
     c.track:SetPoint("TOPLEFT", R, "TOPLEFT", 12 + (k - 1) * (colW + 6), colTop)
-    c.bar = tex(R, "ARTWORK", 1, 0.82, 0.25, 0.85)
+    c.bar = barTex(R, 1, 0.82, 0.25, 0.85)
     c.bar:SetWidth(colW) c.bar:SetHeight(1)
     c.bar:SetPoint("BOTTOMLEFT", c.track, "BOTTOMLEFT", 0, 0)
     c.num = text(R, "GameFontHighlightSmall", 1, 1, 1, "CENTER")

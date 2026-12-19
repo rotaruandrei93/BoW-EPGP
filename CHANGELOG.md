@@ -22,7 +22,10 @@
   - the Rankings ability card (on hover) is the game's tooltip: dark, its grey border, the column heads over a gold rule;
   - the roll popup: the name in the game's gold, the countdown bar inside the border; the Rankings bars and the timer bars are the game's status bar, without gloss or glow; toasts are the game's tooltip;
   - lists and panels sunk into the window, as the auction house's: on a much darker stone of their own (the rows read clearly), a deeper shadow inside their top and left edges; Settings' sections, which have no panel of their own, no longer leave a dark corner and stray lines;
-  - list highlights stay inside their box, and texts keep clear of the thick border.
+  - list highlights stay inside their box, and texts keep clear of the thick border;
+  - menus (the dropdowns and the minimap menu) are the game's own: black in a thin grey border, 16 px rows, its hover glow;
+  - the tick boxes are the game's own with their label beside them; the Census bars are the game's status bar;
+  - Settings' preview always shows (hiding it left an empty box).
 
   It uses the textures already in the game client, so nothing of Blizzard's is shipped with the addon. The look applies after a reload: click **Reload Now** under it, or type `/reload`.
 - **Raid Night → After is now an overview instead of plain text:**
@@ -115,6 +118,7 @@
 
 - Calendar: Late, Maybe, Bench and Absent work again. They were refused by Raid-Helper with "Invalid Spec Name", because they went without a spec. A role remembered from another kind of raid, one this raid doesn't offer, now asks you to pick your role again instead of failing on Discord's side.
 - The accent colour now also covers the dropdown arrows, the loot window's Give arrow, the Calendar's "more below" arrow, the toasts' stripe and edge, the raid name under Next Raid in the side menu, the raid's title on the Calendar, and the hover colour of every button and tab (it lightens toward the accent instead of a fixed brown), the edge and dividers of the "..." and other pop-up menus, and the Settings preview's title and button.
+- Fixes: the minimap tooltip's PR bar showed "|r" codes; opening Settings no longer makes the window taller; the Calendar's "You" column had room for one letter.
 
 ## 5.8.30
 - Rankings → Last Raids: the fight menu starts with **Bosses + Trash**, then Bosses and Trash, then the bosses.

@@ -198,9 +198,11 @@ function UI.BlizzWindow(f)
     -- (the main window's border twice as thick, as its close button's rim:
     -- the game's border twice, one inside the other, each at its own size;
     -- one border at twice its size was blurred)
-    f:SetBackdrop(UI.BLZ_SOLID)
+    -- (Turtle's frame: its lines have a clear margin outside them; the
+    -- body starts under them, not out past their cut corners)
+    f:SetBackdrop(UI.GameArt() and UI.BLZ_SOLID_IN or UI.BLZ_SOLID)
     UI.MetalFrame(f)
-    local IN = UI.GameArt() and 2 or 4
+    local IN = 4
     -- (the client doesn't repeat a texture past its edge: one texture
     -- per tile, in a grid, the last ones cut to fit)
     -- (our own stone: the game's FrameGeneral stone isn't in every client)
@@ -1298,6 +1300,8 @@ end
 -- the window's body: black under the stone (the iron frame drawn over it)
 UI.BLZ_SOLID = { bgFile = "Interface\\Buttons\\WHITE8X8", tile = false,
   insets = { left = 2, right = 2, top = 2, bottom = 2 } }
+UI.BLZ_SOLID_IN = { bgFile = "Interface\\Buttons\\WHITE8X8", tile = false,
+  insets = { left = 4, right = 4, top = 4, bottom = 4 } }
 -- a box sunk into the window, as the auction house's panels: a shadow
 -- inside its top and left edges, a faint light on its bottom and right
 function UI.BlizzDepth(frame)
@@ -1877,6 +1881,9 @@ local function checkbox(parent, label, onClick)
   c:SetScript("OnLeave", function() this.hover = nil this:PaintAccent() end)
   -- in a box like the pickers': the label inside
   function c:Boxed()
+    -- (the Blizzard look: the game's own tick box and its label beside it,
+    -- as in its options; no box round them)
+    if blz then return self end
     if self.boxed then return self end
     self.boxed = true
     flat(self, 0.16, 0.14, 0.06, 1, 0.42, 0.35, 0.12)
@@ -2687,6 +2694,14 @@ local function list(parent, columns, nrows, decorate)
   if blz and last then
     local p1, rel1, rp1, x1, y1 = last:GetPoint(1)
     last:SetPoint("TOPRIGHT", L, "TOPRIGHT", -2, y1)
+    -- (a right-aligned title still ends where its column's text does, not
+    -- at the tab's far end)
+    local lc = columns[table.getn(columns)]
+    if last.text and lc.justify == "RIGHT" then
+      last.text:ClearAllPoints()
+      last.text:SetPoint("TOPLEFT", last, "TOPLEFT", 4, 0)
+      last.text:SetPoint("BOTTOMRIGHT", last, "BOTTOMLEFT", 4 + lc.width, 0)
+    end
     local first = L.headers[1]
     local fp, frel, frp, fx, fy = first:GetPoint(1)
     -- (2 in: its edge on the box's own; its title over the rows' text)

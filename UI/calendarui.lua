@@ -707,7 +707,7 @@ function UI.builders.calendar(p)
   end
 
   -- left: the raids
-  local L = list(p, { { title = "When", width = 80 }, { title = "Raid", width = 112 }, { title = "You", width = 30 } }, 18)
+  local L = list(p, { { title = "When", width = 80 }, { title = "Raid", width = 100 }, { title = "You", width = 30 } }, 18)
   L:SetPoint("TOPLEFT", p, "TOPLEFT", 0, -44)
   L:SetPoint("BOTTOMLEFT", p, "BOTTOMLEFT", 0, 0)
   L:SetWidth(LEFT_W)
