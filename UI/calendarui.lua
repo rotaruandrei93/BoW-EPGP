@@ -1226,6 +1226,7 @@ function UI.builders.calendar(p)
     t:SetPoint("TOPLEFT", RS, "TOPLEFT", x, y)
     K.flat(t, 0.06, 0.06, 0.07, 0.95, 0.2, 0.2, 0.22)
     t.border = { 0.2, 0.2, 0.22 }
+    UI.BlizzDeep(t)
     -- a wash of colour behind (the glow of a head that can drop)
     t.wash = t:CreateTexture(nil, "BORDER")
     t.wash:SetTexture("Interface\\Buttons\\WHITE8X8")

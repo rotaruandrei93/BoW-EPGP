@@ -1371,6 +1371,35 @@ function UI.BlizzDepth(frame)
     table.insert(frame.blzDepth, hold)
   end
 end
+-- deeper still (cards that sit apart): a heavier shadow inside all four
+-- edges and a brighter rim of light along the bottom and right
+function UI.BlizzDeep(frame)
+  if frame.blzDeep or not UI.Blizz() or not frame.CreateTexture then return end
+  local function t(a, b, c, d, w, dir, a1, a2)
+    local x = frame:CreateTexture(nil, "BORDER")
+    x:SetTexture("Interface\\Buttons\\WHITE8X8")
+    x:SetPoint(a, frame, a, b, c) x:SetPoint(d, frame, d, (d == "TOPRIGHT" or d == "BOTTOMRIGHT") and -3 or 3, (d == "BOTTOMLEFT" or d == "BOTTOMRIGHT") and 3 or -3)
+    if dir == "VERTICAL" then x:SetHeight(w) else x:SetWidth(w) end
+    x:SetGradientAlpha(dir, 0, 0, 0, a1, 0, 0, 0, a2)
+    return x
+  end
+  frame.blzDeep = {
+    t("TOPLEFT", 3, -3, "TOPRIGHT", 18, "VERTICAL", 0, 0.8),
+    t("TOPLEFT", 3, -3, "BOTTOMLEFT", 14, "HORIZONTAL", 0.65, 0),
+    t("BOTTOMLEFT", 3, 3, "BOTTOMRIGHT", 10, "VERTICAL", 0.45, 0),
+    t("TOPRIGHT", -3, -3, "BOTTOMRIGHT", 8, "HORIZONTAL", 0, 0.35),
+  }
+  local function rim(a, d, horiz, al)
+    local x = frame:CreateTexture(nil, "BORDER")
+    x:SetTexture("Interface\\Buttons\\WHITE8X8")
+    x:SetPoint(a, frame, a, a == "BOTTOMRIGHT" and -3 or 3, 3) x:SetPoint(d, frame, d, -3, d == "TOPRIGHT" and -3 or 3)
+    if horiz then x:SetHeight(1) else x:SetWidth(1) end
+    x:SetVertexColor(1, 1, 1, al)
+    table.insert(frame.blzDeep, x)
+  end
+  rim("BOTTOMLEFT", "BOTTOMRIGHT", true, 0.16)
+  rim("BOTTOMRIGHT", "TOPRIGHT", false, 0.12)
+end
 -- (a frame that turns out to be a button, a tab or a slot: no depth)
 function UI.NoDepth(frame)
   frame.blzNoDepth = true
@@ -2889,7 +2918,7 @@ local function list(parent, columns, nrows, decorate)
     sb:ClearAllPoints()
     -- (inside the box's border, under the column tabs, between its arrows)
     sb:SetPoint("TOPRIGHT", L, "TOPRIGHT", -RX, -(L.headH or 22) - 16)
-    sb:SetPoint("BOTTOMRIGHT", L, "BOTTOMRIGHT", -RX, 16)
+    sb:SetPoint("BOTTOMRIGHT", L, "BOTTOMRIGHT", -RX, 20)
     local tr = sb:CreateTexture(nil, "BACKGROUND")
     tr:SetTexture(0, 0, 0, 0.35)
     tr:SetPoint("TOPLEFT", sb, "TOPLEFT", 1, 0) tr:SetPoint("BOTTOMRIGHT", sb, "BOTTOMRIGHT", -1, 0)
@@ -2900,7 +2929,7 @@ local function list(parent, columns, nrows, decorate)
     local holder = CreateFrame("Frame", nil, L)
     holder:SetWidth(16)
     holder:SetPoint("TOPRIGHT", L, "TOPRIGHT", -RX, -(L.headH or 22))
-    holder:SetPoint("BOTTOMRIGHT", L, "BOTTOMRIGHT", -RX, 0)
+    holder:SetPoint("BOTTOMRIGHT", L, "BOTTOMRIGHT", -RX, 4)
     UI.BlizzArrows(holder, function(d)
       local lo, hi = sb:GetMinMaxValues()
       sb:SetValue(math.max(lo or 0, math.min(hi or 0, (sb:GetValue() or 0) + d)))
