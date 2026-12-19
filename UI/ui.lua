@@ -683,6 +683,12 @@ function UI.BlizzColumn(hb, w, label)
   r:SetWidth(4) r:SetTexCoord(0.90625, 0.96875, 0, 0.75) r:SetPoint("TOPRIGHT", hb, "TOPRIGHT", 0, 0)
   m:SetTexCoord(0.078125, 0.90625, 0, 0.75)
   m:SetPoint("TOPLEFT", l, "TOPRIGHT", 0, 0) m:SetPoint("BOTTOMRIGHT", r, "BOTTOMLEFT", 0, 0)
+  -- (no end caps: the tabs run as one band across the list's top, with no
+  -- brackets between the titles)
+  l:Hide() r:Hide()
+  m:ClearAllPoints()
+  m:SetPoint("TOPLEFT", hb, "TOPLEFT", 0, 0) m:SetPoint("TOPRIGHT", hb, "TOPRIGHT", 0, 0)
+  m:SetHeight(24)
   local hl = hb:CreateTexture(nil, "HIGHLIGHT")
   hl:SetTexture("Interface\\PaperDollInfoFrame\\UI-Character-Tab-Highlight")
   if hl.SetBlendMode then hl:SetBlendMode("ADD") end
