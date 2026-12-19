@@ -626,7 +626,9 @@ function K.dots(b)
   if not UI.Blizz() then return end
   b:SetWidth(34)
   b.label:ClearAllPoints()
-  b.label:SetPoint("CENTER", b, "CENTER", 0, 3)
+  b.label:SetPoint("CENTER", b, "CENTER", -1, 3)
+  -- (kept there when the button is pressed or repainted)
+  b.dotsAt = true
 end
 function K.bar(parent, y)
   local bar = CreateFrame("Frame", nil, parent)

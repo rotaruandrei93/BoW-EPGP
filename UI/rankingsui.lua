@@ -644,7 +644,7 @@ local function fitting(dd, most)
   dd.most = most
   function dd:SetLabel(t)
     set(self, t)
-    self:SetWidth(math.min(self.cap or most, math.floor((self.label:GetStringWidth() or 100) + 32)))
+    self:SetWidth(math.min(self.cap or most, math.floor((self.label:GetStringWidth() or 100) + (UI.Blizz() and 40 or 32))))
   end
 end
 
@@ -726,7 +726,7 @@ local function pickers(p)
     return out
   end, function(v) p.raidId = v p.boss = nil p.wipeK = nil p.attempt = nil p.offset = 0 p.grow = true p:Refresh() end)
   p.raidDrop:SetPoint("LEFT", bar, "LEFT", UI.Blizz() and 6 or 2, 0)
-  fitting(p.raidDrop, 260)
+  fitting(p.raidDrop, UI.Blizz() and 272 or 260)
   p.step1 = stepMark(p)
   p.step1:SetPoint("LEFT", p.raidDrop, "RIGHT", 6, 0)
   p.bossDrop = dropdown(p, 156, function()
@@ -791,6 +791,7 @@ local function pickers(p)
     UI:OpenMenu(this, items, 150)
   end)
   p.moreBtn:SetWidth(28)
+  if K.dots then K.dots(p.moreBtn) end
   p.moreBtn:SetPoint("RIGHT", bar, "RIGHT", UI.Blizz() and -6 or -2, 0)
   p.moreBtn:Hide()
 end

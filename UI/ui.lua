@@ -684,9 +684,8 @@ function UI.BlizzColumn(hb, w, label)
   m:SetTexCoord(0.078125, 0.90625, 0, 0.75)
   m:SetPoint("TOPLEFT", l, "TOPRIGHT", 0, 0) m:SetPoint("BOTTOMRIGHT", r, "BOTTOMLEFT", 0, 0)
   local hl = hb:CreateTexture(nil, "HIGHLIGHT")
-  hl:SetTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight")
+  hl:SetTexture("Interface\\PaperDollInfoFrame\\UI-Character-Tab-Highlight")
   if hl.SetBlendMode then hl:SetBlendMode("ADD") end
-  hl:SetAlpha(0.6)
   hl:SetPoint("TOPLEFT", hb, "TOPLEFT", 0, 0) hl:SetPoint("BOTTOMRIGHT", hb, "BOTTOMRIGHT", 0, 0)
   if label then
     headings[label] = nil
@@ -2257,8 +2256,10 @@ local function dropdown(parent, width, choices, onPick, onHover, onClose)
     b.label:SetFontObject(GameFontHighlightSmall)
     b.label:SetTextColor(1, 1, 1)
     b.label:ClearAllPoints()
-    b.label:SetPoint("LEFT", b, "LEFT", 6, 1)
-    b.label:SetPoint("RIGHT", b, "RIGHT", -24 * k - 2, 1)
+    -- (clear of the frame's inner edge, and in its middle: the art's
+    -- opening sits a little low in the button)
+    b.label:SetPoint("LEFT", b, "LEFT", 10, 0)
+    b.label:SetPoint("RIGHT", b, "RIGHT", -24 * k - 4, 0)
     -- (the arrow pressed while the button is)
     b:SetScript("OnMouseDown", function() if this.enabledState ~= false then arrow:SetTexture("Interface\\ChatFrame\\UI-ChatIcon-ScrollDown-Down") end end)
     b:SetScript("OnMouseUp", function() arrow:SetTexture("Interface\\ChatFrame\\UI-ChatIcon-ScrollDown-Up") end)
@@ -2691,11 +2692,12 @@ local function list(parent, columns, nrows, decorate)
   local x = 6 + (columns.indent or 0)
   L.headers = {}
   -- (the Blizzard look's column tabs are taller: the rows start a little lower)
-  if blz then L.headH = 22 end
+  -- (inside the box, under its top border: 4 lower, the rows too)
+  if blz then L.headH = 26 end
   for i, col in ipairs(columns) do
     -- a header is a button: L.onHeaderClick(i), when set, sorts by it
     local hb = CreateFrame("Button", nil, L)
-    hb:SetPoint("TOPLEFT", L, "TOPLEFT", x + RX, 2)
+    hb:SetPoint("TOPLEFT", L, "TOPLEFT", x + RX, blz and -2 or 2)
     hb:SetWidth(col.width) hb:SetHeight(16)
     local h = UI.AccentText(text(hb, "GameFontNormalSmall", 1, 0.72, 0.3, col.justify or "LEFT"))
     h:SetAllPoints(hb)
@@ -2754,7 +2756,7 @@ local function list(parent, columns, nrows, decorate)
     end
     for _, hb in ipairs(L.headers) do
       local fill = hb:CreateTexture(nil, "BACKGROUND")
-      fill:SetTexture(0, 0, 0, 0.55)
+      fill:SetTexture(0, 0, 0, 0)
       fill:SetPoint("TOPLEFT", hb, "TOPLEFT", 2, -3)
       fill:SetPoint("BOTTOMRIGHT", hb, "BOTTOMRIGHT", -2, 0)
       hb.blzFill = fill
@@ -2782,7 +2784,7 @@ local function list(parent, columns, nrows, decorate)
     local row = CreateFrame("Button", nil, L)
     row:SetHeight(L.rowH)
     row:SetPoint("TOPLEFT", L, "TOPLEFT", RX, -(L.headH or 18) - (r - 1) * L.rowH)
-    row:SetPoint("RIGHT", L, "RIGHT", -14 - RX, 0)
+    row:SetPoint("RIGHT", L, "RIGHT", -(blz and 18 or 14) - RX, 0)
     row:RegisterForClicks("LeftButtonUp", "RightButtonUp")
     row.isListRow = true
     local hl = row:CreateTexture(nil, "BACKGROUND")
@@ -2831,8 +2833,9 @@ local function list(parent, columns, nrows, decorate)
     sb:SetBackdrop(nil)
     sb:SetWidth(16)
     sb:ClearAllPoints()
-    sb:SetPoint("TOPRIGHT", L, "TOPRIGHT", 0, -34)
-    sb:SetPoint("BOTTOMRIGHT", L, "BOTTOMRIGHT", 0, 16)
+    -- (inside the box's border, under the column tabs, between its arrows)
+    sb:SetPoint("TOPRIGHT", L, "TOPRIGHT", -RX, -(L.headH or 22) - 16)
+    sb:SetPoint("BOTTOMRIGHT", L, "BOTTOMRIGHT", -RX, 16)
     local tr = sb:CreateTexture(nil, "BACKGROUND")
     tr:SetTexture(0, 0, 0, 0.35)
     tr:SetPoint("TOPLEFT", sb, "TOPLEFT", 1, 0) tr:SetPoint("BOTTOMRIGHT", sb, "BOTTOMRIGHT", -1, 0)
@@ -2842,8 +2845,8 @@ local function list(parent, columns, nrows, decorate)
     if thumb then thumb:SetVertexColor(1, 1, 1, 1) thumb:SetWidth(18) thumb:SetHeight(24) thumb:SetTexCoord(0.2, 0.8, 0.125, 0.875) end
     local holder = CreateFrame("Frame", nil, L)
     holder:SetWidth(16)
-    holder:SetPoint("TOPRIGHT", L, "TOPRIGHT", 0, -18)
-    holder:SetPoint("BOTTOMRIGHT", L, "BOTTOMRIGHT", 0, 0)
+    holder:SetPoint("TOPRIGHT", L, "TOPRIGHT", -RX, -(L.headH or 22))
+    holder:SetPoint("BOTTOMRIGHT", L, "BOTTOMRIGHT", -RX, 0)
     UI.BlizzArrows(holder, function(d)
       local lo, hi = sb:GetMinMaxValues()
       sb:SetValue(math.max(lo or 0, math.min(hi or 0, (sb:GetValue() or 0) + d)))
@@ -2908,8 +2911,8 @@ local function list(parent, columns, nrows, decorate)
       A:Stop(row, "reveal")
       row.revealAt, row.revealAt2 = nil, nil
       row:ClearAllPoints()
-      row:SetPoint("TOPLEFT", self, "TOPLEFT", RX, -18 - (r - 1) * step)
-      row:SetPoint("RIGHT", self, "RIGHT", -(self.wideRows and 0 or 14) - RX, 0)
+      row:SetPoint("TOPLEFT", self, "TOPLEFT", RX, -(blz and self.headH or 18) - (r - 1) * step)
+      row:SetPoint("RIGHT", self, "RIGHT", -(self.wideRows and 0 or (blz and 18 or 14)) - RX, 0)
       for _, c in ipairs(row.cells) do c:SetHeight(step) end
     end
   end
@@ -2938,7 +2941,7 @@ local function list(parent, columns, nrows, decorate)
     if blz and self.wideRows ~= (max == 0) then
       self.wideRows = (max == 0)
       for _, row in ipairs(self.rows) do
-        row:SetPoint("RIGHT", self, "RIGHT", -(max == 0 and 0 or 14) - RX, 0)
+        row:SetPoint("RIGHT", self, "RIGHT", -(max == 0 and 0 or 18) - RX, 0)
       end
     end
     local hb = self.scrollbar.blzHolder
@@ -3052,11 +3055,9 @@ function UI.BlizzTab(b)
   end
   b.tabOff, b.tabOn = three("InActiveTab", 0), three("ActiveTab", 0)
   local hl = b:CreateTexture(nil, "HIGHLIGHT")
-  hl:SetTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight")
+  hl:SetTexture("Interface\\PaperDollInfoFrame\\UI-Character-Tab-Highlight")
   if hl.SetBlendMode then hl:SetBlendMode("ADD") end
-  hl:SetAlpha(0.45)
-  -- (inside the tab's art: its ends and foot have clear margins)
-  hl:SetPoint("TOPLEFT", b, "TOPLEFT", 14, -2) hl:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", -14, 11)
+  hl:SetPoint("TOPLEFT", b, "TOPLEFT", 10, -2) hl:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", -10, 2)
   b.label:ClearAllPoints()
   function b:SetTabActive(on)
     for _, t in ipairs(self.tabOn) do if on then t:Show() else t:Hide() end end
@@ -3138,13 +3139,10 @@ function UI.BlizzToggle(b)
   if not b.blzTabOn then
     b.blzTabOn, b.blzTabOff = slices("Active"), slices("Inactive")
     local hl = b:CreateTexture(nil, "HIGHLIGHT")
-    -- (the gold glow the game puts on a hovered line: the character tab's
-    -- own highlight is a blue block on some clients)
-    hl:SetTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight")
+    -- (the character sheet's own tab highlight)
+    hl:SetTexture("Interface\\PaperDollInfoFrame\\UI-Character-Tab-Highlight")
     if hl.SetBlendMode then hl:SetBlendMode("ADD") end
-    hl:SetAlpha(0.5)
-    -- (inside the tab's art: a resting tab's top edge is lower than its box)
-    hl:SetPoint("TOPLEFT", b, "TOPLEFT", 4, -14) hl:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", -4, 2)
+    hl:SetPoint("TOPLEFT", b, "TOPLEFT", 2, 4) hl:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", -2, -4)
     b.blzTabHl = hl
   end
   -- b:AsButton(true): the game's red panel button instead (a row of them
@@ -3180,10 +3178,10 @@ function UI.BlizzToggle(b)
       hl:SetAllPoints(self)
     else
       if self.blzBtnUp then self.blzBtnUp:Hide() self.blzBtnDown:Hide() end
-      hl:SetTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight")
+      hl:SetTexture("Interface\\PaperDollInfoFrame\\UI-Character-Tab-Highlight")
       hl:SetTexCoord(0, 1, 0, 1)
-      hl:SetAlpha(0.5)
-      hl:SetPoint("TOPLEFT", self, "TOPLEFT", 4, -14) hl:SetPoint("BOTTOMRIGHT", self, "BOTTOMRIGHT", -4, 2)
+      hl:SetAlpha(1)
+      hl:SetPoint("TOPLEFT", self, "TOPLEFT", 2, 4) hl:SetPoint("BOTTOMRIGHT", self, "BOTTOMRIGHT", -2, -4)
     end
     self:SetTabActive(self.tabOn)
   end
@@ -3497,11 +3495,21 @@ function UI:Create()
 
   local foot = text(f, "GameFontDisableSmall", 0.66, 0.66, 0.66)
   -- (the Blizzard look: on its strip under the pages' panel)
-  foot:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", UI.PadX(), UI.Blizz() and (UI.gameArt and 7 or 14) or 10)
+  -- (Turtle's frame: its middle on the middle of the strip, between the
+  -- bar at 28 and the frame's bottom edge, about 5 thick)
+  if UI.Blizz() and UI.gameArt then
+    foot:SetPoint("LEFT", f, "BOTTOMLEFT", UI.PadX(), 16)
+  else
+    foot:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", UI.PadX(), UI.Blizz() and 14 or 10)
+  end
   self.foot = foot
   local hint = text(f, "GameFontDisableSmall", 0.66, 0.66, 0.66, "RIGHT")
   -- (Turtle's frame: in the middle of the strip between its two lines)
-  hint:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -UI.PadX(), UI.Blizz() and (UI.gameArt and 7 or 14) or 10)
+  if UI.Blizz() and UI.gameArt then
+    hint:SetPoint("RIGHT", f, "BOTTOMRIGHT", -UI.PadX(), 16)
+  else
+    hint:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -UI.PadX(), UI.Blizz() and 14 or 10)
+  end
   hint:SetText("/bowepgp  ·  drag the title to move")
 
   if sepgp_pfui and sepgp_pfui.Register then
@@ -4715,22 +4723,25 @@ function UI.builders.points(p)
   local names = text(sb, "GameFontHighlightSmall", 0.81, 0.81, 0.81, "LEFT")
   names:SetPoint("TOPLEFT", st, "BOTTOMLEFT", 0, -6)
   names:SetWidth(330) names:SetHeight(36)
+  -- (the Blizzard look's buttons are wider: the row is placed from the
+  -- card's right side, the note wraps before it)
+  local blzRow = UI.Blizz()
   if names.SetJustifyV then names:SetJustifyV("TOP") end
   local sbName = editbox(sb, 110)
-  sbName:SetPoint("TOPLEFT", sb, "TOPLEFT", 360, -10)
+  if not blzRow then sbName:SetPoint("TOPLEFT", sb, "TOPLEFT", 360, -10) end
   local sbAdd = button(sb, "Add", function()
     if SB:Add(sbName:GetText()) then sbName:SetText("") end
     p:Refresh()
   end)
-  sbAdd:SetPoint("LEFT", sbName, "RIGHT", 6, 0)
+  if not blzRow then sbAdd:SetPoint("LEFT", sbName, "RIGHT", 6, 0) end
   local sbRemove = button(sb, "Remove", function()
     local n = properName(sbName:GetText())
     if n then SB:Remove(n) sbName:SetText("") end
     p:Refresh()
   end)
-  sbRemove:SetPoint("LEFT", sbAdd, "RIGHT", 6, 0)
+  if not blzRow then sbRemove:SetPoint("LEFT", sbAdd, "RIGHT", 6, 0) end
   local sbClear = K.armed(button(sb, "Clear", nil, true), function() SB:Clear() p:Refresh() end)
-  sbClear:SetPoint("LEFT", sbRemove, "RIGHT", 6, 0)
+  if not blzRow then sbClear:SetPoint("LEFT", sbRemove, "RIGHT", 6, 0) end
   local sbOnline = button(sb, "Add online", function()
     local n = 0
     for _, name in ipairs(sepgp_toolsMod:OnlineNotInRaid()) do
@@ -4739,13 +4750,25 @@ function UI.builders.points(p)
     say(n > 0 and string.format("%d online guild members added to standby.", n) or "Nobody online to add: every level 60 main online is in the raid or on standby.")
     p:Refresh()
   end)
-  sbOnline:SetPoint("LEFT", sbClear, "RIGHT", 6, 0)
+  if blzRow then
+    sbOnline:SetPoint("TOPRIGHT", sb, "TOPRIGHT", -12, -10)
+    sbClear:SetPoint("RIGHT", sbOnline, "LEFT", -4, 0)
+    sbRemove:SetPoint("RIGHT", sbClear, "LEFT", -4, 0)
+    sbAdd:SetPoint("RIGHT", sbRemove, "LEFT", -4, 0)
+    sbName:SetPoint("RIGHT", sbAdd, "LEFT", -6, 0)
+    local used = 12 + 18 + 6 + 110
+    for _, o in ipairs({ sbOnline, sbClear, sbRemove, sbAdd }) do used = used + (o:GetWidth() or 60) end
+    names:SetWidth(math.max(160, (W - 28) - 12 - used - 12))
+  else
+    sbOnline:SetPoint("LEFT", sbClear, "RIGHT", 6, 0)
+  end
   p.sbOnline = sbOnline
   local sbInclude = checkbox(sb, "Gets raid EP", function(_, v)
     sepgp_standby_raid_ep = v
     p:Refresh()
   end)
-  sbInclude:SetPoint("TOPLEFT", sb, "TOPLEFT", 356, -42)
+  if blzRow then sbInclude:SetPoint("TOPLEFT", sbName, "BOTTOMLEFT", -4, -8)
+  else sbInclude:SetPoint("TOPLEFT", sb, "TOPLEFT", 356, -42) end
   local sbGive = K.primary(sb, "Give EP to Standby", function(this)
     local n = tonumber(amount:GetText() or "")
     if not n or n <= 0 or n ~= math.floor(n) then say("Enter the EP amount in the EP to the raid box.") return end
