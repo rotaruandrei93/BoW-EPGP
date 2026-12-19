@@ -754,7 +754,7 @@ local function rollArt(f)
   r.secs = secs
   -- the bids so far: how many, and who leads (between the buttons and the bar)
   local bids = S().text(holder, "GameFontHighlightSmall", 0.85, 0.85, 0.85, "CENTER")
-  bids:SetPoint("TOP", f, "TOP", 0, -96)
+  bids:SetPoint("TOP", f, "TOP", 0, -116)
   bids:SetWidth(ROLL_W - 44) bids:SetHeight(12)
   bids.sepgpTruncates = true
   r.bids = bids
@@ -848,8 +848,9 @@ local function anchorRoll(f)
   f.timerFill:ClearAllPoints()
   f.timerFill:SetHeight(10)
   f.timerFill:FitTo(f, 50)
-  f.timerFill:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 25, 16)
-  f.timerFill:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -25, 16)
+  -- (under the buttons, where it stays: the bids list grows below it)
+  f.timerFill:SetPoint("TOPLEFT", f, "TOPLEFT", 25, -98)
+  f.timerFill:SetPoint("TOPRIGHT", f, "TOPRIGHT", -25, -98)
   rollOn(f, true)
 end
 -- what the line under the name says, and the buttons: yours held down
@@ -911,10 +912,10 @@ local function layoutRoll(f)
           local e = x.e
           local c = SPEC[x.spec] or SPEC.PASS
           row.l:ClearAllPoints() row.r:ClearAllPoints() row.bg:ClearAllPoints()
-          row.l:SetPoint("TOPLEFT", f, "TOPLEFT", 26, -110 - (i - 1) * 13)
-          row.r:SetPoint("TOPRIGHT", f, "TOPRIGHT", -26, -110 - (i - 1) * 13)
-          row.bg:SetPoint("TOPLEFT", f, "TOPLEFT", 22, -110 - (i - 1) * 13 + 1)
-          row.bg:SetPoint("TOPRIGHT", f, "TOPRIGHT", -22, -110 - (i - 1) * 13 + 1)
+          row.l:SetPoint("TOPLEFT", f, "TOPLEFT", 26, -130 - (i - 1) * 13)
+          row.r:SetPoint("TOPRIGHT", f, "TOPRIGHT", -26, -130 - (i - 1) * 13)
+          row.bg:SetPoint("TOPLEFT", f, "TOPLEFT", 22, -130 - (i - 1) * 13 + 1)
+          row.bg:SetPoint("TOPRIGHT", f, "TOPRIGHT", -22, -130 - (i - 1) * 13 + 1)
           -- the winner: the first in line for each copy (TM rolls: not known yet)
           local wins = x.pr and i <= (f.copies or 1) and not (i == MAXR and n > MAXR)
           if wins then row.bg:SetVertexColor(1, 0.82, 0, 0.16)
@@ -944,7 +945,8 @@ local function layoutRoll(f)
       end
       r.bids:SetText(string.format("|cffffd100%d bid%s|r%s", n, n == 1 and "" or "s", who))
       r.bids:Show()
-      h = ROLL_H + 14 + shown * 13 + 2
+      -- (the bids line at 116, the rows from 130, 13 apart, then the border)
+      h = 130 + shown * 13 + 14
     else
       r.bids:Hide()
     end
