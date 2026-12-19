@@ -129,6 +129,8 @@ def icon_tile(path, w, h):
 
 
 _tex = {}
+# a hook drawing stand-ins for the game's own textures (None: they're left out)
+STANDIN = None
 
 
 def own_texture(path, w, h, tint):
@@ -207,6 +209,8 @@ def draw(path, out):
                 if iw > 3 and ih > 3:
                     tile = icon_tile(tex, iw, ih)
                     img.paste(tile, (int(x0), int(y0)), tile)
+            elif STANDIN and tex and STANDIN(d, img, tex, c, (x0, y0, x1, y1), row):
+                pass  # (a stand-in for a game texture: tests/readme_blizz.py)
             elif c and (not tex or "WHITE8X8" in tex):
                 d.rectangle((x0, y0, x1, y1), fill=c)
         elif kind == "TEXT":
