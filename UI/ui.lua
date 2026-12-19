@@ -3112,8 +3112,9 @@ function UI.BlizzToggle(b)
     -- own highlight is a blue block on some clients)
     hl:SetTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight")
     if hl.SetBlendMode then hl:SetBlendMode("ADD") end
-    hl:SetAlpha(0.6)
-    hl:SetPoint("TOPLEFT", b, "TOPLEFT", 8, 2) hl:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", -8, 0)
+    hl:SetAlpha(0.5)
+    -- (inside the tab's art: a resting tab's top edge is lower than its box)
+    hl:SetPoint("TOPLEFT", b, "TOPLEFT", 4, -14) hl:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", -4, 2)
     b.blzTabHl = hl
   end
   function b:SetTabActive(on)
