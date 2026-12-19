@@ -718,7 +718,8 @@ local function rollArt(f)
   -- taller, and at full size its tail lay across the bid buttons)
   -- (its claw clear of the bid buttons, which are drawn over it)
   dragon:SetWidth(96) dragon:SetHeight(96)
-  dragon:SetPoint("TOPLEFT", f, "TOPLEFT", -24, 14)
+  -- (its body just outside the border's left edge, not crossed by it)
+  dragon:SetPoint("TOPLEFT", f, "TOPLEFT", -30, 14)
   r.dragon = dragon
   local slot = holder:CreateTexture(nil, "OVERLAY")
   slot:SetTexture("Interface\\Buttons\\UI-Quickslot2")
@@ -767,7 +768,7 @@ local function rollOn(f, on)
   for _, t in pairs({ r.dragon, r.slot, r.plate, r.rim, r.secs }) do if on then t:Show() else t:Hide() end end
   if not on then
     r.bids:Hide()
-    for _, row in ipairs(r.bidRows or {}) do row.l:Hide() row.r:Hide() end
+    for _, row in ipairs(r.bidRows or {}) do row.l:Hide() row.r:Hide() row.bg:Hide() end
   end
   f.blzStoneOff = on and true or nil
   if on then
@@ -893,11 +894,15 @@ local function layoutRoll(f)
       local row = r.bidRows[i]
       if i <= shown and not row then
         row = {}
+        -- (every other row a little lighter; the winner's in gold)
+        row.bg = r.holder:CreateTexture(nil, "BACKGROUND")
+        row.bg:SetTexture(1, 1, 1, 1)
+        row.bg:SetHeight(13)
         row.l = S().text(r.holder, "GameFontHighlightSmall", 1, 1, 1, "LEFT")
-        row.l:SetWidth(ROLL_W - 120) row.l:SetHeight(12)
+        row.l:SetWidth(ROLL_W - 160) row.l:SetHeight(12)
         row.l.sepgpTruncates = true
         row.r = S().text(r.holder, "GameFontHighlightSmall", 0.75, 0.75, 0.75, "RIGHT")
-        row.r:SetWidth(70) row.r:SetHeight(12)
+        row.r:SetWidth(110) row.r:SetHeight(12)
         r.bidRows[i] = row
       end
       if row then
@@ -905,19 +910,28 @@ local function layoutRoll(f)
           local x = rows[i]
           local e = x.e
           local c = SPEC[x.spec] or SPEC.PASS
-          row.l:ClearAllPoints() row.r:ClearAllPoints()
+          row.l:ClearAllPoints() row.r:ClearAllPoints() row.bg:ClearAllPoints()
           row.l:SetPoint("TOPLEFT", f, "TOPLEFT", 26, -110 - (i - 1) * 13)
           row.r:SetPoint("TOPRIGHT", f, "TOPRIGHT", -26, -110 - (i - 1) * 13)
+          row.bg:SetPoint("TOPLEFT", f, "TOPLEFT", 22, -110 - (i - 1) * 13 + 1)
+          row.bg:SetPoint("TOPRIGHT", f, "TOPRIGHT", -22, -110 - (i - 1) * 13 + 1)
+          -- the winner: the first in line for each copy (TM rolls: not known yet)
+          local wins = x.pr and i <= (f.copies or 1) and not (i == MAXR and n > MAXR)
+          if wins then row.bg:SetVertexColor(1, 0.82, 0, 0.16)
+          elseif math.mod(i, 2) == 0 then row.bg:SetVertexColor(1, 1, 1, 0.06)
+          else row.bg:SetVertexColor(1, 1, 1, 0) end
+          row.bg:Show()
           if i == MAXR and n > MAXR then
             row.l:SetText(string.format("|cffa8a8a8+%d more|r", n - MAXR + 1)) row.r:SetText("")
           else
             row.l:SetText(string.format("|cff%s%s|r  |cff%s%s|r%s", classHex(e[2]), e[1] or "?", c.hex, x.spec,
               (e[1] == me) and " |cffa8a8a8(you)|r" or ""))
-            row.r:SetText(x.pr and string.format("PR %.2f", tonumber(e[5]) or 0) or "roll")
+            local prText = x.pr and string.format("PR %.2f", tonumber(e[5]) or 0) or "roll"
+            row.r:SetText(wins and ("|cffffd100" .. (f.closed and "Winner" or "Winning") .. "|r  ·  " .. prText) or prText)
           end
           row.l:Show() row.r:Show()
         else
-          row.l:Hide() row.r:Hide()
+          row.l:Hide() row.r:Hide() row.bg:Hide()
         end
       end
     end
