@@ -1368,7 +1368,8 @@ function UI.BlizzDepth(frame)
   -- stands apart from the window's stone round it
   if UI.BLZ_INSET and frame.GetScript then
     -- (darkened further: the rows' text reads clearly on it)
-    local tiles = UI.BlizzTiles(frame, UI.BLZ_INSET, 128, 3, nil, 0.35, 0.35, 0.35)
+    -- (as dark as the loot window's box, for every sunken panel)
+    local tiles = UI.BlizzTiles(frame, UI.BLZ_INSET, 128, 3, nil, 0.16, 0.16, 0.16)
     frame.blzInsetTiles = tiles
     -- (hidden and shown with the shadows)
     local hold = { tiles = tiles }

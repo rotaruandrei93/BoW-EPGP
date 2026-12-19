@@ -831,6 +831,7 @@ function LW:Frame()
     if box.blzInsetTiles then box.blzInsetTiles.rgb = { 0.16, 0.16, 0.16 } box.blzInsetTiles.lay() end
     -- (the card's own shadows hidden: these deeper ones instead)
     if box.blzDepth then for k = 1, 4 do if box.blzDepth[k] then box.blzDepth[k]:Hide() box.blzDepth[k].Show = function() end end end end
+    for _, x in ipairs(box.blzDeep or {}) do x:Hide() x.Show = function() end end
     local top = shade()
     top:SetPoint("TOPLEFT", box, "TOPLEFT", 3, -3) top:SetPoint("TOPRIGHT", box, "TOPRIGHT", -3, -3)
     top:SetHeight(34)
