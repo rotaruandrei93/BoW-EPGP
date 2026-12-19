@@ -391,7 +391,12 @@ function K.headSeg(h, items, onPick)
     local tw = math.max(sw(h.title), 60)
     -- (the Blizzard look: the game's tabs reach below their button; up a
     -- little, their ledge clear of the line under the title)
-    self:SetPoint("TOPLEFT", h.box, "TOPRIGHT", 10 + tw + 12, UI.Blizz() and 9 or 2)
+    if UI.Blizz() then
+      -- (red buttons, standing free: level with the title's middle)
+      self:SetPoint("LEFT", h.title, "LEFT", tw + 14, 0)
+    else
+      self:SetPoint("TOPLEFT", h.box, "TOPRIGHT", 10 + tw + 12, 2)
+    end
     h:Fit()
   end
   s:Place()
