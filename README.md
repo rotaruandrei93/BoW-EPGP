@@ -203,6 +203,7 @@ Prefer the game's own windows? Open **Settings → Windows & Text → Look** and
 - Nothing moves or animates. Things appear at once, as the game's windows do; only the "You won!" banner and the light behind the Rankings winner still play.
 - It uses the textures already in your game client. Nothing of Blizzard's is shipped with the addon.
 
+<p align="center"><img src="docs/images/blizzard-standings.png" alt="Standings in the Blizzard look" width="95%"></p>
 <p align="center">
   <img src="docs/images/blizzard-loot.png" alt="The loot window in the Blizzard look" width="52%">
   <img src="docs/images/blizzard-bid.png" alt="The bid window in the Blizzard look" width="40%">
