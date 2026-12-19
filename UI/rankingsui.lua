@@ -1256,7 +1256,7 @@ local function footer(p)
     rb.icon:SetVertexColor(1, 0.82, 0)
   end
   -- (its middle level with the line of text, which sits at the foot's bottom)
-  rb:SetPoint("LEFT", p.foot, "BOTTOMRIGHT", 6, 6)
+  rb:SetPoint("LEFT", p.foot, "BOTTOMRIGHT", 6, 4)
   -- (its name on hover)
   local enter, leave = rb:GetScript("OnEnter"), rb:GetScript("OnLeave")
   rb:SetScript("OnEnter", function()
