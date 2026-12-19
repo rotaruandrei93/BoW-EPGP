@@ -1097,6 +1097,14 @@ local function fitText(r, rightW, st)
   local sw = (st and (r.state:GetStringWidth() or 0) + 6 or 0) + rightW
   local textW = W - (PAD + 45) - PAD - sw - 4
   r.name:SetWidth(textW) r.info:SetWidth(textW) r.tags:SetWidth(textW)
+  -- the name and the lines under it, together on the row's middle (the
+  -- icon's and its name plate's)
+  local lines = ((r.tags:GetText() or "") ~= "") and 3 or 2
+  local h = 14 + (lines - 1) * 14
+  r.name:ClearAllPoints()
+  local rh = r:GetHeight() or ROW_H
+  if rh < 20 then rh = ROW_H end
+  r.name:SetPoint("TOPLEFT", r, "TOPLEFT", PAD + 45, -math.floor((rh - h) / 2))
 end
 local function qName(e)
   local q = quality(e.quality)
