@@ -705,6 +705,7 @@ function LW:Frame()
     sep:SetHeight(1)
     sep:SetPoint("BOTTOMLEFT", r, "BOTTOMLEFT", 0, 0)
     sep:SetPoint("BOTTOMRIGHT", r, "BOTTOMRIGHT", 0, 0)
+    r.sep = sep
     local frame = r:CreateTexture(nil, "ARTWORK")
     frame:SetWidth(34) frame:SetHeight(34)
     frame:SetPoint("LEFT", r, "LEFT", PAD - 1, 0)
@@ -821,7 +822,37 @@ function LW:Frame()
     U.flat(box, 0.05, 0.05, 0.06, 0.9, 0.18, 0.18, 0.2)
     if U.paintCard then U.paintCard(box) end
     if box.SetFrameLevel and f.GetFrameLevel then box:SetFrameLevel(f:GetFrameLevel() or 1) end
+    -- (deeper than a page's card: darker inside, a long shadow from the
+    -- top and left edges, a light rim on the bottom and right)
+    box.flatBg = { 0, 0, 0, 0.75 }
+    if box.blzSetBg then box.blzSetBg(box, 0, 0, 0, 0.75) else box:SetBackdropColor(0, 0, 0, 0.75) end
+    local function shade(layer) local t = box:CreateTexture(nil, layer or "BORDER") t:SetTexture("Interface\\Buttons\\WHITE8X8") return t end
+    local top = shade()
+    top:SetPoint("TOPLEFT", box, "TOPLEFT", 3, -3) top:SetPoint("TOPRIGHT", box, "TOPRIGHT", -3, -3)
+    top:SetHeight(22)
+    top:SetGradientAlpha("VERTICAL", 0, 0, 0, 0, 0, 0, 0, 0.85)
+    local left = shade()
+    left:SetPoint("TOPLEFT", box, "TOPLEFT", 3, -3) left:SetPoint("BOTTOMLEFT", box, "BOTTOMLEFT", 3, 3)
+    left:SetWidth(14)
+    left:SetGradientAlpha("HORIZONTAL", 0, 0, 0, 0.7, 0, 0, 0, 0)
+    local bottom = shade("ARTWORK")
+    bottom:SetPoint("BOTTOMLEFT", box, "BOTTOMLEFT", 3, 3) bottom:SetPoint("BOTTOMRIGHT", box, "BOTTOMRIGHT", -3, 3)
+    bottom:SetHeight(1) bottom:SetVertexColor(1, 1, 1, 0.16)
+    local right = shade("ARTWORK")
+    right:SetPoint("TOPRIGHT", box, "TOPRIGHT", -3, -3) right:SetPoint("BOTTOMRIGHT", box, "BOTTOMRIGHT", -3, 3)
+    right:SetWidth(1) right:SetVertexColor(1, 1, 1, 0.12)
     for _, r in ipairs(f.rows) do
+      -- a fine groove under each row: a dark line over a faint light one
+      if r.sep then
+        r.sep.Show = nil
+        r.sep:SetTexture(0, 0, 0, 0.7)
+        r.sep:ClearAllPoints()
+        r.sep:SetPoint("BOTTOMLEFT", r, "BOTTOMLEFT", 8, 1) r.sep:SetPoint("BOTTOMRIGHT", r, "BOTTOMRIGHT", -8, 1)
+        local lite = r:CreateTexture(nil, "BORDER")
+        lite:SetTexture(1, 1, 1, 0.07) lite:SetHeight(1)
+        lite:SetPoint("TOPLEFT", r.sep, "BOTTOMLEFT", 0, 0) lite:SetPoint("TOPRIGHT", r.sep, "BOTTOMRIGHT", 0, 0)
+        r.sepLite = lite
+      end
       if r.plate then r.plate:Hide() r.plate.Show = function() end end
       if r.SetFrameLevel then r:SetFrameLevel((box:GetFrameLevel() or 1) + 1) end
     end
@@ -1056,8 +1087,17 @@ function LW:Refresh()
       r:Hide()
     end
   end
-  -- the rows' box: from the first row to the last, 4 round them
+  -- the rows' box: from the first row to the last, 4 round them; a groove
+  -- between rows (none under the last)
   if f.rowBox then
+    local lastR
+    for i = 1, MAXROWS do
+      local rr = f.rows[i]
+      if rr.sepLite then
+        if rr.e then rr.sep:Show() rr.sepLite:Show() lastR = rr else rr.sep:Hide() rr.sepLite:Hide() end
+      end
+    end
+    if lastR then lastR.sep:Hide() lastR.sepLite:Hide() end
     if y > HEAD then
       f.rowBox:ClearAllPoints()
       f.rowBox:SetPoint("TOPLEFT", f, "TOPLEFT", 5, -(HEAD - 7))
