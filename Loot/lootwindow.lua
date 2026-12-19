@@ -814,6 +814,20 @@ function LW:Frame()
     f.rows[i] = r
   end
 
+  -- the Blizzard look: the rows in one sunken box, as the pages' lists
+  if blz then
+    local box = CreateFrame("Frame", nil, f)
+    box.blzSkip = nil
+    U.flat(box, 0.05, 0.05, 0.06, 0.9, 0.18, 0.18, 0.2)
+    if U.paintCard then U.paintCard(box) end
+    if box.SetFrameLevel and f.GetFrameLevel then box:SetFrameLevel(f:GetFrameLevel() or 1) end
+    for _, r in ipairs(f.rows) do
+      if r.plate then r.plate:Hide() r.plate.Show = function() end end
+      if r.SetFrameLevel then r:SetFrameLevel((box:GetFrameLevel() or 1) + 1) end
+    end
+    box:Hide()
+    f.rowBox = box
+  end
   -- the strip under the rows: Take the Rest, Call Bids on All (gold, last);
   -- who D/E and Bank are under them
   local sline = f:CreateTexture(nil, "ARTWORK")
@@ -1041,6 +1055,16 @@ function LW:Refresh()
       r.e = nil
       r:Hide()
     end
+  end
+  -- the rows' box: from the first row to the last, 4 round them
+  if f.rowBox then
+    if y > HEAD then
+      f.rowBox:ClearAllPoints()
+      f.rowBox:SetPoint("TOPLEFT", f, "TOPLEFT", 6, -(HEAD - 4))
+      f.rowBox:SetPoint("BOTTOMRIGHT", f, "TOPRIGHT", -6, -(y + 4))
+      f.rowBox:Show()
+    else f.rowBox:Hide() end
+    y = y + 4
   end
   -- the strip
   -- (shown or hidden only on a change: hiding mid-click loses the click)
