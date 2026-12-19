@@ -56,6 +56,8 @@ local function tile(parent)
   edge:SetWidth(2)
   edge:SetPoint("TOPLEFT", t, "TOPLEFT", 1, -1) edge:SetPoint("BOTTOMLEFT", t, "BOTTOMLEFT", 1, 1)
   t.edge = edge
+  -- (the Blizzard look: no stripe; the game's boxes have none)
+  if UI.Blizz() then edge:Hide() edge.Show = function() end end
   return t
 end
 
@@ -124,24 +126,33 @@ end
 
 -- wipes as small red squares (up to 10, then "+n")
 local function pips(r, x, n)
+  local blzPips = sepgp_ui.Blizz()
+  local step = blzPips and 11 or 9
   for k = 1, math.max(table.getn(r.pips), math.min(n, 10)) do
     local p = r.pips[k]
     if not p then
       p = r:CreateTexture(nil, "ARTWORK")
-      p:SetTexture(WHITE)
-      p:SetWidth(6) p:SetHeight(6)
+      if blzPips then
+        -- (the Blizzard look: the game's skull raid mark, not a red square)
+        p:SetTexture("Interface\\TargetingFrame\\UI-RaidTargetingIcons")
+        p:SetTexCoord(0.75, 1, 0.25, 0.5)
+        p:SetWidth(11) p:SetHeight(11)
+      else
+        p:SetTexture(WHITE)
+        p:SetWidth(6) p:SetHeight(6)
+        p:SetVertexColor(0.86, 0.3, 0.26, 1)
+      end
       r.pips[k] = p
     end
     if k <= math.min(n, 10) then
       p:ClearAllPoints()
-      p:SetPoint("LEFT", r, "LEFT", x + (k - 1) * 9, 0)
-      p:SetVertexColor(0.86, 0.3, 0.26, 1)
+      p:SetPoint("LEFT", r, "LEFT", x + (k - 1) * step, 0)
       p:Show()
     else
       p:Hide()
     end
   end
-  return x + math.min(n, 10) * 9
+  return x + math.min(n, 10) * step
 end
 
 -- fill c with `items` (each { cells = { text, ... }, icon=, link=, alpha=, wipes= })
