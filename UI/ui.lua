@@ -6717,7 +6717,17 @@ function UI.builders.prefs(p)
         else b:SetPoint("TOPLEFT", p, "TOPLEFT", 0, -y) y = y + 28 end
       end
     end
-    if p.navBox then p.navBox:SetHeight(y + 12) end
+    -- (down the whole side to the footer, as the other pages' side menus;
+    -- at least as tall as its sections need)
+    if p.navBox then
+      p.navBox:SetHeight(y + 12)
+      local win = UI.frame
+      if win then
+        p.navBox:ClearAllPoints()
+        p.navBox:SetPoint("TOPLEFT", p, "TOPLEFT", 0, 0)
+        p.navBox:SetPoint("BOTTOMLEFT", win, "BOTTOMLEFT", UI.PadX(), 40)
+      end
+    end
     for k, b in pairs(p.sectionButtons) do
       local on = k == p.section
       b.bgColor = on and bg or { 0.08, 0.08, 0.09 }
