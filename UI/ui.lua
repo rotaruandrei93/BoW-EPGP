@@ -195,7 +195,7 @@ function UI.BlizzWindow(f)
     -- one border at twice its size was blurred)
     f:SetBackdrop(UI.BLZ_SOLID)
     UI.MetalFrame(f)
-    local IN = 4
+    local IN = UI.GameArt() and 2 or 4
     -- (the client doesn't repeat a texture past its edge: one texture
     -- per tile, in a grid, the last ones cut to fit)
     -- (our own stone: the game's FrameGeneral stone isn't in every client)
@@ -982,8 +982,91 @@ local function metalTex(m, layer, l, r, t, b)
   tx:SetTexCoord(l, r, t, b)
   return tx
 end
+-- The game's own metal frame (Interface\FrameGeneral\UI-Frame: its corners
+-- and its close button's box; _UI-Frame and !UI-Frame: its edges), used
+-- when the client has it (as Turtle WoW's does); our own art otherwise.
+-- Numbers are the pieces' pixels in those files.
+UI.BLZ_GF = "Interface\\FrameGeneral\\UI-Frame"
+UI.BLZ_GF_H = "Interface\\FrameGeneral\\_UI-Frame"
+UI.BLZ_GF_V = "Interface\\FrameGeneral\\!UI-Frame"
+function UI.GameArt()
+  if UI.gameArt == nil then
+    local f = CreateFrame("Frame", nil, UIParent)
+    local tx = f:CreateTexture(nil, "BACKGROUND")
+    -- (a client that doesn't say whether a file loaded: our own art)
+    local reports = tx:SetTexture("Interface\\DialogFrame\\UI-DialogBox-Background")
+    UI.gameArt = (reports and tx:SetTexture(UI.BLZ_GF)) and true or false
+    f:Hide()
+  end
+  return UI.gameArt
+end
+-- a piece of the game's frame: `file` the atlas (128 square) or an edge
+-- file, `px` its pixels (x0, x1, y0, y1), `fw`/`fh` the file's size
+local function gfTex(m, file, fw, fh, x0, x1, y0, y1, flip, layer)
+  local tx = m:CreateTexture(nil, layer or "OVERLAY")
+  tx:SetTexture(file)
+  local l, r = x0 / fw, x1 / fw
+  if flip then l, r = r, l end
+  tx:SetTexCoord(l, r, y0 / fh, y1 / fh)
+  return tx
+end
+-- the frame's line runs 2 in from the window's edge all round (the pieces
+-- that reach further out hang past it); a title band from 2 to 20 down
+local function gameFrame(f, m)
+  local GF, H, V = UI.BLZ_GF, UI.BLZ_GF_H, UI.BLZ_GF_V
+  local function at(tx, p, x, y, w, h)
+    tx:SetWidth(w) tx:SetHeight(h)
+    tx:SetPoint(p, m, p, x, y)
+  end
+  -- the top corners, without a title band
+  at(gfTex(m, GF, 128, 128, 80, 114, 37, 56), "TOPLEFT", -5, 0, 34, 19)
+  at(gfTex(m, GF, 128, 128, 80, 114, 37, 56, true), "TOPRIGHT", 6, 0, 34, 19)
+  local top = gfTex(m, H, 256, 128, 0, 256, 27, 36)
+  top:SetHeight(9)
+  top:SetPoint("TOPLEFT", m, "TOPLEFT", 29, 0) top:SetPoint("TOPRIGHT", m, "TOPRIGHT", -28, 0)
+  local left = gfTex(m, V, 64, 256, 22, 38, 0, 256)
+  left:SetWidth(16)
+  left:SetPoint("TOPLEFT", m, "TOPLEFT", -5, -19) left:SetPoint("BOTTOMLEFT", m, "BOTTOMLEFT", -5, 12)
+  local right = gfTex(m, V, 64, 256, 10, 19, 0, 256)
+  right:SetWidth(9)
+  right:SetPoint("TOPRIGHT", m, "TOPRIGHT", 0, -19) right:SetPoint("BOTTOMRIGHT", m, "BOTTOMRIGHT", 0, 12)
+  local bottom = gfTex(m, H, 256, 128, 0, 256, 69, 79)
+  bottom:SetHeight(10)
+  bottom:SetPoint("BOTTOMLEFT", m, "BOTTOMLEFT", 13, 0) bottom:SetPoint("BOTTOMRIGHT", m, "BOTTOMRIGHT", -12, 0)
+  at(gfTex(m, GF, 128, 128, 16, 28, 100, 112), "BOTTOMRIGHT", 0, 0, 12, 12)
+  at(gfTex(m, GF, 128, 128, 16, 28, 100, 112, true), "BOTTOMLEFT", 1, 0, 12, 12)
+  m.game = true
+end
+-- a title band's pieces over those (they hide with the band): its corner
+-- with the junction, its foot's line, the close button's box at its end
+local function gameTitle(holder, f)
+  local GF, H = UI.BLZ_GF, UI.BLZ_GF_H
+  local tl = gfTex(holder, GF, 128, 128, 80, 114, 37, 63)
+  tl:SetWidth(34) tl:SetHeight(26)
+  tl:SetPoint("TOPLEFT", f, "TOPLEFT", -5, 0)
+  local tr = gfTex(holder, GF, 128, 128, 80, 113, 2, 35)
+  tr:SetWidth(33) tr:SetHeight(33)
+  tr:SetPoint("TOPRIGHT", f, "TOPRIGHT", 0, 0)
+  local foot = gfTex(holder, H, 256, 128, 0, 256, 56, 65)
+  foot:SetHeight(9)
+  foot:SetPoint("TOPLEFT", f, "TOPLEFT", 29, -18) foot:SetPoint("TOPRIGHT", f, "TOPRIGHT", -33, -18)
+  -- (the left edge on down from the corner's foot)
+  local left = gfTex(holder, UI.BLZ_GF_V, 64, 256, 22, 38, 0, 7)
+  left:SetWidth(16) left:SetHeight(7)
+  left:SetPoint("TOPLEFT", f, "TOPLEFT", -5, -19)
+end
 function UI.MetalFrame(f, T)
   if f.blzMetal then f.blzMetal:Show() return f.blzMetal end
+  if not T and UI.GameArt() then
+    local m = CreateFrame("Frame", nil, f)
+    m.blzSkip = true
+    m:SetAllPoints(f)
+    if m.SetFrameLevel and f.GetFrameLevel then m:SetFrameLevel((f:GetFrameLevel() or 0) + 12) end
+    gameFrame(f, m)
+    m.T = UI.BLZ_T
+    f.blzMetal = m
+    return m
+  end
   T = T or UI.BLZ_T
   local C = 2 * T
   local m = CreateFrame("Frame", nil, f)
@@ -1033,6 +1116,16 @@ end
 -- edge) or, `bottom`, from its bottom (its bottom edge); a knot at each end
 function UI.MetalH(holder, f, y, bottom)
   local T = UI.BLZ_T
+  if f.blzMetal and f.blzMetal.game then
+    -- (the line 2 down its 9: a bar whose middle is where ours is)
+    local p = bottom and "BOTTOM" or "TOP"
+    local tx = gfTex(holder, UI.BLZ_GF_H, 256, 128, 0, 256, 56, 65, nil, "ARTWORK")
+    tx:SetHeight(9)
+    local yy = bottom and y + T / 2 - 7 or y - T / 2 + 2
+    tx:SetPoint(p .. "LEFT", f, p .. "LEFT", 2, yy)
+    tx:SetPoint(p .. "RIGHT", f, p .. "RIGHT", -2, yy)
+    return tx
+  end
   local p = bottom and "BOTTOM" or "TOP"
   local tx = metalTex(holder, "ARTWORK", 0.75, 1, 0, 0.5)
   tx:SetHeight(T)
@@ -1062,7 +1155,26 @@ end
 function UI.BlizzTitleBar(f, close, h, fill)
   h = h or 28
   local T = UI.BLZ_T
-  UI.MetalFrame(f)
+  local m = UI.MetalFrame(f)
+  if m.game then
+    local bar = CreateFrame("Frame", nil, f)
+    bar.blzSkip = true
+    bar:SetPoint("TOPLEFT", f, "TOPLEFT", 3, -3)
+    bar:SetPoint("TOPRIGHT", f, "TOPRIGHT", -3, -3)
+    bar:SetHeight(17)
+    local bg = bar:CreateTexture(nil, "BACKGROUND")
+    bg:SetAllPoints(bar)
+    bg:SetTexture(0, 0, 0, fill or 0.55)
+    bar.bg = bg
+    if bar.SetFrameLevel and f.GetFrameLevel then bar:SetFrameLevel((f:GetFrameLevel() or 0) + 1) end
+    local mt = UI.MetalHolder(bar, f)
+    gameTitle(mt, f)
+    bar.metal, bar.h, bar.game = mt, 17, true
+    f.blzRim = nil
+    f.blzBar = bar
+    if close then UI.BlizzBarClose(close, bar) end
+    return bar
+  end
   local bar = CreateFrame("Frame", nil, f)
   bar.blzSkip = true
   bar:SetPoint("TOPLEFT", f, "TOPLEFT", T, -T)
@@ -1084,7 +1196,7 @@ function UI.BlizzTitleBar(f, close, h, fill)
 end
 -- what a title band's texts keep clear of on the close button's left (the
 -- bar between)
-function UI.BarGap() return UI.BLZ_T + 8 end
+function UI.BarGap() return UI.gameArt and 18 or UI.BLZ_T + 8 end
 -- a close button at a title band's right end: the game's X alone, filling
 -- its section, an iron bar on its left (no frame of its own)
 function UI.BlizzBarClose(close, bar)
@@ -1102,8 +1214,19 @@ function UI.BlizzBarClose(close, bar)
     local tx = close[g] and close[g](close)
     if tx and tx.ClearAllPoints then tx:ClearAllPoints() tx:SetAllPoints(close) end
   end
-  if close.SetFrameLevel and bar.GetFrameLevel then close:SetFrameLevel((bar:GetFrameLevel() or 0) + 2) end
-  if bar.metal and not bar.closeBar then
+  if bar.game then
+    -- (in the game frame's box at the band's end: 19 square, its middle
+    -- 12 in from the window's right edge, 11 down)
+    close:ClearAllPoints()
+    close:SetPoint("CENTER", bar:GetParent(), "TOPRIGHT", -12, -11)
+    close:SetWidth(19) close:SetHeight(19)
+  end
+  if close.SetFrameLevel and bar.GetFrameLevel then
+    local lv = (bar:GetFrameLevel() or 0) + 2
+    if bar.metal and bar.metal.GetFrameLevel then lv = (bar.metal:GetFrameLevel() or 0) + 1 end
+    close:SetFrameLevel(lv)
+  end
+  if bar.metal and not bar.closeBar and not bar.game then
     local f = bar:GetParent()
     bar.closeBar = UI.MetalV(bar.metal, f, -(T + 3 + s + 3 + T / 2), -T / 2, -(T + h + T / 2))
   end
@@ -1443,7 +1566,7 @@ function UI.BlizzClose(c, x)
   c:SetBackdropColor(0, 0, 0, 1)
   c:SetBackdropBorderColor(1, 1, 1, 1)
   c.SetBackdropColor, c.SetBackdropBorderColor = nop, nop
-  UI.MetalFrame(c, 4)
+  if not UI.GameArt() then UI.MetalFrame(c, 4) end
   if x then x:Hide() end
   c:SetWidth(30) c:SetHeight(30)
   c:SetNormalTexture("Interface\\Buttons\\UI-Panel-MinimizeButton-Up")
@@ -2754,7 +2877,7 @@ end
 -- a row higher (the window is that much shorter); the side menus as the
 -- auction house's filters, gold names in a thin box, the picked one on a
 -- blue bar.
-function UI.TopY() return UI.Blizz() and 46 + UI.BLZ_MORE or 76 end
+function UI.TopY() return UI.Blizz() and (UI.gameArt and 36 or 46 + UI.BLZ_MORE) or 76 end
 -- the space inside the window's sides: more inside the game's thick border
 function UI.PadX() return UI.Blizz() and 20 + UI.BLZ_MORE or 14 end
 local TAB_TEX = "Interface\\PaperDollInfoFrame\\UI-Character-"
@@ -2990,8 +3113,8 @@ function UI:Create()
     self.blzTitleBar = bar
     local plate = CreateFrame("Frame", nil, f)
     plate.blzSkip = true
-    plate:SetWidth(190) plate:SetHeight(36)
-    plate:SetPoint("TOP", f, "TOP", 0, 10)
+    plate:SetWidth(190) plate:SetHeight(UI.GameArt() and 34 or 36)
+    plate:SetPoint("TOP", f, "TOP", 0, UI.GameArt() and 9 or 10)
     plate:SetBackdrop(UI.BLZ_SOLID)
     plate:SetBackdropColor(0.05, 0.045, 0.04, 1)
     if plate.SetFrameLevel then plate:SetFrameLevel((f:GetFrameLevel() or 0) + 15) end

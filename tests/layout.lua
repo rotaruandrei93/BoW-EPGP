@@ -10,6 +10,8 @@ local OUT = arg[2] or "out/layout"
 os.execute("mkdir -p " .. OUT)
 -- LAYOUT_THEME=blizzard: the screens in the Blizzard look
 if os.getenv("LAYOUT_THEME") == "blizzard" then sepgp_ui.blizzLatched = true end
+-- LAYOUT_GAMEART=1: with the client's own metal frame (Turtle's FrameGeneral files)
+if os.getenv("LAYOUT_GAMEART") then sepgp_ui.gameArt = true end
 
 local FONT = {
   GameFontNormal = 12, GameFontHighlight = 12, GameFontDisable = 12, GameFontNormalLarge = 16,

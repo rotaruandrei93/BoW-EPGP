@@ -2,7 +2,7 @@
 
 ## 5.8.31
 - **New: a Blizzard look.** Settings → Windows & Text → **Look**: **Modern** (the addon's own look, as before) or **Blizzard**, for those who prefer the classic UI:
-  - an iron frame on every window, popup and menu (the drop-down menus, the minimap menu, the soft-reserve prompts, the vault template), on the stone: a silver band with cut corners and rivets where bars meet it, after the game's later metal frames (our own art); the tooltip border on cards and inputs; a lone close button in a small iron frame;
+  - an iron frame on every window, popup and menu (the drop-down menus, the minimap menu, the soft-reserve prompts, the vault template), on the stone: a silver band with cut corners and rivets where bars meet it, the game's own metal frame (its FrameGeneral corners, edges and close-button box) where the client has it, as Turtle WoW's does, and our own drawing of it where it doesn't; the tooltip border on cards and inputs; a lone close button in a small iron frame;
   - its red panel buttons, drawn in three like the game's own (the rounded ends never stretch), with room for their text, the pressed and disabled states and the glow on hover;
   - its tick boxes, dropdown arrow and close button, and no rounded corners;
   - the game's gold for headings and the selected tab (the accent colour only applies to the Modern look), and no pfUI skin.

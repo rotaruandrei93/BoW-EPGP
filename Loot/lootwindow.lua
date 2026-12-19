@@ -610,7 +610,7 @@ function LW:Frame()
     -- the title bar after the portrait, its texts in its middle
     U.BlizzTitleBar(f, close, 28)
     if f.blzRim then f.blzRim:Hide() end
-    f.blzBar:SetPoint("TOPLEFT", f, "TOPLEFT", 52, -8)
+    f.blzBar:SetPoint("TOPLEFT", f, "TOPLEFT", 52, f.blzBar.game and -3 or -8)
     title:ClearAllPoints()
     title:SetPoint("LEFT", f.blzBar, "LEFT", 14, 0)
     more:ClearAllPoints()
