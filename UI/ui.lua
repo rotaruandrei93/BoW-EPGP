@@ -1376,7 +1376,15 @@ local function blizzBox(frame)
   frame.blzBox = true
   if frame.blzMenu then
     frame:SetBackdrop(UI.BLZ_MENU)
-    frame:SetBackdropColor(0, 0, 0, 0.9)
+    frame:SetBackdropColor(0, 0, 0, 1)
+    -- (nearly solid: the text easy to read over a busy window)
+    if not frame.blzMenuFill then
+      local fill = frame:CreateTexture(nil, "BACKGROUND")
+      fill:SetTexture(0, 0, 0, 0.8)
+      fill:SetPoint("TOPLEFT", frame, "TOPLEFT", 4, -4)
+      fill:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -4, 4)
+      frame.blzMenuFill = fill
+    end
     frame:SetBackdropBorderColor(0.8, 0.8, 0.8, 1)
     frame.SetBackdropColor, frame.SetBackdropBorderColor = function() end, function() end
     return
@@ -2064,13 +2072,26 @@ function UI:OpenMenu(owner, items, width, atCursor, onClose)
       r.line:SetHeight(1)
       r.line:SetPoint("LEFT", r, "LEFT", 6, 0)
       r.line:SetPoint("RIGHT", r, "RIGHT", -6, 0)
+      -- the Blizzard look: a groove, a dark line over a faint light one
+      if UI.Blizz() then
+        r.line2 = r:CreateTexture(nil, "ARTWORK")
+        r.line2:SetTexture(1, 1, 1, 1)
+        r.line2:SetHeight(1)
+        r.line2:SetPoint("TOPLEFT", r.line, "BOTTOMLEFT", 0, 0)
+        r.line2:SetPoint("TOPRIGHT", r.line, "BOTTOMRIGHT", 0, 0)
+      end
     end
     if r.line then
       if it.divider then
         local _, _, bd = UI:Accent()
         r.line:SetVertexColor(bd[1], bd[2], bd[3], 0.9)
         r.line:Show()
-      else r.line:Hide() end
+        if r.line2 then
+          r.line:SetVertexColor(0, 0, 0, 0.9)
+          r.line2:SetVertexColor(0.45, 0.45, 0.45, 0.6)
+          r.line2:Show()
+        end
+      else r.line:Hide() if r.line2 then r.line2:Hide() end end
     end
     r:SetHeight(it.divider and MENU_DIV or menuRow())
     r.label:SetText(it.divider and "" or it.text or "")
@@ -2094,6 +2115,8 @@ function UI:OpenMenu(owner, items, width, atCursor, onClose)
   local long = nItems > MENU_MAX
   if long then w = w + 8 end
   m.nItems, m.items, m.rowW = nItems, items, w - 2
+  -- (the Blizzard look: room for the game's knob beside the rows)
+  if long and UI.Blizz() then w = w + 8 m.rowW = w - 2 - 16 end
   m.first = 1
   if long then
     for i, it in ipairs(items) do
@@ -2132,14 +2155,28 @@ function UI:OpenMenu(owner, items, width, atCursor, onClose)
           tr:SetWidth(3)
           tr:SetPoint("TOPRIGHT", self, "TOPRIGHT", -3 - UI.MenuInset(), -3 - UI.MenuInset())
           tr:SetPoint("BOTTOMRIGHT", self, "BOTTOMRIGHT", -3 - UI.MenuInset(), 3 + UI.MenuInset())
+          -- the Blizzard look: the game's scroll knob on a dark track
+          if UI.Blizz() then
+            sb:SetTexture("Interface\\Buttons\\UI-ScrollBar-Knob")
+            sb:SetTexCoord(0.2, 0.8, 0.125, 0.875)
+            sb:SetWidth(12)
+            tr:SetTexture(0, 0, 0, 0.45) tr:SetWidth(10)
+            tr:ClearAllPoints()
+            tr:SetPoint("TOPRIGHT", self, "TOPRIGHT", -4 - UI.MenuInset(), -4 - UI.MenuInset())
+            tr:SetPoint("BOTTOMRIGHT", self, "BOTTOMRIGHT", -4 - UI.MenuInset(), 4 + UI.MenuInset())
+            sb.blz = true
+          end
           self.sbar, self.strack = sb, tr
         end
         local track = y
         local th = math.max(12, track * MENU_MAX / self.nItems)
+        -- (the game's knob keeps its own size)
+        if sb.blz then th = 18 track = track - 2 end
         local top = (track - th) * (self.first - 1) / math.max(1, self.nItems - MENU_MAX)
         sb:SetHeight(th)
         sb:ClearAllPoints()
-        sb:SetPoint("TOPRIGHT", self, "TOPRIGHT", -3 - UI.MenuInset(), -3 - UI.MenuInset() - top)
+        if sb.blz then sb:SetPoint("TOP", self.strack, "TOP", 0, -top)
+        else sb:SetPoint("TOPRIGHT", self, "TOPRIGHT", -3 - UI.MenuInset(), -3 - UI.MenuInset() - top) end
         sb:Show() self.strack:Show()
       elseif sb then
         sb:Hide() self.strack:Hide()
