@@ -511,8 +511,10 @@ local function lineTab(parent, label, onClick)
   if blz then
     line:Hide() line.Show = function() end
     UI.BlizzToggle(b)
+    -- (red buttons: the bar under them is its own box, not a tab's panel)
+    b:AsButton(true)
     b:SetHeight(22)
-    b:SetWidth(math.floor((fs:GetStringWidth() or 50) + 24))
+    b:SetWidth(math.floor((fs:GetStringWidth() or 50) + 30))
   end
   function b:Paint(on)
     self.on = on and true or nil
@@ -536,10 +538,9 @@ local function viewTabs(p)
   local seg = K.seg(p, views, function(key)
     p.view = key UI:State().rankView = key p.grow = true p:Refresh()
   end, 22)
-  -- (the Blizzard look: 8 down, the tabs' feet over the bar's or the cards' top edge)
-  seg:SetPoint("TOPLEFT", p, "TOPLEFT", 0, UI.Blizz() and -8 or 0)
+  -- (the Blizzard look: red buttons, 2 up, clear of the bar under them)
+  seg:SetPoint("TOPLEFT", p, "TOPLEFT", 0, UI.Blizz() and 2 or 0)
   seg.kitStatic = true
-  seg:NoGround()
   p.viewSeg = seg
   p.views = {}
   for _, v in ipairs(views) do
@@ -594,7 +595,7 @@ local function viewTabs(p)
   for _, m in ipairs({ { "records", "Records" }, { "consumes", "Consumes" }, { "tanks", "Tanks" }, { "hps", "Healing" }, { "dps", "Damage" } }) do
     local key = m[1]
     local b = lineTab(p, m[2], function() p.metric = key UI:State().rankMetric = key p.grow = true p:Refresh() end)
-    if prev then b:SetPoint("RIGHT", prev, "LEFT", UI.Blizz() and -2 or -14, 0) else b:SetPoint("TOPRIGHT", p, "TOPRIGHT", -2, UI.Blizz() and -8 or 0) end
+    if prev then b:SetPoint("RIGHT", prev, "LEFT", UI.Blizz() and -4 or -14, 0) else b:SetPoint("TOPRIGHT", p, "TOPRIGHT", -2, UI.Blizz() and 2 or 0) end
     p.metrics[key] = b
     prev = b
   end
@@ -715,8 +716,8 @@ local function pickers(p)
   -- Pull, then Wipes); the class and "..." (the actions) on its right
   local bar = CreateFrame("Frame", nil, p)
   -- (the Blizzard look: a little taller, its menus clear of its edges)
-  bar:SetPoint("TOPLEFT", p, "TOPLEFT", 0, UI.Blizz() and -30 or -29)
-  bar:SetWidth(W) bar:SetHeight(UI.Blizz() and 28 or 26)
+  bar:SetPoint("TOPLEFT", p, "TOPLEFT", 0, UI.Blizz() and -24 or -29)
+  bar:SetWidth(W) bar:SetHeight(UI.Blizz() and 34 or 26)
   K.flat(bar, 0.075, 0.07, 0.06, 1, 0.17, 0.16, 0.14)
   bar:SetFrameLevel(p:GetFrameLevel())
   p.bar = bar
@@ -873,7 +874,7 @@ fitRows = function(p)
   end
   -- (the Blizzard look's tabs: room for their ends, side by side)
   local blz = UI.Blizz()
-  local pad, gap, room = blz and 24 or 16, blz and 2 or 14, W - left() - 12
+  local pad, gap, room = blz and 28 or 16, blz and 4 or 14, W - left() - 12
   if need(pad, gap) > room then gap = blz and 1 or 6 end
   if need(pad, gap) > room then pad = blz and 16 or 8 end
   if need(pad, gap) > room then guild:SetLabel("Guild") guild.short = true room = W - left() - 12 end
@@ -886,7 +887,7 @@ fitRows = function(p)
   for _, b in ipairs(tabs) do
     b:SetWidth(math.floor(sw(b.label) + pad))
     b:ClearAllPoints()
-    if prev then b:SetPoint("RIGHT", prev, "LEFT", -gap, 0) else b:SetPoint("TOPRIGHT", p, "TOPRIGHT", -2, UI.Blizz() and -8 or 0) end
+    if prev then b:SetPoint("RIGHT", prev, "LEFT", -gap, 0) else b:SetPoint("TOPRIGHT", p, "TOPRIGHT", -2, UI.Blizz() and 2 or 0) end
     prev = b
   end
   -- the bar: Raid > Fight > Pull, Wipes, the class and "..." share its width;
