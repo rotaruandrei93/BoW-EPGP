@@ -430,23 +430,11 @@ function K.seg(parent, items, onPick, height)
     shine:SetPoint("TOPLEFT", fill, "TOPLEFT", 0, 0)
     shine:SetPoint("BOTTOMRIGHT", fill, "BOTTOMRIGHT", 0, 0)
   end
-  -- (the Blizzard look: a free-standing row of tabs stands on a ledge,
-  -- a grey metal line under their feet; tabs on a panel's top hide it)
+  -- (the Blizzard look: a free-standing row is the game's red buttons, the
+  -- one picked pressed; tabs on a panel's or list's top stay tabs)
   if blz then
-    local ground = s:CreateTexture(nil, "BACKGROUND")
-    ground:SetTexture(WHITE)
-    ground:SetVertexColor(0.45, 0.45, 0.45, 1)
-    ground:SetHeight(2)
-    ground:SetPoint("TOPLEFT", s, "BOTTOMLEFT", -4, -2)
-    ground:SetPoint("TOPRIGHT", s, "BOTTOMRIGHT", 4, -2)
-    local shade = s:CreateTexture(nil, "BACKGROUND")
-    shade:SetTexture(0, 0, 0, 0.6)
-    shade:SetHeight(2)
-    shade:SetPoint("TOPLEFT", ground, "BOTTOMLEFT", 0, 0)
-    shade:SetPoint("TOPRIGHT", ground, "BOTTOMRIGHT", 0, 0)
-    s.ground, s.groundShade = ground, shade
-    function s:NoGround() ground:Hide() shade:Hide() end
-    function s:Ground() ground:Show() shade:Show() end
+    function s:NoGround() for _, b in pairs(self.btns) do b:AsButton(false) end end
+    function s:Ground() for _, b in pairs(self.btns) do b:AsButton(true) end end
   else
     function s:NoGround() end
     function s:Ground() end
@@ -500,6 +488,8 @@ function K.seg(parent, items, onPick, height)
     fs:SetText(it[2])
   end
   UI.kitSegs[s] = true
+  -- (free-standing until a page docks it on a list or a panel)
+  s:Ground()
   -- widths from the labels; the dividers between
   function s:Layout()
     local x, prev = 0, nil

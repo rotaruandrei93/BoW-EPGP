@@ -2571,8 +2571,10 @@ end
 function UI.ScrollBar(parent, onScroll, top, bottom)
   local b = CreateFrame("Button", nil, parent)
   b:SetWidth(8)
-  b:SetPoint("TOPRIGHT", parent, "TOPRIGHT", -2, top or -34)
-  b:SetPoint("BOTTOMRIGHT", parent, "BOTTOMRIGHT", -2, bottom or 8)
+  -- (the Blizzard look: inside the card's border, not on it)
+  local ex = UI.Blizz() and -5 or -2
+  b:SetPoint("TOPRIGHT", parent, "TOPRIGHT", ex, top or -34)
+  b:SetPoint("BOTTOMRIGHT", parent, "BOTTOMRIGHT", ex, bottom or 8)
   b:RegisterForClicks("LeftButtonUp")
   local track = b:CreateTexture(nil, "BACKGROUND")
   track:SetTexture(1, 1, 1, 0.06)
@@ -3145,7 +3147,57 @@ function UI.BlizzToggle(b)
     hl:SetPoint("TOPLEFT", b, "TOPLEFT", 4, -14) hl:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", -4, 2)
     b.blzTabHl = hl
   end
+  -- b:AsButton(true): the game's red panel button instead (a row of them
+  -- standing free, not on a panel's edge); the one picked shown pressed
+  function b:AsButton(on)
+    on = on and true or false
+    if self.asButton == on then return end
+    self.asButton = on
+    if on and not self.blzBtnUp then
+      local function three(name)
+        local l, m, r = self:CreateTexture(nil, "BACKGROUND"), self:CreateTexture(nil, "BACKGROUND"), self:CreateTexture(nil, "BACKGROUND")
+        for _, t in ipairs({ l, m, r }) do t:SetTexture("Interface\\Buttons\\UI-Panel-Button-" .. name) end
+        l:SetWidth(12) l:SetTexCoord(0, 0.09375, 0, 0.6875)
+        l:SetPoint("TOPLEFT", self, "TOPLEFT", 0, 0) l:SetPoint("BOTTOMLEFT", self, "BOTTOMLEFT", 0, 0)
+        r:SetWidth(12) r:SetTexCoord(0.53125, 0.625, 0, 0.6875)
+        r:SetPoint("TOPRIGHT", self, "TOPRIGHT", 0, 0) r:SetPoint("BOTTOMRIGHT", self, "BOTTOMRIGHT", 0, 0)
+        m:SetTexCoord(0.09375, 0.53125, 0, 0.6875)
+        m:SetPoint("TOPLEFT", l, "TOPRIGHT", 0, 0) m:SetPoint("BOTTOMRIGHT", r, "BOTTOMLEFT", 0, 0)
+        local g = { parts = { l, m, r } }
+        function g:Show() for _, x in ipairs(self.parts) do x:Show() end end
+        function g:Hide() for _, x in ipairs(self.parts) do x:Hide() end end
+        return g
+      end
+      self.blzBtnUp, self.blzBtnDown = three("Up"), three("Down")
+    end
+    local hl = self.blzTabHl
+    hl:ClearAllPoints()
+    if on then
+      self.blzTabOn:Hide() self.blzTabOff:Hide()
+      hl:SetTexture("Interface\\Buttons\\UI-Panel-Button-Highlight")
+      hl:SetTexCoord(0, 0.625, 0, 0.6875)
+      hl:SetAlpha(1)
+      hl:SetAllPoints(self)
+    else
+      if self.blzBtnUp then self.blzBtnUp:Hide() self.blzBtnDown:Hide() end
+      hl:SetTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight")
+      hl:SetTexCoord(0, 1, 0, 1)
+      hl:SetAlpha(0.5)
+      hl:SetPoint("TOPLEFT", self, "TOPLEFT", 4, -14) hl:SetPoint("BOTTOMRIGHT", self, "BOTTOMRIGHT", -4, 2)
+    end
+    self:SetTabActive(self.tabOn)
+  end
   function b:SetTabActive(on)
+    self.tabOn = on
+    if self.asButton then
+      if on then self.blzBtnUp:Hide() self.blzBtnDown:Show() else self.blzBtnDown:Hide() self.blzBtnUp:Show() end
+      if on then self.label:SetTextColor(1, 1, 1) else self.label:SetTextColor(1, 0.82, 0) end
+      if self.label.ClearAllPoints then
+        self.label:ClearAllPoints()
+        self.label:SetPoint("CENTER", self, "CENTER", on and 1 or 0, on and -1 or 0)
+      end
+      return
+    end
     if on then self.blzTabOff:Hide() self.blzTabOn:Show() else self.blzTabOn:Hide() self.blzTabOff:Show() end
     if on then self.label:SetTextColor(1, 1, 1) else self.label:SetTextColor(1, 0.82, 0) end
     -- (in the middle of the tab as drawn: a tab not chosen is drawn lower)

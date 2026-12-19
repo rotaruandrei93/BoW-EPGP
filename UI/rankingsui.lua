@@ -140,7 +140,9 @@ local function barList(parent, width, n, y, nameW)
   local rows = {}
   for i = 1, n do
     local r = CreateFrame("Button", nil, parent)
-    r:SetHeight(ROW - 1) r:SetWidth(width - 20)
+    -- (the Blizzard look: a little narrower, clear of the scroll bar)
+    local inner = width - 20 - (UI.Blizz() and 6 or 0)
+    r:SetHeight(ROW - 1) r:SetWidth(inner)
     r:SetPoint("TOPLEFT", parent, "TOPLEFT", 10, y - (i - 1) * ROW)
     -- the hover band: across the whole card, edge to edge
     r.hl = tex(r, "BACKGROUND", 1, 1, 1, 0)
@@ -154,7 +156,7 @@ local function barList(parent, width, n, y, nameW)
     r.name:SetPoint("LEFT", r, "LEFT", 42, 0) r.name:SetWidth(nameW) r.name:SetHeight(14)
     r.name.sepgpTruncates = true
     r.barX = 46 + nameW
-    r.barW = width - 20 - r.barX - 92
+    r.barW = inner - r.barX - 92
     r.track = tex(r, "BACKGROUND", 1, 1, 1, 0.05)
     r.track:SetPoint("LEFT", r, "LEFT", r.barX, 0)
     r.track:SetWidth(r.barW) r.track:SetHeight(12)
