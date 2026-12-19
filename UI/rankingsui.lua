@@ -366,6 +366,23 @@ local function sparkle(p, t)
   podiumsLife(p, t, dt)
 end
 
+-- the Blizzard look keeps its windows still, but the light behind the
+-- winner on the podium turns (and only that), unless animations are off
+local raysDriver = CreateFrame("Frame")
+raysDriver:Hide()
+raysDriver:SetScript("OnUpdate", function()
+  local p = this.page
+  if not (p and p:IsVisible()) or sepgp_anim_off or (A and A.Pref and A:Pref("shine") == false) then this:Hide() return end
+  local t = GetTime()
+  for _, P in ipairs({ p.podium, p.tkPodium }) do
+    local s = P and P[1]
+    if s and s.row and s.rays and s.rays:IsVisible() then
+      rotate(s.rays, t * 0.25)
+      s.rays:SetAlpha((s.d or 1) * (0.45 + 0.15 * math.sin(t * 1.3)))
+    end
+  end
+end)
+
 local function startSparkle(p, rows)
   for _, r in ipairs(p.sheenRows or {}) do r.ember:Hide() end
   p.sheenRows = {}
@@ -376,6 +393,7 @@ local function startSparkle(p, rows)
     A:Loop(p, "sparkle", function(o, t) sparkle(o, t) end)
   else
     sparkle(p, nil)
+    if UI.Blizz() then raysDriver.page = p raysDriver:Show() end
   end
 end
 
