@@ -1043,7 +1043,7 @@ function LW:Refresh()
       local fs = 38
       r.iconFrame:SetWidth(fs) r.iconFrame:SetHeight(fs)
       r.iconFrame:ClearAllPoints()
-      r.iconFrame:SetPoint("LEFT", r, "LEFT", PAD - 1, 0)
+      r.iconFrame:SetPoint("LEFT", r, "LEFT", PAD - 1 + (f.rowBox and 4 or 0), 0)
       r.icon:SetWidth(fs - 4) r.icon:SetHeight(fs - 4)
       if not (A() and A():Busy(r, "dim")) then r.baseAlpha = here and 1 or 0.5 end
       rowAlpha(r)
@@ -1060,11 +1060,11 @@ function LW:Refresh()
   if f.rowBox then
     if y > HEAD then
       f.rowBox:ClearAllPoints()
-      f.rowBox:SetPoint("TOPLEFT", f, "TOPLEFT", 6, -(HEAD - 4))
-      f.rowBox:SetPoint("BOTTOMRIGHT", f, "TOPRIGHT", -6, -(y + 4))
+      f.rowBox:SetPoint("TOPLEFT", f, "TOPLEFT", 5, -(HEAD - 7))
+      f.rowBox:SetPoint("BOTTOMRIGHT", f, "TOPRIGHT", -5, -(y + 7))
       f.rowBox:Show()
     else f.rowBox:Hide() end
-    y = y + 4
+    y = y + 7
   end
   -- the strip
   -- (shown or hidden only on a change: hiding mid-click loses the click)
@@ -1119,7 +1119,7 @@ end
 -- the text column: up to what sits on the row's right
 local function fitText(r, rightW, st)
   local sw = (st and (r.state:GetStringWidth() or 0) + 6 or 0) + rightW
-  local textW = W - (PAD + 45) - PAD - sw - 4
+  local textW = W - (PAD + 45) - PAD - sw - 4 - (r.owner.rowBox and 4 or 0)
   r.name:SetWidth(textW) r.info:SetWidth(textW) r.tags:SetWidth(textW)
   -- the name and the lines under it, together on the row's middle (the
   -- icon's and its name plate's)
@@ -1128,7 +1128,7 @@ local function fitText(r, rightW, st)
   r.name:ClearAllPoints()
   local rh = r:GetHeight() or ROW_H
   if rh < 20 then rh = ROW_H end
-  r.name:SetPoint("TOPLEFT", r, "TOPLEFT", PAD + 45, -math.floor((rh - h) / 2))
+  r.name:SetPoint("TOPLEFT", r, "TOPLEFT", PAD + 45 + (r.owner.rowBox and 4 or 0), -math.floor((rh - h) / 2))
 end
 local function qName(e)
   local q = quality(e.quality)
