@@ -3498,7 +3498,7 @@ function UI:Create()
   -- (Turtle's frame: its middle on the middle of the strip, between the
   -- bar at 28 and the frame's bottom edge, about 5 thick)
   if UI.Blizz() and UI.gameArt then
-    foot:SetPoint("LEFT", f, "BOTTOMLEFT", UI.PadX(), 16)
+    foot:SetPoint("LEFT", f, "BOTTOMLEFT", UI.PadX(), 18)
   else
     foot:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", UI.PadX(), UI.Blizz() and 14 or 10)
   end
@@ -3506,7 +3506,7 @@ function UI:Create()
   local hint = text(f, "GameFontDisableSmall", 0.66, 0.66, 0.66, "RIGHT")
   -- (Turtle's frame: in the middle of the strip between its two lines)
   if UI.Blizz() and UI.gameArt then
-    hint:SetPoint("RIGHT", f, "BOTTOMRIGHT", -UI.PadX(), 16)
+    hint:SetPoint("RIGHT", f, "BOTTOMRIGHT", -UI.PadX(), 18)
   else
     hint:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -UI.PadX(), UI.Blizz() and 14 or 10)
   end
