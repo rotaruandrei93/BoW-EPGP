@@ -2948,11 +2948,14 @@ local function list(parent, columns, nrows, decorate)
       h = self:GetHeight()
     end
     if h and h > 40 then
-      self.nrows = math.max(1, math.min(self.maxRows, math.floor((h - (self.headH or 18)) / self.rowH + 0.01)))
+      -- (the Blizzard look: a little room under the last row, clear of the
+      -- box's bottom border)
+      local room = h - (self.headH or 18) - (UI.Blizz() and 4 or 0)
+      self.nrows = math.max(1, math.min(self.maxRows, math.floor(room / self.rowH + 0.01)))
       -- the rows share what's left under the last one, so they reach the
       -- bottom of the box instead of leaving a band (a pixel or two each)
       local step = self.rowH
-      if self.nrows < self.maxRows then step = math.min(self.rowH * 1.5, (h - (self.headH or 18)) / self.nrows) end
+      if self.nrows < self.maxRows then step = math.min(self.rowH * 1.5, room / self.nrows) end
       self:Space(step)
     end
   end
