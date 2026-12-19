@@ -982,78 +982,77 @@ local function metalTex(m, layer, l, r, t, b)
   tx:SetTexCoord(l, r, t, b)
   return tx
 end
--- The game's own metal frame (Interface\FrameGeneral\UI-Frame: its corners
--- and its close button's box; _UI-Frame and !UI-Frame: its edges), used
--- when the client has it (as Turtle WoW's does); our own art otherwise.
--- Numbers are the pieces' pixels in those files.
-UI.BLZ_GF = "Interface\\FrameGeneral\\UI-Frame"
-UI.BLZ_GF_H = "Interface\\FrameGeneral\\_UI-Frame"
-UI.BLZ_GF_V = "Interface\\FrameGeneral\\!UI-Frame"
+-- The game's own metal frame, as Turtle WoW draws its character sheet: cut
+-- from that sheet's pictures (Interface\PaperDollInfoFrame\UI-Character-
+-- CharacterTab-L1 and -R1, which Turtle redrew): its silver line with a cut
+-- corner, its title bar, the close button's box at the bar's end. One
+-- texel is one unit, as on the sheet. Our own drawing instead with
+-- sepgp_ownFrame set.
+UI.BLZ_TW_L = "Interface\\PaperDollInfoFrame\\UI-Character-CharacterTab-L1"
+UI.BLZ_TW_R = "Interface\\PaperDollInfoFrame\\UI-Character-CharacterTab-R1"
+-- the pieces: file, texcoords (left, right, top, bottom), size
+local TW = {
+  corner = { "R", 249 / 360, 269 / 360, 33 / 720, 63 / 720, 7.1, 10.7 },   -- the box's top-right corner
+  line = { "L", 384 / 720, 684 / 720, 33 / 720, 50 / 720, 0, 6 },         -- the title bar's top line
+  edge = { "R", 258 / 360, 269 / 360, 213 / 720, 303 / 720, 3.9, 0 },     -- the right edge
+  band = { "L", 384 / 720, 684 / 720, 33 / 720, 108 / 720, 0, 26.7 },     -- the title bar
+  box = { "R", 189 / 360, 269 / 360, 33 / 720, 108 / 720, 28.4, 26.7 },   -- its end: the close button's box
+}
+UI.BLZ_TW = TW
 function UI.GameArt()
-  if UI.gameArt == nil then
-    local f = CreateFrame("Frame", nil, UIParent)
-    local tx = f:CreateTexture(nil, "BACKGROUND")
-    -- (a client that doesn't say whether a file loaded: our own art)
-    local reports = tx:SetTexture("Interface\\DialogFrame\\UI-DialogBox-Background")
-    UI.gameArt = (reports and tx:SetTexture(UI.BLZ_GF)) and true or false
-    f:Hide()
-  end
+  if UI.gameArt == nil then UI.gameArt = not sepgp_ownFrame end
   return UI.gameArt
 end
--- a piece of the game's frame: `file` the atlas (128 square) or an edge
--- file, `px` its pixels (x0, x1, y0, y1), `fw`/`fh` the file's size
-local function gfTex(m, file, fw, fh, x0, x1, y0, y1, flip, layer)
+-- a piece; `fx`/`fy` mirror it
+local function twTex(m, key, fx, fy, layer)
+  local pc = TW[key]
   local tx = m:CreateTexture(nil, layer or "OVERLAY")
-  tx:SetTexture(file)
-  local l, r = x0 / fw, x1 / fw
-  if flip then l, r = r, l end
-  tx:SetTexCoord(l, r, y0 / fh, y1 / fh)
+  tx:SetTexture(pc[1] == "L" and UI.BLZ_TW_L or UI.BLZ_TW_R)
+  local l, r, tp, b = pc[2], pc[3], pc[4], pc[5]
+  if fx then l, r = r, l end
+  if fy then tp, b = b, tp end
+  tx:SetTexCoord(l, r, tp, b)
+  if pc[6] > 0 then tx:SetWidth(pc[6]) end
+  if pc[7] > 0 then tx:SetHeight(pc[7]) end
   return tx
 end
--- the frame's line runs 2 in from the window's edge all round (the pieces
--- that reach further out hang past it); a title band from 2 to 20 down
+-- the frame round a window: the cut corner four ways, the top line along
+-- the top (turned over along the bottom), the edge down each side
 local function gameFrame(f, m)
-  local GF, H, V = UI.BLZ_GF, UI.BLZ_GF_H, UI.BLZ_GF_V
-  local function at(tx, p, x, y, w, h)
-    tx:SetWidth(w) tx:SetHeight(h)
-    tx:SetPoint(p, m, p, x, y)
+  local C, CH = TW.corner[6], TW.corner[7]
+  local function corner(p, fx, fy)
+    local tx = twTex(m, "corner", fx, fy)
+    tx:SetPoint(p, m, p, 0, 0)
+    return tx
   end
-  -- the top corners, without a title band
-  at(gfTex(m, GF, 128, 128, 80, 114, 37, 56), "TOPLEFT", -5, 0, 34, 19)
-  at(gfTex(m, GF, 128, 128, 80, 114, 37, 56, true), "TOPRIGHT", 6, 0, 34, 19)
-  local top = gfTex(m, H, 256, 128, 0, 256, 27, 36)
-  top:SetHeight(9)
-  top:SetPoint("TOPLEFT", m, "TOPLEFT", 29, 0) top:SetPoint("TOPRIGHT", m, "TOPRIGHT", -28, 0)
-  local left = gfTex(m, V, 64, 256, 22, 38, 0, 256)
-  left:SetWidth(16)
-  left:SetPoint("TOPLEFT", m, "TOPLEFT", -5, -19) left:SetPoint("BOTTOMLEFT", m, "BOTTOMLEFT", -5, 12)
-  local right = gfTex(m, V, 64, 256, 10, 19, 0, 256)
-  right:SetWidth(9)
-  right:SetPoint("TOPRIGHT", m, "TOPRIGHT", 0, -19) right:SetPoint("BOTTOMRIGHT", m, "BOTTOMRIGHT", 0, 12)
-  local bottom = gfTex(m, H, 256, 128, 0, 256, 69, 79)
-  bottom:SetHeight(10)
-  bottom:SetPoint("BOTTOMLEFT", m, "BOTTOMLEFT", 13, 0) bottom:SetPoint("BOTTOMRIGHT", m, "BOTTOMRIGHT", -12, 0)
-  at(gfTex(m, GF, 128, 128, 16, 28, 100, 112), "BOTTOMRIGHT", 0, 0, 12, 12)
-  at(gfTex(m, GF, 128, 128, 16, 28, 100, 112, true), "BOTTOMLEFT", 1, 0, 12, 12)
+  corner("TOPLEFT", true, false)
+  corner("TOPRIGHT", false, false)
+  corner("BOTTOMLEFT", true, true)
+  corner("BOTTOMRIGHT", false, true)
+  local top = twTex(m, "line")
+  top:SetPoint("TOPLEFT", m, "TOPLEFT", C, 0) top:SetPoint("TOPRIGHT", m, "TOPRIGHT", -C, 0)
+  local bottom = twTex(m, "line", false, true)
+  bottom:SetPoint("BOTTOMLEFT", m, "BOTTOMLEFT", C, 0) bottom:SetPoint("BOTTOMRIGHT", m, "BOTTOMRIGHT", -C, 0)
+  local left = twTex(m, "edge", true)
+  left:SetPoint("TOPLEFT", m, "TOPLEFT", 0, -CH) left:SetPoint("BOTTOMLEFT", m, "BOTTOMLEFT", 0, CH)
+  local right = twTex(m, "edge")
+  right:SetPoint("TOPRIGHT", m, "TOPRIGHT", 0, -CH) right:SetPoint("BOTTOMRIGHT", m, "BOTTOMRIGHT", 0, CH)
   m.game = true
 end
--- a title band's pieces over those (they hide with the band): its corner
--- with the junction, its foot's line, the close button's box at its end
+-- a title band over that (it hides with the band): the sheet's title bar
+-- across the top, the close button's box at its right end
 local function gameTitle(holder, f)
-  local GF, H = UI.BLZ_GF, UI.BLZ_GF_H
-  local tl = gfTex(holder, GF, 128, 128, 80, 114, 37, 63)
-  tl:SetWidth(34) tl:SetHeight(26)
-  tl:SetPoint("TOPLEFT", f, "TOPLEFT", -5, 0)
-  local tr = gfTex(holder, GF, 128, 128, 80, 113, 2, 35)
-  tr:SetWidth(33) tr:SetHeight(33)
-  tr:SetPoint("TOPRIGHT", f, "TOPRIGHT", 0, 0)
-  local foot = gfTex(holder, H, 256, 128, 0, 256, 56, 65)
-  foot:SetHeight(9)
-  foot:SetPoint("TOPLEFT", f, "TOPLEFT", 29, -18) foot:SetPoint("TOPRIGHT", f, "TOPRIGHT", -33, -18)
-  -- (the left edge on down from the corner's foot)
-  local left = gfTex(holder, UI.BLZ_GF_V, 64, 256, 22, 38, 0, 7)
-  left:SetWidth(16) left:SetHeight(7)
-  left:SetPoint("TOPLEFT", f, "TOPLEFT", -5, -19)
+  local box = twTex(holder, "box")
+  box:SetPoint("TOPRIGHT", f, "TOPRIGHT", 0, 0)
+  local band = twTex(holder, "band")
+  band:SetPoint("TOPLEFT", f, "TOPLEFT", TW.edge[6], 0)
+  band:SetPoint("TOPRIGHT", f, "TOPRIGHT", -TW.box[6], 0)
+  -- (the cut corner again over the band's left end, the edge on down)
+  local tl = twTex(holder, "corner", true)
+  tl:SetPoint("TOPLEFT", f, "TOPLEFT", 0, 0)
+  local left = twTex(holder, "edge", true)
+  left:SetPoint("TOPLEFT", f, "TOPLEFT", 0, -TW.corner[7])
+  left:SetHeight(TW.band[7] - TW.corner[7])
 end
 function UI.MetalFrame(f, T)
   if f.blzMetal then f.blzMetal:Show() return f.blzMetal end
@@ -1117,11 +1116,10 @@ end
 function UI.MetalH(holder, f, y, bottom)
   local T = UI.BLZ_T
   if f.blzMetal and f.blzMetal.game then
-    -- (the line 2 down its 9: a bar whose middle is where ours is)
+    -- (the sheet's line across, from edge to edge)
     local p = bottom and "BOTTOM" or "TOP"
-    local tx = gfTex(holder, UI.BLZ_GF_H, 256, 128, 0, 256, 56, 65, nil, "ARTWORK")
-    tx:SetHeight(9)
-    local yy = bottom and y + T / 2 - 7 or y - T / 2 + 2
+    local tx = twTex(holder, "line", false, false, "ARTWORK")
+    local yy = bottom and y + T / 2 - 3 or y - T / 2 + 3
     tx:SetPoint(p .. "LEFT", f, p .. "LEFT", 2, yy)
     tx:SetPoint(p .. "RIGHT", f, p .. "RIGHT", -2, yy)
     return tx
@@ -1159,17 +1157,14 @@ function UI.BlizzTitleBar(f, close, h, fill)
   if m.game then
     local bar = CreateFrame("Frame", nil, f)
     bar.blzSkip = true
-    bar:SetPoint("TOPLEFT", f, "TOPLEFT", 3, -3)
-    bar:SetPoint("TOPRIGHT", f, "TOPRIGHT", -3, -3)
-    bar:SetHeight(17)
-    local bg = bar:CreateTexture(nil, "BACKGROUND")
-    bg:SetAllPoints(bar)
-    bg:SetTexture(0, 0, 0, fill or 0.55)
-    bar.bg = bg
+    -- (the sheet's bar has its own dark inside: no fill of ours)
+    bar:SetPoint("TOPLEFT", f, "TOPLEFT", 4, -4)
+    bar:SetPoint("TOPRIGHT", f, "TOPRIGHT", -4, -4)
+    bar:SetHeight(18)
     if bar.SetFrameLevel and f.GetFrameLevel then bar:SetFrameLevel((f:GetFrameLevel() or 0) + 1) end
     local mt = UI.MetalHolder(bar, f)
     gameTitle(mt, f)
-    bar.metal, bar.h, bar.game = mt, 17, true
+    bar.metal, bar.h, bar.game = mt, 18, true
     f.blzRim = nil
     f.blzBar = bar
     if close then UI.BlizzBarClose(close, bar) end
@@ -1196,7 +1191,7 @@ function UI.BlizzTitleBar(f, close, h, fill)
 end
 -- what a title band's texts keep clear of on the close button's left (the
 -- bar between)
-function UI.BarGap() return UI.gameArt and 18 or UI.BLZ_T + 8 end
+function UI.BarGap() return UI.gameArt and 14 or UI.BLZ_T + 8 end
 -- a close button at a title band's right end: the game's X alone, filling
 -- its section, an iron bar on its left (no frame of its own)
 function UI.BlizzBarClose(close, bar)
@@ -1215,11 +1210,11 @@ function UI.BlizzBarClose(close, bar)
     if tx and tx.ClearAllPoints then tx:ClearAllPoints() tx:SetAllPoints(close) end
   end
   if bar.game then
-    -- (in the game frame's box at the band's end: 19 square, its middle
-    -- 12 in from the window's right edge, 11 down)
+    -- (in the sheet's box at the band's end: 18 square, its middle 12
+    -- in from the window's right edge, 13 down)
     close:ClearAllPoints()
-    close:SetPoint("CENTER", bar:GetParent(), "TOPRIGHT", -12, -11)
-    close:SetWidth(19) close:SetHeight(19)
+    close:SetPoint("CENTER", bar:GetParent(), "TOPRIGHT", -12, -13)
+    close:SetWidth(18) close:SetHeight(18)
   end
   if close.SetFrameLevel and bar.GetFrameLevel then
     local lv = (bar:GetFrameLevel() or 0) + 2
@@ -2877,7 +2872,7 @@ end
 -- a row higher (the window is that much shorter); the side menus as the
 -- auction house's filters, gold names in a thin box, the picked one on a
 -- blue bar.
-function UI.TopY() return UI.Blizz() and (UI.gameArt and 36 or 46 + UI.BLZ_MORE) or 76 end
+function UI.TopY() return UI.Blizz() and (UI.gameArt and 40 or 46 + UI.BLZ_MORE) or 76 end
 -- the space inside the window's sides: more inside the game's thick border
 function UI.PadX() return UI.Blizz() and 20 + UI.BLZ_MORE or 14 end
 local TAB_TEX = "Interface\\PaperDollInfoFrame\\UI-Character-"

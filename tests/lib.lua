@@ -8,6 +8,8 @@ wow.rankFlags[1] = { 1,1,1,1,1,1,1,1,1,1,1,1,1 }  -- Guild Master
 wow.rankFlags[2] = { 1,1,1,1,1,1,1,1,1,1,1,1,0 }  -- Officer: can edit officer notes (flag 12)
 wow.rankFlags[3] = { 1,1,0,0,0,0,0,0,0,0,1,0,0 }  -- Squire: can only view them
 wow.rankFlags[4] = { 1,1,0,0,0,0,0,0,0,0,0,0,0 }  -- Member
+-- our own frame art, unless a test asks for Turtle's (test_blizz.lua, LAYOUT_GAMEART)
+sepgp_ownFrame = true
 wow.loadAddon(root)
 if sepgp_tour then sepgp_tour.auto = false end   -- test_tour.lua turns it on
 

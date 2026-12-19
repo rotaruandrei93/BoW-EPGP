@@ -160,7 +160,7 @@ test("the bid window and the loot window", function()
   ok(lw.blzPortrait and lw.blzBar, "the loot window: the skull portrait and the title bar")
 end)
 
-test("with the client's own metal frame (Turtle's): its pieces, its title band, the X in its box", function()
+test("with Turtle's own frame (cut from its character sheet): its pieces, its title band, the X in its box", function()
   setup({ { "Brannoc", 4, "{300:100}" } })
   local was = UI.gameArt
   UI.gameArt = true
@@ -171,12 +171,15 @@ test("with the client's own metal frame (Turtle's): its pieces, its title band, 
   ok(f.blzMetal and f.blzMetal.game, "the game's frame")
   local files = {}
   for _, r in ipairs({ f.blzMetal:GetRegions() }) do if r.__tex then files[r.__tex] = true end end
-  ok(files[UI.BLZ_GF] and files[UI.BLZ_GF_H] and files[UI.BLZ_GF_V], "its corners and edges, from the game's files")
+  ok(files[UI.BLZ_TW_R] and files[UI.BLZ_TW_L], "its corners and edges, from the character sheet's pictures")
   local close = CreateFrame("Button", nil, f)
   local bar = UI.BlizzTitleBar(f, close, 26)
-  ok(bar.game and bar.h == 17, "its title band")
+  ok(bar.game and bar.h == 18, "its title band")
+  files = {}
+  for _, r in ipairs({ bar.metal:GetRegions() }) do if r.__tex then files[r.__tex] = true end end
+  ok(files[UI.BLZ_TW_L] and files[UI.BLZ_TW_R], "the sheet's title bar and its close box")
   local p, rel, rp, x, y = close:GetPoint(1)
-  ok(p == "CENTER" and rel == f and rp == "TOPRIGHT" and x == -12 and y == -11, "the X in its box")
+  ok(p == "CENTER" and rel == f and rp == "TOPRIGHT" and x == -12 and y == -13, "the X in its box")
   ok(not bar.closeBar, "no bar of ours beside it")
   UI.gameArt = was
 end)
