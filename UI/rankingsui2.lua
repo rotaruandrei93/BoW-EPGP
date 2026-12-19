@@ -430,7 +430,7 @@ local function recordRow(parent, i)
   end
   r.fast = link(REC_COLS.fast, 60)
   r.dps = link(REC_COLS.dps, 180)
-  r.hps = link(REC_COLS.hps, 160)
+  r.hps = link(REC_COLS.hps, 136) -- (clear of the scroll bar)
   -- kill times, oldest on the left, the fastest in gold
   r.spark = {}
   for k = 1, 8 do

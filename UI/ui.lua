@@ -1858,6 +1858,13 @@ local function checkbox(parent, label, onClick)
   t:SetPoint("LEFT", c, "RIGHT", 2, 0)
   t:SetText(label)
   c.labelText = t
+  -- (its label clicks it too: the click area reaches over the text)
+  function c:FitHit()
+    if self.SetHitRectInsets and not self.boxed then
+      self:SetHitRectInsets(0, -math.floor((t:GetStringWidth() or 0) + 4), 0, 0)
+    end
+  end
+  c:FitHit()
   -- the tick follows the button's own checked state
   local function paint(self)
     if self:GetChecked() then tick:Show() else tick:Hide() end
@@ -1903,8 +1910,17 @@ local function checkbox(parent, label, onClick)
   -- in a box like the pickers': the label inside
   function c:Boxed()
     -- (the Blizzard look: the game's own tick box and its label beside it,
-    -- as in its options; no box round them)
-    if blz then return self end
+    -- as in its options; no box round them, the label inside its click
+    -- area so a control placed by its right side clears the label)
+    if blz then
+      if not self.boxed then
+        self.boxed = true
+        t:ClearAllPoints() t:SetPoint("LEFT", self, "LEFT", 24, 0)
+        self:SetWidth(math.floor((t:GetStringWidth() or 60) + 28))
+        if self.SetHitRectInsets then self:SetHitRectInsets(0, 0, 0, 0) end
+      end
+      return self
+    end
     if self.boxed then return self end
     self.boxed = true
     flat(self, 0.16, 0.14, 0.06, 1, 0.42, 0.35, 0.12)
@@ -2714,7 +2730,7 @@ local function list(parent, columns, nrows, decorate)
   local last = L.headers[table.getn(L.headers)]
   if blz and last then
     local p1, rel1, rp1, x1, y1 = last:GetPoint(1)
-    last:SetPoint("TOPRIGHT", L, "TOPRIGHT", -2, y1)
+    last:SetPoint("TOPRIGHT", L, "TOPRIGHT", -4, y1)
     -- (a right-aligned title still ends where its column's text does, not
     -- at the tab's far end)
     local lc = columns[table.getn(columns)]
@@ -2725,13 +2741,13 @@ local function list(parent, columns, nrows, decorate)
     end
     local first = L.headers[1]
     local fp, frel, frp, fx, fy = first:GetPoint(1)
-    -- (2 in: its edge on the box's own; its title over the rows' text)
+    -- (4 in: inside the box's border; its title over the rows' text)
     first:ClearAllPoints()
-    first:SetPoint(fp, frel, frp, 2, fy)
-    first:SetWidth(columns[1].width + 8 + (columns.indent or 0) + (fx or 0) - 2)
+    first:SetPoint(fp, frel, frp, 4, fy)
+    first:SetWidth(columns[1].width + 8 + (columns.indent or 0) + (fx or 0) - 4)
     if first.text then
       first.text:ClearAllPoints()
-      first.text:SetPoint("TOPLEFT", first, "TOPLEFT", 6 + (columns.indent or 0) + RX - 2, 1)
+      first.text:SetPoint("TOPLEFT", first, "TOPLEFT", 6 + (columns.indent or 0) + RX - 4, 1)
       first.text:SetPoint("BOTTOMRIGHT", first, "BOTTOMRIGHT", -4, 1)
     end
     for _, hb in ipairs(L.headers) do
@@ -2741,8 +2757,10 @@ local function list(parent, columns, nrows, decorate)
       fill:SetPoint("BOTTOMRIGHT", hb, "BOTTOMRIGHT", -2, 0)
       hb.blzFill = fill
     end
+    -- (the box takes the column tabs in: its border round them, so they
+    -- are its top row, not set on it; a view's tabs stand on its edge)
     panel:ClearAllPoints()
-    panel:SetPoint("TOPLEFT", L, "TOPLEFT", 0, (fy or 7) - 22)
+    panel:SetPoint("TOPLEFT", L, "TOPLEFT", 0, (fy or 7) + 4)
     panel:SetPoint("BOTTOMRIGHT", L, "BOTTOMRIGHT", 0, -4)
   end
   -- mark the sorted column with an arrow, by its title
@@ -4701,6 +4719,7 @@ function UI.builders.points(p)
     local count = raidCount(onlineOnly)
     local off = raidCount(false) - raidCount(true)
     self.online.labelText:SetText(onlineOnly and off > 0 and string.format("Online raiders only (%d offline skipped)", off) or "Online raiders only")
+    if self.online.FitHit then self.online:FitHit() end
     local standby = (sepgp_standbyMod and sepgp_standbyMod:IncludeInRaidEP()) and table.getn(sepgp_standbyMod:NotInRaid()) or 0
     local extra = standby > 0 and string.format(" + %d standby", standby) or ""
     self.award:SetLabel(inRaid and string.format("Award %d EP to %d raiders%s", n, count, extra) or "Award EP (not in a raid)")
@@ -6937,7 +6956,7 @@ function UI.builders.prefs(p)
   -- Alerts
   -- (the drop-downs in the card's right column, one row each, as elsewhere)
   local lc = section("alerts", "Alerts", 342)
-  local toasts = opt(lc, "Messages as toasts in this window, for", "toasts", -36)
+  local toasts = opt(lc, "Toasts in this window, for", "toasts", -36)
   local toastS = at(pick(lc, toasts.labelText, 90, TOAST_S, "toastSeconds", "%d s"), lc, -38)
   local banner = opt(lc, "\"You won\" banner, shown for", "banner", -70)
   local bannerS = at(pick(lc, banner.labelText, 90, BANNER_S, "bannerSeconds", "%d s"), lc, -72)
