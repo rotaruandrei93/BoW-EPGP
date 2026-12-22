@@ -488,10 +488,6 @@ function R:Award(name, link)
       return true
     end
   end
-  if sepgp_lootWin and sepgp_lootWin:Unassignable() then
-    say("The game treats this corpse as group loot, though master loot is on: it can't be given. " .. name .. " can open it and click the item.")
-    return
-  end
   say(name .. " can't receive loot (not in range, or not eligible). Trade it after.")
 end
 

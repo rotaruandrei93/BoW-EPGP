@@ -8,7 +8,6 @@
   - every raider's addon keeps a copy of the counts. If the master looter disconnects, the next one goes on from the same counts, with +1 already on; when the first comes back, they get the newer counts;
   - the counts stay through a reload or a disconnect, and start again in another raid or after six hours without a roll.
 - **Qiraji Lord's Insignia and Ancient Qiraji Artifact**: the loot window treats them as one for everyone: **Take** clicks your own off the corpse, for the master looter too, and confirms the bind. They are no longer offered for bids, rolls or Give.
-- **Master loot is on, but the game treats a corpse as group loot**: when the game lists nobody who can be given the loot, the master looter is told so, and **Give** becomes **Take**, which clicks the item off the corpse. They are also warned if the game starts its own Need/Greed roll while master loot is on. The problem report now notes the loot method and how many players could be given loot.
 
 ## 6.0.0
 - **New: a Blizzard look.** Settings → Windows & Text → **Look**: **Modern** (the addon's own look, as before) or **Blizzard**, for those who prefer the classic UI:

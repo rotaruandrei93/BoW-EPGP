@@ -592,33 +592,4 @@ test("the Qiraji Lord's Insignia and Ancient Qiraji Artifact: the master looter 
   done()
 end)
 
-test("master loot on, but the game takes nobody for the loot: it says so, and Take clicks the item", function()
-  masterRaid()
-  wow.looted, wow.given = {}, {}
-  local real = GetMasterLootCandidate
-  GetMasterLootCandidate = function() end
-  local f = open({ ASHKANDI, HALO })
-  eq(row(1).give.label:GetText(), "Give", "not before the list can have come")
-  ok(not wow.said("group loot"))
-  wow.advance(2)
-  ok(wow.said("treats this corpse as group loot"), "said")
-  eq(row(1).give.label:GetText(), "Take")
-  wow.reset()
-  LW:Give(LW.items[1], "Bob")
-  ok(wow.said("Not given: the game treats"), "why it can't be given")
-  click(row(1).give)
-  eq(wow.looted[1], 1, "clicked off")
-  eq(table.getn(wow.given), 0)
-  done()
-  GetMasterLootCandidate = real
-  wow.reset()
-  open({ ASHKANDI })
-  wow.advance(2)
-  ok(not wow.said("group loot"), "as usual otherwise")
-  eq(row(1).give.label:GetText(), "Give")
-  done()
-  wow.fire("START_LOOT_ROLL", 1, 60000)
-  ok(wow.said("rolling this kill's loot as group loot"), "warned when the game's own roll starts")
-end)
-
 runTests()
