@@ -1,5 +1,10 @@
 # Changelog
 
+## 6.1.3
+- **Exit the game completely and start it again after this update.** `/reload` is not enough: this version has new files, and the game only finds those when it starts.
+- **Easier to maintain**: the two biggest files are now 27 smaller ones, each for one part of the addon. Nothing looks or works differently.
+- If part of the addon didn't load, the message at login now says to restart the game first.
+
 ## 6.1.2
 - **Rankings: DPS and HPS on Bosses + Trash and Trash now match Chronicle's page** (needs the new WrynnPost). They are over the whole time of the fights won. Before, they read too high: the time was the longest any one player was in combat, and on Trash each player's own. The addon asks WrynnPost for the raids it already has again, so those are put right too.
 - **A raid uploaded to Chronicle by several people**: WrynnPost now takes the log with the most boss kills, then the one made with the newest Chronicle Companion, Nampower and SuperWoW.

@@ -268,11 +268,21 @@ end)
 test("load check: quiet when every part loaded; names a part that didn't", function()
   eq(table.getn(sepgp_loadcheck()), 0, "all loaded")
   local was = sepgp.OpenMenu
-  sepgp.OpenMenu = nil -- as if ui.lua stopped before its end
+  sepgp.OpenMenu = nil -- as if minimap.lua stopped before its end
   local m = sepgp_loadcheck()
   eq(table.getn(m), 1)
-  eq(m[1][1], "UI\\ui.lua")
+  eq(m[1][1], "UI\\minimap.lua")
   sepgp.OpenMenu = was
+end)
+
+test("load check: updated with the game running, the new files aren't loaded: says to restart", function()
+  local b = sepgp_ui.builders
+  local was = b.points
+  b.points = nil
+  local m = sepgp_loadcheck()
+  b.points = was
+  eq(table.getn(m), 1)
+  eq(m[1][1], "UI\\pointsui.lua")
 end)
 
 runTests()

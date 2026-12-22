@@ -26,7 +26,7 @@ local function colorName(name, class)
 end
 
 local function pr_sort(a, b)
-  return sepgp.bidSort(a, b) -- min EP rule, then PR (BoW-EPGP.lua)
+  return sepgp.bidSort(a, b) -- min EP rule, then PR (bidround.lua)
 end
 
 -- Shuffle bids_tm once so the transmog order is fixed (same for chat, window and award)

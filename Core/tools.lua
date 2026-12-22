@@ -1,5 +1,5 @@
 -- tools.lua
--- Officer and raid tools (the data side; the windows are in ui.lua):
+-- Officer and raid tools (the data side; the windows are in reportsui.lua):
 --   * raid addon check: who in the raid has BoW-EPGP, which version
 --   * decay preview: everyone's EP, GP and PR after the next decay
 --   * officer note space: notes close to the 31-character limit

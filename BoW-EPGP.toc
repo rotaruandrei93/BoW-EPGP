@@ -7,7 +7,7 @@
 ## X-Website: https://github.com/rotaruandrei93
 ## X-Category: Guild
 ## X-Credits: shooty, Qcat(zhCN), Blades of Wrynn Guild
-## Version: 6.1.2-Blades of Wrynn
+## Version: 6.1.3-Blades of Wrynn
 ## X-Alpha: 
 ## OptionalDeps: Ace2, RaidCalendar, GuildBankViewer, GuildBankster, Profesjonell, Attunely, TurtleCalendar
 ## SavedVariables: sepgp_saychannel, sepgp_groupbyclass, sepgp_groupbyarmor, sepgp_groupbyrole, sepgp_raidonly, sepgp_dbver, sepgp_debug, sepgp_fubar, sepgp_bossaward_auto, sepgp_ontime_done, sepgp_ontime_auto, sepgp_raid_ep_online_only, sepgp_backups, sepgp_last_decay, sepgp_history, sepgp_standby, sepgp_standby_raid_ep, sepgp_item_info, sepgp_bosslog, sepgp_errors, SEPGP_DEBUG_LOG, sepgp_prefs_chars, sepgp_checkpoint, sepgp_srsheets, sepgp_gbank_db, sepgp_craft_db, sepgp_attune_db, sepgp_worldcal_db, sepgp_itemcache, sepgp_versions, sepgp_chronicle_db, sepgp_market_db
@@ -39,6 +39,18 @@ Skins\tablet_pfui_skin.lua
 Skins\dewdrop_pfui_skin.lua
 Core\localization.lua
 Core\BoW-EPGP.lua
+Core\commands.lua
+Core\startup.lua
+Core\tooltips.lua
+Core\comms.lua
+Core\epgp.lua
+Core\externals.lua
+Loot\bidround.lua
+Loot\drops.lua
+Core\lootstaff.lua
+Loot\lootlog.lua
+Core\group.lua
+Loot\lootdialogs.lua
 Loot\bidpopup.lua
 Core\testmode.lua
 Loot\bidsync.lua
@@ -86,6 +98,19 @@ Guild\crafters.lua
 Guild\attune.lua
 Guild\worldcal.lua
 UI\ui.lua
+UI\blizz.lua
+UI\controls.lua
+UI\menus.lua
+UI\lists.lua
+UI\window.lua
+UI\standingsui.lua
+UI\pointsui.lua
+UI\lootui.lua
+UI\reportsui.lua
+UI\softresui.lua
+UI\settingsui.lua
+UI\guildconfigui.lua
+UI\minimap.lua
 UI\kit.lua
 UI\calendarui.lua
 UI\rankingsui.lua
