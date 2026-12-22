@@ -51,7 +51,9 @@ A.DEFAULTS = {
   -- docked: off, pfUI's right or left chat panel, or a spot of your own;
   -- its size there (a share of the dock's width), at the bottom or the top
   -- and its style there: compact (default), slim, or "same" as outside
-  bidDock = "off", bidDockLock = true, lootWindow = true, bidDockSize = 1, bidDockAlign = "bottom", bidDockStyle = "compact",
+  bidDock = "off", bidDockLock = true, bidDockSize = 1, bidDockAlign = "bottom", bidDockStyle = "compact",
+  lootWindow = true,        -- BoW-EPGP's loot window while you are the master looter
+  lootWindowRaider = true,  -- and while someone else is
   bgColor = "dark", borderColor = "grey",   -- Settings > Colours
   winAlpha = 0.95, popAlpha = 0.95,         -- windows / bid window and roll popup
   bidSound = "off",     -- a sound when the bid window pops up
@@ -96,10 +98,15 @@ function A:Pref(k)
   -- (the Blizzard look has no docking: pfUI's chat panels go with its skin)
   if k == "bidDock" and sepgp_ui and sepgp_ui.Blizz and sepgp_ui.Blizz() then return "off" end
   local v = self:Prefs()[k]
+  -- (until 6.1.0 one setting did for both: whoever had it off keeps it off)
+  if v == nil and k == "lootWindowRaider" then v = self:Prefs().lootWindow end
   if v == nil then return self.DEFAULTS[k] end
   return v
 end
 function A:SetPref(k, v)
+  if k == "lootWindow" and self:Prefs().lootWindowRaider == nil then
+    self:Prefs().lootWindowRaider = self:Pref("lootWindowRaider")
+  end
   self:Prefs()[k] = v
   if v == false then self:Finish() end
 end

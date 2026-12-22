@@ -46,9 +46,10 @@ end
 local function quality(q) return QC[q or 1] or QC[1] end
 local function hex(c) return string.format("%02x%02x%02x", c[1] * 255, c[2] * 255, c[3] * 255) end
 
--- master loot in a raid: the window takes over (the game's stays for the rest)
+-- master loot in a raid: the window takes over (the game's stays for the
+-- rest); a setting each for the master looter and for everyone else
 function LW:Wanted()
-  if pref("lootWindow") == false then return false end
+  if pref(sepgp:lootMaster() and "lootWindow" or "lootWindowRaider") == false then return false end
   if GetNumRaidMembers() == 0 then return false end
   local method = GetLootMethod and GetLootMethod()
   return method == "master"

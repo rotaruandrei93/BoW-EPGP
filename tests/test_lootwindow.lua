@@ -227,6 +227,34 @@ test("soft-reserve raids: who reserved it, Roll starts the roll", function()
   done()
 end)
 
+test("a raider's own setting: the game's window for them, BoW-EPGP's when they master-loot", function()
+  masterRaid()
+  local prefs = sepgp_anim:Prefs()
+  prefs.lootWindow, prefs.lootWindowRaider = nil, nil
+  LootFrame = CreateFrame("Frame", "LootFrame")
+  sepgp_anim:SetPref("lootWindowRaider", false)
+  local f = open({ HALO })
+  ok(f and f:IsShown(), "master looter: ours")
+  done()
+  wow.lootMasterPartyID, wow.lootMasterRaidID = nil, 2
+  LootFrame:Show()
+  f = open({ HALO })
+  ok(not f:IsShown() and LootFrame:IsShown(), "raider: the game's, left alone")
+  sepgp_anim:SetPref("lootWindowRaider", true)
+  f = open({ HALO })
+  ok(f:IsShown() and not LootFrame:IsShown(), "on again: ours")
+  done()
+  -- the master looter's tick leaves the raider's alone
+  prefs.lootWindowRaider = nil
+  sepgp_anim:SetPref("lootWindow", false)
+  eq(sepgp_anim:Pref("lootWindowRaider"), true)
+  -- turned off before there were two: off for both
+  prefs.lootWindowRaider = nil
+  eq(sepgp_anim:Pref("lootWindowRaider"), false)
+  prefs.lootWindow = nil
+  LootFrame = nil
+end)
+
 test("off in Settings, or not master loot: the game's window as before", function()
   masterRaid()
   sepgp_anim:SetPref("lootWindow", false)
