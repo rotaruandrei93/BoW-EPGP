@@ -182,8 +182,8 @@ function R2:Tip(owner, raid, b, metric, row)
       total = row.value * secs
       for _, a in ipairs(list) do a.amount = a.share * total end
     end
-    -- the trash: Chronicle counts each player's own time in it, the log
-    -- every trash fight's; the amounts are the log's, a second as on the meter
+    -- the trash: the meter's time is the fights won, the log's details can
+    -- have a few more; the amounts are the log's, a second as on the meter
     -- (with the wipes: the kills' numbers are Chronicle's, the wipes' the log's)
     if (scope or wipes) and total > 0 and (row.value or 0) > 0 then secs = total / row.value end
     f.total:SetText("Total: " .. short(total))

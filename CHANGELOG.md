@@ -1,5 +1,9 @@
 # Changelog
 
+## 6.1.2
+- **Rankings: DPS and HPS on Bosses + Trash and Trash now match Chronicle's page** (needs the new WrynnPost). They are over the whole time of the fights won. Before, they read too high: the time was the longest any one player was in combat, and on Trash each player's own. The addon asks WrynnPost for the raids it already has again, so those are put right too.
+- **A raid uploaded to Chronicle by several people**: WrynnPost now takes the log with the most boss kills, then the one made with the newest Chronicle Companion, Nampower and SuperWoW.
+
 ## 6.1.1
 - **BoW-EPGP's loot window, on or off, is easier to find**: it is now the first setting on Settings → Loot, for raiders and the master looter alike. Turn it off to loot with the game's own window, or pfUI's.
 

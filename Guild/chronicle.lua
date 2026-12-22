@@ -40,7 +40,7 @@ CH.KEEP_DAYS = 60
 CH.ASK_GAP = 300        -- at most one ask every 5 minutes
 CH.BOARD_DAYS = 30
 CH.BOARD_MIN = 3        -- boss kills, to be on the guild board
-CH.FORMAT = 14          -- raids older than this are asked for again (3: tanks, wipes, deaths; 4: the tank score; 5: tanks enemy by enemy; 6: only who was tanking; 7: swaps, Buru, cats; 8: every healer, spec per boss; 9: the boss's debuffs, death times right; 10: the trash; 11: the trash's tanks; 12: the wipes; 13: each wipe's time; 14: each wipe's tanks)
+CH.FORMAT = 15          -- raids older than this are asked for again (3: tanks, wipes, deaths; 4: the tank score; 5: tanks enemy by enemy; 6: only who was tanking; 7: swaps, Buru, cats; 8: every healer, spec per boss; 9: the boss's debuffs, death times right; 10: the trash; 11: the trash's tanks; 12: the wipes; 13: each wipe's time; 14: each wipe's tanks; 15: the trash's time and DPS as on Chronicle's page)
 
 local function me() return UnitName("player") end
 local function say(msg) if sepgp and sepgp.defaultPrint then sepgp:defaultPrint(msg) end end
@@ -1501,7 +1501,7 @@ function CH:BotNote()
     return "WrynnPost has no raids yet: it may still be reading Chronicle (Refresh again in a few minutes)"
   end
 end
-CH.BOT_VERSION = "5.8.31"
+CH.BOT_VERSION = "6.1.2"
 
 -- a message from the bot (raidcal.lua checked it is the bot)
 function CH:OnBot(cmd, data)
