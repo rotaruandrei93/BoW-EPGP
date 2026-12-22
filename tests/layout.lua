@@ -456,8 +456,10 @@ pcall(function()
   sp.picking = false
   local sw = UI.pages.softres
   wow.canEditOfficerNote = 1
+  sepgp_plusone_on, sepgp_plusones = true, { n = { Alice = 1, Benji = 2 } }
   sw:ShowView("setup") sw:Refresh()
   pcall(shot, "ml-softres-setup")
+  sepgp_plusone_on, sepgp_plusones = nil, nil
   sw:ShowView("reserve") sw:Refresh()
   wow.canEditOfficerNote = nil
   UI:Open("calendar")

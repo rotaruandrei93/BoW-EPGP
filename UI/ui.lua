@@ -6304,6 +6304,13 @@ local function buildSetup(p)
   autoMaster:SetPoint("TOPLEFT", c2, "TOPLEFT", 8, -72)
   local autoGroup = checkbox(c2, "Group loot once the boss is looted", function(_, v) sepgp_auto_group = v end)
   autoGroup:SetPoint("TOPLEFT", c2, "TOPLEFT", 8, -94)
+  -- main spec +1 (plusone.lua), and who has how many
+  local plusOne = checkbox(c2, "+1 for main spec wins", function(_, v) sepgp_plusOne:SetOn(v) p:Refresh() end)
+  plusOne:SetPoint("TOPLEFT", c2, "TOPLEFT", 8, -116)
+  local ones = button(c2, "+1s", function(b) sepgp_plusOne:Menu(b) end)
+  ones:SetHeight(20)
+  ones:SetPoint("TOPRIGHT", c2, "TOPRIGHT", -10, -116)
+  p.plusOne, p.ones = plusOne, ones
 
   -- import
   local a = box(3, "Import Soft-Reserves", "Paste an export, or pick a sheet.")
@@ -6450,6 +6457,11 @@ local function buildSetup(p)
     autoLoot:SetChecked(sepgp_autoloot ~= false)
     autoMaster:SetChecked(sepgp_auto_master ~= false)
     autoGroup:SetChecked(sepgp_auto_group ~= false)
+    self.plusOne:SetChecked(sepgp_plusOne:Enabled())
+    local nOnes = table.getn(sepgp_plusOne:List())
+    ones:SetLabel(nOnes > 0 and string.format("+1s (%d)", nOnes) or "+1s")
+    UI.ShowIf(ones, sepgp_plusOne:Enabled())
+    ones:SetEnabledState(sepgp:lootMaster())
     popup:SetChecked(sepgp_roll_popup ~= false)
     local m, maybe = SR:MatchText()
     local ms = (m ~= "") and ("Matched: " .. m) or "No names matched."

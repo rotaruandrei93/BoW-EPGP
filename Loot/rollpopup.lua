@@ -77,10 +77,10 @@ function P:Handle(msg, sender)
   local cur = self.cur
   if not cur then return end
   if what == "R" then
-    -- R;name;total;type;raw
+    -- R;name;total;type;raw[;main spec +1s]
     local name, total, rtype = f[2], tonumber(f[3]), f[4]
     if not (name and total) then return end
-    table.insert(cur.rolls, { name = name, roll = total, type = rtype, raw = tonumber(f[5]) })
+    table.insert(cur.rolls, { name = name, roll = total, type = rtype, raw = tonumber(f[5]), ones = tonumber(f[6]) })
     if name == me() and cur.allowed and cur.allowed[name] then
       cur.allowed[name].left = math.max(0, cur.allowed[name].left - 1)
     end
@@ -95,6 +95,7 @@ function P:Handle(msg, sender)
       end
     end
     self.result = { winners = winners, how = f[2] }
+    if sender ~= me() and sender ~= "" and sepgp_plusOne then sepgp_plusOne:Heard(cur.link, winners, cur.rolls) end
     cur.done = true
     self.hideAt = GetTime() + 10
   elseif what == "N" then
@@ -382,7 +383,8 @@ function P:Show()
   self:Refresh()
 end
 
--- best roll per player, SR/MS before OS before TMOG, then highest
+-- best roll per player, SR/MS before OS before TMOG, then the fewest main
+-- spec +1s, then highest
 local function ranked(rolls)
   local best = {}
   for _, r in ipairs(rolls) do
@@ -395,6 +397,7 @@ local function ranked(rolls)
   table.sort(list, function(a, b)
     local pa, pb = PRIORITY[a.type] or 9, PRIORITY[b.type] or 9
     if pa ~= pb then return pa < pb end
+    if (a.ones or 0) ~= (b.ones or 0) then return (a.ones or 0) < (b.ones or 0) end
     if a.roll ~= b.roll then return a.roll > b.roll end
     return a.name < b.name
   end)
@@ -554,7 +557,8 @@ function P:Refresh()
   end
   local lines = {}
   for i, r in ipairs(list) do
-    table.insert(lines, { num = tostring(i), who = r.name, kind = KIND_TEXT[r.type] or r.type or "", roll = rollText(r), lead = (i == 1) })
+    table.insert(lines, { num = tostring(i), who = r.name, kind = (KIND_TEXT[r.type] or r.type or "") .. ((r.ones or 0) > 0 and (" |cffffd100+" .. r.ones .. "|r") or ""),
+      roll = rollText(r), lead = (i == 1) })
   end
   for _, n in ipairs(waiting) do
     table.insert(lines, { num = "-", who = n, kind = "", roll = "|cffa8a8a8not rolled|r", waiting = true })

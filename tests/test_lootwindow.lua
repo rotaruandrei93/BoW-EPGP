@@ -569,4 +569,27 @@ test("Take on one row takes that slot alone; \"...\" sets the disenchanter", fun
   done()
 end)
 
+test("the Qiraji Lord's Insignia and Ancient Qiraji Artifact: the master looter clicks their own, never assigns or rolls them", function()
+  masterRaid()
+  local INS = "|cff0070dd|Hitem:21229:0:0:0|h[Qiraji Lord's Insignia]|h|r"
+  local ART = "|cff0070dd|Hitem:21230:0:0:0|h[Ancient Qiraji Artifact]|h|r"
+  wow.loot = { INS, ASHKANDI, ART }
+  wow.lootQuality = { [1] = 3, [3] = 3 }
+  wow.looted, wow.given = {}, {}
+  if LW.frame then LW.frame:Hide() end
+  wow.fire("LOOT_OPENED")
+  local f = LW.frame
+  eq(table.getn(LW.items), 1, "only the sword to hand out")
+  ok(row(1).take:IsShown() and not row(1).give:IsShown() and not row(1).act:IsShown(), "Take alone")
+  click(row(1).take)
+  eq(wow.looted[1], 1, "a loot click")
+  -- 1.12 has no ConfirmLootSlot: the second click is the yes
+  wow.fire("LOOT_BIND_CONFIRM", 1)
+  eq(wow.looted[2], 1, "confirmed")
+  click(f.take)
+  eq(wow.looted[3], 3, "Take the Rest: the other")
+  eq(table.getn(wow.given), 0, "nothing assigned")
+  done()
+end)
+
 runTests()

@@ -70,9 +70,16 @@ local function big(link, q)
   return (q or 0) >= 3
 end
 
--- a quest item (the Qiraji Lord's Insignia: one for everyone, turned in
--- for reputation)
+-- one for everyone in the raid, turned in for reputation: Qiraji Lord's
+-- Insignia, Ancient Qiraji Artifact. Never bid on, rolled for or assigned
+-- (the game refuses to hand them out as master loot): each clicks their own.
+local ONE_EACH = { [21229] = true, [21230] = true }
+local function oneEach(link) return ONE_EACH[tonumber(itemId(link) or 0) or 0] or false end
+LW.oneEach = oneEach
+
+-- a quest item
 local function questItem(link)
+  if oneEach(link) then return true end
   -- (1.12: name, link, quality, min level, type, sub-type, ...)
   local _, _, _, _, kind = GetItemInfo(itemString(link) or link or "")
   return kind ~= nil and (kind == "Quest" or kind == QUEST)
@@ -112,7 +119,7 @@ function LW:Read()
       table.insert(small, { slot = slot, text = string.gsub(name or "", "\n", " "), coin = true })
     elseif link and LootSlotIsItem(slot) then
       local e = { slot = slot, link = link, tex = tex, qty = qty or 1, quality = q }
-      if big(link, q) and (isML() or not questItem(link)) then table.insert(items, e) else table.insert(small, e) end
+      if big(link, q) and not oneEach(link) and (isML() or not questItem(link)) then table.insert(items, e) else table.insert(small, e) end
     end
   end
   return items, small
@@ -365,8 +372,8 @@ function LW:TakeSlot(slot, ml, mine, threshold)
       LootSlot(slot)
       return "sent"
     end
-  elseif coin or (link and not big(link, q)) then
-    if not coin and ml and (q or 0) >= threshold then
+  elseif coin or (link and (oneEach(link) or not big(link, q))) then
+    if not coin and not oneEach(link) and (q or 0) >= threshold then
       if mine then
         self.givenTo[slot] = me()
         GiveMasterLoot(slot, mine)
@@ -410,7 +417,7 @@ function LW:CheckTaken()
     local link = GetLootSlotLink(slot)
     local coin = (LootSlotIsCoin and LootSlotIsCoin(slot)) or (tex and not link)
     if isML() then
-      if coin or (link and not big(link, q)) then left = left + 1 end
+      if coin or (link and (oneEach(link) or not big(link, q))) then left = left + 1 end
     elseif raiderTakes(link, q, coin) then
       left = left + 1
     end
@@ -433,9 +440,11 @@ end
 function LW:OnBindConfirm(slot)
   local t = self.taking and self.taking[slot]
   trace("bind on pickup asked: slot %s, %s", tostring(slot), (t and GetTime() - t < 5) and "confirmed" or "left to you")
-  if t and GetTime() - t < 5 and ConfirmLootSlot then
+  if t and GetTime() - t < 5 then
     self.taking[slot] = nil
-    ConfirmLootSlot(slot)
+    -- (a client without ConfirmLootSlot: a second click is the yes)
+    local yes = ConfirmLootSlot or LootSlot
+    yes(slot)
     if StaticPopup_Hide then StaticPopup_Hide("LOOT_BIND") end
   end
 end
@@ -536,6 +545,9 @@ function LW:MoreItems()
     end
     pick("Set the Disenchanter", function(n) sepgp:deRosterAdd(n) end)
     pick("Set the Bank", function(n) sepgp:SetBanker(n) end)
+  end
+  if ml and softRes() and sepgp_plusOne:Enabled() then
+    table.insert(items, { text = "Main Spec +1s", func = function() sepgp_plusOne:Menu(LW.frame.more) end })
   end
   if softRes() or ml then
     table.insert(items, { text = "Soft-Reserves", func = function() sepgp_ui:Open("softres") end })
@@ -1226,7 +1238,7 @@ function LW:SmallRow(r, e, here, ml, threshold)
   end
   r.tags:SetText("")
   local showTake = here and (ml or raiderTakes(e.link, e.quality, e.coin)) and true or false
-  local showGive = here and ml and not e.coin and (e.quality or 0) >= threshold and true or false
+  local showGive = here and ml and not e.coin and not oneEach(e.link) and (e.quality or 0) >= threshold and true or false
   sepgp_ui.ShowIf(r.act, false)
   sepgp_ui.ShowIf(r.take, showTake)
   if showGive then giveLabel(r.give, "Give") end
