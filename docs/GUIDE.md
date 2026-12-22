@@ -156,6 +156,13 @@ boss targeted there decides (Lower Kara boss = soft-reserve, Upper Kara boss
   - Reserved by more: only they `/roll`; SR+ is added; more reserves = more rolls.
   - Not reserved: `/roll` (MS) beats `/roll 99` (OS) beats `/roll 98` (TMOG).
   - Hard-reserved items are not rolled.
+  - **+1 for main spec wins** (Soft-res > Loot Master Tools, off by default):
+    an item won with an MS roll gives its winner +1 when it is given out
+    (or at once, for an item rolled from your bags). Among MS rolls the
+    fewest +1s wins, then the highest roll. **+1s** lists them: undo the
+    last, change one, reset all. They are kept on the master looter's
+    computer, so a new master looter starts from zero; another raid zone, or
+    six hours without a roll, starts them again.
   - The roll ends after the roll time ("Stopping rolls in 3, 2, 1") or when
     everyone has rolled. A tie for the last copy is rolled again by the tied
     players. Nobody rolled: **Raid roll** picks a random raider, or send it

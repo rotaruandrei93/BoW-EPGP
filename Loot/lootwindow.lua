@@ -537,6 +537,9 @@ function LW:MoreItems()
     pick("Set the Disenchanter", function(n) sepgp:deRosterAdd(n) end)
     pick("Set the Bank", function(n) sepgp:SetBanker(n) end)
   end
+  if ml and softRes() and sepgp_plusOne:Enabled() then
+    table.insert(items, { text = "Main Spec +1s", func = function() sepgp_plusOne:Menu(LW.frame.more) end })
+  end
   if softRes() or ml then
     table.insert(items, { text = "Soft-Reserves", func = function() sepgp_ui:Open("softres") end })
   end

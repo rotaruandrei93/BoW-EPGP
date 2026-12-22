@@ -8,7 +8,8 @@
 --     is one roll, and an SR+ bonus is added to the roll
 --   * hard-reserved: nothing is rolled
 --   * otherwise everyone may /roll (MS), /roll 99 (OS) or /roll 98 (TMOG);
---     MS beats OS beats TMOG, then the highest roll. When an item is won
+--     MS beats OS beats TMOG, then the highest roll (with main spec +1 on,
+--     plusone.lua: the fewest +1s among MS, then the highest). When an item is won
 --     with MS / OS / SR and someone else rolled TMOG, the best TMOG roller
 --     gets it first (for the appearance) and trades it to the winner; with
 --     several copies, the TMOG rollers are matched to the winners in order.
@@ -32,6 +33,7 @@ local R = {}
 sepgp_rollsMod = R
 
 local SR = sepgp_softresMod
+local O = sepgp_plusOne
 local MS, OS, TM = 100, 99, 98
 local PRIORITY = { SR = 0, MS = 1, OS = 2, TM = 3 }
 local TYPE_TEXT = { SR = "SR", MS = "MS", OS = "OS", TM = "TMOG" }
@@ -125,6 +127,7 @@ function R:Start(item, count, seconds)
   local cur = { link = link, slot = type(item) == "table" and item.slot or nil, count = count, rolls = {}, seconds = seconds }
   self.cur = cur
   self.result = nil
+  if O:Active() then O:Touch() end
 
   if SR:IsHardReserved(link) then
     self:Announce(string.format("%s is hard-reserved.", link), true)
@@ -156,7 +159,8 @@ function R:Start(item, count, seconds)
   else
     cur.kind = "NORMAL"
     for n in pairs(SR.raidNames()) do cur.allowed[n] = { left = { MS = 1, OS = 1, TM = 1 } } end
-    self:Announce(string.format("Roll for %s%s: /roll (MS) or /roll 99 (OS) or /roll 98 (TMOG)%s", countStr, link, topStr), true)
+    self:Announce(string.format("Roll for %s%s: /roll (MS) or /roll 99 (OS) or /roll 98 (TMOG)%s%s", countStr, link, topStr,
+      O:Active() and ". MS: fewest +1s first" or ""), true)
   end
   self:Run(cur)
   self:SendStart(cur)
@@ -259,8 +263,10 @@ function R:OnRoll(name, roll, lo, hi)
   if (who.left[rtype] or 0) <= 0 then ignore(name, "rolled too many times") return end
   who.left[rtype] = who.left[rtype] - 1
   local total = roll + ((rtype == "SR" and who.plus) or 0)
-  table.insert(cur.rolls, { name = name, roll = total, raw = roll, plus = (rtype == "SR") and who.plus or nil, type = rtype })
-  self:Send(string.format("R;%s;%d;%s;%d", name, total, rtype, roll))
+  -- main spec +1: how many they have (not in a soft-reserve's tie)
+  local ones = rtype == "MS" and not cur.sr and O:Active() and O:Get(name) or nil
+  table.insert(cur.rolls, { name = name, roll = total, raw = roll, plus = (rtype == "SR") and who.plus or nil, type = rtype, ones = ones })
+  self:Send(string.format("R;%s;%d;%s;%d", name, total, rtype, roll) .. ((ones or 0) > 0 and (";" .. ones) or ""))
   self:Refresh()
   if self:AllRolled() then self:Finish() end
 end
@@ -284,7 +290,8 @@ end
 ---------------------------------------------------------------------------
 -- Finishing
 ---------------------------------------------------------------------------
--- best roll per player, sorted: SR/MS before OS before TMOG, then highest
+-- best roll per player, sorted: SR/MS before OS before TMOG, then the fewest
+-- main spec +1s, then highest
 local function ranked(rolls)
   local best = {}
   for _, r in ipairs(rolls) do
@@ -295,6 +302,7 @@ local function ranked(rolls)
   for _, r in pairs(best) do table.insert(list, r) end
   table.sort(list, function(a, b)
     if a.type ~= b.type then return PRIORITY[a.type] < PRIORITY[b.type] end
+    if (a.ones or 0) ~= (b.ones or 0) then return (a.ones or 0) < (b.ones or 0) end
     if a.roll ~= b.roll then return a.roll > b.roll end
     return a.name < b.name
   end)
@@ -304,7 +312,18 @@ R.ranked = ranked
 
 local function rollText(r)
   if r.plus and r.plus > 0 then return string.format("%d+%d=%d", r.raw, r.plus, r.roll) end
+  if (r.ones or 0) > 0 then return string.format("%d (+%d)", r.roll, r.ones) end
   return tostring(r.roll)
+end
+
+-- a win over a higher main spec roll, said why: ", ahead of Bob's 90 (+1)"
+local function aheadOf(w, list)
+  if w.type ~= "MS" then return "" end
+  local top
+  for _, r in ipairs(list) do
+    if r.type == "MS" and (r.ones or 0) > (w.ones or 0) and r.roll > w.roll and (not top or r.roll > top.roll) then top = r end
+  end
+  return top and string.format(", ahead of %s's %s", top.name, rollText(top)) or ""
 end
 
 -- Transmog first: each winner who didn't win with a TMOG roll gets the best
@@ -344,10 +363,11 @@ function R:Finish()
   end
   -- winners above the cut are certain; a tie at the cut is rolled again
   local cut = list[left]
-  if cut and list[left + 1] and list[left + 1].type == cut.type and list[left + 1].roll == cut.roll then
+  local function same(r) return r.type == cut.type and r.roll == cut.roll and (r.ones or 0) == (cut.ones or 0) end
+  if cut and list[left + 1] and same(list[left + 1]) then
     local tied, sure = {}, {}
     for _, r in ipairs(list) do
-      if r.type == cut.type and r.roll == cut.roll then table.insert(tied, r)
+      if same(r) then table.insert(tied, r)
       elseif table.getn(tied) == 0 and table.getn(sure) < left then table.insert(sure, r) end
     end
     for _, r in ipairs(sure) do table.insert(winners, r) end
@@ -374,7 +394,8 @@ function R:Finish()
   for _, w in ipairs(winners) do
     if w.roll then
       local t = (w.type == "MS") and "" or string.format(" (%s)", TYPE_TEXT[w.type] or w.type)
-      self:Announce(string.format("%s wins %s with a %s%s.", w.name, cur.link, rollText(w), t))
+      self:Announce(string.format("%s wins %s with a %s%s%s.", w.name, cur.link, rollText(w), t,
+        aheadOf(w, cur.tmogRolls or list)))
     end
     if w.tm then
       self:Announce(string.format("%s (TMOG %d) gets it first for the appearance, then trades it to %s.", w.tm, w.tmRoll or 0, w.name))
@@ -399,6 +420,7 @@ function R:Done(winners, how)
   if sepgp_srsheet then
     for _, x in ipairs(winners) do if x.type == "SR" then sepgp_srsheet:Won(x.name, cur.link) end end
   end
+  O:Finished(self.result, R.InLoot(cur.link))
   self.cur = nil
   self.timer:Hide()
   self:Refresh()
@@ -450,6 +472,8 @@ local function lootSlotFor(link)
   end
 end
 
+function R.InLoot(link) return lootSlotFor(link) and true or false end
+
 function R:Award(name, link)
   link = link or (self.result and self.result.link)
   if not (name and link) then return end
@@ -471,6 +495,7 @@ end
 -- TMOG roller, a reminder to trade it on; the next copy's winner is next.
 -- Nothing is given on its own: the master looter picks who gets it.
 function R:Given(name, link)
+  O:Given(name, link, true)
   local res = self.result
   if not (res and name and link and sameItem(res.link, link)) then return end
   local w = res.winners[self.awardIndex or 1]
@@ -786,6 +811,7 @@ local function boardLine(i, r)
   local place = (i == 1) and "|cffffd1001|r" or ("|cff7d7d84" .. i .. "|r")
   local kind = TYPE_TEXT[r.type] or r.type or ""
   local roll = r.roll and ("|cffffffff" .. r.roll .. "|r") or ""
+  if (r.ones or 0) > 0 then kind = kind .. " +" .. r.ones end
   local split = (r.plus and r.plus > 0) and string.format("  |cffa8a8a8%d+%d=%d|r", r.raw, r.plus, r.roll) or ""
   return string.format("%s   %s   |cff%s%s|r   %s%s", place, cname(r.name), TYPE_COLOR[r.type] or "a8a8a8", kind, roll, split)
 end

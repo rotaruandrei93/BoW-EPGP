@@ -23,7 +23,7 @@ and keeps the <b>guild bank, crafters and attunements</b> one click away. You do
 - 🗡️ **Bid on loot with one click.** A window pops up with the item, what it costs you and where you'd stand.
 - 📊 **See where you stand.** Everyone's points and priority, live, with your own row always on top.
 - 📅 **Sign up for raids in game.** The Discord raid sign-ups show in game. Pick your role and sign up without alt-tabbing.
-- 🎲 **Soft-reserve rolls done for you.** No more RollFor. Rolls, SR+ and winners are handled for you.
+- 🎲 **Soft-reserve rolls done for you.** No more RollFor. Rolls, SR+, main spec +1 and winners are handled for you.
 - 🏦 **Guild bank, crafters, attunements.** Find who has an item, who can craft it, and who's attuned.
 - ⏰ **Resets, world bosses and world buffs.** When things reset, what you can still kill, when heads go up.
 - 🎨 **Make it yours.** Colours, sizes, animations, sounds, a "You won!" banner, and a **new Blizzard look** (6.0) if you prefer the game's own frames.

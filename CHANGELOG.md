@@ -1,5 +1,12 @@
 # Changelog
 
+## 6.1.0
+- **New: main spec +1 in soft-reserve raids**, as in RollFor. Turn on **+1 for Main Spec Wins** on Soft-Res → Loot Master Tools (off by default; like the rest of that page, it works while you are the master looter):
+  - whoever is given an item they won with an MS roll gets +1. On later MS rolls the fewest +1s wins, then the highest roll. Soft-reserve, OS, TMOG and raid-roll wins don't count, and soft-reserves still go first;
+  - the raid is told: at the start of the roll, on the roll window and the raiders' popup (*MS +1*), and when a lower roll wins (*Alice wins with a 45, ahead of Bob's 90 (+1)*);
+  - **+1s** beside the tick (and **Main Spec +1s** in the loot window's "..." menu) shows who has how many: undo the last one, change a raider's by hand, or reset everyone;
+  - the counts stay through a reload or a disconnect, and start again in another raid or after six hours without a roll.
+
 ## 6.0.0
 - **New: a Blizzard look.** Settings → Windows & Text → **Look**: **Modern** (the addon's own look, as before) or **Blizzard**, for those who prefer the classic UI:
   - an iron frame on every window, popup and menu (the drop-down menus, the minimap menu, the soft-reserve prompts, the vault template), on the stone: a silver band with cut corners and rivets where bars meet it, Turtle WoW's own metal frame, cut from its character sheet's pictures (its silver line and cut corners, its title bar, the close button's box), so the windows match the game's; our own drawing of it with sepgp_ownFrame set; the tooltip border on cards and inputs; a lone close button in a small iron frame;
