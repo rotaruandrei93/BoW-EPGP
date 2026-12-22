@@ -1,5 +1,8 @@
 # Changelog
 
+## 6.1.1
+- **BoW-EPGP's loot window, on or off, is easier to find**: it is now the first setting on Settings → Loot, for raiders and the master looter alike. Turn it off to loot with the game's own window, or pfUI's.
+
 ## 6.1.0
 - **New: main spec +1 in soft-reserve raids**, as in RollFor. Turn on **+1 for Main Spec Wins** on Soft-Res → Loot Master Tools (off by default; like the rest of that page, it works while you are the master looter):
   - whoever is given an item they won with an MS roll gets +1. On later MS rolls the fewest +1s wins, then the highest roll. Soft-reserve, OS, TMOG and raid-roll wins don't count, and soft-reserves still go first;

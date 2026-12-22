@@ -70,7 +70,8 @@ short version: their tabs, the bid window and help. `/bowepgp minimap` shows the
 ## The loot window
 
 In a master-loot raid, opening a corpse shows BoW-EPGP's loot window in place
-of the game's (or pfUI's). Turn it off in Settings > Bid window.
+of the game's (or pfUI's). To keep the game's or pfUI's instead, anyone can
+turn it off in Settings > Loot.
 
 - **Master looter, EPGP raids**: each item with its GP (MS and OS), whether it
   binds, and who wants it (wishlists, and the best PR among them). **Call
