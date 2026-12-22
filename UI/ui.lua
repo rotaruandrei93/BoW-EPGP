@@ -6305,7 +6305,7 @@ local function buildSetup(p)
   local autoGroup = checkbox(c2, "Group loot once the boss is looted", function(_, v) sepgp_auto_group = v end)
   autoGroup:SetPoint("TOPLEFT", c2, "TOPLEFT", 8, -94)
   -- main spec +1 (plusone.lua), and who has how many
-  local plusOne = checkbox(c2, "+1 for main spec wins", function(_, v) sepgp_plusone_on = v and true or nil p:Refresh() end)
+  local plusOne = checkbox(c2, "+1 for main spec wins", function(_, v) sepgp_plusOne:SetOn(v) p:Refresh() end)
   plusOne:SetPoint("TOPLEFT", c2, "TOPLEFT", 8, -116)
   local ones = button(c2, "+1s", function(b) sepgp_plusOne:Menu(b) end)
   ones:SetHeight(20)

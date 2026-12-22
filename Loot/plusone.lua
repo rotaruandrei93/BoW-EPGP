@@ -7,7 +7,9 @@
 -- Off by default (Soft-Res > Loot Master Tools). It works on the master
 -- looter's side only, as the rolls do: they keep the counts, and send each
 -- roller's with their roll (rolls.lua) so the raid's popups rank the same.
--- The counts are kept through a reload or a disconnect. They start again in
+-- The master looter also sends the counts to the raid on every change (see
+-- "Keeping the raid's copies the same"), so another master looter goes on
+-- from the same counts. They are kept through a reload or a disconnect. They start again in
 -- another raid zone, or after RESET_AFTER without a roll.
 -- WoW 1.12 / Lua 5.0 compatible.
 
@@ -19,7 +21,11 @@ O.RESET_AFTER = 6 * 3600
 local function say(msg) sepgp:defaultPrint(msg) end
 local function me() return sepgp._playerName or UnitName("player") end
 
-function O:Enabled() return sepgp_plusone_on == true end
+-- turned on here, or by this raid's master looter before you
+function O:Enabled()
+  local d = self:DB()
+  return sepgp_plusone_on == true or (d.on and not self:Old()) or false
+end
 -- counting now: turned on, a soft-reserve raid, and you are the master looter
 function O:Active()
   return self:Enabled() and GetNumRaidMembers() > 0 and sepgp:IsSoftResMode() and sepgp:lootMaster() and true or false
@@ -30,6 +36,12 @@ function O:DB()
   local d = sepgp_plusones
   if type(d.n) ~= "table" then d.n = {} end
   return d
+end
+
+-- nothing rolled for a long time: the counts are another raid's
+function O:Old()
+  local d = self:DB()
+  return not d.at or time() - d.at > self.RESET_AFTER
 end
 
 -- the raid zone you're in, or nil (outside: a ghost, or handing out in town)
@@ -43,37 +55,55 @@ end
 -- before a roll or a win: another raid, or a long time since -> from zero
 function O:Touch()
   local d, zone, now = self:DB(), raidZone(), time()
-  local old = d.at and (now - d.at > self.RESET_AFTER)
-  if old or (zone and d.zone and zone ~= d.zone) then
+  local old = d.at and self:Old()
+  local new = old or (zone and d.zone and zone ~= d.zone) or not d.id
+  if new and d.id then
     if next(d.n) then say("New raid: the main spec +1s start again.") end
-    d.n, d.last = {}, nil
+    d.n, d.last, d.on = {}, nil, nil
     if old then d.zone = nil end
   end
   d.zone = zone or d.zone
   d.at = now
+  if new then
+    -- (which raid's counts these are, and how many changes they have had)
+    d.id, d.rev = now .. "-" .. (me() or "?"), 0
+    self:Changed()
+  end
 end
 
 function O:Get(name) return self:DB().n[name] or 0 end
 
 function O:Set(name, n)
+  self:Touch()
   local d = self:DB()
   n = math.max(0, n or 0)
   d.n[name] = n > 0 and n or nil
   if d.last and d.last.name == name then d.last = nil end
-  d.at = time()
   say(string.format("%s: main spec +%d.", name, n))
   self:Changed()
 end
 
 function O:Reset()
+  self:Touch()
   local d = self:DB()
   d.n, d.last = {}, nil
   say("Everyone's main spec +1s are cleared.")
   self:Changed()
 end
 
+-- a change made here
 function O:Changed()
+  local d = self:DB()
+  d.rev, d.own = (d.rev or 0) + 1, true
+  self:Send()
   if sepgp_ui and sepgp_ui.RefreshSoon then sepgp_ui:RefreshSoon() end
+end
+
+-- the tick on Loot Master Tools
+function O:SetOn(on)
+  sepgp_plusone_on = on and true or nil
+  if not on then self:DB().on = nil end
+  if GetNumRaidMembers() > 0 and sepgp:lootMaster() then self:Touch() self:Changed() end
 end
 
 -- everyone with a +1: { {name, n}, ... }, the most first
@@ -88,6 +118,139 @@ function O:List()
 end
 
 ---------------------------------------------------------------------------
+-- Keeping the raid's copies the same
+--   PONE;S;id;rev;on;part;parts;zone;Alice:1,Bob:2    all the counts
+--   PONE;Q;id;rev                                     "mine; is there newer?"
+-- The master looter sends S on every change. Everyone with the addon keeps
+-- it. Whoever joins the raid or becomes master looter asks (Q): the master
+-- looter answers, or, when that is who asks, someone else with newer counts.
+---------------------------------------------------------------------------
+local ANSWER_FROM_RAID = 10   -- seconds after asking that others may answer
+local function now() return GetTime() end
+
+local function send(msg) sepgp:addonMessage("PONE;" .. msg, "RAID") end
+
+function O:Send(answer)
+  if GetNumRaidMembers() == 0 or not (sepgp:lootMaster() or answer) then return end
+  local d = self:DB()
+  if not d.id then return end
+  local parts, cur = {}, ""
+  for _, x in ipairs(self:List()) do
+    local one = x[1] .. ":" .. x[2]
+    if string.len(cur) + string.len(one) > 130 then table.insert(parts, cur) cur = "" end
+    cur = (cur == "") and one or (cur .. "," .. one)
+  end
+  table.insert(parts, cur)
+  local n = table.getn(parts)
+  for i, p in ipairs(parts) do
+    send(string.format("S;%s;%d;%d;%d;%d;%s;%s", d.id, d.rev or 0, self:Enabled() and 1 or 0, i, n, d.zone or "", p))
+  end
+  self.sendAt = nil
+end
+
+function O:Ask()
+  if GetNumRaidMembers() == 0 then return end
+  local d = self:DB()
+  self.asked = now()
+  if d.id and not self:Old() then send("Q;" .. d.id .. ";" .. (d.rev or 0)) else send("Q;-;0") end
+end
+
+-- the master looter's name; nil when the game doesn't say (another group)
+local function mlName()
+  local method, party, raid = GetLootMethod()
+  if method ~= "master" then return nil end
+  if party == 0 then return me() end
+  if raid and raid > 0 then return UnitName("raid" .. raid) end
+  if party and party > 0 then return UnitName("party" .. party) end
+end
+
+local function split(s)
+  local out = {}
+  for part in string.gfind(s .. ";", "(.-);") do table.insert(out, part) end
+  return out
+end
+
+function O:Receive(msg, sender)
+  if sender == me() or not sepgp:inRaid(sender) then return end
+  local f = split(string.sub(msg, 6))
+  local d = self:DB()
+  local mine = d.id and not self:Old()
+  if f[1] == "Q" then
+    local rev = tonumber(f[3]) or 0
+    if f[2] == d.id and rev >= (d.rev or 0) then return end
+    if sepgp:lootMaster() then
+      -- (one answer for everyone who asks at once)
+      if self:Enabled() and d.id then self.sendAt = self.sendAt or now() + 1 end
+    elseif mine and (f[2] == d.id or f[2] == "-") then
+      self.answerAt = now() + 1.5 + math.random() * 2
+    end
+    return
+  end
+  if f[1] ~= "S" then return end
+  local id, rev, part, parts = f[2], tonumber(f[3]), tonumber(f[5]), tonumber(f[6])
+  if not (id and id ~= "" and rev and part and parts and f[8]) then return end
+  -- (someone else answered first)
+  if id == d.id and rev >= (d.rev or 0) then self.answerAt = nil end
+  local ml = mlName()
+  local fromML = ml == sender or (ml == nil and GetLootMethod() == "master")
+  local newer = not mine or (id == d.id and rev > (d.rev or 0))
+  if not fromML then
+    if not (newer and self.asked and now() - self.asked < ANSWER_FROM_RAID and sepgp:isBidSyncSender(sender)) then return end
+  end
+  -- all its parts, in order
+  local got = self.got
+  if part == 1 then
+    got = { key = sender .. id .. rev, n = {}, next = 1 }
+    self.got = got
+  end
+  if not (got and got.key == sender .. id .. rev and got.next == part) then return end
+  for name, n in string.gfind(f[8], "([^:,]+):(%d+)") do got.n[name] = tonumber(n) end
+  got.next = part + 1
+  if part < parts then return end
+  self.got = nil
+  d.id, d.rev, d.n, d.last, d.own = id, rev, got.n, nil, nil
+  d.on = f[4] == "1" or nil
+  d.zone = f[7] ~= "" and f[7] or nil
+  d.at = time()
+  if sepgp_ui and sepgp_ui.RefreshSoon then sepgp_ui:RefreshSoon() end
+end
+
+-- who loots, or the raid itself, changed
+function O:Roster()
+  local inRaid = GetNumRaidMembers() > 0
+  local ml = inRaid and sepgp:lootMaster()
+  if inRaid and (not self.inRaid or (ml and not self.wasML)) then
+    self.askAt = now() + 2
+    if ml then self.takeOverAt = now() + 7 end
+  elseif not inRaid and self.inRaid then
+    -- left: another master looter's counts are no use in the next raid
+    -- (rejoining asks for them again); your own stay, in case it was a slip
+    local d = self:DB()
+    if not d.own then sepgp_plusones = nil end
+  end
+  self.inRaid, self.wasML = inRaid, ml
+end
+
+-- you are the master looter now, and whoever has newer counts has said so
+function O:TakeOver()
+  local d = self:DB()
+  if not self:Active() or not d.id or self:Old() then return end
+  if not d.own then
+    d.own = true
+    say(string.format("You are the master looter now: main spec +1s go on from here (%d with one).", table.getn(self:List())))
+  end
+  self:Send()
+end
+
+function O:Tick()
+  local t = now()
+  if self.askAt and t >= self.askAt then self.askAt = nil self:Ask() end
+  if self.sendAt and t >= self.sendAt then self.sendAt = nil self:Send() end
+  if self.answerAt and t >= self.answerAt then self.answerAt = nil self:Send(true) end
+  if self.takeOverAt and t >= self.takeOverAt then self.takeOverAt = nil self:TakeOver() end
+end
+
+---------------------------------------------------------------------------
 -- Counting a win
 ---------------------------------------------------------------------------
 local function itemId(link)
@@ -95,9 +258,11 @@ local function itemId(link)
   return id
 end
 
+-- (only the master looter counts; the others just note the item is given)
 function O:Add(name, link)
-  local d = self:DB()
+  if not self:Active() then return end
   self:Touch()
+  local d = self:DB()
   d.n[name] = (d.n[name] or 0) + 1
   d.last = { name = name, link = link }
   say(string.format("%s won %s with a main spec roll: now +%d.", name, link or "an item", d.n[name]))
@@ -123,10 +288,16 @@ function O:Finished(res, inLoot)
   end
 end
 
+-- another master looter's roll finished: should you take over before the item
+-- is given, giving it counts all the same
+function O:Heard(link, winners, rolls)
+  self.res = { link = link, winners = winners, rolls = rolls }
+end
+
 -- `name` was given the item. byMe: given by you just now (else seen in chat).
 function O:Given(name, link, byMe)
   local res = self.res
-  if not (res and name and self:Active() and itemId(link) and itemId(link) == itemId(res.link)) then return end
+  if not (res and name and itemId(link) and itemId(link) == itemId(res.link)) then return end
   -- a winner, or the TMOG roller who has it first for them
   for _, w in ipairs(res.winners or {}) do
     if w.name == name or w.tm == name then
@@ -211,7 +382,12 @@ end
 -- "Name receives loot: [item]." - given some other way (the game's own menu)
 local ev = CreateFrame("Frame")
 ev:RegisterEvent("CHAT_MSG_LOOT")
+ev:RegisterEvent("RAID_ROSTER_UPDATE")
+ev:RegisterEvent("PARTY_LOOT_METHOD_CHANGED")
+ev:RegisterEvent("PLAYER_ENTERING_WORLD")
+ev:SetScript("OnUpdate", function() O:Tick() end)
 ev:SetScript("OnEvent", function()
+  if event ~= "CHAT_MSG_LOOT" then O:Roster() return end
   if not O.res then return end
   local DF = AceLibrary and AceLibrary("Deformat-2.0")
   if not DF then return end

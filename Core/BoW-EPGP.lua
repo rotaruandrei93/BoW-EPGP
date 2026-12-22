@@ -1334,6 +1334,12 @@ function sepgp:addonComms(prefix,message,channel,sender)
     return
   end
 
+  -- The main spec +1s of a soft-reserve raid (plusone.lua)
+  if string.sub(message, 1, 5) == "PONE;" then
+    if sepgp_plusOne then sepgp_plusOne:Receive(message, sender) end
+    return
+  end
+
   -- Trade completion reports (from the giver or receiver, any raid member)
   if string.sub(message, 1, 10) == "TRADEDONE;" then
     if self:inRaid(sender) then self:handleTradeDone(message, sender) end

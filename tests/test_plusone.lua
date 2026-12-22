@@ -13,13 +13,14 @@ local function zg(on)
   wow.lootMethod, wow.lootMasterPartyID, wow.raidLeader = "master", 0, 1
   sepgp_lootmode, sepgp_softres = nil, nil
   R.cur, R.result, R.awardIndex, R.announced, R.history = nil, nil, nil, {}, {}
-  O.res = nil
+  O.res, O.inRaid, O.wasML, O.asked, O.askAt, O.sendAt, O.answerAt, O.takeOverAt, O.got = nil
   sepgp_plusone_on, sepgp_plusones = on, nil
   wow.loot, wow.given, wow.rolled = { ITEM, OTHER }, {}, {}
   wow.reset()
 end
 local function done()
   wow.zone, wow.lootMethod, wow.lootMasterPartyID, wow.raidLeader, wow.loot = nil, nil, nil, nil, {}
+  wow.lootMasterRaidID = nil
   sepgp_plusone_on, sepgp_plusones, sepgp_softres = nil, nil, nil
 end
 local function got(name, item) wow.fire("CHAT_MSG_LOOT", string.format(LOOT_ITEM, name, item)) end
@@ -161,6 +162,138 @@ test("kept through a break; from zero in another raid or hours later", function(
   O:DB().at = time() - O.RESET_AFTER - 10
   O:Touch()
   eq(O:Get("Bob"), 0, "the next raid night")
+  done()
+end)
+
+local function sent(pat)
+  local last, n = nil, 0
+  for _, m in ipairs(wow.addon) do if m[3] == "RAID" and string.find(m[2], pat) then last, n = m[2], n + 1 end end
+  return last, n
+end
+-- another master looter: Bob
+local function bobLoots() wow.lootMasterPartyID, wow.lootMasterRaidID = nil, 3 wow.fire("PARTY_LOOT_METHOD_CHANGED") end
+local function iLoot() wow.lootMasterPartyID, wow.lootMasterRaidID = 0, nil wow.fire("PARTY_LOOT_METHOD_CHANGED") end
+
+test("sync: the master looter sends every change", function()
+  zg(true)
+  O:Add("Bob", ITEM)
+  local id = O:DB().id
+  ok(string.find(sent("^PONE;S;") or "", ";1;1;1;Zul'Gurub;Bob:1$"), sent("^PONE;S;"))
+  O:Add("Alice", ITEM)
+  ok(string.find(sent("^PONE;S;"), ";Alice:1,Bob:1$"), "all of them")
+  eq(O:DB().id, id)
+  wow.reset()
+  O:Reset()
+  ok(string.find(sent("^PONE;S;"), ";1;1;1;Zul'Gurub;$"), "none left")
+  done()
+end)
+
+test("sync: the master looter disconnects, the next one goes on from the same counts", function()
+  zg(nil)
+  bobLoots()
+  addonMsg("PONE;S;1-Bob;4;1;1;2;Zul'Gurub;Alice:2", "Bob", "RAID")
+  eq(O:Get("Alice"), 0, "not before all its parts")
+  addonMsg("PONE;S;1-Bob;4;1;2;2;Zul'Gurub;Bob:1", "Bob", "RAID")
+  eq(O:Get("Alice"), 2) eq(O:Get("Bob"), 1)
+  ok(not O:Active(), "not yours to count")
+  -- a roll won, the item not given yet
+  addonMsg("ROLL;S;NORMAL;8;1;-;" .. ITEM .. ";-", "Bob", "RAID")
+  addonMsg("ROLL;R;Alice;20;MS;20;2", "Bob", "RAID")
+  addonMsg("ROLL;W;NORMAL;" .. ITEM .. ";Alice:20:MS", "Bob", "RAID")
+  wow.reset()
+  iLoot()
+  ok(O:Active(), "on, though never ticked here")
+  wow.advance(3)
+  ok(sent("^PONE;Q;1%-Bob;4$"), "asks for newer ones")
+  addonMsg("PONE;S;1-Bob;5;1;1;1;Zul'Gurub;Alice:2,Bob:1,Carl:1", "Alice", "RAID")
+  eq(O:Get("Carl"), 0, "not from a plain raider")
+  wow.advance(6)
+  ok(O:DB().own, "taken over")
+  R:Award("Alice", ITEM)
+  got("Alice", ITEM)
+  eq(O:Get("Alice"), 3, "the roll before the switch counts when given")
+  ok(string.find(sent("^PONE;S;"), "^PONE;S;1%-Bob;5;1;1;1;Zul'Gurub;Alice:3,Bob:1$"), sent("^PONE;S;"))
+  R:Start(OTHER)
+  wow.roll("Bob", 10) wow.roll("Alice", 99)
+  R:FinishNow()
+  eq(R.result.winners[1].name, "Bob")
+  done()
+end)
+
+test("sync: given while another looted isn't counted again after a switch", function()
+  zg(true)
+  bobLoots()
+  addonMsg("ROLL;S;NORMAL;8;1;-;" .. ITEM .. ";-", "Bob", "RAID")
+  addonMsg("ROLL;R;Alice;20;MS;20", "Bob", "RAID")
+  addonMsg("ROLL;W;NORMAL;" .. ITEM .. ";Alice:20:MS", "Bob", "RAID")
+  got("Alice", ITEM)
+  addonMsg("PONE;S;1-Bob;1;1;1;1;Zul'Gurub;Alice:1", "Bob", "RAID")
+  iLoot()
+  got("Alice", ITEM)
+  eq(O:Get("Alice"), 1)
+  done()
+end)
+
+test("sync: back from a disconnect, newer counts are taken; older or strangers' aren't", function()
+  zg(true)
+  O:Add("Bob", ITEM)
+  local id = O:DB().id
+  O.inRaid = nil
+  wow.fire("PLAYER_ENTERING_WORLD")
+  wow.reset()
+  wow.advance(3)
+  ok(sent("^PONE;Q;"), "asks on coming back")
+  wow.raid[2].rank = 1   -- Alice assists
+  addonMsg("PONE;S;" .. id .. ";1;1;1;1;Zul'Gurub;Carl:9", "Alice", "RAID")
+  eq(O:Get("Carl"), 0, "older")
+  addonMsg("PONE;S;" .. id .. ";9;1;1;1;Zul'Gurub;Bob:1,Carl:1", "Alice", "RAID")
+  eq(O:Get("Carl"), 1, "newer")
+  wow.advance(12)
+  addonMsg("PONE;S;" .. id .. ";20;1;1;1;Zul'Gurub;", "Alice", "RAID")
+  eq(O:Get("Carl"), 1, "nobody asked: the master looter's own stand")
+  done()
+end)
+
+test("sync: who answers a question", function()
+  zg(true)
+  O:Add("Bob", ITEM)
+  wow.reset()
+  addonMsg("PONE;Q;-;0", "Alice", "RAID") addonMsg("PONE;Q;-;0", "Carl", "RAID")
+  wow.advance(2)
+  local _, n = sent("^PONE;S;")
+  eq(n, 1, "the master looter, once for both")
+  addonMsg("PONE;Q;" .. O:DB().id .. ";" .. O:DB().rev, "Alice", "RAID")
+  wow.advance(5)
+  _, n = sent("^PONE;S;")
+  eq(n, 1, "already the same")
+  -- not the master looter: only if nobody else does
+  bobLoots()
+  wow.reset()
+  addonMsg("PONE;Q;-;0", "Bob", "RAID")
+  wow.advance(5)
+  ok(sent("^PONE;S;"), "the new master looter gets them from us")
+  wow.reset()
+  addonMsg("PONE;Q;-;0", "Bob", "RAID")
+  addonMsg("PONE;S;" .. O:DB().id .. ";" .. O:DB().rev .. ";1;1;1;Zul'Gurub;Bob:1", "Carl", "RAID")
+  wow.advance(5)
+  ok(not sent("^PONE;S;"), "Carl was quicker: one answer")
+  done()
+end)
+
+test("sync: leaving the raid drops another's counts, not your own", function()
+  zg(nil)
+  bobLoots()
+  addonMsg("PONE;S;1-Bob;4;1;1;1;Zul'Gurub;Alice:2", "Bob", "RAID")
+  local was = wow.raid
+  wow.raid = {} wow.fire("RAID_ROSTER_UPDATE")
+  eq(O:Get("Alice"), 0) ok(not O:Enabled())
+  wow.raid = was
+  iLoot()
+  sepgp_plusone_on = true
+  O:Add("Alice", ITEM)
+  wow.raid = {} wow.fire("RAID_ROSTER_UPDATE")
+  eq(O:Get("Alice"), 1)
+  wow.raid = was
   done()
 end)
 

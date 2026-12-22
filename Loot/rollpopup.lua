@@ -95,6 +95,7 @@ function P:Handle(msg, sender)
       end
     end
     self.result = { winners = winners, how = f[2] }
+    if sender ~= me() and sender ~= "" and sepgp_plusOne then sepgp_plusOne:Heard(cur.link, winners, cur.rolls) end
     cur.done = true
     self.hideAt = GetTime() + 10
   elseif what == "N" then
