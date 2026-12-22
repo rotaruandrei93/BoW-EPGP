@@ -7275,30 +7275,28 @@ function UI.builders.prefs(p)
     if sepgp_lootWin and sepgp_lootWin.Refresh then sepgp_lootWin:Refresh() end
     if sepgp_rollsMod and sepgp_rollsMod.Refresh then sepgp_rollsMod:Refresh() end
   end
-  local loc = section("loot", "Loot", 412)
+  local loc = section("loot", "Loot", 368)
   local function lootHead(s, y)
     local t = UI.AccentText(text(loc, "GameFontNormalSmall", 1, 0.82, 0))
     t:SetPoint("TOPLEFT", loc, "TOPLEFT", 12, y)
     t:SetText(s)
   end
-  lootHead("When someone else is the master looter", -36)
-  opt(loc, "BoW-EPGP's loot window", "lootWindowRaider", -54).onChange = lootChanged
-  grey(loc, "Off: the game's own loot window, or pfUI's. From the next corpse you open.", 36, -78, PW - 48)
-  lootHead("When you are the master looter", -110)
+  opt(loc, "BoW-EPGP's loot window", "lootWindow", -36).onChange = lootChanged
+  grey(loc, "For master loot raids. Off: the game's own loot window, or pfUI's.", 36, -60, PW - 48)
+  lootHead("When you are the master looter", -92)
   local AWARD_MODES = { { "give", "Give to (pick who from a menu)" }, { "award", "Award to the winner (one click)" } }
-  p.awardMode = at(pick(loc, lbl(loc, "Giving out an item", 12, -132), 240, AWARD_MODES, "awardMode", nil, function()
+  p.awardMode = at(pick(loc, lbl(loc, "Giving out an item", 12, -114), 240, AWARD_MODES, "awardMode", nil, function()
     lootChanged()
     if sepgp._awardInfo and sepgp.LayoutAwardSection then sepgp:LayoutAwardSection() end
-  end), loc, -132)
-  grey(loc, "Nothing is given until you click. With Award, right-click it for the Give to menu.", 12, -160, PW - 24)
-  opt(loc, "BoW-EPGP's loot window (off: your usual one)", "lootWindow", -196).onChange = lootChanged
-  opt(loc, "The roll window sits under the loot window, as one", "rollAttach", -222).onChange = lootChanged
-  opt(loc, "Your own roll buttons in the roll window (no roll popup for you)", "mlRollHere", -248).onChange = lootChanged
-  opt(loc, "Show who D/E and Bank are, under the loot window", "lootRoles", -274).onChange = lootChanged
-  opt(loc, "Raid leader: whisper raiders with an older BoW-EPGP to update (once each)", "versionNudge", -300)
-  grey(loc, "D/E and Bank only get items while in the group. Right-click a player to set them.", 12, -332, PW - 24)
-  grey(loc, "Roll length, announces and auto loot: Soft-res page, Loot master tools.", 12, -354)
-  grey(loc, "A give to put right: History page, Undo or Move on its GP charge.", 12, -376)
+  end), loc, -114)
+  grey(loc, "Nothing is given until you click. With Award, right-click it for the Give to menu.", 12, -142, PW - 24)
+  opt(loc, "The roll window sits under the loot window, as one", "rollAttach", -178).onChange = lootChanged
+  opt(loc, "Your own roll buttons in the roll window (no roll popup for you)", "mlRollHere", -204).onChange = lootChanged
+  opt(loc, "Show who D/E and Bank are, under the loot window", "lootRoles", -230).onChange = lootChanged
+  opt(loc, "Raid leader: whisper raiders with an older BoW-EPGP to update (once each)", "versionNudge", -256)
+  grey(loc, "D/E and Bank only get items while in the group. Right-click a player to set them.", 12, -288, PW - 24)
+  grey(loc, "Roll length, announces and auto loot: Soft-res page, Loot master tools.", 12, -310)
+  grey(loc, "A give to put right: History page, Undo or Move on its GP charge.", 12, -332)
 
   -- Calendar: soft-reserve sheets
   local cac = section("calendar", "Calendar and soft-reserves", 316)

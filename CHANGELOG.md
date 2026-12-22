@@ -1,7 +1,7 @@
 # Changelog
 
 ## 6.1.1
-- **Raiders can choose their loot window**: Settings → Loot → *When someone else is the master looter* → **BoW-EPGP's loot window**. Turn it off to loot with the game's own window, or pfUI's. The master looter's window has its own tick, so turning one off leaves the other alone. (If you had turned the loot window off before, both start off.)
+- **BoW-EPGP's loot window, on or off, is easier to find**: it is now the first setting on Settings → Loot, for raiders and the master looter alike. Turn it off to loot with the game's own window, or pfUI's.
 
 ## 6.1.0
 - **New: main spec +1 in soft-reserve raids**, as in RollFor. Turn on **+1 for Main Spec Wins** on Soft-Res → Loot Master Tools (off by default; like the rest of that page, it works while you are the master looter):
