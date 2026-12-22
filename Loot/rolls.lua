@@ -488,6 +488,10 @@ function R:Award(name, link)
       return true
     end
   end
+  if sepgp_lootWin and sepgp_lootWin:Unassignable() then
+    say("The game treats this corpse as group loot, though master loot is on: it can't be given. " .. name .. " can open it and click the item.")
+    return
+  end
   say(name .. " can't receive loot (not in range, or not eligible). Trade it after.")
 end
 
@@ -569,7 +573,8 @@ function R:LootItems(skip)
     if LootSlotIsItem(slot) and not (skip and skip[slot]) then
       local texture, _, _, quality = GetLootSlotInfo(slot)
       local link = GetLootSlotLink(slot)
-      if link and ((quality or 0) >= threshold or table.getn(SR:For(link)) > 0) then
+      -- (not what everyone gets one of: the Qiraji Lord's Insignia)
+      if link and not (sepgp_lootWin and sepgp_lootWin.oneEach(link)) and ((quality or 0) >= threshold or table.getn(SR:For(link)) > 0) then
         table.insert(out, { link = link, slot = slot, quality = quality, texture = texture })
       end
     end

@@ -569,4 +569,56 @@ test("Take on one row takes that slot alone; \"...\" sets the disenchanter", fun
   done()
 end)
 
+test("the Qiraji Lord's Insignia and Ancient Qiraji Artifact: the master looter clicks their own, never assigns or rolls them", function()
+  masterRaid()
+  local INS = "|cff0070dd|Hitem:21229:0:0:0|h[Qiraji Lord's Insignia]|h|r"
+  local ART = "|cff0070dd|Hitem:21230:0:0:0|h[Ancient Qiraji Artifact]|h|r"
+  wow.loot = { INS, ASHKANDI, ART }
+  wow.lootQuality = { [1] = 3, [3] = 3 }
+  wow.looted, wow.given = {}, {}
+  if LW.frame then LW.frame:Hide() end
+  wow.fire("LOOT_OPENED")
+  local f = LW.frame
+  eq(table.getn(LW.items), 1, "only the sword to hand out")
+  ok(row(1).take:IsShown() and not row(1).give:IsShown() and not row(1).act:IsShown(), "Take alone")
+  click(row(1).take)
+  eq(wow.looted[1], 1, "a loot click")
+  -- 1.12 has no ConfirmLootSlot: the second click is the yes
+  wow.fire("LOOT_BIND_CONFIRM", 1)
+  eq(wow.looted[2], 1, "confirmed")
+  click(f.take)
+  eq(wow.looted[3], 3, "Take the Rest: the other")
+  eq(table.getn(wow.given), 0, "nothing assigned")
+  done()
+end)
+
+test("master loot on, but the game takes nobody for the loot: it says so, and Take clicks the item", function()
+  masterRaid()
+  wow.looted, wow.given = {}, {}
+  local real = GetMasterLootCandidate
+  GetMasterLootCandidate = function() end
+  local f = open({ ASHKANDI, HALO })
+  eq(row(1).give.label:GetText(), "Give", "not before the list can have come")
+  ok(not wow.said("group loot"))
+  wow.advance(2)
+  ok(wow.said("treats this corpse as group loot"), "said")
+  eq(row(1).give.label:GetText(), "Take")
+  wow.reset()
+  LW:Give(LW.items[1], "Bob")
+  ok(wow.said("Not given: the game treats"), "why it can't be given")
+  click(row(1).give)
+  eq(wow.looted[1], 1, "clicked off")
+  eq(table.getn(wow.given), 0)
+  done()
+  GetMasterLootCandidate = real
+  wow.reset()
+  open({ ASHKANDI })
+  wow.advance(2)
+  ok(not wow.said("group loot"), "as usual otherwise")
+  eq(row(1).give.label:GetText(), "Give")
+  done()
+  wow.fire("START_LOOT_ROLL", 1, 60000)
+  ok(wow.said("rolling this kill's loot as group loot"), "warned when the game's own roll starts")
+end)
+
 runTests()

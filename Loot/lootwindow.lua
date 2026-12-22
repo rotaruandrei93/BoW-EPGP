@@ -70,9 +70,16 @@ local function big(link, q)
   return (q or 0) >= 3
 end
 
--- a quest item (the Qiraji Lord's Insignia: one for everyone, turned in
--- for reputation)
+-- one for everyone in the raid, turned in for reputation: Qiraji Lord's
+-- Insignia, Ancient Qiraji Artifact. Never bid on, rolled for or assigned
+-- (the game refuses to hand them out as master loot): each clicks their own.
+local ONE_EACH = { [21229] = true, [21230] = true }
+local function oneEach(link) return ONE_EACH[tonumber(itemId(link) or 0) or 0] or false end
+LW.oneEach = oneEach
+
+-- a quest item
 local function questItem(link)
+  if oneEach(link) then return true end
   -- (1.12: name, link, quality, min level, type, sub-type, ...)
   local _, _, _, _, kind = GetItemInfo(itemString(link) or link or "")
   return kind ~= nil and (kind == "Quest" or kind == QUEST)
@@ -112,7 +119,7 @@ function LW:Read()
       table.insert(small, { slot = slot, text = string.gsub(name or "", "\n", " "), coin = true })
     elseif link and LootSlotIsItem(slot) then
       local e = { slot = slot, link = link, tex = tex, qty = qty or 1, quality = q }
-      if big(link, q) and (isML() or not questItem(link)) then table.insert(items, e) else table.insert(small, e) end
+      if big(link, q) and not oneEach(link) and (isML() or not questItem(link)) then table.insert(items, e) else table.insert(small, e) end
     end
   end
   return items, small
@@ -165,6 +172,17 @@ local function candidates()
   return out
 end
 
+-- You are the master looter, but the game takes nobody for this corpse's
+-- loot: the server treats the kill as group loot whatever the raid's setting
+-- says. Nothing on it can be assigned; it can only be clicked off.
+-- (the list can come a moment after the window opens)
+function LW:Unassignable()
+  if self.preview or not sepgp:lootMaster() or not self.openedAt then return false end
+  if GetTime() - self.openedAt < 1.5 then return false end
+  return next(candidates()) == nil
+end
+local NO_MASTER = "the game treats this corpse as group loot, though master loot is on: nothing on it can be assigned."
+
 -- the banker and the first disenchanter (/banker, /deadd), if set
 local function bankName() return sepgp.GetBanker and sepgp:GetBanker() or nil end
 local function deName() return sepgp.GetDisenchanter and sepgp:GetDisenchanter() or nil end
@@ -193,6 +211,9 @@ end
 function LW:Give(e, name)
   if not (e and present(e)) then return end
   local i = candidates()[name]
+  if not i and self:Unassignable() then
+    say("Not given: " .. NO_MASTER .. " " .. name .. " can open it and click the item.") return
+  end
   if not i then say(name .. " can't receive loot (not in range, or not eligible). Trade it after.") return end
   self.givenTo = self.givenTo or {}
   self.givenTo[e.slot] = name
@@ -365,8 +386,8 @@ function LW:TakeSlot(slot, ml, mine, threshold)
       LootSlot(slot)
       return "sent"
     end
-  elseif coin or (link and not big(link, q)) then
-    if not coin and ml and (q or 0) >= threshold then
+  elseif coin or (link and (oneEach(link) or not big(link, q))) then
+    if not coin and not oneEach(link) and (q or 0) >= threshold and not self:Unassignable() then
       if mine then
         self.givenTo[slot] = me()
         GiveMasterLoot(slot, mine)
@@ -391,6 +412,13 @@ function LW:TakeOne(e)
   if r == "sent" then self.takeCheck = GetTime() + 1.2 end
   self:Refresh()
 end
+-- an item to hand out, clicked off a corpse that can't be assigned from. (A
+-- bind-on-pickup one: the game asks, and that is left to you.)
+function LW:Click(e)
+  if not (e and present(e)) then return end
+  trace("clicked: slot %d %s", e.slot, nameOfLink(e.link))
+  LootSlot(e.slot)
+end
 -- how many rows Take the Rest would take
 function LW:TakeCount()
   local n, ml = 0, isML()
@@ -410,7 +438,7 @@ function LW:CheckTaken()
     local link = GetLootSlotLink(slot)
     local coin = (LootSlotIsCoin and LootSlotIsCoin(slot)) or (tex and not link)
     if isML() then
-      if coin or (link and not big(link, q)) then left = left + 1 end
+      if coin or (link and (oneEach(link) or not big(link, q))) then left = left + 1 end
     elseif raiderTakes(link, q, coin) then
       left = left + 1
     end
@@ -433,9 +461,11 @@ end
 function LW:OnBindConfirm(slot)
   local t = self.taking and self.taking[slot]
   trace("bind on pickup asked: slot %s, %s", tostring(slot), (t and GetTime() - t < 5) and "confirmed" or "left to you")
-  if t and GetTime() - t < 5 and ConfirmLootSlot then
+  if t and GetTime() - t < 5 then
     self.taking[slot] = nil
-    ConfirmLootSlot(slot)
+    -- (a client without ConfirmLootSlot: a second click is the yes)
+    local yes = ConfirmLootSlot or LootSlot
+    yes(slot)
     if StaticPopup_Hide then StaticPopup_Hide("LOOT_BIND") end
   end
 end
@@ -753,7 +783,8 @@ function LW:Frame()
     r.give = button(r, "Give", function(b)
       -- a roll's result, with Settings > Loot > "Award to the winner": one
       -- click to the next winner (right-click: the menu)
-      if b.award and arg1 ~= "RightButton" and sepgp_rollsMod then sepgp_rollsMod:AwardNext() LW:Refresh()
+      if b.click then LW:Click(b.row.e)
+      elseif b.award and arg1 ~= "RightButton" and sepgp_rollsMod then sepgp_rollsMod:AwardNext() LW:Refresh()
       else LW:GiveMenu(b, b.row.e) end
     end)
     r.give:RegisterForClicks("LeftButtonUp", "RightButtonUp")
@@ -1229,7 +1260,10 @@ function LW:SmallRow(r, e, here, ml, threshold)
   end
   r.tags:SetText("")
   local showTake = here and (ml or raiderTakes(e.link, e.quality, e.coin)) and true or false
-  local showGive = here and ml and not e.coin and (e.quality or 0) >= threshold and true or false
+  local showGive = here and ml and not e.coin and not oneEach(e.link) and (e.quality or 0) >= threshold
+    and not self:Unassignable() and true or false
+  r.give.click = nil
+  r.give.caret:Show()
   sepgp_ui.ShowIf(r.act, false)
   sepgp_ui.ShowIf(r.take, showTake)
   if showGive then giveLabel(r.give, "Give") end
@@ -1315,8 +1349,12 @@ function LW:BigRow(r, e, here, ml, sr, myName)
   end
   -- a roll's result, with Settings > Loot > "Award to the winner": Award
   local award = (not kind) and here and ml and won and sr and sepgp:OneClickAward() and true or false
-  r.give.award = award
-  giveLabel(r.give, (award and "Award") or "Give")
+  -- (nothing can be assigned: Take clicks it off the corpse)
+  local click = here and ml and self:Unassignable() or false
+  if click then award = false end
+  r.give.award, r.give.click = award, click
+  sepgp_ui.ShowIf(r.give.caret, not click)
+  giveLabel(r.give, (click and "Take") or (award and "Award") or "Give")
   r.state:ClearAllPoints()
   r.give:ClearAllPoints()
   if kind then
@@ -1401,6 +1439,8 @@ function LW:OnOpened()
   self.givenTo, self.called, self.receivedBy = {}, {}, {}
   self.queue, self.queueOn = nil, nil
   self.gameWindow, self.takeCheck = nil, nil
+  self.openedAt = GetTime()
+  self.assignCheck = isML() and GetTime() + 1.6 or nil
   self.source = (UnitExists("target") and UnitIsDead("target")) and UnitName("target") or nil
   self:Place(f)
   f:Show()
@@ -1409,6 +1449,29 @@ function LW:OnOpened()
   self.hideAgain = 2
   self:Refresh()
   self:Reveal()
+end
+
+-- a moment after it opened: can anything be assigned?
+function LW:CheckAssign()
+  self.assignCheck = nil
+  if not self:Active() then return end
+  local n = 0
+  for _ in pairs(candidates()) do n = n + 1 end
+  local method, party, raid = GetLootMethod()
+  trace("opened: method %s (%s, %s), %d can be given loot, %d slots", tostring(method), tostring(party), tostring(raid), n, GetNumLootItems() or 0)
+  if self:Unassignable() and table.getn(self.items or {}) > 0 then
+    say("Careful: " .. NO_MASTER .. " Roll as usual, then the winner opens the corpse and clicks the item. Take puts it in your own bags.")
+    self:Refresh()
+  end
+end
+
+-- the game starts a group loot roll while the raid is on master loot
+function LW:OnGroupRoll()
+  if GetNumRaidMembers() == 0 or not sepgp:lootMaster() then return end
+  if self.rollSaid and GetTime() - self.rollSaid < 60 then return end
+  self.rollSaid = GetTime()
+  trace("group loot roll started under master loot")
+  say("The game is rolling this kill's loot as group loot, though master loot is on. If everyone passes, it can't be assigned: decide who gets it, and have only them press Need.")
 end
 
 function LW:OnClosed()
@@ -1489,6 +1552,7 @@ ev:RegisterEvent("LOOT_CLOSED")
 ev:RegisterEvent("LOOT_SLOT_CLEARED")
 ev:RegisterEvent("CHAT_MSG_LOOT")
 ev:RegisterEvent("LOOT_BIND_CONFIRM")
+ev:RegisterEvent("START_LOOT_ROLL")
 ev:SetScript("OnEvent", function()
   if event == "LOOT_OPENED" then LW:OnOpened()
   elseif event == "LOOT_CLOSED" then LW:OnClosed()
@@ -1503,10 +1567,12 @@ ev:SetScript("OnEvent", function()
       pcall(LootFrame_Update)
     end
   elseif event == "CHAT_MSG_LOOT" then LW:OnLootMsg(arg1)
+  elseif event == "START_LOOT_ROLL" then LW:OnGroupRoll()
   elseif event == "LOOT_BIND_CONFIRM" then LW:OnBindConfirm(arg1)
   end
 end)
 ev:SetScript("OnUpdate", function()
+  if LW.assignCheck and GetTime() >= LW.assignCheck then LW:CheckAssign() end
   if LW.takeCheck and GetTime() >= LW.takeCheck then LW:CheckTaken() end
   if LW.hideAgain then
     LW.hideAgain = LW.hideAgain - 1
