@@ -639,14 +639,20 @@ function UI:LayoutTabs()
     x = 4
     for _, g in ipairs(GROUPS) do
       local b = self.groupButtons[g.key]
-      b:SetWidth(math.max(70, (b.label:GetStringWidth() or 40) + 40))
+      -- (ForeverUI's: the same room round every name and the same gap, 15
+      -- and 4, as the tabs over a list; their art starts 8 in)
+      local lap = 16
+      if UI.Forever() then
+        lap = 12
+        b:SetWidth(math.floor((b.label:GetStringWidth() or 40) + 46.5))
+      else b:SetWidth(math.max(70, (b.label:GetStringWidth() or 40) + 40)) end
       if g.officer and not officer then b:Hide()
       else
         b:ClearAllPoints()
         b:SetPoint("TOPLEFT", self.frame, "BOTTOMLEFT", x, 6)
         b.tabX = x
         b:Show()
-        x = x + b:GetWidth() - 16
+        x = x + b:GetWidth() - lap
       end
     end
     return

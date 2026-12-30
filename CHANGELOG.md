@@ -3,7 +3,8 @@
 ## 6.2.1
 - **ForeverUI look**, from how it came out in the game:
   - the name's plate sits in the middle of the title bar, not above it;
-  - the names of the tabs under the window are in the middle of their tabs;
+  - the title bar no longer shows under that plate, and no dark triangles stand out at the frames' cut corners;
+  - the tabs, under the window and over a list, all have the same gap between them and the same room round their names, and the names are in their middle;
   - the tabs over a list (In the Raid, Guild, Alts) stand on the list, with no gap;
   - the column heads' line and dividers are bronze, not grey.
 

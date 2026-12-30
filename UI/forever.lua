@@ -116,9 +116,14 @@ end
 local M, H, V = ART .. "framegeneral\\uiframemetal2xc60", ART .. "framegeneral\\uiframemetalhorizontal2xc60",
   ART .. "framegeneral\\uiframemetalvertical2xc60"
 F.FRAME = {
-  corner = { M, 167 / 1024, 187 / 1024, 390 / 512, 370 / 512, 10, 10 },
-  line = { H, 0, 1, 188 / 512, 174 / 512, 0, 7, 128 },
-  edge = { V, 366 / 512, 378 / 512, 0, 1, 6, 0, 128 },
+  -- (with the soft shadow outside them, 2 wide at the sides, 4 at the top
+  -- and bottom: cut off, it left dark triangles at the cut corners)
+  outX = 2, outY = 4,
+  corner = { M, 167 / 1024, 191 / 1024, 398 / 512, 370 / 512, 12, 14 },
+  line = { H, 0, 1, 196 / 512, 174 / 512, 0, 11, 128 },
+  edge = { V, 366 / 512, 382 / 512, 0, 1, 8, 0, 128 },
+  -- (a line across the window: no shadow)
+  bar = { H, 0, 1, 188 / 512, 174 / 512, 0, 7, 128 },
   band = { H, 0, 1, 229 / 512, 284 / 512, 0, 27.5, 128 },
   box = { M, 328 / 1024, 378 / 1024, 219 / 512, 274 / 512, 25, 27.5 },
   boxLeft = { M, 218 / 1024, 268 / 1024, 27 / 512, 82 / 512, 25, 27.5 },
@@ -251,7 +256,9 @@ function F.Tab(b, layer, on, h, y, top, out)
   for _, t in ipairs({ l, m, r }) do t:SetHeight(h) end
   l:SetWidth(18) r:SetWidth(18)
   out = out or 3
-  l:SetPoint(p .. "LEFT", b, p .. "LEFT", -out, y) r:SetPoint(p .. "RIGHT", b, p .. "RIGHT", out, y)
+  -- (the picked one's picture sits 1 to the left)
+  local dx = on and 1 or 0
+  l:SetPoint(p .. "LEFT", b, p .. "LEFT", dx - out, y) r:SetPoint(p .. "RIGHT", b, p .. "RIGHT", dx + out, y)
   m:SetPoint("TOPLEFT", l, "TOPRIGHT", 0, 0) m:SetPoint("BOTTOMRIGHT", r, "BOTTOMLEFT", 0, 0)
   return { l, m, r }
 end

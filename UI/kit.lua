@@ -505,6 +505,7 @@ function K.seg(parent, items, onPick, height)
       else
         b:Show()
         local w = math.floor(sw(b.label) + ((self:GetHeight() or 0) >= 24 and 32 or 26))
+        if blz and UI.Forever() then w = math.floor(sw(b.label) + 28.5) end
         b:SetWidth(w)
         b:ClearAllPoints()
         b:SetPoint("TOPLEFT", self, "TOPLEFT", x, 0)

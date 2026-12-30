@@ -272,20 +272,22 @@ end
 -- the frame round a window: the cut corner four ways, the top line along
 -- the top (turned over along the bottom), the edge down each side
 local function gameFrame(f, m)
-  local C, CH = art().corner[6], art().corner[7]
+  -- (ForeverUI's pieces have a shadow, which lies outside the window)
+  local ox, oy = art().outX or 0, art().outY or 0
+  local C, CH = art().corner[6] - ox, art().corner[7] - oy
   local function corner(p, fx, fy)
     local tx = twTex(m, "corner", fx, fy)
-    tx:SetPoint(p, m, p, 0, 0)
+    tx:SetPoint(p, m, p, fx and -ox or ox, fy and -oy or oy)
     return tx
   end
   corner("TOPLEFT", true, false)
   corner("TOPRIGHT", false, false)
   corner("BOTTOMLEFT", true, true)
   corner("BOTTOMRIGHT", false, true)
-  twStrip(m, f, "line", false, false, nil, "TOPLEFT", 0, 0, C, C)
-  twStrip(m, f, "line", false, true, nil, "BOTTOMLEFT", 0, 0, C, C)
-  twStrip(m, f, "edge", true, false, nil, "TOPLEFT", 0, 0, CH, CH, true)
-  twStrip(m, f, "edge", false, false, nil, "TOPRIGHT", 0, 0, CH, CH, true)
+  twStrip(m, f, "line", false, false, nil, "TOPLEFT", 0, oy, C, C)
+  twStrip(m, f, "line", false, true, nil, "BOTTOMLEFT", 0, -oy, C, C)
+  twStrip(m, f, "edge", true, false, nil, "TOPLEFT", -ox, 0, CH, CH, true)
+  twStrip(m, f, "edge", false, false, nil, "TOPRIGHT", ox, 0, CH, CH, true)
   m.game = true
 end
 -- a title band over that (it hides with the band): the sheet's title bar
@@ -373,7 +375,7 @@ function UI.MetalH(holder, f, y, bottom)
     -- (the sheet's line across, from edge to edge)
     local p = bottom and "BOTTOM" or "TOP"
     local yy = bottom and y + T / 2 - 3 or y - T / 2 + 3
-    local st = twStrip(holder, f, "line", false, false, "ARTWORK", p .. "LEFT", 0, yy, 2, 2)
+    local st = twStrip(holder, f, art().bar and "bar" or "line", false, false, "ARTWORK", p .. "LEFT", 0, yy, 2, 2)
     return st.pieces[1]
   end
   local p = bottom and "BOTTOM" or "TOP"
