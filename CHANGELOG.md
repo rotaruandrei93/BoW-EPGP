@@ -1,5 +1,12 @@
 # Changelog
 
+## 6.2.1
+- **ForeverUI look**, from how it came out in the game:
+  - the name's plate sits in the middle of the title bar, not above it;
+  - the names of the tabs under the window are in the middle of their tabs;
+  - the tabs over a list (In the Raid, Guild, Alts) stand on the list, with no gap;
+  - the column heads' line and dividers are bronze, not grey.
+
 ## 6.2.0
 - **New: a ForeverUI look**, for those who play with the [ForeverUI](https://github.com/rotaruandrei93/ForeverUI-Turtle) addon. Settings → Windows & Text → **Look** → **ForeverUI**, then **Reload Now**:
   - its bronze frame and title bar on every window, its tabs, side buttons, dropdowns, menus, tick boxes, sliders, scroll bars, close button and icon slots, on its stone and marble;
