@@ -1,6 +1,7 @@
 # Changelog
 
 ## 6.2.1
+- **Soft-Res, choosing items**: each boss has its own heading with a line under it, in every look.
 - **ForeverUI look**, from how it came out in the game:
   - the name's plate sits in the middle of the title bar, not above it;
   - the title bar no longer shows under that plate, and no dark triangles stand out at the frames' cut corners;

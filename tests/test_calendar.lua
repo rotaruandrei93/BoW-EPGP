@@ -263,14 +263,30 @@ test("the Calendar tab: raids, your sign-up and the item picker", function()
   ok(p.choose.__shown, "choose items")
   click(p.choose)
   ok(p.picker.__shown, "the picker")
-  local first = p.picker.data[1]
+  local first = p.picker.data[2]
+  -- a heading per boss, before its items
+  local boss, heads, seen = nil, 0, {}
+  for _, r in ipairs(p.picker.data) do
+    if r.header then
+      ok(not seen[r.header], "one heading each: " .. r.header)
+      boss, heads, seen[r.header] = r.header, heads + 1, true
+    else eq(r.cells[3], boss, "under its boss") end
+  end
+  ok(heads > 1, "more than one boss")
+  local hr = p.picker.rows[1]
+  eq(hr.head:GetText(), p.picker.data[1].header, "the boss's name on it")
+  ok(hr.head.__shown and hr.headLine.__shown and not hr.icon.__shown, "a heading, no icon")
+  ok(not p.picker.rows[2].head.__shown and p.picker.rows[2].icon.__shown, "an item is no heading")
+  this = hr hr.__scripts.OnEnter()
+  p.picker.onClick(hr, p.picker.data[1])
+  eq(table.getn(SS:PicksOf(s, "Officer")), 0, "a click on a heading picks nothing")
   -- each item: its icon, its name in its rarity's colour (epic until known)
   ok(string.find(first.cells[2], "^|cffa335ee"), "epic until the game knows it: " .. first.cells[2])
   eq(first.icon, "Interface\\Icons\\INV_Misc_QuestionMark", "a ? icon until known")
   wow.items[first.id] = { "Blue Thing", "|cff0070dd|Hitem:" .. first.id .. ":0:0:0|h[Blue Thing]|h|r", 3,
     60, "Armor", "Cloth", 1, "INVTYPE_HEAD", "Interface\\Icons\\INV_Helmet_01" }
   wow.advance(1.2)
-  first = p.picker.data[1]
+  first = p.picker.data[2]
   ok(string.find(first.cells[2], "^|cff0070ddBlue Thing"), "rare, once known: " .. first.cells[2])
   eq(first.icon, "Interface\\Icons\\INV_Helmet_01", "its icon")
   -- find an item: by name, or its boss
@@ -284,15 +300,15 @@ test("the Calendar tab: raids, your sign-up and the item picker", function()
   p.find.Hide = nil
   p.find:SetText("blue th")
   p:Refresh()
-  eq(table.getn(p.picker.data), 1, "found by name")
-  eq(p.picker.data[1].id, first.id, "that item")
+  eq(table.getn(p.picker.data), 2, "found by name, under its boss")
+  eq(p.picker.data[2].id, first.id, "that item")
   p.find:SetText(string.lower(first.cells[3]))
   p:Refresh()
   ok(table.getn(p.picker.data) >= 1 and table.getn(p.picker.data) < all, "found by boss")
   p.find:SetText("")
   p:Refresh()
   eq(table.getn(p.picker.data), all, "all again")
-  p.picker.onClick(p.picker.rows[1], first)
+  p.picker.onClick(p.picker.rows[2], first)
   eq(SS:PicksOf(s, "Officer")[1], first.id, "picked")
   ok(string.find(p.pickHead:GetText(), "PICK 1 OF 1"), "count")
   click(p.done)
@@ -580,8 +596,8 @@ test("one place for soft-reserves: the Soft-res page; the Calendar sends you the
   ok(not p:More("Unlink Discord"), "nothing of Discord here")
   click(p.choose)
   ok(p.picker.__shown, "the picker")
-  local first = p.picker.data[1]
-  p.picker.onClick(p.picker.rows[1], first)
+  local first = p.picker.data[2]
+  p.picker.onClick(p.picker.rows[2], first)
   eq(SS:PicksOf(s, UnitName("player"))[1], first.id, "reserved from the Soft-res page")
   click(p.done)
   ok(string.find(p.list.data[1].cells[3], "SR"), "marked as reserved in the list")
