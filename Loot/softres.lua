@@ -390,14 +390,144 @@ local function raidNames()
 end
 SR.raidNames = raidNames
 
--- soft-reservers of the item who are in the raid now
+-- soft-reservers of the item who are in the raid now and haven't had theirs;
+-- and the names of those who have
 function SR:PresentFor(item)
   local here = raidNames()
-  local out = {}
+  local out, had = {}, {}
+  local left, spent = self:Left(item)
+  for _, r in ipairs(left) do if here[r.name] then table.insert(out, r) end end
+  for _, r in ipairs(spent) do if here[r.name] then table.insert(had, r.name) end end
+  return out, had
+end
+
+---------------------------------------------------------------------------
+-- One soft-reserve is good for one copy. An item that drops again in the
+-- same raid goes to the soft-reservers who haven't had theirs; with none
+-- left it is a free roll.
+-- A soft-reserve is spent when its raider receives the item. Won but not
+-- handed over yet, it waits (pend), and is spent when another copy beside it
+-- is rolled for. The master looter counts; the list is kept and sent to the
+-- raid with the main spec +1s (plusone.lua: used, usedFor), so another
+-- master looter goes on from it, and it starts again in another raid.
+---------------------------------------------------------------------------
+SR.pend = {}    -- [item id] = { winners whose copy isn't handed over }
+SR.ahead = {}   -- ["Name:id"] = { won=, direct= }: copies counted before chat tells of them
+
+local function me() return sepgp._playerName or UnitName("player") end
+
+-- whose list it is: the sheet (or raidres raid) in use
+local function sheetKey()
+  local k = string.gsub(tostring(store().raid or ""), "[;:,]", "")
+  return k
+end
+
+function SR:UsedBy(name, id)
+  local O = sepgp_plusOne
+  local d = O:DB()
+  if not d.used or d.usedFor ~= sheetKey() or O:Old() then return 0 end
+  return d.used[name .. ":" .. id] or 0
+end
+
+-- the soft-reservers still in line (rolls: what they have left), and those
+-- who have had theirs
+function SR:Left(item)
+  local id = itemId(item)
+  local left, spent = {}, {}
   for _, r in ipairs(self:For(item)) do
-    if here[r.name] then table.insert(out, r) end
+    local n = (r.rolls or 1) - self:UsedBy(r.name, id)
+    if n > 0 then r.rolls = n table.insert(left, r) else table.insert(spent, r) end
   end
-  return out
+  return left, spent
+end
+
+-- does this addon count: the master looter's, or with no master loot the
+-- raid leader's
+function SR:Counts()
+  if GetNumRaidMembers() == 0 or not sepgp:IsSoftResMode() then return false end
+  return (sepgp:lootMaster() or (IsRaidLeader() and GetLootMethod() ~= "master")) and true or false
+end
+
+function SR:Spend(name, id)
+  local O = sepgp_plusOne
+  local mine
+  for _, r in ipairs(self:For(id)) do if r.name == name then mine = r end end
+  if not mine then return end
+  O:Touch()
+  local n = self:UsedBy(name, id)
+  if n >= (mine.rolls or 1) then return end
+  local d = O:DB()
+  if not d.used or d.usedFor ~= sheetKey() then d.used, d.usedFor = {}, sheetKey() end
+  d.used[name .. ":" .. id] = n + 1
+  O:Changed()
+end
+
+local function aheadOf(name, id)
+  local k = name .. ":" .. id
+  SR.ahead[k] = SR.ahead[k] or { won = 0, direct = 0 }
+  return SR.ahead[k]
+end
+
+local function spendWon(names, id)
+  for _, n in ipairs(names) do
+    SR:Spend(n, id)
+    local a = aheadOf(n, id)
+    a.won = a.won + 1
+  end
+end
+
+-- a roll finished: its soft-reserve winners. An item that isn't in the open
+-- loot window (it is in the bags, to be traded) counts now
+function SR:RollWon(link, winners, inLoot)
+  local id = itemId(link)
+  if not id then return end
+  local names = {}
+  for _, w in ipairs(winners or {}) do if w.type == "SR" then table.insert(names, w.name) end end
+  self.pend[id] = nil
+  if table.getn(names) == 0 then return end
+  if inLoot then self.pend[id] = names elseif self:Counts() then spendWon(names, id) end
+end
+
+-- another roll on the item: with more copies in the loot window than winners
+-- waiting it is the next copy, else the same one is rolled again
+function SR:NextRoll(link)
+  local id = itemId(link)
+  local p = id and self.pend[id]
+  if not p then return end
+  self.pend[id] = nil
+  local copies = 0
+  for slot = 1, (GetNumLootItems() or 0) do
+    if itemId(GetLootSlotLink(slot) or "") == id then copies = copies + 1 end
+  end
+  if copies > table.getn(p) and self:Counts() then spendWon(p, id) end
+end
+
+-- `name` got the item. byMe: given by you just now (chat says it too, after)
+function SR:Got(name, link, byMe)
+  local id = itemId(link)
+  if not (id and name and store().items and store().items[id]) then return end
+  -- the winner it was for: whoever got it, or one the master looter took it for
+  local p, who = self.pend[id], name
+  local function takeWaiting(looter)
+    if not p then return end
+    local at
+    for i, n in ipairs(p) do if n == name then at = i end end
+    if not at and name == looter then who = p[1] end
+    table.remove(p, at or 1)
+    if table.getn(p) == 0 then self.pend[id] = nil end
+    return true
+  end
+  if not self:Counts() then takeWaiting(sepgp_plusOne.Looter()) return end
+  local a = aheadOf(name, id)
+  if byMe then a.direct = a.direct + 1
+  elseif a.direct > 0 then a.direct = a.direct - 1 return end
+  if a.won > 0 then a.won = a.won - 1 return end
+  if not takeWaiting(me()) and name == me() then
+    -- taken by the master looter, nothing rolled: to hand it out, if
+    -- someone else is still in line
+    for _, r in ipairs((self:PresentFor(id))) do if r.name ~= name then return end end
+  end
+  self:Spend(who, id)
 end
 
 ---------------------------------------------------------------------------

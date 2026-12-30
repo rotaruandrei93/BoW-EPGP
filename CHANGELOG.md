@@ -1,5 +1,20 @@
 # Changelog
 
+## 6.2.1
+- **One soft-reserve is good for one item.** When the same item drops again in a raid (from another boss, or twice from one), whoever already got theirs is out:
+  - one player reserved it: the first is theirs, the second is a free roll;
+  - two did: they roll for the first, and the other one gets the second. Three did: the two left roll for it;
+  - reserved twice by the same player counts for two;
+  - it is used up when the player receives the item, rolled for or simply given. The raid is told why they are out, and the Give menu shows *SR, got one*;
+  - the list goes to every raider's addon, so another master looter goes on from it. It starts again in another raid, with another sheet, or after six hours without loot.
+- **Soft-Res, choosing items**: each boss has its own heading with a line under it, in every look.
+- **ForeverUI look**, from how it came out in the game:
+  - the name's plate sits in the middle of the title bar, not above it;
+  - the title bar no longer shows under that plate, and no dark triangles stand out at the frames' cut corners;
+  - the tabs, under the window and over a list, all have the same gap between them and the same room round their names, and the names are in their middle;
+  - the tabs over a list (In the Raid, Guild, Alts) stand on the list, with no gap;
+  - the column heads' line and dividers are bronze, not grey.
+
 ## 6.2.0
 - **New: a ForeverUI look**, for those who play with the [ForeverUI](https://github.com/rotaruandrei93/ForeverUI-Turtle) addon. Settings → Windows & Text → **Look** → **ForeverUI**, then **Reload Now**:
   - its bronze frame and title bar on every window, its tabs, side buttons, dropdowns, menus, tick boxes, sliders, scroll bars, close button and icon slots, on its stone and marble;

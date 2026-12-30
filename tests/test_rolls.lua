@@ -32,6 +32,7 @@ local function zg()
   wow.zone = "Zul'Gurub"
   sepgp_anim:SetPref("lootWindow", false)  -- (the roll window, not BoW-EPGP's loot window)
   wow.lootMethod, wow.lootMasterPartyID, wow.raidLeader = "master", 0, 1
+  sepgp_plusones, SR.pend, SR.ahead = nil, {}, {}
   sepgp_lootmode, sepgp_softres, sepgp_roll_seconds, sepgp_roll_announce = nil, nil, nil, nil
   R.cur, R.result, R.awardIndex, R.announced, R.history = nil, nil, nil, {}, {}
   R.timer:Hide()

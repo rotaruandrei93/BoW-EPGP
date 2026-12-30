@@ -58,7 +58,9 @@ function UI.BlizzTab(b)
     for _, t in ipairs(self.tabOn) do if on then t:Show() else t:Hide() end end
     for _, t in ipairs(self.tabOff) do if on then t:Hide() else t:Show() end end
     self.label:ClearAllPoints()
-    self.label:SetPoint("CENTER", self, "CENTER", 0, on and 0 or 2)
+    -- (ForeverUI's tabs are longer: the middle of what shows under the window)
+    if UI.Forever() then self.label:SetPoint("CENTER", self, "CENTER", 0, on and -4 or -1)
+    else self.label:SetPoint("CENTER", self, "CENTER", 0, on and 0 or 2) end
     if on then self.label:SetTextColor(1, 1, 1) else self.label:SetTextColor(1, 0.82, 0) end
     -- (the picked tab doesn't light up on hover, as the game's)
     hl:SetAlpha(on and 0 or 1)
@@ -137,8 +139,9 @@ function UI.BlizzToggle(b)
   end
   if not b.blzTabOn then
     if UI.Forever() then
-      b.blzTabOn = UI.forever.Group(UI.forever.Tab(b, "BACKGROUND", true, 36, -3, true))
-      b.blzTabOff = UI.forever.Group(UI.forever.Tab(b, "BACKGROUND", false, 31, -3, true))
+      -- (their feet on the list's border, the picked one's over it)
+      b.blzTabOn = UI.forever.Group(UI.forever.Tab(b, "BACKGROUND", true, 40, -7, true))
+      b.blzTabOff = UI.forever.Group(UI.forever.Tab(b, "BACKGROUND", false, 34, -6, true))
     else
       b.blzTabOn, b.blzTabOff = slices("Active"), slices("Inactive")
     end
@@ -341,6 +344,8 @@ function UI:Create()
     plate:SetWidth(190) plate:SetHeight(UI.GameArt() and 34 or 36)
     -- (the sheet's look: its middle on the title bar's, 12.8 down)
     plate:SetPoint("TOP", f, "TOP", 0, UI.GameArt() and 8 or 10)
+    -- (ForeverUI's bar is 27.5 high: as far out over it as under it)
+    if UI.Forever() then plate:SetHeight(36) plate:SetPoint("TOP", f, "TOP", 0, 4) end
     -- (in Turtle's frame the fill stays inside its rounded corners)
     plate:SetBackdrop(UI.GameArt() and UI.BLZ_SOLID_IN or UI.BLZ_SOLID)
     plate:SetBackdropColor(0.05, 0.045, 0.04, 1)
@@ -634,14 +639,20 @@ function UI:LayoutTabs()
     x = 4
     for _, g in ipairs(GROUPS) do
       local b = self.groupButtons[g.key]
-      b:SetWidth(math.max(70, (b.label:GetStringWidth() or 40) + 40))
+      -- (ForeverUI's: the same room round every name and the same gap, 15
+      -- and 4, as the tabs over a list; their art starts 8 in)
+      local lap = 16
+      if UI.Forever() then
+        lap = 12
+        b:SetWidth(math.floor((b.label:GetStringWidth() or 40) + 46.5))
+      else b:SetWidth(math.max(70, (b.label:GetStringWidth() or 40) + 40)) end
       if g.officer and not officer then b:Hide()
       else
         b:ClearAllPoints()
         b:SetPoint("TOPLEFT", self.frame, "BOTTOMLEFT", x, 6)
         b.tabX = x
         b:Show()
-        x = x + b:GetWidth() - 16
+        x = x + b:GetWidth() - lap
       end
     end
     return

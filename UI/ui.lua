@@ -716,6 +716,7 @@ function UI.BlizzColumn(hb, w, label)
   d1:SetWidth(1) d2:SetWidth(1) d1:SetHeight(14) d2:SetHeight(14)
   d1:SetPoint("RIGHT", hb, "RIGHT", -1, 1) d2:SetPoint("LEFT", d1, "RIGHT", 0, 0)
   hb.blzDiv = { d1, d2 }
+  if UI.Forever() then m:SetVertexColor(UI.forever.Rim(1, 1, 1)) d2:SetTexture(0.55, 0.42, 0.25, 0.6) end
   local hl = hb:CreateTexture(nil, "HIGHLIGHT")
   hl:SetTexture("Interface\\PaperDollInfoFrame\\UI-Character-Tab-Highlight")
   if hl.SetBlendMode then hl:SetBlendMode("ADD") end

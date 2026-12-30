@@ -978,11 +978,28 @@ function UI.builders.calendar(p)
     ic:SetPoint("CENTER", ib, "CENTER", 0, 0)
     if ic.SetTexCoord then ic:SetTexCoord(0.08, 0.92, 0.08, 0.92) end
     row.icon = ic
+    -- a boss's heading: its name across the row, a line under it
+    row.head = text(row, "GameFontNormalSmall", 1, 0.82, 0, "LEFT")
+    row.head:SetPoint("LEFT", row, "LEFT", 6, 0)
+    row.headLine = row:CreateTexture(nil, "ARTWORK")
+    row.headLine:SetHeight(1)
+    row.headLine:SetPoint("BOTTOMLEFT", row, "BOTTOMLEFT", 0, 0)
+    row.headLine:SetPoint("BOTTOMRIGHT", row, "BOTTOMRIGHT", 0, 0)
+    row.head:Hide() row.headLine:Hide()
   end)
   P:SetPoint("TOPLEFT", R, "TOPLEFT", 8, -36)
   P:SetPoint("BOTTOMRIGHT", R, "BOTTOMRIGHT", -8, 8)
   for _, row in ipairs(P.rows) do for _, c in ipairs(row.cells) do c.sepgpTruncates = true end end
   P.renderRow = function(row, item)
+    if item.header then
+      local c = UI:Accent()
+      row.head:SetText(item.header)
+      row.headLine:SetTexture(c[1], c[2], c[3], 0.45)
+      row.head:Show() row.headLine:Show()
+      row.icon:Hide() row.iconBorder:Hide()
+      return
+    end
+    row.head:Hide() row.headLine:Hide()
     if not calPref("calIcons") then row.icon:Hide() row.iconBorder:Hide() return end
     row.icon:Show() row.iconBorder:Show()
     local k = math.max(12, math.min(20, ((row.GetHeight and row:GetHeight()) or 18) - 3))
@@ -1029,6 +1046,7 @@ function UI.builders.calendar(p)
   end
   P:SetScript("OnUpdate", P.waitTick)
   P.onEnter = function(row, item)
+    if item.header then return end
     GameTooltip:SetOwner(row, "ANCHOR_CURSOR")
     GameTooltip:SetHyperlink("item:" .. item.id .. ":0:0:0")
     if item.hr then GameTooltip:AddLine("Hard-reserved", 1, 0.4, 0.4) end
@@ -1037,7 +1055,7 @@ function UI.builders.calendar(p)
   end
   P.onClick = function(row, item)
     local s = p.sheet
-    if not s then return end
+    if not s or item.header then return end
     local okT, why
     if IsShiftKeyDown and IsShiftKeyDown() and manages(s) then
       okT, why = SS:ToggleHR(s, item.id)
@@ -1652,6 +1670,7 @@ function UI.builders.calendar(p)
       local data = {}
       local q = string.lower(p.find:GetText() or "")
       local unknown = {}
+      local lastBoss
       for _, it in ipairs(items) do
         local name = SS:ItemName(it.id)
         if q == "" or string.find(string.lower(name), q, 1, true) or string.find(string.lower(it.boss or ""), q, 1, true) then
@@ -1664,6 +1683,12 @@ function UI.builders.calendar(p)
             cells = { "", SS:QualityHex(it.id) .. name .. "|r", it.boss, table.concat(who, ", ") } }
           if row.hr then row.cells[2] = "|cff808080" .. name .. "|r" row.cells[4] = "|cffff6a6aHard-reserved|r" end
           if myIds[it.id] then row.bg = { UI:Accent()[1], UI:Accent()[2], UI:Accent()[3], 0.18 } end
+          -- (the items come boss by boss: a heading before each boss's)
+          if it.boss and it.boss ~= lastBoss then
+            lastBoss = it.boss
+            local c = UI:Accent()
+            table.insert(data, { header = it.boss, key = "boss:" .. it.boss, bg = { c[1], c[2], c[3], 0.10 }, cells = { "", "", "", "" } })
+          end
           table.insert(data, row)
         end
       end

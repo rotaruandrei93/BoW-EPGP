@@ -6,6 +6,8 @@
 --     they get it straight away ("A soft-ressed [item].")
 --   * soft-reserved by more: only they may /roll (100); each soft-reserve
 --     is one roll, and an SR+ bonus is added to the roll
+--     (a soft-reserve is good for one copy: whoever has had theirs is out
+--     when the item drops again; softres.lua)
 --   * hard-reserved: nothing is rolled
 --   * otherwise everyone may /roll (MS), /roll 99 (OS) or /roll 98 (TMOG);
 --     MS beats OS beats TMOG, then the highest roll (with main spec +1 on,
@@ -127,7 +129,8 @@ function R:Start(item, count, seconds)
   local cur = { link = link, slot = type(item) == "table" and item.slot or nil, count = count, rolls = {}, seconds = seconds }
   self.cur = cur
   self.result = nil
-  if O:Active() then O:Touch() end
+  if O:Active() or (O:DB().used and SR:Counts()) then O:Touch() end
+  SR:NextRoll(link)
 
   if SR:IsHardReserved(link) then
     self:Announce(string.format("%s is hard-reserved.", link), true)
@@ -136,7 +139,10 @@ function R:Start(item, count, seconds)
     return
   end
 
-  local sr = SR:PresentFor(link)
+  local sr, had = SR:PresentFor(link)
+  if had and table.getn(had) > 0 then
+    self:Announce(string.format("%s already got %s with %s soft-reserve.", joinNames(had), link, table.getn(had) > 1 and "their" or "a"))
+  end
   local countStr = count > 1 and string.format("%dx", count) or ""
   local topStr = count > 1 and string.format(". %d top rolls win.", count) or ""
   if table.getn(sr) > 0 and table.getn(sr) <= count then
@@ -420,6 +426,7 @@ function R:Done(winners, how)
   if sepgp_srsheet then
     for _, x in ipairs(winners) do if x.type == "SR" then sepgp_srsheet:Won(x.name, cur.link) end end
   end
+  SR:RollWon(cur.link, winners, R.InLoot(cur.link))
   O:Finished(self.result, R.InLoot(cur.link))
   self.cur = nil
   self.timer:Hide()
@@ -495,6 +502,7 @@ end
 -- TMOG roller, a reminder to trade it on; the next copy's winner is next.
 -- Nothing is given on its own: the master looter picks who gets it.
 function R:Given(name, link)
+  SR:Got(name, link, true)
   O:Given(name, link, true)
   local res = self.result
   if not (res and name and link and sameItem(res.link, link)) then return end
@@ -595,7 +603,7 @@ function R:OnLootOpened()
     self.announced[key] = GetTime()
     self:Announce("Loot:")
     for i, it in ipairs(items) do
-      local sr = SR:For(it.link)
+      local sr = SR:Left(it.link)
       local extra = ""
       if SR:IsHardReserved(it.link) then extra = " (HR)"
       elseif table.getn(sr) > 0 then extra = " (SR by " .. SR:Names(sr) .. ")" end
@@ -882,7 +890,7 @@ function R:Refresh()
       row.link, row.slot = it.link, it.slot
       row.icon:SetTexture(it.texture or "Interface\\Icons\\INV_Misc_QuestionMark")
       row.name:SetText(it.link)
-      local sr = SR:For(it.link)
+      local sr = SR:Left(it.link)
       if SR:IsHardReserved(it.link) then row.who:SetText("|cffff8a6aHard-reserved|r")
       elseif table.getn(sr) > 0 then row.who:SetText("|cff7bd88fSR:|r " .. SR:Names(sr))
       else row.who:SetText("Free roll") end
