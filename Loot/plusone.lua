@@ -26,6 +26,11 @@ function O:Enabled()
   local d = self:DB()
   return sepgp_plusone_on == true or (d.on and not self:Old()) or false
 end
+-- something to keep the raid's copies the same for: the +1s, or the
+-- soft-reserves already spent (softres.lua)
+function O:Keeps()
+  return self:Enabled() or (self:DB().used ~= nil and not self:Old())
+end
 -- counting now: turned on, a soft-reserve raid, and you are the master looter
 function O:Active()
   return self:Enabled() and GetNumRaidMembers() > 0 and sepgp:IsSoftResMode() and sepgp:lootMaster() and true or false
@@ -59,7 +64,7 @@ function O:Touch()
   local new = old or (zone and d.zone and zone ~= d.zone) or not d.id
   if new and d.id then
     if next(d.n) then say("New raid: the main spec +1s start again.") end
-    d.n, d.last, d.on = {}, nil, nil
+    d.n, d.last, d.on, d.used, d.usedFor = {}, nil, nil, nil, nil
     if old then d.zone = nil end
   end
   d.zone = zone or d.zone
@@ -121,6 +126,8 @@ end
 -- Keeping the raid's copies the same
 --   PONE;S;id;rev;on;part;parts;zone;Alice:1,Bob:2    all the counts
 --   PONE;Q;id;rev                                     "mine; is there newer?"
+--   PONE;U;id;rev;part;parts;sheet;Alice:19876:1,...  the soft-reserves already
+--                                                     spent, just before their S
 -- The master looter sends S on every change. Everyone with the addon keeps
 -- it. Whoever joins the raid or becomes master looter asks (Q): the master
 -- looter answers, or, when that is who asks, someone else with newer counts.
@@ -141,6 +148,19 @@ function O:Send(answer)
     cur = (cur == "") and one or (cur .. "," .. one)
   end
   table.insert(parts, cur)
+  -- (first the spent soft-reserves: S, the last message, puts both in place)
+  if d.used then
+    local up, one = {}, ""
+    for k, u in pairs(d.used) do
+      local x = k .. ":" .. u
+      if string.len(one) + string.len(x) > 130 then table.insert(up, one) one = "" end
+      one = (one == "") and x or (one .. "," .. x)
+    end
+    table.insert(up, one)
+    for i, p in ipairs(up) do
+      send(string.format("U;%s;%d;%d;%d;%s;%s", d.id, d.rev or 0, i, table.getn(up), d.usedFor or "", p))
+    end
+  end
   local n = table.getn(parts)
   for i, p in ipairs(parts) do
     send(string.format("S;%s;%d;%d;%d;%d;%s;%s", d.id, d.rev or 0, self:Enabled() and 1 or 0, i, n, d.zone or "", p))
@@ -164,6 +184,8 @@ local function mlName()
   if party and party > 0 then return UnitName("party" .. party) end
 end
 
+O.Looter = mlName
+
 local function split(s)
   local out = {}
   for part in string.gfind(s .. ";", "(.-);") do table.insert(out, part) end
@@ -180,10 +202,19 @@ function O:Receive(msg, sender)
     if f[2] == d.id and rev >= (d.rev or 0) then return end
     if sepgp:lootMaster() then
       -- (one answer for everyone who asks at once)
-      if self:Enabled() and d.id then self.sendAt = self.sendAt or now() + 1 end
+      if self:Keeps() and d.id then self.sendAt = self.sendAt or now() + 1 end
     elseif mine and (f[2] == d.id or f[2] == "-") then
       self.answerAt = now() + 1.5 + math.random() * 2
     end
+    return
+  end
+  if f[1] == "U" then
+    local key, part = sender .. (f[2] or "") .. ";" .. (f[3] or ""), tonumber(f[4])
+    if part == 1 then self.gotUsed = { key = key, used = {}, next = 1, sheet = f[6] or "", parts = tonumber(f[5]) } end
+    local g = self.gotUsed
+    if not (g and g.key == key and g.next == part and f[7]) then return end
+    for k, n in string.gfind(f[7], "([^,:]+:%d+):(%d+)") do g.used[k] = tonumber(n) end
+    g.next = part + 1
     return
   end
   if f[1] ~= "S" then return end
@@ -208,6 +239,10 @@ function O:Receive(msg, sender)
   got.next = part + 1
   if part < parts then return end
   self.got = nil
+  local g = self.gotUsed
+  if g and g.key == sender .. id .. ";" .. rev and g.next == (g.parts or 0) + 1 then d.used, d.usedFor = g.used, g.sheet
+  elseif id ~= d.id then d.used, d.usedFor = nil, nil end
+  self.gotUsed = nil
   d.id, d.rev, d.n, d.last, d.own = id, rev, got.n, nil, nil
   d.on = f[4] == "1" or nil
   d.zone = f[7] ~= "" and f[7] or nil
@@ -234,10 +269,10 @@ end
 -- you are the master looter now, and whoever has newer counts has said so
 function O:TakeOver()
   local d = self:DB()
-  if not self:Active() or not d.id or self:Old() then return end
+  if not (sepgp:IsSoftResMode() and sepgp:lootMaster() and self:Keeps()) or not d.id or self:Old() then return end
   if not d.own then
     d.own = true
-    say(string.format("You are the master looter now: main spec +1s go on from here (%d with one).", table.getn(self:List())))
+    if self:Enabled() then say(string.format("You are the master looter now: main spec +1s go on from here (%d with one).", table.getn(self:List()))) end
   end
   self:Send()
 end
@@ -388,12 +423,16 @@ ev:RegisterEvent("PLAYER_ENTERING_WORLD")
 ev:SetScript("OnUpdate", function() O:Tick() end)
 ev:SetScript("OnEvent", function()
   if event ~= "CHAT_MSG_LOOT" then O:Roster() return end
-  if not O.res then return end
+  local SR = sepgp_softresMod
+  local sr = SR and SR:HasData() and GetNumRaidMembers() > 0 and sepgp:IsSoftResMode()
+  if not (O.res or sr) then return end
   local DF = AceLibrary and AceLibrary("Deformat-2.0")
   if not DF then return end
   local who, link = DF:Deformat(arg1, LOOT_ITEM)
   if not who then link = DF:Deformat(arg1, LOOT_ITEM_SELF) who = link and me() end
-  if who and link then O:Given(who, link) end
+  if not (who and link) then return end
+  if sr then SR:Got(who, link) end
+  O:Given(who, link)
 end)
 
 -- GLOBALS: sepgp, sepgp_plusOne, sepgp_plusone_on, sepgp_plusones, sepgp_ui

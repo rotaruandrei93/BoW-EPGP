@@ -243,10 +243,11 @@ function LW:GiveMenu(owner, e)
       for _, x in ipairs(rolled) do add(x[1], x[2]) end
     end
     if R then table.insert(items, { text = "Raid roll", func = function() R:RaidRoll({ link = e.link, slot = e.slot }) end }) end
-    local sr = sepgp_softresMod:For(e.link)
-    if table.getn(sr) > 0 then
+    local sr, had = sepgp_softresMod:Left(e.link)
+    if table.getn(sr) + table.getn(had) > 0 then
       table.insert(items, { text = "Soft-reserved", title = true })
       for _, r in ipairs(sr) do add(r.name, "SR") end
+      for _, r in ipairs(had) do add(r.name, "SR, got one") end
     end
   else
     local w = wishers(e.link)
@@ -1284,10 +1285,10 @@ function LW:BigRow(r, e, here, ml, sr, myName)
   end
   if e.bind then table.insert(info, e.bind) end
   if sr then
-    local srs = sepgp_softresMod:For(e.link)
+    local srs, had = sepgp_softresMod:Left(e.link)
     if sepgp_softresMod:IsHardReserved(e.link) then table.insert(info, "|cffff6a6aHard-reserved|r")
     elseif table.getn(srs) > 0 then table.insert(info, "|cff33ddddSR:|r " .. sepgp_softresMod:Names(srs))
-    else table.insert(info, "Free roll") end
+    else table.insert(info, table.getn(had) > 0 and "Free roll (soft-reserve used)" or "Free roll") end
   elseif p then
     table.insert(info, string.format("|cffffd100MS %d GP|r · OS %d", p, off))
     if not ml then
@@ -1299,7 +1300,7 @@ function LW:BigRow(r, e, here, ml, sr, myName)
   -- the third line: who wants it / you want it
   local tags = {}
   if sr then
-    for _, x in ipairs(sepgp_softresMod:For(e.link)) do
+    for _, x in ipairs((sepgp_softresMod:Left(e.link))) do
       if x.name == myName then table.insert(tags, "|cff7bd88fyou soft-reserved it|r") break end
     end
   else

@@ -1,6 +1,12 @@
 # Changelog
 
 ## 6.2.1
+- **One soft-reserve is good for one item.** When the same item drops again in a raid (from another boss, or twice from one), whoever already got theirs is out:
+  - one player reserved it: the first is theirs, the second is a free roll;
+  - two did: they roll for the first, and the other one gets the second. Three did: the two left roll for it;
+  - reserved twice by the same player counts for two;
+  - it is used up when the player receives the item, rolled for or simply given. The raid is told why they are out, and the Give menu shows *SR, got one*;
+  - the list goes to every raider's addon, so another master looter goes on from it. It starts again in another raid, with another sheet, or after six hours without loot.
 - **Soft-Res, choosing items**: each boss has its own heading with a line under it, in every look.
 - **ForeverUI look**, from how it came out in the game:
   - the name's plate sits in the middle of the title bar, not above it;
