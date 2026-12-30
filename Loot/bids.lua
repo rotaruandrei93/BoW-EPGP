@@ -146,7 +146,7 @@ end
 
 -- Duration is configurable: /bowepgp config -> "Bid Timer (seconds)",
 -- saved per-character as sepgp_bidtimer (defaults to sepgp.VARS.bidtimer).
--- Called automatically the moment bids open (see BoW-EPGP.lua) -- the ML
+-- Called automatically the moment bids open (see bidround.lua) -- the ML
 -- no longer has to trigger this by hand.
 function sepgp_bids:bidCountdown()
   self:countdownFinish(true)

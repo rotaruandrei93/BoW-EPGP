@@ -713,6 +713,7 @@ local function wipeBox(p, onClick)
     hl:SetTexture("Interface\\Buttons\\UI-CheckBox-Highlight")
     hl:SetAllPoints(rim)
     if hl.SetBlendMode then hl:SetBlendMode("ADD") end
+    if UI.Forever() then UI.forever.Set(rim, "check") UI.forever.Set(tick, "tick") end
     b.label:SetTextColor(1, 0.82, 0)
   end
   b.rim, b.tick = rim, tick

@@ -26,7 +26,7 @@ and keeps the <b>guild bank, crafters and attunements</b> one click away. You do
 - 🎲 **Soft-reserve rolls done for you.** No more RollFor. Rolls, SR+, main spec +1 and winners are handled for you.
 - 🏦 **Guild bank, crafters, attunements.** Find who has an item, who can craft it, and who's attuned.
 - ⏰ **Resets, world bosses and world buffs.** When things reset, what you can still kill, when heads go up.
-- 🎨 **Make it yours.** Colours, sizes, animations, sounds, a "You won!" banner, and a **new Blizzard look** (6.0) if you prefer the game's own frames.
+- 🎨 **Make it yours.** Colours, sizes, animations, sounds, a "You won!" banner, a **Blizzard look** if you prefer the game's own frames, and a **new ForeverUI look** (6.2) to match that addon.
 
 ---
 
@@ -202,6 +202,8 @@ Prefer the game's own windows? Open **Settings → Windows & Text → Look** and
 - The loot window looks like the game's loot window, with the skull portrait. The bid window is the game's loot roll frame with the dragon, and it lists every bid.
 - Nothing moves or animates. Things appear at once, as the game's windows do; only the "You won!" banner and the light behind the Rankings winner still play.
 - It uses the textures already in your game client. Nothing of Blizzard's is shipped with the addon.
+
+**Playing with [ForeverUI](https://github.com/rotaruandrei93/ForeverUI-Turtle)?** (6.2) Pick **ForeverUI** in the same place: the same layout in ForeverUI's bronze frames, tabs, dropdowns and scroll bars. The pictures come from your ForeverUI folder, so the choice only shows while that addon is loaded.
 
 <p align="center"><img src="docs/images/blizzard-standings.png" alt="Standings in the Blizzard look" width="95%"></p>
 <p align="center">

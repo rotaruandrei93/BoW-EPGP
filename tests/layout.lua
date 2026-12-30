@@ -10,6 +10,8 @@ local OUT = arg[2] or "out/layout"
 os.execute("mkdir -p " .. OUT)
 -- LAYOUT_THEME=blizzard: the screens in the Blizzard look
 if os.getenv("LAYOUT_THEME") == "blizzard" then sepgp_ui.blizzLatched = true end
+-- LAYOUT_THEME=forever: in the ForeverUI look (its pictures by their paths)
+if os.getenv("LAYOUT_THEME") == "forever" then sepgp_ui.blizzLatched, sepgp_ui.foreverLatched, sepgp_ui.gameArt = true, true, true end
 -- LAYOUT_GAMEART=1: with the client's own metal frame (Turtle's FrameGeneral files)
 if os.getenv("LAYOUT_GAMEART") then sepgp_ui.gameArt = true end
 

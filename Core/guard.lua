@@ -5,7 +5,7 @@
 -- of the guild roster, which the server refreshes every few seconds. If
 -- officer A and officer B both change Alice within those seconds, the second
 -- write starts from the old note and the first change is lost.
--- (BoW-EPGP.lua's pendingNotes already covers our own back-to-back writes.)
+-- (epgp.lua's pendingNotes already covers our own back-to-back writes.)
 --
 -- Every award also reaches the other officers at once, on the shared EP/GP
 -- log (history.lua). So after we write a note, we look at it again once the
@@ -48,7 +48,7 @@ ticker:SetScript("OnUpdate", function()
   G:Tick()
 end)
 
--- BoW-EPGP.lua: we wrote `after` over `before` for `name`
+-- epgp.lua: we wrote `after` over `before` for `name`
 function G:Wrote(name, before, after)
   local bep, bgp = epgp(before)
   local wep, wgp = epgp(after)

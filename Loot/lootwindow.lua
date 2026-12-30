@@ -665,10 +665,15 @@ function LW:Frame()
     if U.GameArt() then
       ring:Hide()
       local l, rr, t, b = 11.5 / 720, 109.5 / 720, 6 / 720, 104 / 720
+      local file = U.BLZ_TW_L
+      if U.Forever() then
+        local p = U.forever.PIC.ring
+        file, l, rr, t, b = "Interface\\AddOns\\ForeverUI\\art\\" .. p[1], p[2], p[3], p[4], p[5]
+      end
       for _, q in ipairs({ { "BOTTOMRIGHT", l, rr, t, b }, { "BOTTOMLEFT", rr, l, t, b },
                            { "TOPRIGHT", l, rr, b, t }, { "TOPLEFT", rr, l, b, t } }) do
         local tx = pf:CreateTexture(nil, "OVERLAY")
-        tx:SetTexture(U.BLZ_TW_L)
+        tx:SetTexture(file)
         tx:SetTexCoord(q[2], q[3], q[4], q[5])
         tx:SetWidth(35) tx:SetHeight(35)
         tx:SetPoint(q[1], pf, "CENTER", 0, 0)
@@ -807,10 +812,16 @@ function LW:Frame()
       bg:Hide()
       frame:SetTexture(nil)
       local slot = r:CreateTexture(nil, "OVERLAY")
-      slot:SetTexture("Interface\\Buttons\\UI-Quickslot2")
+      slot:SetTexture(U.SlotArt())
       slot:SetWidth(60) slot:SetHeight(60)
       slot:SetPoint("CENTER", icon, "CENTER", 0, 0)
       r.slot = slot
+      -- (the ForeverUI look: its slot has cut corners, so the item's colour
+      -- goes on the slot, not on a square behind it)
+      if U.Forever() then
+        frame:Hide()
+        frame.SetVertexColor = function(_, cr, cg, cb) slot:SetVertexColor(0.45 + cr * 0.55, 0.45 + cg * 0.55, 0.45 + cb * 0.55, 1) end
+      end
       local plate = r:CreateTexture(nil, "BACKGROUND")
       -- (a dark band the icon's height, across the row under its buttons:
       -- the quest name plate stretched that far went blurry and faded)
@@ -841,7 +852,7 @@ function LW:Frame()
     if box.blzSetBg then box.blzSetBg(box, 0, 0, 0, 0.75) else box:SetBackdropColor(0, 0, 0, 0.75) end
     local function shade(layer) local t = box:CreateTexture(nil, layer or "BORDER") t:SetTexture("Interface\\Buttons\\WHITE8X8") return t end
     -- (its stone much darker than a page's card)
-    if box.blzInsetTiles then box.blzInsetTiles.rgb = { 0.16, 0.16, 0.16 } box.blzInsetTiles.lay() end
+    if box.blzInsetTiles then box.blzInsetTiles.rgb = U.Forever() and { 0.7, 0.7, 0.7 } or { 0.16, 0.16, 0.16 } box.blzInsetTiles.lay() end
     -- (the card's own shadows hidden: these deeper ones instead)
     if box.blzDepth then for k = 1, 4 do if box.blzDepth[k] then box.blzDepth[k]:Hide() box.blzDepth[k].Show = function() end end end end
     for _, x in ipairs(box.blzDeep or {}) do x:Hide() x.Show = function() end end

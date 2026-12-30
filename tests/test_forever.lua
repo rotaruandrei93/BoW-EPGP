@@ -1,0 +1,100 @@
+-- The ForeverUI look (Settings > Windows > Look): the Blizzard look's
+-- layout in the pictures of the ForeverUI addon, only while it is loaded.
+dofile((arg[1] or ".") .. "/tests/lib.lua")
+
+local UI, A = sepgp_ui, sepgp_anim
+local FV = "^Interface\\AddOns\\ForeverUI\\art\\"
+local there = nil
+IsAddOnLoaded = function(n) if n == "ForeverUI" then return there end return nil end
+local function pick(theme)
+  A:SetPref("theme", theme)
+  UI.blizzLatched, UI.foreverLatched, UI.gameArt = nil, nil, nil
+end
+local function forever(tx) return string.find(tx and tx.__tex or "", FV) and true or false end
+
+test("without ForeverUI loaded: the Blizzard look instead", function()
+  there = nil
+  pick("forever")
+  ok(UI.Blizz() and not UI.Forever(), "the Blizzard look")
+  eq(UI.LookName(), "blizzard")
+  eq(UI.SlotArt(), "Interface\\Buttons\\UI-Quickslot2")
+end)
+
+test("the other looks don't use it, even with ForeverUI there", function()
+  there = 1
+  pick("blizzard")
+  ok(UI.Blizz() and not UI.Forever(), "Blizzard") eq(UI.LookName(), "blizzard")
+  pick("modern")
+  ok(not UI.Blizz() and not UI.Forever(), "Modern") eq(UI.LookName(), "modern")
+end)
+
+test("with it: the window, its tabs, side menu, switches, dropdowns and close button in its art", function()
+  there = 1
+  pick("forever")
+  ok(UI.Blizz() and UI.Forever() and UI.GameArt(), "on, laid out as the Blizzard look")
+  eq(UI.LookName(), "forever")
+  setup({ { "Brannoc", 4, "{300:100}" }, { "Grumli", 4, "{100:50}" } })
+  raid({ { "Officer", 60, 1 }, { "Brannoc", 60, 1 }, { "Grumli", 60, 1 } })
+  UI:Open("standings")
+  local n = 0
+  for _, r in ipairs({ UI.frame.blzMetal:GetRegions() }) do ok(forever(r), r.__tex) n = n + 1 end
+  ok(n >= 8, "four corners and four sides")
+  ok(forever(UI.frame.blzTiles[1]), "its stone")
+  ok(UI.frame.foreverKeep, "ForeverUI's own skinner leaves the window alone")
+  ok(forever(UI.groupButtons.raid.tabOn[1]) and UI.groupButtons.raid.tabOn[1].__shown, "the tabs under the window")
+  local nav = UI.tabButtons.standings
+  ok(forever(nav.blzBg) and forever(nav.blzSel) and nav.blzSel.__shown, "the side menu, the picked one lit")
+  local sw = UI.pages.standings.seg.btns[UI.pages.standings.seg.current]
+  ok(forever(sw.blzTabOn.parts[1]) and sw.blzTabOn:IsShown() and not sw.blzTabOff:IsShown(), "a switch, the picked one open")
+  local d = UI.kit.dropdown(UI.frame, 120, function() return {} end, function() end)
+  ok(forever(d.arrow) and forever(d.blzArt[1]) and forever(d.blzGlow), "a dropdown")
+  d:SetEnabledState(false)
+  eq(d.arrow.__tc[3], UI.forever.PIC.ddDisabled[4])
+  local c = UI.kit.checkbox(UI.frame, "x")
+  ok(forever(c.rim) and forever(c.tick), "a tick box")
+end)
+
+test("a long menu's scroll thumb, its ends hidden with it", function()
+  local items = {}
+  for i = 1, 60 do table.insert(items, { text = "Row " .. i, func = function() end }) end
+  local m = UI:OpenMenu(UI.frame, items, 160)
+  ok(m.sbar and forever(m.sbar) and m.sbar.caps[1].__shown, "the thumb and its ends")
+  UI:OpenMenu(UI.closeBtn, { { text = "One", func = function() end } }, 160)
+  ok(not m.sbar.__shown and not m.sbar.caps[1].__shown and not m.sbar.caps[2].__shown, "gone in a short one")
+  UI:CloseMenu()
+end)
+
+test("every page, the bid, roll and loot windows open in it", function()
+  for key in pairs(UI.tabButtons) do
+    local okP, err = pcall(function() UI:Open(key) end)
+    ok(okP, key .. ": " .. tostring(err))
+  end
+  for _, fn in ipairs({ function() sepgp_lootWin:Preview() sepgp_lootWin:Refresh() end,
+    function() sepgp:ShowBidPopup("|cffa335ee|Hitem:19364:0:0:0|h[Ashkandi]|h|r") end }) do
+    local okP, err = pcall(fn)
+    ok(okP, tostring(err))
+  end
+  local row = sepgp_lootWin.frame.rows[1]
+  ok(forever(row.slot) and not row.iconFrame.__shown, "an item's colour on its slot, no square behind")
+  row.iconFrame:SetVertexColor(1, 0, 0, 1)
+  ok(row.slot.__vcolor[1] > row.slot.__vcolor[2], "tinted")
+end)
+
+test("Settings offers it while ForeverUI is there, or while it is picked", function()
+  local function offered()
+    UI.pages.prefs = nil
+    UI:ShowTab("prefs")
+    for _, ch in ipairs(UI.pages.prefs.themePick.choices()) do if ch.value == "forever" then return true end end
+    return false
+  end
+  there = 1
+  A:SetPref("theme", "blizzard")
+  ok(offered(), "there")
+  there = nil
+  A:SetPref("theme", "forever")
+  ok(offered(), "picked, though not there")
+  A:SetPref("theme", "blizzard")
+  ok(not offered(), "neither")
+end)
+
+runTests()

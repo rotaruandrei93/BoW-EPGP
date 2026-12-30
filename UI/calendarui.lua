@@ -645,7 +645,7 @@ local function makeRoster(parent, width)
   return V
 end
 
--- p.srOnly: the Soft-res tab's Reserve view (ui.lua): the same page with
+-- p.srOnly: the Soft-res tab's Reserve view (softresui.lua): the same page with
 -- only the soft-reserve sheets, so raiders reserve where they look for it
 function UI.builders.calendar(p)
   local RC, SS = sepgp_raidcal, sepgp_srsheet
@@ -689,7 +689,7 @@ function UI.builders.calendar(p)
       if IsInGuild and IsInGuild() then
         table.insert(out, { text = "New SR Sheet", func = function() p.sel = "new" p.picking = false p.newEvent = nil p:Refresh() end })
       end
-      -- the loot master's side of it (ui.lua), for everyone: set it up
+      -- the loot master's side of it (softresui.lua), for everyone: set it up
       -- before a raid you'll loot
       table.insert(out, { text = "Loot Master Tools", func = function()
         local page = sepgp_ui.pages.softres

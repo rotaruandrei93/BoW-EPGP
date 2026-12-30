@@ -176,7 +176,9 @@ function sepgp:CreateBidPopup()
   if S().Blizz() then
     title:SetText("BoW-EPGP")
     title:ClearAllPoints()
-    title:SetPoint("TOPLEFT", f, "TOPLEFT", PAD, -15)
+    -- (in the middle of Turtle's title bar; our own band is lower)
+    title.blzSkip = S().GameArt() or nil
+    title:SetPoint("TOPLEFT", f, "TOPLEFT", PAD, S().GameArt() and -7 or -15)
   end
   local sub = text(f, "GameFontHighlightSmall", 0.66, 0.66, 0.66)
   sub:SetWidth(70) sub:SetJustifyH("LEFT")
@@ -722,7 +724,7 @@ local function rollArt(f)
   dragon:SetPoint("TOPLEFT", f, "TOPLEFT", -30, 14)
   r.dragon = dragon
   local slot = holder:CreateTexture(nil, "OVERLAY")
-  slot:SetTexture("Interface\\Buttons\\UI-Quickslot2")
+  slot:SetTexture(S().SlotArt())
   slot:SetWidth(66) slot:SetHeight(66)
   slot:SetPoint("CENTER", f.iconFrame, "CENTER", 0, 0)
   r.slot = slot
@@ -747,6 +749,7 @@ local function rollArt(f)
   rim:SetTexture("Interface\\PaperDollInfoFrame\\UI-Character-Skills-BarBorder")
   rim:SetPoint("TOPLEFT", f.timerFill, "TOPLEFT", -5, 7)
   rim:SetPoint("BOTTOMRIGHT", f.timerFill, "BOTTOMRIGHT", 5, -7)
+  if S().Forever() then rim:SetVertexColor(0.95, 0.76, 0.5, 1) end
   r.rim = rim
   local secs = S().text(holder, "GameFontHighlightSmall", 1, 1, 1, "CENTER")
   secs:SetPoint("CENTER", f.timerFill, "CENTER", 0, 0)
@@ -769,6 +772,12 @@ local function rollOn(f, on)
   if not on then
     r.bids:Hide()
     for _, row in ipairs(r.bidRows or {}) do row.l:Hide() row.r:Hide() row.bg:Hide() end
+  end
+  -- (the ForeverUI look: its bronze frame and stone stay, no gold dragon)
+  if S().Forever() then
+    r.dragon:Hide()
+    if f.blzBar and f.blzBar.metal then if on then f.blzBar.metal:Hide() else f.blzBar.metal:Show() end end
+    return
   end
   f.blzStoneOff = on and true or nil
   if on then

@@ -216,7 +216,9 @@ function P:Frame()
   -- border, under the close button
   if sepgp_ui.Blizz() then
     title:SetText("BoW-EPGP")
-    title:ClearAllPoints() title:SetPoint("TOPLEFT", f, "TOPLEFT", PAD, -15)
+    -- (in the middle of Turtle's title bar; our own band is lower)
+    title.blzSkip = sepgp_ui.GameArt() or nil
+    title:ClearAllPoints() title:SetPoint("TOPLEFT", f, "TOPLEFT", PAD, sepgp_ui.GameArt() and -7 or -15)
     sepgp_ui.BlizzTitleBar(f, close, 26)
     fill:ClearAllPoints()
     -- (under the title band's iron bar)
