@@ -927,8 +927,8 @@ local function popup(p)
   if UI.Blizz() then
     f.blzSkip = true
     f.SetBackdropColor, f.SetBackdropBorderColor = nil, nil
-    f:SetBackdrop(UI.BLZ_WIN)
-    f:SetBackdropColor(1, 1, 1, 1)
+    f:SetBackdrop(UI.Forever() and UI.BLZ_SOLID_IN or UI.BLZ_WIN)
+    if UI.Forever() then f:SetBackdropColor(0.05, 0.045, 0.04, 1) UI.MetalFrame(f) else f:SetBackdropColor(1, 1, 1, 1) end
     f:SetBackdropBorderColor(1, 1, 1, 1)
     f.SetBackdropColor, f.SetBackdropBorderColor = function() end, function() end
     if f.close then f.close:Hide() end
@@ -938,6 +938,7 @@ local function popup(p)
     c:SetNormalTexture("Interface\\Buttons\\UI-Panel-MinimizeButton-Up")
     c:SetPushedTexture("Interface\\Buttons\\UI-Panel-MinimizeButton-Down")
     c:SetHighlightTexture("Interface\\Buttons\\UI-Panel-MinimizeButton-Highlight", "ADD")
+    if UI.Forever() then UI.forever.Close(c) end
     c:SetScript("OnClick", function() f:Hide() end)
     f.close = c
     f.title:ClearAllPoints() f.title:SetPoint("TOPLEFT", f, "TOPLEFT", 20, -18)

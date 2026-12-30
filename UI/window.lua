@@ -43,7 +43,12 @@ function UI.BlizzTab(b)
     m:SetPoint("TOPLEFT", l, "TOPRIGHT", 0, 0) m:SetPoint("TOPRIGHT", r, "TOPLEFT", 0, 0)
     return { l, m, r }
   end
-  b.tabOff, b.tabOn = three("InActiveTab", 0), three("ActiveTab", 0)
+  -- (these overlap by 16: ForeverUI's have less margin, so set in)
+  if UI.Forever() then
+    b.tabOff, b.tabOn = UI.forever.Tab(b, "BACKGROUND", false, 36, 0, nil, -4), UI.forever.Tab(b, "BACKGROUND", true, 42, 0, nil, -4)
+  else
+    b.tabOff, b.tabOn = three("InActiveTab", 0), three("ActiveTab", 0)
+  end
   local hl = b:CreateTexture(nil, "HIGHLIGHT")
   hl:SetTexture("Interface\\PaperDollInfoFrame\\UI-Character-Tab-Highlight")
   if hl.SetBlendMode then hl:SetBlendMode("ADD") end
@@ -76,8 +81,12 @@ function UI.BlizzTopTab(b)
     m:SetPoint("TOPLEFT", l, "TOPRIGHT", 0, 0) m:SetPoint("TOPRIGHT", r, "TOPLEFT", 0, 0)
     return { l, m, r }
   end
-  b.tabOff = three("InActiveTab", 0)
-  b.tabOn = three("ActiveTab", -3)
+  if UI.Forever() then
+    b.tabOff, b.tabOn = UI.forever.Tab(b, "BORDER", false, 28, 0, true), UI.forever.Tab(b, "BORDER", true, 32, -3, true)
+  else
+    b.tabOff = three("InActiveTab", 0)
+    b.tabOn = three("ActiveTab", -3)
+  end
   local hl = b:CreateTexture(nil, "HIGHLIGHT")
   hl:SetTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight")
   if hl.SetBlendMode then hl:SetBlendMode("ADD") end
@@ -127,7 +136,12 @@ function UI.BlizzToggle(b)
     return g
   end
   if not b.blzTabOn then
-    b.blzTabOn, b.blzTabOff = slices("Active"), slices("Inactive")
+    if UI.Forever() then
+      b.blzTabOn = UI.forever.Group(UI.forever.Tab(b, "BACKGROUND", true, 36, -3, true))
+      b.blzTabOff = UI.forever.Group(UI.forever.Tab(b, "BACKGROUND", false, 31, -3, true))
+    else
+      b.blzTabOn, b.blzTabOff = slices("Active"), slices("Inactive")
+    end
     local hl = b:CreateTexture(nil, "HIGHLIGHT")
     -- (the character sheet's own tab highlight)
     hl:SetTexture("Interface\\PaperDollInfoFrame\\UI-Character-Tab-Highlight")
@@ -157,7 +171,8 @@ function UI.BlizzToggle(b)
         function g:Hide() for _, x in ipairs(self.parts) do x:Hide() end end
         return g
       end
-      self.blzBtnUp, self.blzBtnDown = three("Up"), three("Down")
+      if UI.Forever() then self.blzBtnUp, self.blzBtnDown = UI.forever.Toggle(self), UI.forever.Toggle(self, true)
+      else self.blzBtnUp, self.blzBtnDown = three("Up"), three("Down") end
     end
     local hl = self.blzTabHl
     hl:ClearAllPoints()
@@ -229,6 +244,13 @@ function UI.BlizzNav(b)
   if sel.SetBlendMode then sel:SetBlendMode("ADD") end
   sel:SetVertexColor(1, 0.82, 0, 0.85)
   sel:SetPoint("TOPLEFT", b, "TOPLEFT", 1, -1) sel:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", -1, 1)
+  if UI.Forever() then
+    local FV = UI.forever
+    FV.Set(b.blzBg, "nav") FV.Set(sel, "navSel") FV.Set(b.blzHl, "navHl")
+    sel:SetVertexColor(1, 1, 1, 1)
+    if sel.SetBlendMode then sel:SetBlendMode("BLEND") end
+    sel:ClearAllPoints() sel:SetAllPoints(b)
+  end
   sel:Hide()
   b.blzSel = sel
   -- (the Modern stripe never shows)
@@ -323,7 +345,8 @@ function UI:Create()
     plate:SetBackdrop(UI.GameArt() and UI.BLZ_SOLID_IN or UI.BLZ_SOLID)
     plate:SetBackdropColor(0.05, 0.045, 0.04, 1)
     if plate.SetFrameLevel then plate:SetFrameLevel((f:GetFrameLevel() or 0) + 15) end
-    UI.BlizzTiles(plate, UI.BLZ_STONE, 256, UI.GameArt() and 5 or 3, nil, 0.45, 0.45, 0.45)
+    if UI.Forever() then UI.BlizzTiles(plate, UI.forever.ROCK, 512, 5, nil, 0.45, 0.45, 0.45)
+    else UI.BlizzTiles(plate, UI.BLZ_STONE, 256, UI.GameArt() and 5 or 3, nil, 0.45, 0.45, 0.45) end
     UI.MetalFrame(plate)
     self.blzPlate = plate
     title:Hide()
@@ -411,7 +434,7 @@ function UI:Create()
           holder:Hide()
           ic:SetTexCoord(0, 1, 0, 1)
           local slot = b:CreateTexture(nil, "OVERLAY")
-          slot:SetTexture("Interface\\Buttons\\UI-Quickslot2")
+          slot:SetTexture(UI.SlotArt())
           slot:SetWidth(36) slot:SetHeight(36)
           slot:SetPoint("CENTER", ic, "CENTER", 0, 0)
         end

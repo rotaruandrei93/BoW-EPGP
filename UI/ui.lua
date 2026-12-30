@@ -97,7 +97,8 @@ UI.ACCENTS = {
 -- client: nothing of the game's is in the addon). Read once a session:
 -- frames already made keep theirs, so a change applies after a reload.
 function UI.Blizz()
-  if UI.blizzLatched == nil then UI.blizzLatched = (A:Pref("theme") == "blizzard") end
+  -- (the ForeverUI look is this one in other art; without ForeverUI, this one)
+  if UI.blizzLatched == nil then UI.blizzLatched = (A:Pref("theme") == "blizzard" or A:Pref("theme") == "forever") end
   return UI.blizzLatched
 end
 -- text colour, button background, button border
@@ -236,7 +237,8 @@ function UI.BlizzWindow(f)
     -- per tile, in a grid, the last ones cut to fit)
     -- (our own stone: the game's FrameGeneral stone isn't in every client)
     local probe = f:CreateTexture(nil, "BACKGROUND")
-    local file, T = UI.BLZ_STONE, 256
+    local file, T, shade = UI.BLZ_STONE, 256, 0.55
+    if UI.Forever() then file, T, shade = UI.forever.ROCK, 512, 0.7 f.foreverKeep = true end
     probe:SetTexture(file)
     probe:Hide()
     f.blzTiles = {}
@@ -260,7 +262,7 @@ function UI.BlizzWindow(f)
             tx = f:CreateTexture(nil, "BACKGROUND")
             tx:SetTexture(file)
             -- (darkened: the window's stone stays in the background)
-            tx:SetVertexColor(0.55, 0.55, 0.55, 1)
+            tx:SetVertexColor(shade, shade, shade, 1)
             f.blzTiles[n] = tx
           end
           local tw, th = math.min(T, w - x), math.min(T, h - y)

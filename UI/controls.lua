@@ -255,6 +255,7 @@ function UI.BlizzClose(c, x)
       t:SetPoint("TOPLEFT", c, "TOPLEFT", 4, -4) t:SetPoint("BOTTOMRIGHT", c, "BOTTOMRIGHT", -4, 4)
     end
   end
+  if UI.Forever() then UI.forever.Close(c) end
 end
 
 -- A countdown bar that glows: a gold gradient (dark on the left, bright at
@@ -382,6 +383,7 @@ local function editbox(parent, width, onChange, onEnter)
   e:SetFontObject(GameFontHighlightSmall)
   e:SetTextInsets(6, 6, 0, 0)
   flat(e, 0.02, 0.02, 0.03, 1, 0.27, 0.27, 0.29)
+  if UI.Forever() then UI.forever.Edit(e) end
   e:SetScript("OnEscapePressed", function() this:ClearFocus() end)
   e:SetScript("OnEnterPressed", function() this:ClearFocus() if onEnter then onEnter(this) end end)
   e:SetScript("OnTextChanged", function() if onChange then onChange(this) end end)
@@ -425,6 +427,7 @@ local function checkbox(parent, label, onClick)
     hl:SetTexture("Interface\\Buttons\\UI-CheckBox-Highlight")
     hl:SetAllPoints(rim)
     if hl.SetBlendMode then hl:SetBlendMode("ADD") end
+    if UI.Forever() then UI.forever.Set(rim, "check") UI.forever.Set(tick, "tick") end
   end
   c.rim, c.inner, c.tick = rim, inner, tick
   local t = UI.TitleText(text(c, "GameFontHighlightSmall"))

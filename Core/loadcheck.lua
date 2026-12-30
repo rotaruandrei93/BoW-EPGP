@@ -20,6 +20,7 @@ local PARTS = {
   { "Core\\group.lua", "raid and guild checks", function() return sepgp._isAdmin end },
   { "Loot\\lootdialogs.lua", "the loot popups", function() return sepgp.HookLootDropdown end },
   { "UI\\ui.lua", "the window", function() return type(sepgp_ui) == "table" and sepgp_ui.shared and sepgp_ui.shared.text end },
+  { "UI\\forever.lua", "the ForeverUI look", function() return sepgp_ui.Forever end },
   { "UI\\blizz.lua", "the window's frames", function() return sepgp_ui.BlizzBox end },
   { "UI\\controls.lua", "the window's buttons", function() return sepgp_ui.shared.checkbox end },
   { "UI\\menus.lua", "menus", function() return sepgp_ui.shared.dropdown end },

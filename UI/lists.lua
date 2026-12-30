@@ -89,9 +89,10 @@ function UI.BlizzArrows(bar, step)
     a:SetPushedTexture(base .. "Down")
     a:SetDisabledTexture(base .. "Disabled")
     a:SetHighlightTexture(base .. "Highlight", "ADD")
+    if UI.Forever() then UI.forever.ScrollArrow(a, dir) end
     for _, g in ipairs({ "GetNormalTexture", "GetPushedTexture", "GetDisabledTexture", "GetHighlightTexture" }) do
       local t = a[g] and a[g](a)
-      if t and t.SetTexCoord then t:SetTexCoord(0.25, 0.75, 0.25, 0.75) end
+      if t and t.SetTexCoord and not UI.Forever() then t:SetTexCoord(0.25, 0.75, 0.25, 0.75) end
     end
     a:SetScript("OnClick", function()
       step(dir == "Up" and -1 or 1)
@@ -147,6 +148,7 @@ function UI.ScrollBar(parent, onScroll, top, bottom)
     tt:SetTexCoord(0.2, 0.8, 0.125, 0.875)
     tt:SetVertexColor(1, 1, 1, 1)
     tt:SetWidth(18)
+    if UI.Forever() then UI.forever.Thumb(th, tt) UI.forever.Track(track) end
     local keep = function() end
     th:SetScript("OnEnter", keep) th:SetScript("OnLeave", keep)
     b.blz = true
@@ -386,6 +388,12 @@ local function list(parent, columns, nrows, decorate)
     thumb = sb:GetThumbTexture()
     -- (its own colours: the Modern brown tint is on the same texture)
     if thumb then thumb:SetVertexColor(1, 1, 1, 1) thumb:SetWidth(18) thumb:SetHeight(24) thumb:SetTexCoord(0.2, 0.8, 0.125, 0.875) end
+    if thumb and UI.Forever() then
+      UI.forever.Thumb(sb, thumb)
+      UI.forever.Track(tr)
+      tr:ClearAllPoints()
+      tr:SetPoint("TOP", sb, "TOP", 0, 0) tr:SetPoint("BOTTOM", sb, "BOTTOM", 0, 0)
+    end
     local holder = CreateFrame("Frame", nil, L)
     holder:SetWidth(16)
     holder:SetPoint("TOPRIGHT", L, "TOPRIGHT", -RX, -(L.headH or 22))

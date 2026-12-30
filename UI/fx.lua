@@ -46,7 +46,7 @@ local function newToast()
     t:SetBackdrop({ bgFile = "Interface\\Tooltips\\UI-Tooltip-Background", edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
       tile = true, tileSize = 16, edgeSize = 16, insets = { left = 5, right = 5, top = 5, bottom = 5 } })
     t:SetBackdropColor(0, 0, 0, 0.9)
-    t:SetBackdropBorderColor(1, 1, 1, 1)
+    if UI.Forever and UI.Forever() then t:SetBackdropBorderColor(UI.forever.Rim(1, 1, 1)) else t:SetBackdropBorderColor(1, 1, 1, 1) end
     local nopf = function() end
     t.SetBackdropColor, t.SetBackdropBorderColor = nopf, nopf
     t.text:ClearAllPoints()
@@ -178,7 +178,10 @@ local FLAT = { bgFile = WHITE, edgeFile = WHITE, tile = false, edgeSize = 1,
 -- a banner's box: flat, or in the Blizzard look the game's tooltip box
 local function boxOf(b)
   local UI = sepgp_ui
-  if UI and UI.Blizz and UI.Blizz() then b:SetBackdrop(UI.BLZ_BOX) else b:SetBackdrop(FLAT) end
+  if UI and UI.Blizz and UI.Blizz() then
+    b:SetBackdrop(UI.BLZ_BOX)
+    if UI.Forever() then b:SetBackdropBorderColor(UI.forever.Rim(1, 1, 1)) end
+  else b:SetBackdrop(FLAT) end
 end
 
 -- a size and an outline for a text (the banner keeps its own sizes)

@@ -188,15 +188,17 @@ local TW = {
   box = { "R", 189 / 360, 269 / 360, 33 / 720, 108 / 720, 28.4, 26.7 },   -- its end: the close button's box
 }
 UI.BLZ_TW = TW
+-- the pieces in use: the ForeverUI look has its own
+local function art() return UI.Forever() and UI.forever.FRAME or TW end
 function UI.GameArt()
-  if UI.gameArt == nil then UI.gameArt = not sepgp_ownFrame end
+  if UI.gameArt == nil then UI.gameArt = not sepgp_ownFrame or UI.Forever() end
   return UI.gameArt
 end
 -- a piece; `fx`/`fy` mirror it
 local function twTex(m, key, fx, fy, layer)
-  local pc = TW[key]
+  local pc = art()[key]
   local tx = m:CreateTexture(nil, layer or "OVERLAY")
-  tx:SetTexture(pc[1] == "L" and UI.BLZ_TW_L or UI.BLZ_TW_R)
+  tx:SetTexture(pc[1] == "L" and UI.BLZ_TW_L or pc[1] == "R" and UI.BLZ_TW_R or pc[1])
   local l, r, tp, b = pc[2], pc[3], pc[4], pc[5]
   if fx then l, r = r, l end
   if fy then tp, b = b, tp end
@@ -210,9 +212,9 @@ end
 -- `a`, `b` the room left free at each end; `vert`: down the side. The
 -- last piece is cut short. Laid out again when `f` changes size.
 local function twStrip(m, f, key, fx, fy, layer, p, x, y, a, b, vert)
-  local pc = TW[key]
+  local pc = art()[key]
   local full = (pc[1] == "L" and 512 or 256) / 2
-  local seg = vert and (pc[5] - pc[4]) * 512 / 2 or (pc[3] - pc[2]) * full
+  local seg = pc[8] or (vert and (pc[5] - pc[4]) * 512 / 2 or (pc[3] - pc[2]) * full)
   local st = { pieces = {} }
   function st.lay()
     local ew, eh = UI.EdgeSize(f)
@@ -270,7 +272,7 @@ end
 -- the frame round a window: the cut corner four ways, the top line along
 -- the top (turned over along the bottom), the edge down each side
 local function gameFrame(f, m)
-  local C, CH = TW.corner[6], TW.corner[7]
+  local C, CH = art().corner[6], art().corner[7]
   local function corner(p, fx, fy)
     local tx = twTex(m, "corner", fx, fy)
     tx:SetPoint(p, m, p, 0, 0)
@@ -289,8 +291,15 @@ end
 -- a title band over that (it hides with the band): the sheet's title bar
 -- across the top, the close button's box at its right end
 local function gameTitle(holder, f)
+  local TW = art()
   local box = twTex(holder, "box")
   box:SetPoint("TOPRIGHT", f, "TOPRIGHT", 0, 0)
+  -- (ForeverUI's bar has a left end of its own)
+  if TW.boxLeft then
+    twTex(holder, "boxLeft"):SetPoint("TOPLEFT", f, "TOPLEFT", 0, 0)
+    twStrip(holder, f, "band", false, false, nil, "TOPLEFT", 0, 0, TW.boxLeft[6], TW.box[6])
+    return
+  end
   twStrip(holder, f, "band", false, false, nil, "TOPLEFT", 0, 0, TW.edge[6], TW.box[6])
   -- (the cut corner again over the band's left end, the edge on down)
   local tl = twTex(holder, "corner", true)
@@ -470,6 +479,10 @@ function UI.BlizzBarClose(close, bar)
     close:ClearAllPoints()
     close:SetPoint("CENTER", bar:GetParent(), "TOPRIGHT", -12, -13)
     close:SetWidth(18) close:SetHeight(18)
+    if UI.Forever() then
+      close:SetPoint("CENTER", bar:GetParent(), "TOPRIGHT", -14, -13.5)
+      close:SetWidth(22) close:SetHeight(22)
+    end
   end
   if close.SetFrameLevel and bar.GetFrameLevel then
     local lv = (bar:GetFrameLevel() or 0) + 2
@@ -521,7 +534,9 @@ function UI.BlizzDepth(frame)
   if UI.BLZ_INSET and frame.GetScript then
     -- (darkened further: the rows' text reads clearly on it)
     -- (as dark as the loot window's box, for every sunken panel)
-    local tiles = UI.BlizzTiles(frame, UI.BLZ_INSET, 128, 3, nil, 0.16, 0.16, 0.16)
+    local tiles
+    if UI.Forever() then tiles = UI.BlizzTiles(frame, UI.forever.MARBLE, 256, 3, nil, 0.7, 0.7, 0.7)
+    else tiles = UI.BlizzTiles(frame, UI.BLZ_INSET, 128, 3, nil, 0.16, 0.16, 0.16) end
     frame.blzInsetTiles = tiles
     -- (hidden and shown with the shadows)
     local hold = { tiles = tiles }
@@ -571,6 +586,12 @@ UI.BLZ_MENU = { bgFile = "Interface\\Tooltips\\UI-Tooltip-Background",
 local function blizzBox(frame)
   if frame.blzBox then return end
   frame.blzBox = true
+  if frame.blzMenu and UI.Forever() then
+    frame:SetBackdrop(nil)
+    UI.forever.Menu(frame)
+    frame.SetBackdropColor, frame.SetBackdropBorderColor = function() end, function() end
+    return
+  end
   if frame.blzMenu then
     frame:SetBackdrop(UI.BLZ_MENU)
     frame:SetBackdropColor(0, 0, 0, 1)
@@ -610,6 +631,13 @@ local function blizzBox(frame)
     end
   end
   local set = frame.SetBackdropBorderColor
+  if UI.Forever() then
+    local raw = set
+    set = function(self, r, g, b, a)
+      r, g, b = UI.forever.Rim(r, g, b)
+      raw(self, r, g, b, a or 1)
+    end
+  end
   frame.blzSetBorder = set
   frame.SetBackdropBorderColor = function(self, r, g, b, a)
     r, g, b = r or 0, g or 0, b or 0
@@ -626,8 +654,11 @@ function UI.BlizzSunken(fr)
   fr:SetBackdrop(UI.BLZ_BOX)
   UI.BlizzDepth(fr)
   fr:SetBackdropColor(0, 0, 0, 0.62)
-  fr:SetBackdropBorderColor(0.55, 0.55, 0.55, 1)
+  if UI.Forever() then fr:SetBackdropBorderColor(UI.forever.Rim(0.6, 0.6, 0.6))
+  else fr:SetBackdropBorderColor(0.55, 0.55, 0.55, 1) end
 end
+-- the slot round an icon: 64 for a 36 icon (ForeverUI's has the same share)
+function UI.SlotArt() return UI.Forever() and "Interface\\AddOns\\ForeverUI\\art\\skin\\button" or "Interface\\Buttons\\UI-Quickslot2" end
 -- The Blizzard look: an icon `size` square on `box`, in the game's action
 -- button slot (UI-Quickslot2, 64 for a 36 icon), with no box of our own
 function UI.BlizzSlot(box, icon, size)
@@ -641,7 +672,7 @@ function UI.BlizzSlot(box, icon, size)
   icon:SetWidth(size) icon:SetHeight(size)
   icon:SetPoint("CENTER", box, "CENTER", 0, 0)
   local slot = box:CreateTexture(nil, "OVERLAY")
-  slot:SetTexture("Interface\\Buttons\\UI-Quickslot2")
+  slot:SetTexture(UI.SlotArt())
   slot:SetWidth(size * 64 / 36) slot:SetHeight(size * 64 / 36)
   slot:SetPoint("CENTER", icon, "CENTER", 0, 0)
   box.blzSlot = slot

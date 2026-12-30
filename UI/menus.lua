@@ -222,6 +222,10 @@ function UI:OpenMenu(owner, items, width, atCursor, onClose)
             tr:ClearAllPoints()
             tr:SetPoint("TOPRIGHT", self, "TOPRIGHT", -4 - UI.MenuInset(), -4 - UI.MenuInset())
             tr:SetPoint("BOTTOMRIGHT", self, "BOTTOMRIGHT", -4 - UI.MenuInset(), 4 + UI.MenuInset())
+            if UI.Forever() then
+              sb.caps = { UI.forever.Thumb(self, sb) }
+              UI.forever.Track(tr)
+            end
             sb.blz = true
           end
           self.sbar, self.strack = sb, tr
@@ -236,8 +240,10 @@ function UI:OpenMenu(owner, items, width, atCursor, onClose)
         if sb.blz then sb:SetPoint("TOP", self.strack, "TOP", 0, -top)
         else sb:SetPoint("TOPRIGHT", self, "TOPRIGHT", -3 - UI.MenuInset(), -3 - UI.MenuInset() - top) end
         sb:Show() self.strack:Show()
+        for _, c in ipairs(sb.caps or {}) do c:Show() end
       elseif sb then
         sb:Hide() self.strack:Hide()
+        for _, c in ipairs(sb.caps or {}) do c:Hide() end
       end
     end
     if m.EnableMouseWheel then m:EnableMouseWheel(true) end
@@ -252,7 +258,7 @@ function UI:OpenMenu(owner, items, width, atCursor, onClose)
   for _, it in ipairs(items) do if it.newColumn then given = true end end
   if given then
     m.nItems = 0
-    if m.sbar then m.sbar:Hide() m.strack:Hide() end
+    if m.sbar then m.sbar:Hide() m.strack:Hide() for _, c in ipairs(m.sbar.caps or {}) do c:Hide() end end
     local colOf, yOf, colW, tallest = {}, {}, {}, 0
     local col, y = 1, 0
     for i, it in ipairs(items) do
@@ -334,6 +340,11 @@ local function dropdown(parent, width, choices, onPick, onHover, onClose)
     local h = b:GetHeight() or 22
     if h < 10 then h = 22 end
     local k = h / 24
+    local FV = UI.Forever() and UI.forever
+    local function arrowArt(state)
+      if FV then FV.DropArrow(arrow, state)
+      else arrow:SetTexture("Interface\\ChatFrame\\UI-ChatIcon-ScrollDown-" .. state) end
+    end
     local DD = "Interface\\Glues\\CharacterCreate\\CharacterCreate-LabelFrame"
     local l, m, r = b:CreateTexture(nil, "BACKGROUND"), b:CreateTexture(nil, "BACKGROUND"), b:CreateTexture(nil, "BACKGROUND")
     for _, t in ipairs({ l, m, r }) do t:SetTexture(DD) t:SetHeight(64 * k) end
@@ -344,8 +355,12 @@ local function dropdown(parent, width, choices, onPick, onHover, onClose)
     m:SetTexCoord(0.1953125, 0.8046875, 0, 1)
     m:SetPoint("TOPLEFT", l, "TOPRIGHT", 0, 0) m:SetPoint("BOTTOMRIGHT", r, "BOTTOMLEFT", 0, 0)
     b.blzArt = { l, m, r }
+    if FV then
+      for _, t in ipairs(b.blzArt) do t:Hide() end
+      b.blzArt = FV.Dropdown(b, h / 25)
+    end
     UI.UnAccentTex(arrow)
-    arrow:SetTexture("Interface\\ChatFrame\\UI-ChatIcon-ScrollDown-Up")
+    arrowArt("Up")
     arrow:SetVertexColor(1, 1, 1, 1)
     arrow:SetWidth(24 * k) arrow:SetHeight(24 * k)
     arrow:ClearAllPoints() arrow:SetPoint("RIGHT", b, "RIGHT", 1, 0)
@@ -353,6 +368,14 @@ local function dropdown(parent, width, choices, onPick, onHover, onClose)
     glow:SetTexture("Interface\\Buttons\\UI-Common-MouseHilight")
     if glow.SetBlendMode then glow:SetBlendMode("ADD") end
     glow:SetAllPoints(arrow)
+    if FV then
+      -- (its picture has a shadow under it: the box itself in the middle)
+      k = h / 25
+      arrow:SetWidth(27 * k) arrow:SetHeight(27 * k)
+      arrow:ClearAllPoints() arrow:SetPoint("RIGHT", b, "RIGHT", k, -3 * k)
+      FV.DropArrow(glow, "Highlight")
+      if glow.SetBlendMode then glow:SetBlendMode("BLEND") end
+    end
     b.blzGlow = glow
     b.label:SetFontObject(GameFontHighlightSmall)
     b.label:SetTextColor(1, 1, 1)
@@ -362,14 +385,14 @@ local function dropdown(parent, width, choices, onPick, onHover, onClose)
     b.label:SetPoint("LEFT", b, "LEFT", 10, 0)
     b.label:SetPoint("RIGHT", b, "RIGHT", -24 * k - 4, 0)
     -- (the arrow pressed while the button is)
-    b:SetScript("OnMouseDown", function() if this.enabledState ~= false then arrow:SetTexture("Interface\\ChatFrame\\UI-ChatIcon-ScrollDown-Down") end end)
-    b:SetScript("OnMouseUp", function() arrow:SetTexture("Interface\\ChatFrame\\UI-ChatIcon-ScrollDown-Up") end)
+    b:SetScript("OnMouseDown", function() if this.enabledState ~= false then arrowArt("Down") end end)
+    b:SetScript("OnMouseUp", function() arrowArt("Up") end)
     b:SetScript("OnEnter", nil)
-    b:SetScript("OnLeave", function() arrow:SetTexture("Interface\\ChatFrame\\UI-ChatIcon-ScrollDown-Up") end)
+    b:SetScript("OnLeave", function() arrowArt("Up") end)
     local en = b.SetEnabledState
     function b:SetEnabledState(on)
       en(self, on)
-      arrow:SetTexture("Interface\\ChatFrame\\UI-ChatIcon-ScrollDown-" .. (on == false and "Disabled" or "Up"))
+      arrowArt(on == false and "Disabled" or "Up")
     end
   end
   function b:SetLabel(t) self.label:SetText(t) end
@@ -433,6 +456,7 @@ local function slider(parent, width, min, max, step, fmt, onChange, live)
       tile = true, tileSize = 8, edgeSize = 8, insets = { left = 3, right = 3, top = 6, bottom = 6 } })
     knob:SetTexture("Interface\\Buttons\\UI-SliderBar-Button-Horizontal")
     knob:SetWidth(32) knob:SetHeight(32)
+    if UI.Forever() then s:SetBackdrop(nil) UI.forever.Slider(s, knob) end
   end
   local value = text(s, "GameFontHighlightSmall")
   value:SetPoint("LEFT", s, "RIGHT", 8, 0)

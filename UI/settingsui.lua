@@ -450,14 +450,18 @@ function UI.builders.prefs(p)
   end)
   resetPos:SetPoint("TOPLEFT", wc, "TOPLEFT", 12, -280)
   -- the look: the addon's own, or the game's frames and buttons
+  -- (ForeverUI's look only while that addon is there, or while it is picked)
+  local LOOKS = { modern = "Modern", blizzard = "Blizzard", forever = "ForeverUI" }
+  local hasForever = UI.forever.Loaded()
   local THEMES = { { "modern", "Modern" }, { "blizzard", "Blizzard" } }
+  if hasForever or A:Pref("theme") == "forever" then table.insert(THEMES, { "forever", "ForeverUI" }) end
   local themeL = lbl(wc, "Look", 12, -318)
   local theme = at(pick(wc, themeL, 150, THEMES, "theme", nil, function(v)
-    if v ~= (UI.Blizz() and "blizzard" or "modern") then
-      say("The " .. (v == "blizzard" and "Blizzard" or "Modern") .. " look applies after a reload: click Reload Now, or type /reload.")
+    if v ~= UI.LookName() then
+      say("The " .. LOOKS[v] .. " look applies after a reload: click Reload Now, or type /reload.")
     end
   end, nil, function() end, function() end), wc, -318)
-  grey(wc, "Modern: the addon's own look, in your colours. Blizzard: the game's own frames, buttons and tick boxes, in its gold, for those who like the classic look. Applies after a reload.", 12, -338)
+  grey(wc, "Modern: the addon's own look, in your colours. Blizzard: the game's own frames, buttons and tick boxes, in its gold, for those who like the classic look." .. (hasForever and " ForeverUI: to match that addon." or "") .. " Applies after a reload.", 12, -338)
   local reload = button(wc, "Reload Now", function() ReloadUI() end)
   reload:SetPoint("TOPLEFT", wc, "TOPLEFT", 12, -374)
   p.themeReload, p.themePick = reload, theme
@@ -903,7 +907,10 @@ function UI.builders.prefs(p)
     p:Fit()
     local animOn = not sepgp_anim_off
     -- (Reload Now: only while the look picked isn't the one in use)
-    UI.ShowIf(p.themeReload, (A:Pref("theme") == "blizzard") ~= UI.Blizz())
+    -- (ForeverUI picked but not loaded: the Blizzard look is as close as it gets)
+    local want = A:Pref("theme")
+    if want == "forever" and not UI.forever.Loaded() then want = "blizzard" end
+    UI.ShowIf(p.themeReload, want ~= UI.LookName())
     -- Rankings: did the server answer
     local LL, rk = sepgp_livelog, self.rankings
     if LL and rk then

@@ -1,6 +1,11 @@
 # Changelog
 
-## 6.1.3
+## 6.2.0
+- **New: a ForeverUI look**, for those who play with the [ForeverUI](https://github.com/rotaruandrei93/ForeverUI-Turtle) addon. Settings → Windows & Text → **Look** → **ForeverUI**, then **Reload Now**:
+  - its bronze frame and title bar on every window, its tabs, side buttons, dropdowns, menus, tick boxes, sliders, scroll bars, close button and icon slots, on its stone and marble;
+  - laid out as the Blizzard look, with the game's red buttons, which ForeverUI keeps too;
+  - the pictures come from your own ForeverUI folder; none are shipped with BoW-EPGP. The choice shows only while ForeverUI is loaded. If you turn ForeverUI off later, you get the Blizzard look until it is back.
+- **Blizzard look**: the name on the bid and roll windows sits in the middle of the title bar, not on its lower line.
 - **Exit the game completely and start it again after this update.** `/reload` is not enough: this version has new files, and the game only finds those when it starts.
 - **Easier to maintain**: the two biggest files are now 27 smaller ones, each for one part of the addon. Nothing looks or works differently.
 - If part of the addon didn't load, the message at login now says to restart the game first.
