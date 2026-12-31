@@ -708,8 +708,8 @@ end
 -- countdown along the bottom, in the gold border with the dragon over its
 -- left side. Bidding again changes your bid; PASS closes it.
 local ROLL_W, ROLL_H = 300, 124
--- (ForeverUI: everything this much lower, under the close button)
-local function drop() return S().Forever() and 14 or 0 end
+-- (ForeverUI: everything this much lower, under the title bar)
+local function drop() return S().Forever() and 22 or 0 end
 -- (the game's gold border, a size smaller than its own: sharper)
 local ROLL_BD = {
   bgFile = "Interface\\DialogFrame\\UI-DialogBox-Background",
@@ -845,11 +845,9 @@ local function rollOn(f, on)
     if r.bidBox then r.bidBox:Hide() end
     for _, row in ipairs(r.bidRows or {}) do row.l:Hide() row.r:Hide() row.bg:Hide() end
   end
-  -- (the ForeverUI look: its bronze frame and stone stay, the dragon over it)
-  if S().Forever() then
-    if f.blzBar and f.blzBar.metal then if on then f.blzBar.metal:Hide() else f.blzBar.metal:Show() end end
-    return
-  end
+  -- (the ForeverUI look: its bronze frame, title bar and stone stay, the
+  -- dragon over them)
+  if S().Forever() then return end
   f.blzStoneOff = on and true or nil
   if on then
     f:SetBackdrop(ROLL_BD)
@@ -882,12 +880,12 @@ local function anchorRoll(f)
     f.timerText = r.secs
   end
   if f.blzBar then f.blzBar:Hide() end
-  -- (ForeverUI: its close button in the corner, as the loot window's. It
-  -- only hides the window: a bid stands)
-  if S().Forever() then
-    f.closeBtn:ClearAllPoints()
-    f.closeBtn:SetPoint("CENTER", f, "TOPRIGHT", -12, -13)
-    f.closeBtn:SetWidth(18) f.closeBtn:SetHeight(18)
+  -- (ForeverUI: its title bar, the close button in the bar's end, as the
+  -- loot window's. It only hides the window: a bid stands)
+  if S().Forever() and f.blzBar then
+    f.blzBar:Show()
+    if f.blzBar.metal then f.blzBar.metal:Show() end
+    S().BlizzBarClose(f.closeBtn, f.blzBar)
     f.closeBtn:Show()
   end
   f.prioText:Hide() f.historyText:Hide() f.equipped:Hide() f.prText:Hide() f.standText:Hide()

@@ -2,7 +2,7 @@
 
 ## 6.2.4
 
-- ForeverUI look: the bid window has a close button in its corner. It only hides the window: a bid you made stands, and */bowepgp bid* brings the window back.
+- ForeverUI look: the bid window has a title bar with a close button, as the loot window. It only hides the window: a bid you made stands, and */bowepgp bid* brings the window back.
 
 ## 6.2.3
 
