@@ -193,6 +193,17 @@ function F.Border(b, w)
   b.foreverBorder = parts
 end
 
+-- a window's bronze in a colour (1, 1, 1: as it is), for a pulse or a
+-- flash; `fresh`: its pieces looked up again
+function F.Tint(f, r, g, b, fresh)
+  local m = f.blzMetal
+  if not m then return end
+  if fresh or not m.tinted then m.tinted = { m:GetRegions() } end
+  for _, t in ipairs(m.tinted) do
+    if t.SetVertexColor then t:SetVertexColor(r, g, b, 1) end
+  end
+end
+
 -- a box's border colour: the greys come out bronze, a colour stays itself
 function F.Rim(r, g, b)
   r, g, b = r or 1, g or 1, b or 1
@@ -408,6 +419,7 @@ function F.CastBar(bar, track)
   end
   function bar:SetColor(r1, g1, b1)
     self.color = { r1, g1, b1 }
+    if self.pulse then self.pulse:SetVertexColor(r1, g1, b1) end
     key = (r1 > 0.6 and g1 < 0.5) and "castRed" or "castGold"
     F.Set(fill, key)
     -- (a little darker than drawn: the seconds are read on it)

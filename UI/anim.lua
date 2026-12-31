@@ -110,10 +110,11 @@ end
 
 function A:Enabled()
   if sepgp_anim_off then return false end
-  -- (the Blizzard look: no modern motion, as the game's own windows)
+  -- (the Blizzard look: no modern motion, as the game's own windows; the
+  -- ForeverUI look has it all)
   -- (but the "You won" banner plays as it does in the other look, while
   -- it is up: F:Play sets bannerFree)
-  if sepgp_ui and sepgp_ui.Blizz and sepgp_ui.Blizz() and not self.bannerFree then return false end
+  if sepgp_ui and sepgp_ui.Still and sepgp_ui.Still() and not self.bannerFree then return false end
   if self:Pref("lowfps") and GetFramerate and (GetFramerate() or 60) < (self:Pref("fps") or self.LOW_FPS) then return false end
   return true
 end

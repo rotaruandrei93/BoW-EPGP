@@ -144,7 +144,8 @@ local function sectionShown(sct)
   -- (the Blizzard look keeps the game's own colours: no Colours section)
   -- nor the sections it ignores: Animations (it has none, but for the
   -- "You won" banner's, under Alerts) and Docking (pfUI's chat panels)
-  if UI.Blizz() and (sct[1] == "colors" or sct[1] == "anim" or sct[1] == "dock") then return false end
+  if UI.Blizz() and (sct[1] == "colors" or sct[1] == "dock") then return false end
+  if UI.Still() and sct[1] == "anim" then return false end
   if sct.officer then return admin() end
   return true
 end
@@ -675,7 +676,7 @@ function UI.builders.prefs(p)
   lbl(ac, "|cffffd100Everywhere|r", 12, -128)
   opt(ac, "Windows fade in and out", "windows", -148, nil, true)
   opt(ac, "Windows slide as they open", "slide", -172, true, true).sub = "windows"
-  opt(ac, "Tabs: the gold line slides, pages fade in", "tabs", -196, nil, true)
+  opt(ac, UI.Forever() and "Tabs: pages fade in, their bars grow" or "Tabs: the gold line slides, pages fade in", "tabs", -196, nil, true)
   opt(ac, "Lists and text boxes scroll smoothly", "scroll", -220, nil, true)
   opt(ac, "Buttons and rows ease their highlight", "hover", -244, nil, true)
   opt(ac, "Buttons sink when pressed", "press", -268, nil, true)

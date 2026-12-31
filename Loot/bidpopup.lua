@@ -86,6 +86,14 @@ local function borderColor()
   return { 0.29, 0.29, 0.32 }
 end
 
+-- the border in a colour, on its way from or to its own one. The ForeverUI
+-- look's bronze is tinted instead, and white is its own
+local function edgeRest() return S().Forever() and { 1, 1, 1 } or borderColor() end
+local function paintEdge(f, c, fresh)
+  if S().Forever() then S().forever.Tint(f, c[1], c[2], c[3], fresh) return end
+  f:SetBackdropBorderColor(c[1], c[2], c[3], 1)
+end
+
 local function classHex(class)
   local hex = class and BC:GetHexColor(class)
   return hex or "ffffff"
@@ -1632,9 +1640,8 @@ function sepgp:ShowBidPopup(itemLink, itemName, gpCost, mlName)
   f.iconFlash:SetVertexColor(q.r, q.g, q.b)
   A:Tween(f.iconFlash, "alpha", 0.8, 0, A:Dur("bidflash", 0.7), function(t, v) t:SetAlpha(v) end)
   if not A:Busy(f, "urgent") then
-    A:Tween(f, "border", { q.r, q.g, q.b }, borderColor(), A:Dur("bidflash", 1.0), function(w, c)
-      w:SetBackdropBorderColor(c[1], c[2], c[3], 1)
-    end)
+    paintEdge(f, edgeRest(), true)
+    A:Tween(f, "border", { q.r, q.g, q.b }, edgeRest(), A:Dur("bidflash", 1.0), function(w, c) paintEdge(w, c) end)
   end
 end
 
@@ -1654,15 +1661,15 @@ function sepgp:SetBidPopupUrgent(on)
   if on then
     if A:Busy(f, "urgent") then return end
     A:Stop(f, "border")
-    local bc = borderColor()
+    local bc = edgeRest()
+    paintEdge(f, bc, true)
     A:Loop(f, "urgent", function(w, t)
       local k = t and (0.5 + 0.5 * math.sin(t * 8)) or 1
-      w:SetBackdropBorderColor(A.lerp(bc[1], 1, k), A.lerp(bc[2], 0.3, k), A.lerp(bc[3], 0.3, k), 1)
+      paintEdge(w, A.lerp(bc, { 1, 0.3, 0.3 }, k))
     end)
   else
     A:Stop(f, "urgent")
-    local bc = borderColor()
-    f:SetBackdropBorderColor(bc[1], bc[2], bc[3], 1)
+    paintEdge(f, edgeRest())
   end
 end
 

@@ -304,8 +304,11 @@ local function glowBar(parent, height)
   if blz then
     fill:SetTexture("Interface\\TargetingFrame\\UI-StatusBar")
     track:SetTexture(0, 0, 0, 0.6)
-    gloss:Hide() pulse:Hide() sheenL:Hide() sheenR:Hide()
+    gloss:Hide() sheenL:Hide() sheenR:Hide()
   end
+
+  if blz then pulse:SetAlpha(0) end
+  if UI.Still() then pulse:Hide() end
 
   -- its width: a bar stretched across its window by two anchors goes by
   -- the window's own width (set, in the window's units). The game can give
@@ -456,8 +459,9 @@ local function checkbox(parent, label, onClick)
   c:SetScript("OnClick", function()
     paint(this)
     -- ticked: it pops in
-    if this:GetChecked() and A and A.Tween and not blz then
-      A:Tween(this.tick, "pop", 19, 12, A:Dur("hover", 0.22), function(o, v) o:SetWidth(v) o:SetHeight(v) end)
+    if this:GetChecked() and A and A.Tween and not UI.Still() then
+      local size = blz and 22 or 12
+      A:Tween(this.tick, "pop", size + 7, size, A:Dur("hover", 0.22), function(o, v) o:SetWidth(v) o:SetHeight(v) end)
     end
     if onClick then onClick(this, this:GetChecked() and true or false) end
   end)

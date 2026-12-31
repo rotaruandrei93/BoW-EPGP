@@ -126,6 +126,50 @@ test("every page, the bid, roll and loot windows open in it", function()
   ok(row.slot.__vcolor[1] > row.slot.__vcolor[2], "tinted")
 end)
 
+test("it moves as the Modern look does; the Blizzard look stays still", function()
+  there = 1
+  local fps = GetFramerate
+  GetFramerate = function() return 60 end
+  A:SetOff(false)
+  pick("blizzard")
+  ok(UI.Still() and not A:Enabled(), "Blizzard: still")
+  pick("forever")
+  ok(not UI.Still() and A:Enabled() and A:On("windows"), "on")
+  UI.pages.prefs = nil
+  UI:ShowTab("prefs")
+  ok(UI.pages.prefs.sectionButtons.anim.__shown and not UI.pages.prefs.sectionButtons.dock.__shown, "Settings > Animations")
+  -- the bid window's bronze pulses red, and is itself again after
+  local f = sepgp:CreateBidPopup()
+  f:Show()
+  sepgp:SetBidPopupUrgent(true)
+  ok(A:Busy(f, "urgent"), "pulsing")
+  for i = 1, 4 do A:Step(0.05) end
+  local piece = f.blzMetal:GetRegions()
+  ok(piece.__vcolor[1] == 1 and piece.__vcolor[2] < 0.9, "red")
+  sepgp:SetBidPopupUrgent(false)
+  eq(piece.__vcolor[2], 1)
+  -- every page and popup with it on, all of it played: no errors
+  local bad = {}
+  local rec = sepgp_diag.Record
+  sepgp_diag.Record = function(_, e) table.insert(bad, tostring(e)) end
+  local played = 0
+  for k in pairs(UI.pages) do
+    UI:Open(k)
+    if next(A.tweens) or next(A.loops) then played = played + 1 end
+    for i = 1, 25 do A:Step(0.1) end
+  end
+  ok(played > 5, "pages move: " .. played)
+  sepgp:ShowBidPopup("|cffa335ee|Hitem:16901:0:0:0|h[Stormrage Legguards]|h|r", "Stormrage Legguards", 50, "Officer")
+  for i = 1, 25 do A:Step(0.1) end
+  eq(piece.__vcolor[1], 1) eq(piece.__vcolor[3], 1)
+  sepgp_diag.Record = rec
+  eq(bad[1], nil)
+  UI.frame:Hide()
+  A:SetOff(true)
+  ok(not A:Enabled(), "and off when switched off")
+  GetFramerate = fps
+end)
+
 test("Settings offers it while ForeverUI is there, or while it is picked", function()
   local function offered()
     UI.pages.prefs = nil
