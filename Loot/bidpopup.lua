@@ -751,18 +751,16 @@ local function rollArt(f)
   pm:SetTexCoord(0.6, 0.7, 0, 1)
   pm:SetPoint("LEFT", pl, "RIGHT", 0, 0) pm:SetPoint("RIGHT", pr, "LEFT", 0, 0)
   -- (ForeverUI: its loot window's card behind the item, lined in the
-  -- item's colour, the rarity's name on its tag)
+  -- item's colour, the rarity's name inside its corner)
   if FU then
     for _, t in ipairs({ pl, pm, pr }) do t:Hide() end
-    local card, line, tag = FU.Tex(f, "BORDER", "card"), FU.Tex(f, "ARTWORK", "cardLine"), FU.Tex(f, "ARTWORK", "rarity")
+    local card, line = FU.Tex(f, "BORDER", "card"), FU.Tex(f, "ARTWORK", "cardLine")
     card:SetPoint("TOPLEFT", f, "TOPLEFT", 12, -11) card:SetPoint("BOTTOMRIGHT", f, "TOPRIGHT", -12, -65)
     line:SetAllPoints(card)
-    tag:SetPoint("TOPRIGHT", card, "TOPRIGHT", 0, 0)
-    tag:SetWidth(110) tag:SetHeight(14)
     local rar = S().text(holder, "GameFontHighlightSmall", 1, 1, 1, "RIGHT")
-    rar:SetPoint("RIGHT", tag, "RIGHT", -7, 0)
+    rar:SetPoint("TOPRIGHT", card, "TOPRIGHT", -10, -6)
     r.card, r.cardLine, r.rarity = card, line, rar
-    pl, pm, pr = card, line, tag
+    pl, pm, pr = card, line, nil
   end
   local plate = { parts = { pl, pm, pr } }
   function plate:Show() for _, t in ipairs(self.parts) do t:Show() end end

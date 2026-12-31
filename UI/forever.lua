@@ -67,10 +67,9 @@ local PIC = {
   -- the portrait ring's top-left quarter
   ring = { "framegeneral\\uiframemetal2xc60", 0.389648, 0.449902, 0.404297, 0.524805 },
   slot = { "skin\\button", 0, 1, 0, 1 },
-  -- its loot window's card, the card's line, the rarity's tag
+  -- its loot window's card, the card's line
   card = { "lootframe\\lootframe", 0.001953, 0.583984, 0.446289, 0.520508 },
   cardLine = { "lootframe\\lootframe", 0.001953, 0.583984, 0.598633, 0.672852 },
-  rarity = { "lootframe\\lootframe", 0.587891, 0.994141, 0.446289, 0.460938 },
   -- the bronze dragon round a boss's portrait
   drake = { "hud\\uiunitframebossc60", 0.003906, 0.433594, 0.402344, 0.753906 },
   -- its cast bar: the frame, the stone under it, the fills, the spark
@@ -277,17 +276,18 @@ end
 -- a switch's free-standing button: quiet, or the picked one lit
 function F.Toggle(b, on) return F.Three(b, "BACKGROUND", on and "btnSel" or "btn", { 10, 10 / 65 }, 1, 1, 1, 2) end
 
--- the main menu's header on a frame: 39 high, its ends 32 wide
+-- the main menu's header on a frame, `h` high (39 as drawn there), its ends
+-- in proportion
 local HEAD = ART .. "framegeneral\\uiframediamondmetalheader2xc60"
-function F.Header(p)
-  p:SetHeight(39)
+function F.Header(p, h)
+  p:SetHeight(h)
   local function part(l, r, t, b)
     local x = p:CreateTexture(nil, "BACKGROUND")
     x:SetTexture(HEAD) x:SetTexCoord(l, r, t, b)
     return x
   end
   local l, m, r = part(0.003906, 0.503906, 0.310547, 0.615234), part(0, 0.5, 0.001953, 0.306641), part(0.003906, 0.503906, 0.619141, 0.923828)
-  for _, x in ipairs({ l, r }) do x:SetWidth(32) x:SetHeight(39) end
+  for _, x in ipairs({ l, r }) do x:SetWidth(h * 32 / 39) x:SetHeight(h) end
   l:SetPoint("LEFT", p, "LEFT", 0, 0) r:SetPoint("RIGHT", p, "RIGHT", 0, 0)
   m:SetPoint("TOPLEFT", l, "TOPRIGHT", 0, 0) m:SetPoint("BOTTOMRIGHT", r, "BOTTOMLEFT", 0, 0)
   p.foreverHead = { l, m, r }

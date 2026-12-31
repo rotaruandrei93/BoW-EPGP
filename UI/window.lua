@@ -347,8 +347,9 @@ function UI:Create()
     if plate.SetFrameLevel then plate:SetFrameLevel((f:GetFrameLevel() or 0) + 15) end
     if UI.Forever() then
       -- (ForeverUI: the main menu's header, a diamond at each corner)
-      UI.forever.Header(plate)
-      plate:SetPoint("TOP", f, "TOP", 0, 7)
+      UI.forever.Header(plate, 50)
+      plate:SetWidth(240)
+      plate:SetPoint("TOP", f, "TOP", 0, 15)
     else
       -- (in Turtle's frame the fill stays inside its rounded corners)
       plate:SetBackdrop(UI.GameArt() and UI.BLZ_SOLID_IN or UI.BLZ_SOLID)
@@ -358,7 +359,7 @@ function UI:Create()
     end
     self.blzPlate = plate
     title:Hide()
-    title = text(plate, "GameFontNormalLarge")
+    title = text(plate, UI.Forever() and "GameFontNormalHuge" or "GameFontNormalLarge")
     title:SetPoint("CENTER", plate, "CENTER", 0, 0)
     title:SetText("BoW-EPGP")
     self.blzTitle = title
