@@ -1432,7 +1432,7 @@ function UI.builders.calendar(p)
   -- a head that can drop: its card breathes green
   local function breathe(t, on)
     -- (the Blizzard look: no coloured wash; its green text says it)
-    if UI.Blizz() then on = false end
+    if UI.Still() then on = false end
     if on then
       A:Loop(t, "breathe", function(o, tt)
         local v = tt and (0.08 + 0.08 * math.sin(tt * 3)) or 0.12

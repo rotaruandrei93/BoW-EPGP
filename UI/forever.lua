@@ -67,17 +67,14 @@ local PIC = {
   -- the portrait ring's top-left quarter
   ring = { "framegeneral\\uiframemetal2xc60", 0.389648, 0.449902, 0.404297, 0.524805 },
   slot = { "skin\\button", 0, 1, 0, 1 },
-  -- its loot window's card, the card's line
-  card = { "lootframe\\lootframe", 0.001953, 0.583984, 0.446289, 0.520508 },
-  cardLine = { "lootframe\\lootframe", 0.001953, 0.583984, 0.598633, 0.672852 },
-  -- the bronze dragon round a boss's portrait
-  drake = { "hud\\uiunitframebossc60", 0.003906, 0.433594, 0.402344, 0.753906 },
-  -- its cast bar: the frame, the stone under it, the fills, the spark
-  castFrame = { "castingbar\\uicastingbar", 0.001953, 0.419922, 0.121094, 0.183594 },
-  castBg = { "castingbar\\uicastingbar", 0.111328, 0.519531, 0.332031, 0.375 },
-  castGold = { "castingbar\\uicastingbar", 0.523438, 0.931641, 0.484375, 0.527344 },
-  castRed = { "castingbar\\uicastingbar", 0.523438, 0.931641, 0.6875, 0.730469 },
-  castPip = { "castingbar\\uicastingbar", 0.001953, 0.013672, 0.589844, 0.707031 },
+  -- (from here on: pictures its own code draws, all in art\skin. Others of
+  -- its files come and go between its versions)
+  -- the winged dragon round an elite's square portrait
+  drake = { "skin\\compact-goldwinged", 0, 168 / 256, 0, 156 / 256 },
+  -- its cast bar: the frame, the fills
+  castFrame = { "skin\\cast", 53 / 512, 459 / 512, 49 / 128, 89 / 128 },
+  castGold = { "skin\\cast-standard", 4 / 512, 508 / 512, 0, 1 },
+  castRed = { "skin\\cast-interrupted", 0, 1, 0, 1 },
 }
 F.PIC = PIC
 F.ROCK = ART .. "framegeneral\\ui-background-rock"
@@ -95,6 +92,19 @@ function F.Set(tx, key, fx, fy)
 end
 function F.Tex(parent, layer, key, fx, fy)
   return F.Set(parent:CreateTexture(nil, layer), key, fx, fy)
+end
+-- is this picture in the ForeverUI installed? (its versions differ: a
+-- texture given a file that isn't there has none)
+local has, probe = {}, nil
+function F.Has(key)
+  if has[key] == nil then
+    probe = probe or CreateFrame("Frame", nil, UIParent)
+    local t = probe:CreateTexture(nil, "BACKGROUND")
+    t:SetTexture(ART .. PIC[key][1])
+    has[key] = t:GetTexture() and true or false
+    t:Hide()
+  end
+  return has[key]
 end
 -- parts shown and hidden as one
 function F.Group(parts)
@@ -139,6 +149,60 @@ F.FRAME = {
   box = { M, 328 / 1024, 378 / 1024, 219 / 512, 274 / 512, 25, 27.5 },
   boxLeft = { M, 218 / 1024, 268 / 1024, 27 / 512, 82 / 512, 25, 27.5 },
 }
+
+-- the same bronze, thinner, round a box inside a window: textures on `b`,
+-- its outer edge on b's own. w: about how wide the box is
+function F.Border(b, w)
+  local k = 0.65
+  local fr = F.FRAME
+  local ox, oy = fr.outX * k, fr.outY * k
+  local function piece(p, fx, fy)
+    local t = b:CreateTexture(nil, "OVERLAY")
+    t:SetTexture(p[1])
+    local l, r, u, d = p[2], p[3], p[4], p[5]
+    if fx then l, r = r, l end
+    if fy then u, d = d, u end
+    t:SetTexCoord(l, r, u, d)
+    return t
+  end
+  local cw, ch = fr.corner[6] * k, fr.corner[7] * k
+  local parts = {}
+  for _, c in ipairs({ { "TOPLEFT" }, { "TOPRIGHT", 1 }, { "BOTTOMLEFT", nil, 1 }, { "BOTTOMRIGHT", 1, 1 } }) do
+    -- (drawn as right ones: the left are mirrored)
+    local t = piece(fr.corner, not c[2], c[3])
+    t:SetWidth(cw) t:SetHeight(ch)
+    t:SetPoint(c[1], b, c[1], c[2] and ox or -ox, c[3] and -oy or oy)
+    parts[c[1]] = t
+  end
+  -- the long sides in as many pieces as keep the metal's grain, about
+  local n = math.max(1, math.floor(w / fr.line[8] + 0.5))
+  for _, side in ipairs({ "TOP", "BOTTOM" }) do
+    local y = side == "TOP" and oy or -oy
+    for i = 1, n do
+      local t = piece(fr.line, nil, side == "BOTTOM")
+      t:SetHeight(fr.line[7] * k) t:SetWidth((w + 2 * ox - 2 * cw) / n)
+      t:SetPoint(side .. "LEFT", b, side .. "LEFT", cw - ox + (i - 1) * (w + 2 * ox - 2 * cw) / n, y)
+    end
+  end
+  for _, side in ipairs({ "LEFT", "RIGHT" }) do
+    local t = piece(fr.edge, side == "LEFT")
+    t:SetWidth(fr.edge[6] * k)
+    t:SetPoint("TOP" .. side, parts["TOP" .. side], "BOTTOM" .. side, 0, 0)
+    t:SetPoint("BOTTOM" .. side, parts["BOTTOM" .. side], "TOP" .. side, 0, 0)
+  end
+  b.foreverBorder = parts
+end
+
+-- a window's bronze in a colour (1, 1, 1: as it is), for a pulse or a
+-- flash; `fresh`: its pieces looked up again
+function F.Tint(f, r, g, b, fresh)
+  local m = f.blzMetal
+  if not m then return end
+  if fresh or not m.tinted then m.tinted = { m:GetRegions() } end
+  for _, t in ipairs(m.tinted) do
+    if t.SetVertexColor then t:SetVertexColor(r, g, b, 1) end
+  end
+end
 
 -- a box's border colour: the greys come out bronze, a colour stays itself
 function F.Rim(r, g, b)
@@ -330,24 +394,24 @@ function F.RedButton(b)
   end
 end
 
--- a countdown (UI.glowBar) as its cast bar: stone under it, the fill cut
--- off where the time is, not squeezed; red in the last seconds
+-- a countdown (UI.glowBar) as its cast bar: the fill cut off where the
+-- time is, not squeezed; red in the last seconds. Without its pictures it
+-- stays the game's status bar
 function F.CastBar(bar, track)
-  F.Set(track, "castBg")
-  local fill, spark = bar.fill, bar.spark
+  if not (F.Has("castFrame") and F.Has("castGold") and F.Has("castRed")) then return end
+  track:SetTexture(0.03, 0.025, 0.02, 0.9)
+  local fill = bar.fill
   local key = "castGold"
   F.Set(fill, key)
-  F.Set(spark, "castPip")
-  spark:SetWidth(5) spark:SetHeight((bar:GetHeight() or 10) * 2)
   local p = PIC.castFrame
-  local e = 8 / 512
+  local e = 16 / 512
   local l, m, r = F.Tex(bar, "OVERLAY", "castFrame"), F.Tex(bar, "OVERLAY", "castFrame"), F.Tex(bar, "OVERLAY", "castFrame")
   l:SetTexCoord(p[2], p[2] + e, p[4], p[5]) m:SetTexCoord(p[2] + e, p[3] - e, p[4], p[5]) r:SetTexCoord(p[3] - e, p[3], p[4], p[5])
-  l:SetWidth(8) r:SetWidth(8)
+  l:SetWidth(7) r:SetWidth(7)
   l:SetPoint("TOPLEFT", bar, "TOPLEFT", -3, 3) l:SetPoint("BOTTOMLEFT", bar, "BOTTOMLEFT", -3, -3)
   r:SetPoint("TOPRIGHT", bar, "TOPRIGHT", 3, 3) r:SetPoint("BOTTOMRIGHT", bar, "BOTTOMRIGHT", 3, -3)
   m:SetPoint("TOPLEFT", l, "TOPRIGHT", 0, 0) m:SetPoint("BOTTOMRIGHT", r, "BOTTOMLEFT", 0, 0)
-  for _, t in ipairs({ l, m, r }) do t:SetVertexColor(F.Rim(1, 1, 1)) end
+  for _, t in ipairs({ l, m, r }) do t:SetVertexColor(1, 0.8, 0.52, 1) end
   bar.castFrame = m
   local function crop()
     local c = PIC[key]
@@ -355,6 +419,7 @@ function F.CastBar(bar, track)
   end
   function bar:SetColor(r1, g1, b1)
     self.color = { r1, g1, b1 }
+    if self.pulse then self.pulse:SetVertexColor(r1, g1, b1) end
     key = (r1 > 0.6 and g1 < 0.5) and "castRed" or "castGold"
     F.Set(fill, key)
     -- (a little darker than drawn: the seconds are read on it)

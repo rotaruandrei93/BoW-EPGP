@@ -6,7 +6,7 @@
 -- Only what the addon and its Ace2 libraries touch at load time, plus a fake
 -- guild roster / raid / chat log that tests can drive, is implemented.
 
-wow = { now = 1000, time = 1700000000, chat = {}, addon = {}, notes_written = {} }
+wow = { now = 1000, time = 1700000000, chat = {}, addon = {}, notes_written = {}, missing = {} }
 
 -------------------------------------------------------------- generic objects
 -- Frames, font strings, textures...: every method is a harmless no-op, except
@@ -119,6 +119,7 @@ objMeta = {
         or k == "GetNumLines" or k == "GetFrameLevel" or k == "GetScale"
         or k == "GetEffectiveScale" or k == "GetLeft" or k == "GetRight"
         or k == "GetTop" or k == "GetBottom" or k == "GetCenter" then return 1 end
+      if k == "GetTexture" then return type(self.__tex) == "string" and not wow.missing[self.__tex] and self.__tex or nil end
       if k == "GetParent" then return self.__parent or UIParent end
       if k == "GetFont" then return "Fonts\\FRIZQT__.TTF", 12, "" end
       if k == "GetTextColor" then return 1, 1, 1, 1 end
@@ -308,8 +309,11 @@ function UnitName(unit)
   local _, _, i = string.find(unit or "", "^raid(%d+)$")
   if i then local m = wow.raid[tonumber(i)] return m and m.name end
   if unit == "target" and wow.target then return wow.target.name end
+  -- wow.units[unit] = { name =, dead = }: "mouseover", "raid2target", ...
+  if wow.units[unit or ""] then return wow.units[unit].name end
 end
-function UnitIsDead(unit) return unit == "target" and wow.target and wow.target.dead or nil end
+wow.units = {}
+function UnitIsDead(unit) if wow.units[unit] then return wow.units[unit].dead end return unit == "target" and wow.target and wow.target.dead or nil end
 function UnitClass(unit) return wow.player.class, string.upper(wow.player.class) end
 function UnitLevel() return 60 end
 function UnitRace() return "Human", "Human" end

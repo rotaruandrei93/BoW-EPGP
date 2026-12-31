@@ -182,7 +182,10 @@ local function barList(parent, width, n, y, nameW)
       r.fill:SetHeight(11)
       r.track:SetVertexColor(0, 0, 0, 0.5) r.track:SetHeight(13)
       local nopf = function() end
-      for _, x in ipairs({ r.gloss, r.cap, r.ember }) do x:Hide() x.Show = nopf end
+      for _, x in ipairs({ r.gloss, r.cap, r.ember }) do
+        -- (the ForeverUI look keeps the best bars' glow)
+        if x ~= r.ember or UI.Still() then x:Hide() x.Show = nopf end
+      end
     end
     r.value = text(r, "GameFontHighlightSmall", 0.93, 0.93, 0.93, "RIGHT")
     r.value:SetPoint("RIGHT", r, "RIGHT", -38, 0) r.value:SetWidth(52)
@@ -393,7 +396,7 @@ local function startSparkle(p, rows)
     A:Loop(p, "sparkle", function(o, t) sparkle(o, t) end)
   else
     sparkle(p, nil)
-    if UI.Blizz() then raysDriver.page = p raysDriver:Show() end
+    if UI.Still() then raysDriver.page = p raysDriver:Show() end
   end
 end
 

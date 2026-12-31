@@ -80,8 +80,24 @@ test("every page, the bid, roll and loot windows open in it", function()
   eq(f.mode, "roll")
   local r = f.roll
   ok(forever(r.dragon) and r.dragon.__shown ~= false, "its dragon")
+  -- a picture the ForeverUI installed doesn't have: the game's stays
+  local P = UI.forever.PIC
+  P.gone = { "hud\\gone", 0, 1, 0, 1 }
+  wow.missing["Interface\\AddOns\\ForeverUI\\art\\hud\\gone"] = true
+  ok(not UI.forever.Has("gone") and UI.forever.Has("drake"), "told apart")
+  P.gone = nil
   ok(r.dragon.__tc[1] > r.dragon.__tc[2], "turned over, round the icon")
-  ok(forever(r.card) and forever(r.cardLine) and not r.rim, "the item's card, no game bar border")
+  ok(r.itemBox.shown and not r.rim, "the item in its box, no game bar border")
+  ok(forever(r.itemBox.rim.foreverBorder.TOPLEFT) and sepgp_lootWin.frame.rowBox.edge.foreverBorder, "in the bronze border")
+  ok(not r.bidBox.shown, "no bids: no box for them")
+  sepgp.bids_main = { { "Brannoc", "Warrior", 10, 5, 2 } }
+  sepgp:UpdateBidPopupList()
+  ok(r.bidBox.shown, "the bids in theirs")
+  local bp = { r.bidBox.rim:GetPoint(2) }
+  ok(-bp[5] < f.__h - 8, "inside the window")
+  sepgp.bids_main = {}
+  sepgp:UpdateBidPopupList()
+  ok(not r.bidBox.shown, "gone with the last bid")
   ok(f.blzMetal.__shown ~= false, "the bronze frame stays")
   -- the buttons: up, held down, greyed out
   local b = f.bidButtons[1]
@@ -98,17 +114,60 @@ test("every page, the bid, roll and loot windows open in it", function()
   local full = bar.fill.__tc[2] - bar.fill.__tc[1]
   bar:SetProgress(0.5)
   ok(forever(bar.fill) and math.abs((bar.fill.__tc[2] - bar.fill.__tc[1]) / full - 0.5) < 0.01, "half of it")
-  local gold = bar.fill.__tc[3]
   bar:SetColor(1, 0.3, 0.3)
-  ok(bar.fill.__tc[3] ~= gold, "red")
+  ok(string.find(bar.fill.__tex, "interrupted"), "red")
   bar:SetColor(1, 0.82, 0)
-  eq(bar.fill.__tc[3], gold)
+  ok(string.find(bar.fill.__tex, "standard"), "gold again")
   -- the window's title on the main menu's header
   ok(forever(UI.blzPlate.foreverHead[1]) and UI.blzTitle:GetParent() == UI.blzPlate, "the header")
   local row = sepgp_lootWin.frame.rows[1]
   ok(forever(row.slot) and not row.iconFrame.__shown, "an item's colour on its slot, no square behind")
   row.iconFrame:SetVertexColor(1, 0, 0, 1)
   ok(row.slot.__vcolor[1] > row.slot.__vcolor[2], "tinted")
+end)
+
+test("it moves as the Modern look does; the Blizzard look stays still", function()
+  there = 1
+  local fps = GetFramerate
+  GetFramerate = function() return 60 end
+  A:SetOff(false)
+  pick("blizzard")
+  ok(UI.Still() and not A:Enabled(), "Blizzard: still")
+  pick("forever")
+  ok(not UI.Still() and A:Enabled() and A:On("windows"), "on")
+  UI.pages.prefs = nil
+  UI:ShowTab("prefs")
+  ok(UI.pages.prefs.sectionButtons.anim.__shown and not UI.pages.prefs.sectionButtons.dock.__shown, "Settings > Animations")
+  -- the bid window's bronze pulses red, and is itself again after
+  local f = sepgp:CreateBidPopup()
+  f:Show()
+  sepgp:SetBidPopupUrgent(true)
+  ok(A:Busy(f, "urgent"), "pulsing")
+  for i = 1, 4 do A:Step(0.05) end
+  local piece = f.blzMetal:GetRegions()
+  ok(piece.__vcolor[1] == 1 and piece.__vcolor[2] < 0.9, "red")
+  sepgp:SetBidPopupUrgent(false)
+  eq(piece.__vcolor[2], 1)
+  -- every page and popup with it on, all of it played: no errors
+  local bad = {}
+  local rec = sepgp_diag.Record
+  sepgp_diag.Record = function(_, e) table.insert(bad, tostring(e)) end
+  local played = 0
+  for k in pairs(UI.pages) do
+    UI:Open(k)
+    if next(A.tweens) or next(A.loops) then played = played + 1 end
+    for i = 1, 25 do A:Step(0.1) end
+  end
+  ok(played > 5, "pages move: " .. played)
+  sepgp:ShowBidPopup("|cffa335ee|Hitem:16901:0:0:0|h[Stormrage Legguards]|h|r", "Stormrage Legguards", 50, "Officer")
+  for i = 1, 25 do A:Step(0.1) end
+  eq(piece.__vcolor[1], 1) eq(piece.__vcolor[3], 1)
+  sepgp_diag.Record = rec
+  eq(bad[1], nil)
+  UI.frame:Hide()
+  A:SetOff(true)
+  ok(not A:Enabled(), "and off when switched off")
+  GetFramerate = fps
 end)
 
 test("Settings offers it while ForeverUI is there, or while it is picked", function()

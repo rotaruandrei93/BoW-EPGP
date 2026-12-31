@@ -101,6 +101,9 @@ function UI.Blizz()
   if UI.blizzLatched == nil then UI.blizzLatched = (A:Pref("theme") == "blizzard" or A:Pref("theme") == "forever") end
   return UI.blizzLatched
 end
+-- the Blizzard look keeps still, as the game's own windows; the ForeverUI
+-- look moves as the addon's own does
+function UI.Still() return UI.Blizz() and not (UI.Forever and UI.Forever()) end
 -- text colour, button background, button border
 function UI:Accent()
   if UI.Blizz() then return { 1, 0.82, 0 }, { 0.16, 0.14, 0.06 }, { 0.42, 0.35, 0.12 } end

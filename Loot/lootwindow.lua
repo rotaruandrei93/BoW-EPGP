@@ -286,7 +286,7 @@ function LW:RolesText()
   local de = sepgp.GetDisenchanter and sepgp:GetDisenchanter(true)
   local bank = sepgp.GetBanker and sepgp:GetBanker(true)
   return one("D/E", de, de and sepgp:InMyGroup(de)) .. "  ·  " .. one("Bank", bank, bank and sepgp:InMyGroup(bank))
-    .. "  |cff606060(set them in \"...\")|r"
+    .. "  |cff606060(set them in " .. (sepgp_ui.Forever() and "the menu at the top" or "\"...\"") .. ")|r"
 end
 
 -- starts the bids (EPGP) or the roll (soft-reserve) on one item
@@ -638,6 +638,21 @@ function LW:Frame()
     more:SetPoint("RIGHT", close, "LEFT", -U.BarGap(), 0)
     -- (inside the band, as tall as the close button)
     more:SetHeight(18)
+    -- (ForeverUI: as the close button beside it, square, an arrow for "...")
+    if U.Forever() then
+      -- (that one is 22 with its shadow; this one's reaches 2 past it)
+      more:SetWidth(18) more:SetHeight(18)
+      U.forever.RedButton(more)
+      more.label:SetText("")
+      local dn = more:CreateTexture(nil, "OVERLAY")
+      dn:SetTexture("Interface\\AddOns\\BoW-EPGP\\Textures\\caret")
+      dn:SetVertexColor(1, 0.82, 0)
+      dn:SetWidth(12) dn:SetHeight(12)
+      dn:SetPoint("CENTER", more, "CENTER", 0, -1)
+      more:ClearAllPoints()
+      more:SetPoint("CENTER", close, "CENTER", -22, 0)
+      if more.SetFrameLevel and close.GetFrameLevel then more:SetFrameLevel(close:GetFrameLevel() or 1) end
+    end
     -- the game's loot window's portrait: the skull in a round rim,
     -- over the top-left corner
     local pf = CreateFrame("Frame", nil, f)
@@ -707,7 +722,8 @@ function LW:Frame()
   line:SetHeight(1)
   line:SetPoint("TOPLEFT", f, "TOPLEFT", 1, -HEAD + 1)
   line:SetPoint("TOPRIGHT", f, "TOPRIGHT", -1, -HEAD + 1)
-  if blz then line:Hide() K.dots(more) end
+  if blz then line:Hide() end
+  if blz and not U.Forever() then K.dots(more) end
 
   f.rows = {}
   for i = 1, MAXROWS do
@@ -898,6 +914,20 @@ function LW:Frame()
       if r.plate then r.plate:Hide() r.plate.Show = function() end end
       if r.SetFrameLevel then r:SetFrameLevel((box:GetFrameLevel() or 1) + 1) end
     end
+    -- (ForeverUI: its bronze round it, not the game's thin line)
+    if U.Forever() then
+      if box.blzSetBorder then box:blzSetBorder(0, 0, 0, 0) end
+      box:SetBackdropBorderColor(0, 0, 0, 0)
+      box.SetBackdropBorderColor = function() end
+      -- (above the rows, whose lines and lit background run under it)
+      local edge = CreateFrame("Frame", nil, box)
+      edge.blzSkip = true
+      edge:SetAllPoints(box)
+      if edge.SetFrameLevel then edge:SetFrameLevel((box:GetFrameLevel() or 1) + 3) end
+      U.forever.Border(edge, W - 16)
+      box.edge = edge
+      box.side = 8 -- (clear of the window's own bronze)
+    end
     box:Hide()
     f.rowBox = box
   end
@@ -915,7 +945,7 @@ function LW:Frame()
   -- (Bank / D/E the rest: in "..." now; this stays for old callers)
   f.bankRest = button(f, "Bank / D/E the Rest", function() LW:BankRest() end)
   f.bankRest:Hide()
-  if U.Forever() then for _, b in ipairs({ f.more, f.take, f.callAll, f.bankRest }) do U.forever.RedButton(b) end end
+  if U.Forever() then for _, b in ipairs({ f.take, f.callAll, f.bankRest }) do U.forever.RedButton(b) end end
   -- who gets Bank / D/E (master looter): set in "..."
   f.roles = text(f, "GameFontDisableSmall", 0.66, 0.66, 0.66, "LEFT")
   f.roles:SetWidth(W - 2 * PAD) f.roles.sepgpWidth = W - 2 * PAD
@@ -1143,8 +1173,8 @@ function LW:Refresh()
     if lastR then lastR.sep:Hide() lastR.sepLite:Hide() end
     if y > HEAD then
       f.rowBox:ClearAllPoints()
-      f.rowBox:SetPoint("TOPLEFT", f, "TOPLEFT", 5, -(HEAD - 7))
-      f.rowBox:SetPoint("BOTTOMRIGHT", f, "TOPRIGHT", -5, -(y + 7))
+      f.rowBox:SetPoint("TOPLEFT", f, "TOPLEFT", f.rowBox.side or 5, -(HEAD - 7))
+      f.rowBox:SetPoint("BOTTOMRIGHT", f, "TOPRIGHT", -(f.rowBox.side or 5), -(y + 7))
       f.rowBox:Show()
     else f.rowBox:Hide() end
     y = y + 7

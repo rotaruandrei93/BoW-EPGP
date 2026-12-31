@@ -6,11 +6,13 @@
 --     list, go straight to the master looter. Soft- or hard-reserved items
 --     never do. Hold Shift while opening to skip it.
 --     /rfal add <item> | /rfal remove <item> | /rfal  (list) - per zone
---   * master loot on the boss: when the raid leader targets a living boss
---     and the loot method isn't master loot, it is set to master loot (the
---     leader is the looter).
+--   * master loot before the boss: once the raid leader points at or targets
+--     a living boss, or anyone in the raid targets one, and the loot method
+--     isn't master loot, it is set to master loot (the leader is the looter).
 --   * group loot after the boss: once every slot of a boss corpse is looted,
 --     the loot method goes back to group loot.
+--   The server refuses to change the loot method in combat: a change due in
+--   a fight is made as soon as the fight is over.
 -- Each can be turned off on the Soft-res tab. Only in soft-reserve mode.
 -- WoW 1.12 / Lua 5.0 compatible.
 
@@ -163,14 +165,63 @@ end
 ---------------------------------------------------------------------------
 -- Master loot on the boss, group loot after it
 ---------------------------------------------------------------------------
-function A:OnTargetChanged()
-  if not (self:AutoMasterOn() and sepgp:IsSoftResMode()) then return end
-  if not (GetNumRaidMembers() > 0 and IsRaidLeader()) then return end
-  local name = UnitName("target")
-  if not (self:IsBoss(name) and not UnitIsDead("target")) then return end
+local function leading() return GetNumRaidMembers() > 0 and IsRaidLeader() end
+local function fighting() return UnitAffectingCombat and UnitAffectingCombat("player") and true or false end
+local function livingBoss(unit)
+  local name = UnitName(unit)
+  if A:IsBoss(name) and not UnitIsDead(unit) then return name end
+end
+
+-- master loot for the boss at `unit`, if it's time for it. once: only the
+-- first time this boss is seen since the last fight (so a leader who puts
+-- group loot back by hand keeps it)
+function A:MasterFor(unit, once)
+  if not (self:AutoMasterOn() and sepgp:IsSoftResMode() and leading()) then return end
+  local name = livingBoss(unit)
+  if not name then return end
+  self.groupDue = nil
   if GetLootMethod() == "master" then return end
+  self.seen = self.seen or {}
+  if fighting() then
+    -- (the server refuses it now: said once a fight)
+    if not self.toldFight then
+      self.toldFight = true
+      say(string.format("%s: loot is still on %s, and the server doesn't allow changing it in combat.", name, tostring(GetLootMethod())))
+    end
+    return
+  end
+  if once and self.seen[name] then return end
+  self.seen[name] = true
   SetLootMethod("master", me())
   say(string.format("Master loot on for %s.", name))
+  return true
+end
+
+function A:OnTargetChanged() self:MasterFor("target") end
+
+-- once a second, for the raid leader: a boss anyone in the raid targets
+-- (whoever pulls does it first), and a change the last fight held up
+function A:Watch()
+  if not (leading() and sepgp:IsSoftResMode()) then self.groupDue = nil return end
+  if fighting() then self.fought = true return end
+  if self.fought then self.fought, self.seen, self.toldFight = nil, nil, nil end
+  if self:AutoMasterOn() and GetLootMethod() ~= "master" then
+    for i = 1, GetNumRaidMembers() do
+      if self:MasterFor("raid" .. i .. "target", true) then return end
+    end
+  end
+  if self.groupDue then self:GroupAfter(self.groupDue) end
+end
+
+-- group loot, the boss's corpse being empty; in combat (the next trash):
+-- after it
+function A:GroupAfter(name)
+  self.groupDue = nil
+  if not (self:AutoGroupOn() and sepgp:IsSoftResMode() and leading()) then return end
+  if GetLootMethod() ~= "master" then return end
+  if fighting() then self.groupDue = name return end
+  SetLootMethod("group")
+  say(string.format("%s looted: group loot on.", name))
 end
 
 -- counting what's left on a boss corpse
@@ -192,11 +243,7 @@ function A:OnSlotCleared()
   c.left = c.left - 1
   if c.left > 0 then return end
   self.corpse = nil
-  if not (self:AutoGroupOn() and sepgp:IsSoftResMode()) then return end
-  if not (GetNumRaidMembers() > 0 and IsRaidLeader()) then return end
-  if GetLootMethod() ~= "master" then return end
-  SetLootMethod("group")
-  say(string.format("%s looted: group loot on.", c.name))
+  self:GroupAfter(c.name)
 end
 
 ---------------------------------------------------------------------------
@@ -204,6 +251,7 @@ end
 ---------------------------------------------------------------------------
 local ev = CreateFrame("Frame")
 ev:RegisterEvent("PLAYER_TARGET_CHANGED")
+ev:RegisterEvent("UPDATE_MOUSEOVER_UNIT")
 ev:RegisterEvent("LOOT_SLOT_CLEARED")
 ev:RegisterEvent("LOOT_CLOSED")
 ev:RegisterEvent("PLAYER_LOGIN")
@@ -211,10 +259,18 @@ ev:SetScript("OnEvent", function()
   if event == "PLAYER_TARGET_CHANGED" then
     -- some clients send this with a number when the target is set for you
     if type(arg1) ~= "number" then A:OnTargetChanged() end
+  elseif event == "UPDATE_MOUSEOVER_UNIT" then A:MasterFor("mouseover", true)
   elseif event == "LOOT_SLOT_CLEARED" then A:OnSlotCleared()
   elseif event == "LOOT_CLOSED" then A.corpse = nil
   elseif event == "PLAYER_LOGIN" then A:RegisterSlash()
   end
+end)
+local since = 0
+ev:SetScript("OnUpdate", function()
+  since = since + (arg1 or 0)
+  if since < 1 then return end
+  since = 0
+  A:Watch()
 end)
 -- LOOT_OPENED is handled by rolls.lua, which runs auto-loot first
 
