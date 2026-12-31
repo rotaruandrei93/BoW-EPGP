@@ -707,6 +707,44 @@ local ROLL_BD = {
   tile = true, tileSize = 32, edgeSize = 24,
   insets = { left = 8, right = 8, top = 8, bottom = 8 },
 }
+-- a sunken box drawn on the window itself (its texts lie on the window: a
+-- frame would cover them), with a frame for its edge only. top: how far the
+-- shadow under its top edge reaches
+local function sunkBox(f, top)
+  local rim = CreateFrame("Frame", nil, f)
+  rim.blzSkip = true
+  rim:SetBackdrop({ edgeFile = S().BLZ_BOX.edgeFile, edgeSize = S().BLZ_BOX.edgeSize, insets = S().BLZ_BOX.insets })
+  rim:SetBackdropBorderColor(S().forever.Rim(0.6, 0.6, 0.6))
+  local parts = { rim }
+  local function shade(layer, p1, p2, w, h)
+    local t = f:CreateTexture(nil, layer)
+    t:SetTexture("Interface\\Buttons\\WHITE8X8")
+    -- (x, y from the corner, inside the edge)
+    local function at(p) t:SetPoint(p, rim, p, string.find(p, "LEFT") and 3 or -3, string.find(p, "TOP") and -3 or 3) end
+    at(p1) at(p2)
+    if w then t:SetWidth(w) end
+    if h then t:SetHeight(h) end
+    table.insert(parts, t)
+    return t
+  end
+  shade("BORDER", "TOPLEFT", "BOTTOMRIGHT"):SetVertexColor(0, 0, 0, 0.72)
+  shade("ARTWORK", "TOPLEFT", "TOPRIGHT", nil, top):SetGradientAlpha("VERTICAL", 0, 0, 0, 0, 0, 0, 0, 0.95)
+  shade("ARTWORK", "TOPLEFT", "BOTTOMLEFT", 18):SetGradientAlpha("HORIZONTAL", 0, 0, 0, 0.85, 0, 0, 0, 0)
+  shade("ARTWORK", "BOTTOMLEFT", "BOTTOMRIGHT", nil, 10):SetGradientAlpha("VERTICAL", 0, 0, 0, 0.45, 0, 0, 0, 0)
+  shade("ARTWORK", "TOPRIGHT", "BOTTOMRIGHT", 10):SetGradientAlpha("HORIZONTAL", 0, 0, 0, 0, 0, 0, 0, 0.4)
+  -- the light its bottom and right edges catch
+  shade("ARTWORK", "BOTTOMLEFT", "BOTTOMRIGHT", nil, 1):SetVertexColor(1, 1, 1, 0.16)
+  shade("ARTWORK", "TOPRIGHT", "BOTTOMRIGHT", 1):SetVertexColor(1, 1, 1, 0.12)
+  local box = { rim = rim, parts = parts }
+  function box:Place(y1, y2)
+    rim:ClearAllPoints()
+    rim:SetPoint("TOPLEFT", f, "TOPLEFT", 12, y1) rim:SetPoint("BOTTOMRIGHT", f, "TOPRIGHT", -12, y2)
+  end
+  function box:Show() for _, t in ipairs(parts) do t:Show() end self.shown = true end
+  function box:Hide() for _, t in ipairs(parts) do t:Hide() end self.shown = nil end
+  box:Hide()
+  return box
+end
 local function rollArt(f)
   if f.roll then return f.roll end
   local r = {}
@@ -751,17 +789,16 @@ local function rollArt(f)
   pr:SetPoint("TOPRIGHT", f, "TOPRIGHT", -8, -7)
   pm:SetTexCoord(0.6, 0.7, 0, 1)
   pm:SetPoint("LEFT", pl, "RIGHT", 0, 0) pm:SetPoint("RIGHT", pr, "LEFT", 0, 0)
-  -- (ForeverUI: its loot window's card behind the item, lined in the
-  -- item's colour, the rarity's name inside its corner)
+  -- (ForeverUI: two sunken boxes as the loot window's list, dark, with a
+  -- shadow inside: the item in one, the bids in the other)
   if FU then
     for _, t in ipairs({ pl, pm, pr }) do t:Hide() end
-    local card, line = FU.Tex(f, "BORDER", "card"), FU.Tex(f, "ARTWORK", "cardLine")
-    card:SetPoint("TOPLEFT", f, "TOPLEFT", 12, -11) card:SetPoint("BOTTOMRIGHT", f, "TOPRIGHT", -12, -65)
-    line:SetAllPoints(card)
+    r.itemBox, r.bidBox = sunkBox(f, 20), sunkBox(f, 16)
+    r.itemBox:Place(-11, -66)
     local rar = S().text(holder, "GameFontHighlightSmall", 1, 1, 1, "RIGHT")
-    rar:SetPoint("TOPRIGHT", card, "TOPRIGHT", -10, -6)
-    r.card, r.cardLine, r.rarity = card, line, rar
-    pl, pm, pr = card, line, nil
+    rar:SetPoint("TOPRIGHT", f, "TOPRIGHT", -22, -17)
+    r.rarity = rar
+    pl, pm, pr = r.itemBox, nil, nil
   end
   local plate = { parts = { pl, pm, pr } }
   function plate:Show() for _, t in ipairs(self.parts) do t:Show() end end
@@ -796,6 +833,7 @@ local function rollOn(f, on)
   for _, t in pairs({ r.dragon, r.slot, r.plate, r.rim, r.secs, r.rarity }) do if on then t:Show() else t:Hide() end end
   if not on then
     r.bids:Hide()
+    if r.bidBox then r.bidBox:Hide() end
     for _, row in ipairs(r.bidRows or {}) do row.l:Hide() row.r:Hide() row.bg:Hide() end
   end
   -- (the ForeverUI look: its bronze frame and stone stay, the dragon over it)
@@ -901,10 +939,9 @@ local function layoutRoll(f)
     txt = f.costText or ""
   end
   f.slimInfo:SetText(txt)
-  -- (ForeverUI: the card in the item's colour)
-  if f.roll and f.roll.card then
+  -- (ForeverUI: the item's rarity, in its colour)
+  if f.roll and f.roll.rarity then
     local c = f.itemColor or { r = 1, g = 1, b = 1 }
-    f.roll.cardLine:SetVertexColor(c.r, c.g, c.b, 0.85)
     f.roll.rarity:SetTextColor(c.r, c.g, c.b)
     f.roll.rarity:SetText(f.itemQuality and getglobal("ITEM_QUALITY" .. f.itemQuality .. "_DESC") or "")
   end
@@ -930,6 +967,8 @@ local function layoutRoll(f)
   local n = table.getn(rows)
   local h = ROLL_H
   local r = f.roll
+  -- (the rows' top: a little lower inside the bids' box)
+  local y0 = (r and r.bidBox) and 136 or 130
   if r then
     r.bidRows = r.bidRows or {}
     local MAXR = 8
@@ -955,10 +994,10 @@ local function layoutRoll(f)
           local e = x.e
           local c = SPEC[x.spec] or SPEC.PASS
           row.l:ClearAllPoints() row.r:ClearAllPoints() row.bg:ClearAllPoints()
-          row.l:SetPoint("TOPLEFT", f, "TOPLEFT", 26, -130 - (i - 1) * 13)
-          row.r:SetPoint("TOPRIGHT", f, "TOPRIGHT", -26, -130 - (i - 1) * 13)
-          row.bg:SetPoint("TOPLEFT", f, "TOPLEFT", 22, -130 - (i - 1) * 13 + 1)
-          row.bg:SetPoint("TOPRIGHT", f, "TOPRIGHT", -22, -130 - (i - 1) * 13 + 1)
+          row.l:SetPoint("TOPLEFT", f, "TOPLEFT", 26, -y0 - (i - 1) * 13)
+          row.r:SetPoint("TOPRIGHT", f, "TOPRIGHT", -26, -y0 - (i - 1) * 13)
+          row.bg:SetPoint("TOPLEFT", f, "TOPLEFT", 22, -y0 - (i - 1) * 13 + 1)
+          row.bg:SetPoint("TOPRIGHT", f, "TOPRIGHT", -22, -y0 - (i - 1) * 13 + 1)
           -- the winner: the first in line for each copy (TM rolls: not known yet)
           local wins = x.pr and i <= (f.copies or 1) and not (i == MAXR and n > MAXR)
           if wins then row.bg:SetVertexColor(1, 0.82, 0, 0.16)
@@ -989,9 +1028,16 @@ local function layoutRoll(f)
       r.bids:SetText(string.format("|cffffd100%d bid%s|r%s", n, n == 1 and "" or "s", who))
       r.bids:Show()
       -- (the bids line at 116, the rows from 130, 13 apart, then the border)
-      h = 130 + shown * 13 + 14
+      h = y0 + shown * 13 + 14
+      if r.bidBox then
+        h = h + 5
+        r.bids:SetPoint("TOP", f, "TOP", 0, -121)
+        r.bidBox:Place(-114, -(y0 + shown * 13 + 7))
+        r.bidBox:Show()
+      end
     else
       r.bids:Hide()
+      if r.bidBox then r.bidBox:Hide() end
     end
   end
   f:SetHeight(h)

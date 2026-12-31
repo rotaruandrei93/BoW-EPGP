@@ -87,7 +87,16 @@ test("every page, the bid, roll and loot windows open in it", function()
   ok(not UI.forever.Has("gone") and UI.forever.Has("drake"), "told apart")
   P.gone = nil
   ok(r.dragon.__tc[1] > r.dragon.__tc[2], "turned over, round the icon")
-  ok(forever(r.card) and forever(r.cardLine) and not r.rim, "the item's card, no game bar border")
+  ok(r.itemBox.shown and not r.rim, "the item in its box, no game bar border")
+  ok(not r.bidBox.shown, "no bids: no box for them")
+  sepgp.bids_main = { { "Brannoc", "Warrior", 10, 5, 2 } }
+  sepgp:UpdateBidPopupList()
+  ok(r.bidBox.shown, "the bids in theirs")
+  local bp = { r.bidBox.rim:GetPoint(2) }
+  ok(-bp[5] < f.__h - 8, "inside the window")
+  sepgp.bids_main = {}
+  sepgp:UpdateBidPopupList()
+  ok(not r.bidBox.shown, "gone with the last bid")
   ok(f.blzMetal.__shown ~= false, "the bronze frame stays")
   -- the buttons: up, held down, greyed out
   local b = f.bidButtons[1]

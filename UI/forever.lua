@@ -67,9 +67,6 @@ local PIC = {
   -- the portrait ring's top-left quarter
   ring = { "framegeneral\\uiframemetal2xc60", 0.389648, 0.449902, 0.404297, 0.524805 },
   slot = { "skin\\button", 0, 1, 0, 1 },
-  -- its loot window's card, the card's line
-  card = { "lootframe\\lootframe", 0.001953, 0.583984, 0.446289, 0.520508 },
-  cardLine = { "lootframe\\lootframe", 0.001953, 0.583984, 0.598633, 0.672852 },
   -- (from here on: pictures its own code draws, all in art\skin. Others of
   -- its files come and go between its versions)
   -- the winged dragon round an elite's square portrait
