@@ -1,5 +1,8 @@
 # Changelog
 
+## 6.2.2
+- **ForeverUI look**: the bid window is the game's classic roll frame again, with the dragon over its left side, in ForeverUI's bronze.
+
 ## 6.2.1
 - **One soft-reserve is good for one item.** When the same item drops again in a raid (from another boss, or twice from one), whoever already got theirs is out:
   - one player reserved it: the first is theirs, the second is a free roll;

@@ -70,10 +70,17 @@ test("every page, the bid, roll and loot windows open in it", function()
     ok(okP, key .. ": " .. tostring(err))
   end
   for _, fn in ipairs({ function() sepgp_lootWin:Preview() sepgp_lootWin:Refresh() end,
-    function() sepgp:ShowBidPopup("|cffa335ee|Hitem:19364:0:0:0|h[Ashkandi]|h|r") end }) do
+    function() sepgp:CreateBidPopup()
+      sepgp:ShowBidPopup("|cffa335ee|Hitem:19364:0:0:0|h[Ashkandi]|h|r", "[Ashkandi]", "50", "Officer") end }) do
     local okP, err = pcall(fn)
     ok(okP, tostring(err))
   end
+  -- the bid window: the game's roll frame, its dragon in bronze over the frame
+  local f = sepgp:CreateBidPopup()
+  local d = f.roll.dragon
+  ok(f.mode == "roll" and d.__shown ~= false and string.find(d.__tex, "Gold%-Dragon"), "the dragon")
+  ok(d.__vcolor[2] < 1, "less green than the gold")
+  ok(f.blzMetal.__shown ~= false, "the bronze frame stays")
   local row = sepgp_lootWin.frame.rows[1]
   ok(forever(row.slot) and not row.iconFrame.__shown, "an item's colour on its slot, no square behind")
   row.iconFrame:SetVertexColor(1, 0, 0, 1)

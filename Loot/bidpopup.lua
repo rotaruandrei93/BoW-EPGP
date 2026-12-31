@@ -723,6 +723,18 @@ local function rollArt(f)
   -- (its body just outside the border's left edge, not crossed by it)
   dragon:SetPoint("TOPLEFT", f, "TOPLEFT", -30, 14)
   r.dragon = dragon
+  -- (the ForeverUI look: in the bronze of its frame. The gold with less
+  -- green, and over it, half through, the same picture greyed and tinted)
+  if S().Forever() then
+    dragon:SetDrawLayer("ARTWORK")
+    dragon:SetVertexColor(1, 0.82, 1, 1)
+    local over = holder:CreateTexture(nil, "OVERLAY")
+    over:SetTexture("Interface\\DialogFrame\\UI-DialogBox-Gold-Dragon")
+    over:SetAllPoints(dragon)
+    -- (a card that can't grey a picture: the gold alone)
+    if over.SetDesaturated and over:SetDesaturated(1) then over:SetVertexColor(1, 0.76, 0.5, 0.5) r.dragonOver = over
+    else over:Hide() end
+  end
   local slot = holder:CreateTexture(nil, "OVERLAY")
   slot:SetTexture(S().SlotArt())
   slot:SetWidth(66) slot:SetHeight(66)
@@ -768,14 +780,13 @@ local function rollOn(f, on)
   local r = rollArt(f)
   if (f.rollShown and true or false) == (on and true or false) then return end
   f.rollShown = on and true or nil
-  for _, t in pairs({ r.dragon, r.slot, r.plate, r.rim, r.secs }) do if on then t:Show() else t:Hide() end end
+  for _, t in pairs({ r.dragon, r.slot, r.plate, r.rim, r.secs, r.dragonOver }) do if on then t:Show() else t:Hide() end end
   if not on then
     r.bids:Hide()
     for _, row in ipairs(r.bidRows or {}) do row.l:Hide() row.r:Hide() row.bg:Hide() end
   end
-  -- (the ForeverUI look: its bronze frame and stone stay, no gold dragon)
+  -- (the ForeverUI look: its bronze frame and stone stay, the dragon over it)
   if S().Forever() then
-    r.dragon:Hide()
     if f.blzBar and f.blzBar.metal then if on then f.blzBar.metal:Hide() else f.blzBar.metal:Show() end end
     return
   end
@@ -850,9 +861,12 @@ local function anchorRoll(f)
   -- the buttons above the dragon's claw. Set each time: a window's levels
   -- can be reset when it is raised)
   if r.holder.SetFrameLevel and f.GetFrameLevel then
-    r.holder:SetFrameLevel((f:GetFrameLevel() or 1) + 10)
-    f.buttonBar:SetFrameLevel((f:GetFrameLevel() or 1) + 11)
-    for _, b in ipairs(f.bidButtons) do b:SetFrameLevel((f:GetFrameLevel() or 1) + 12) end
+    local lv = (f:GetFrameLevel() or 1) + 10
+    -- (over ForeverUI's bronze frame, which stays)
+    if S().Forever() and f.blzMetal and f.blzMetal.GetFrameLevel then lv = math.max(lv, (f.blzMetal:GetFrameLevel() or 0) + 1) end
+    r.holder:SetFrameLevel(lv)
+    f.buttonBar:SetFrameLevel(lv + 1)
+    for _, b in ipairs(f.bidButtons) do b:SetFrameLevel(lv + 2) end
   end
   f.timerFill:ClearAllPoints()
   f.timerFill:SetHeight(10)
