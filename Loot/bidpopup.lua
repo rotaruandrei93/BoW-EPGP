@@ -426,6 +426,7 @@ function sepgp:CreateBidPopup()
     -- the Blizzard look: the game's red buttons, the keyword in its colour
     if S().Blizz() then
       S().BlizzButton(b)
+      if S().Forever() then S().forever.RedButton(b) end
       b:SetScript("OnMouseDown", function() if not this.pressLock then this.blzUp:Hide() this.blzDown:Show() end end)
       b:SetScript("OnMouseUp", function() if not this.pressLock then this.blzDown:Hide() this.blzUp:Show() end end)
     end
@@ -714,14 +715,23 @@ local function rollArt(f)
   holder:SetAllPoints(f)
   if holder.SetFrameLevel then holder:SetFrameLevel((f.iconFrame:GetFrameLevel() or 1) + 1) end
   r.holder = holder
+  local FU = S().Forever() and S().forever
   local dragon = holder:CreateTexture(nil, "OVERLAY")
-  dragon:SetTexture("Interface\\DialogFrame\\UI-DialogBox-Gold-Dragon")
-  -- (a little smaller than the game's, square as drawn: our window is
-  -- taller, and at full size its tail lay across the bid buttons)
-  -- (its claw clear of the bid buttons, which are drawn over it)
-  dragon:SetWidth(96) dragon:SetHeight(96)
-  -- (its body just outside the border's left edge, not crossed by it)
-  dragon:SetPoint("TOPLEFT", f, "TOPLEFT", -30, 14)
+  if FU then
+    -- ForeverUI's bronze dragon, turned over so it curls round the icon
+    FU.Set(dragon, "drake", true)
+    dragon:SetDrawLayer("ARTWORK")
+    dragon:SetWidth(122) dragon:SetHeight(99)
+    dragon:SetPoint("CENTER", f.iconFrame, "CENTER", -9, 1)
+  else
+    dragon:SetTexture("Interface\\DialogFrame\\UI-DialogBox-Gold-Dragon")
+    -- (a little smaller than the game's, square as drawn: our window is
+    -- taller, and at full size its tail lay across the bid buttons)
+    -- (its claw clear of the bid buttons, which are drawn over it)
+    dragon:SetWidth(96) dragon:SetHeight(96)
+    -- (its body just outside the border's left edge, not crossed by it)
+    dragon:SetPoint("TOPLEFT", f, "TOPLEFT", -30, 14)
+  end
   r.dragon = dragon
   local slot = holder:CreateTexture(nil, "OVERLAY")
   slot:SetTexture(S().SlotArt())
@@ -740,17 +750,31 @@ local function rollArt(f)
   pr:SetPoint("TOPRIGHT", f, "TOPRIGHT", -8, -7)
   pm:SetTexCoord(0.6, 0.7, 0, 1)
   pm:SetPoint("LEFT", pl, "RIGHT", 0, 0) pm:SetPoint("RIGHT", pr, "LEFT", 0, 0)
+  -- (ForeverUI: its loot window's card behind the item, lined in the
+  -- item's colour, the rarity's name inside its corner)
+  if FU then
+    for _, t in ipairs({ pl, pm, pr }) do t:Hide() end
+    local card, line = FU.Tex(f, "BORDER", "card"), FU.Tex(f, "ARTWORK", "cardLine")
+    card:SetPoint("TOPLEFT", f, "TOPLEFT", 12, -11) card:SetPoint("BOTTOMRIGHT", f, "TOPRIGHT", -12, -65)
+    line:SetAllPoints(card)
+    local rar = S().text(holder, "GameFontHighlightSmall", 1, 1, 1, "RIGHT")
+    rar:SetPoint("TOPRIGHT", card, "TOPRIGHT", -10, -6)
+    r.card, r.cardLine, r.rarity = card, line, rar
+    pl, pm, pr = card, line, nil
+  end
   local plate = { parts = { pl, pm, pr } }
   function plate:Show() for _, t in ipairs(self.parts) do t:Show() end end
   function plate:Hide() for _, t in ipairs(self.parts) do t:Hide() end end
   r.plate = plate
   -- the countdown's frame: the game's skill bar border
-  local rim = holder:CreateTexture(nil, "OVERLAY")
-  rim:SetTexture("Interface\\PaperDollInfoFrame\\UI-Character-Skills-BarBorder")
-  rim:SetPoint("TOPLEFT", f.timerFill, "TOPLEFT", -5, 7)
-  rim:SetPoint("BOTTOMRIGHT", f.timerFill, "BOTTOMRIGHT", 5, -7)
-  if S().Forever() then rim:SetVertexColor(0.95, 0.76, 0.5, 1) end
-  r.rim = rim
+  -- (ForeverUI: the bar has its cast bar's own)
+  if not FU then
+    local rim = holder:CreateTexture(nil, "OVERLAY")
+    rim:SetTexture("Interface\\PaperDollInfoFrame\\UI-Character-Skills-BarBorder")
+    rim:SetPoint("TOPLEFT", f.timerFill, "TOPLEFT", -5, 7)
+    rim:SetPoint("BOTTOMRIGHT", f.timerFill, "BOTTOMRIGHT", 5, -7)
+    r.rim = rim
+  end
   local secs = S().text(holder, "GameFontHighlightSmall", 1, 1, 1, "CENTER")
   secs:SetPoint("CENTER", f.timerFill, "CENTER", 0, 0)
   secs.SetTextColor = function() end
@@ -768,14 +792,13 @@ local function rollOn(f, on)
   local r = rollArt(f)
   if (f.rollShown and true or false) == (on and true or false) then return end
   f.rollShown = on and true or nil
-  for _, t in pairs({ r.dragon, r.slot, r.plate, r.rim, r.secs }) do if on then t:Show() else t:Hide() end end
+  for _, t in pairs({ r.dragon, r.slot, r.plate, r.rim, r.secs, r.rarity }) do if on then t:Show() else t:Hide() end end
   if not on then
     r.bids:Hide()
     for _, row in ipairs(r.bidRows or {}) do row.l:Hide() row.r:Hide() row.bg:Hide() end
   end
-  -- (the ForeverUI look: its bronze frame and stone stay, no gold dragon)
+  -- (the ForeverUI look: its bronze frame and stone stay, the dragon over it)
   if S().Forever() then
-    r.dragon:Hide()
     if f.blzBar and f.blzBar.metal then if on then f.blzBar.metal:Hide() else f.blzBar.metal:Show() end end
     return
   end
@@ -850,9 +873,12 @@ local function anchorRoll(f)
   -- the buttons above the dragon's claw. Set each time: a window's levels
   -- can be reset when it is raised)
   if r.holder.SetFrameLevel and f.GetFrameLevel then
-    r.holder:SetFrameLevel((f:GetFrameLevel() or 1) + 10)
-    f.buttonBar:SetFrameLevel((f:GetFrameLevel() or 1) + 11)
-    for _, b in ipairs(f.bidButtons) do b:SetFrameLevel((f:GetFrameLevel() or 1) + 12) end
+    local lv = (f:GetFrameLevel() or 1) + 10
+    -- (over ForeverUI's bronze frame, which stays)
+    if S().Forever() and f.blzMetal and f.blzMetal.GetFrameLevel then lv = math.max(lv, (f.blzMetal:GetFrameLevel() or 0) + 1) end
+    r.holder:SetFrameLevel(lv)
+    f.buttonBar:SetFrameLevel(lv + 1)
+    for _, b in ipairs(f.bidButtons) do b:SetFrameLevel(lv + 2) end
   end
   f.timerFill:ClearAllPoints()
   f.timerFill:SetHeight(10)
@@ -874,6 +900,13 @@ local function layoutRoll(f)
     txt = f.costText or ""
   end
   f.slimInfo:SetText(txt)
+  -- (ForeverUI: the card in the item's colour)
+  if f.roll and f.roll.card then
+    local c = f.itemColor or { r = 1, g = 1, b = 1 }
+    f.roll.cardLine:SetVertexColor(c.r, c.g, c.b, 0.85)
+    f.roll.rarity:SetTextColor(c.r, c.g, c.b)
+    f.roll.rarity:SetText(f.itemQuality and getglobal("ITEM_QUALITY" .. f.itemQuality .. "_DESC") or "")
+  end
   for _, b in ipairs(f.bidButtons) do
     local on = f.currentBid == b.keyword
     b.pressLock = on or nil
@@ -1483,6 +1516,7 @@ function sepgp:ShowBidPopup(itemLink, itemName, gpCost, mlName)
   end
   f.icon:SetTexture(tex or "Interface\\Icons\\INV_Misc_QuestionMark")
   local qc = quality and ITEM_QUALITY_COLORS and ITEM_QUALITY_COLORS[quality]
+  f.itemQuality, f.itemColor = quality, qc
   -- the name in its colour (as the game's loot windows)
   if qc then f.itemName:SetTextColor(qc.r, qc.g, qc.b) else f.itemName:SetTextColor(0.75, 0.55, 1) end
   if qc then f.iconFrame:SetBackdropBorderColor(qc.r, qc.g, qc.b, 1)

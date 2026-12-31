@@ -67,6 +67,17 @@ local PIC = {
   -- the portrait ring's top-left quarter
   ring = { "framegeneral\\uiframemetal2xc60", 0.389648, 0.449902, 0.404297, 0.524805 },
   slot = { "skin\\button", 0, 1, 0, 1 },
+  -- its loot window's card, the card's line
+  card = { "lootframe\\lootframe", 0.001953, 0.583984, 0.446289, 0.520508 },
+  cardLine = { "lootframe\\lootframe", 0.001953, 0.583984, 0.598633, 0.672852 },
+  -- the bronze dragon round a boss's portrait
+  drake = { "hud\\uiunitframebossc60", 0.003906, 0.433594, 0.402344, 0.753906 },
+  -- its cast bar: the frame, the stone under it, the fills, the spark
+  castFrame = { "castingbar\\uicastingbar", 0.001953, 0.419922, 0.121094, 0.183594 },
+  castBg = { "castingbar\\uicastingbar", 0.111328, 0.519531, 0.332031, 0.375 },
+  castGold = { "castingbar\\uicastingbar", 0.523438, 0.931641, 0.484375, 0.527344 },
+  castRed = { "castingbar\\uicastingbar", 0.523438, 0.931641, 0.6875, 0.730469 },
+  castPip = { "castingbar\\uicastingbar", 0.001953, 0.013672, 0.589844, 0.707031 },
 }
 F.PIC = PIC
 F.ROCK = ART .. "framegeneral\\ui-background-rock"
@@ -264,3 +275,92 @@ function F.Tab(b, layer, on, h, y, top, out)
 end
 -- a switch's free-standing button: quiet, or the picked one lit
 function F.Toggle(b, on) return F.Three(b, "BACKGROUND", on and "btnSel" or "btn", { 10, 10 / 65 }, 1, 1, 1, 2) end
+
+-- the main menu's header on a frame, `h` high (39 as drawn there), its ends
+-- in proportion
+local HEAD = ART .. "framegeneral\\uiframediamondmetalheader2xc60"
+function F.Header(p, h)
+  p:SetHeight(h)
+  local function part(l, r, t, b)
+    local x = p:CreateTexture(nil, "BACKGROUND")
+    x:SetTexture(HEAD) x:SetTexCoord(l, r, t, b)
+    return x
+  end
+  local l, m, r = part(0.003906, 0.503906, 0.310547, 0.615234), part(0, 0.5, 0.001953, 0.306641), part(0.003906, 0.503906, 0.619141, 0.923828)
+  for _, x in ipairs({ l, r }) do x:SetWidth(h * 32 / 39) x:SetHeight(h) end
+  l:SetPoint("LEFT", p, "LEFT", 0, 0) r:SetPoint("RIGHT", p, "RIGHT", 0, 0)
+  m:SetPoint("TOPLEFT", l, "TOPRIGHT", 0, 0) m:SetPoint("BOTTOMRIGHT", r, "BOTTOMLEFT", 0, 0)
+  p.foreverHead = { l, m, r }
+end
+
+-- the game menu's red button in its bronze rim, on a button that has the
+-- game's red panel art (UI.BlizzButton): its ends 32 of 128 high, kept
+local RED = ART .. "buttons\\"
+function F.RedButton(b)
+  if b.foreverRed or not b.blzUp then return end
+  b.foreverRed = true
+  local h = (b:GetHeight() or 22) + 4
+  local function slices(state)
+    local l, m, r = b:CreateTexture(nil, "BACKGROUND"), b:CreateTexture(nil, "BACKGROUND"), b:CreateTexture(nil, "BACKGROUND")
+    l:SetTexCoord(0.015625, 0.265625, 0, 1) m:SetTexCoord(0.015625, 0.515625, 0, 1) r:SetTexCoord(0.511719, 0.574219, 0, 1)
+    l:SetWidth(h / 4) r:SetWidth(h / 4)
+    -- (its soft shadow reaches past the button)
+    l:SetPoint("TOPLEFT", b, "TOPLEFT", -2, 2) l:SetPoint("BOTTOMLEFT", b, "BOTTOMLEFT", -2, -2)
+    r:SetPoint("TOPRIGHT", b, "TOPRIGHT", 2, 2) r:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", 2, -2)
+    m:SetPoint("TOPLEFT", l, "TOPRIGHT", 0, 0) m:SetPoint("BOTTOMRIGHT", r, "BOTTOMLEFT", 0, 0)
+    local g = F.Group({ l, m, r })
+    -- (by state, whatever file of the game's is asked for)
+    function g:SetTexture(file)
+      local s = string.find(file or "", "Disabled") and "-disabled" or string.find(file or "", "Down") and "-pressed" or ""
+      l:SetTexture(RED .. "128-redbutton-left" .. s .. "-c60")
+      m:SetTexture(RED .. "_128-redbutton-center" .. s .. "-c60")
+      r:SetTexture(RED .. "128-redbutton-right" .. s .. "-c60")
+    end
+    function g:SetAlpha(a) for _, x in ipairs(self.parts) do x:SetAlpha(a) end end
+    function g:SetVertexColor(r1, g1, b1, a) for _, x in ipairs(self.parts) do x:SetVertexColor(r1, g1, b1, a) end end
+    g:SetTexture(state)
+    return g
+  end
+  b.blzUp:Hide() b.blzDown:Hide()
+  b.blzUp, b.blzDown = slices(b.enabledState == false and "Disabled" or "Up"), slices("Down")
+  b.blzDown:Hide()
+  if b.blzHl then
+    b.blzHl:SetTexture(RED .. "128-redbutton-highlight")
+    b.blzHl:SetTexCoord(0.003906, 0.865234, 0, 1)
+  end
+end
+
+-- a countdown (UI.glowBar) as its cast bar: stone under it, the fill cut
+-- off where the time is, not squeezed; red in the last seconds
+function F.CastBar(bar, track)
+  F.Set(track, "castBg")
+  local fill, spark = bar.fill, bar.spark
+  local key = "castGold"
+  F.Set(fill, key)
+  F.Set(spark, "castPip")
+  spark:SetWidth(5) spark:SetHeight((bar:GetHeight() or 10) * 2)
+  local p = PIC.castFrame
+  local e = 8 / 512
+  local l, m, r = F.Tex(bar, "OVERLAY", "castFrame"), F.Tex(bar, "OVERLAY", "castFrame"), F.Tex(bar, "OVERLAY", "castFrame")
+  l:SetTexCoord(p[2], p[2] + e, p[4], p[5]) m:SetTexCoord(p[2] + e, p[3] - e, p[4], p[5]) r:SetTexCoord(p[3] - e, p[3], p[4], p[5])
+  l:SetWidth(8) r:SetWidth(8)
+  l:SetPoint("TOPLEFT", bar, "TOPLEFT", -3, 3) l:SetPoint("BOTTOMLEFT", bar, "BOTTOMLEFT", -3, -3)
+  r:SetPoint("TOPRIGHT", bar, "TOPRIGHT", 3, 3) r:SetPoint("BOTTOMRIGHT", bar, "BOTTOMRIGHT", 3, -3)
+  m:SetPoint("TOPLEFT", l, "TOPRIGHT", 0, 0) m:SetPoint("BOTTOMRIGHT", r, "BOTTOMLEFT", 0, 0)
+  for _, t in ipairs({ l, m, r }) do t:SetVertexColor(F.Rim(1, 1, 1)) end
+  bar.castFrame = m
+  local function crop()
+    local c = PIC[key]
+    fill:SetTexCoord(c[2], c[2] + (c[3] - c[2]) * math.max(0.01, bar.progress or 1), c[4], c[5])
+  end
+  function bar:SetColor(r1, g1, b1)
+    self.color = { r1, g1, b1 }
+    key = (r1 > 0.6 and g1 < 0.5) and "castRed" or "castGold"
+    F.Set(fill, key)
+    -- (a little darker than drawn: the seconds are read on it)
+    fill:SetVertexColor(0.72, 0.68, 0.68, 1)
+    crop()
+  end
+  local set = bar.SetProgress
+  function bar:SetProgress(x) set(self, x) crop() end
+end

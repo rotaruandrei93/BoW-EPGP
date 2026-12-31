@@ -70,10 +70,41 @@ test("every page, the bid, roll and loot windows open in it", function()
     ok(okP, key .. ": " .. tostring(err))
   end
   for _, fn in ipairs({ function() sepgp_lootWin:Preview() sepgp_lootWin:Refresh() end,
-    function() sepgp:ShowBidPopup("|cffa335ee|Hitem:19364:0:0:0|h[Ashkandi]|h|r") end }) do
+    function() sepgp:CreateBidPopup()
+      sepgp:ShowBidPopup("|cffa335ee|Hitem:19364:0:0:0|h[Ashkandi]|h|r", "[Ashkandi]", "50", "Officer") end }) do
     local okP, err = pcall(fn)
     ok(okP, tostring(err))
   end
+  -- the bid window: the classic roll frame in ForeverUI's art
+  local f = sepgp:CreateBidPopup()
+  eq(f.mode, "roll")
+  local r = f.roll
+  ok(forever(r.dragon) and r.dragon.__shown ~= false, "its dragon")
+  ok(r.dragon.__tc[1] > r.dragon.__tc[2], "turned over, round the icon")
+  ok(forever(r.card) and forever(r.cardLine) and not r.rim, "the item's card, no game bar border")
+  ok(f.blzMetal.__shown ~= false, "the bronze frame stays")
+  -- the buttons: up, held down, greyed out
+  local b = f.bidButtons[1]
+  ok(string.find(b.blzUp.parts[1].__tex, "128%-redbutton%-left%-c60"), "red in a bronze rim")
+  ok(string.find(b.blzDown.parts[2].__tex, "pressed"), "pressed")
+  local take = sepgp_lootWin.frame.take
+  take:SetEnabledState(false)
+  ok(string.find(take.blzUp.parts[3].__tex, "right%-disabled"), "disabled")
+  take:SetEnabledState(true)
+  ok(not string.find(take.blzUp.parts[3].__tex, "disabled"), "and back")
+  -- the countdown: the fill is cut off, not squeezed; red at the end
+  local bar = f.timerFill
+  bar:SetProgress(1)
+  local full = bar.fill.__tc[2] - bar.fill.__tc[1]
+  bar:SetProgress(0.5)
+  ok(forever(bar.fill) and math.abs((bar.fill.__tc[2] - bar.fill.__tc[1]) / full - 0.5) < 0.01, "half of it")
+  local gold = bar.fill.__tc[3]
+  bar:SetColor(1, 0.3, 0.3)
+  ok(bar.fill.__tc[3] ~= gold, "red")
+  bar:SetColor(1, 0.82, 0)
+  eq(bar.fill.__tc[3], gold)
+  -- the window's title on the main menu's header
+  ok(forever(UI.blzPlate.foreverHead[1]) and UI.blzTitle:GetParent() == UI.blzPlate, "the header")
   local row = sepgp_lootWin.frame.rows[1]
   ok(forever(row.slot) and not row.iconFrame.__shown, "an item's colour on its slot, no square behind")
   row.iconFrame:SetVertexColor(1, 0, 0, 1)

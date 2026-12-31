@@ -344,18 +344,22 @@ function UI:Create()
     plate:SetWidth(190) plate:SetHeight(UI.GameArt() and 34 or 36)
     -- (the sheet's look: its middle on the title bar's, 12.8 down)
     plate:SetPoint("TOP", f, "TOP", 0, UI.GameArt() and 8 or 10)
-    -- (ForeverUI's bar is 27.5 high: as far out over it as under it)
-    if UI.Forever() then plate:SetHeight(36) plate:SetPoint("TOP", f, "TOP", 0, 4) end
-    -- (in Turtle's frame the fill stays inside its rounded corners)
-    plate:SetBackdrop(UI.GameArt() and UI.BLZ_SOLID_IN or UI.BLZ_SOLID)
-    plate:SetBackdropColor(0.05, 0.045, 0.04, 1)
     if plate.SetFrameLevel then plate:SetFrameLevel((f:GetFrameLevel() or 0) + 15) end
-    if UI.Forever() then UI.BlizzTiles(plate, UI.forever.ROCK, 512, 5, nil, 0.45, 0.45, 0.45)
-    else UI.BlizzTiles(plate, UI.BLZ_STONE, 256, UI.GameArt() and 5 or 3, nil, 0.45, 0.45, 0.45) end
-    UI.MetalFrame(plate)
+    if UI.Forever() then
+      -- (ForeverUI: the main menu's header, a diamond at each corner)
+      UI.forever.Header(plate, 50)
+      plate:SetWidth(240)
+      plate:SetPoint("TOP", f, "TOP", 0, 15)
+    else
+      -- (in Turtle's frame the fill stays inside its rounded corners)
+      plate:SetBackdrop(UI.GameArt() and UI.BLZ_SOLID_IN or UI.BLZ_SOLID)
+      plate:SetBackdropColor(0.05, 0.045, 0.04, 1)
+      UI.BlizzTiles(plate, UI.BLZ_STONE, 256, UI.GameArt() and 5 or 3, nil, 0.45, 0.45, 0.45)
+      UI.MetalFrame(plate)
+    end
     self.blzPlate = plate
     title:Hide()
-    title = text(plate, "GameFontNormalLarge")
+    title = text(plate, UI.Forever() and "GameFontNormalHuge" or "GameFontNormalLarge")
     title:SetPoint("CENTER", plate, "CENTER", 0, 0)
     title:SetText("BoW-EPGP")
     self.blzTitle = title
