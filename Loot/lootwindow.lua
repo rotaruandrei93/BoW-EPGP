@@ -914,6 +914,20 @@ function LW:Frame()
       if r.plate then r.plate:Hide() r.plate.Show = function() end end
       if r.SetFrameLevel then r:SetFrameLevel((box:GetFrameLevel() or 1) + 1) end
     end
+    -- (ForeverUI: its bronze round it, not the game's thin line)
+    if U.Forever() then
+      if box.blzSetBorder then box:blzSetBorder(0, 0, 0, 0) end
+      box:SetBackdropBorderColor(0, 0, 0, 0)
+      box.SetBackdropBorderColor = function() end
+      -- (above the rows, whose lines and lit background run under it)
+      local edge = CreateFrame("Frame", nil, box)
+      edge.blzSkip = true
+      edge:SetAllPoints(box)
+      if edge.SetFrameLevel then edge:SetFrameLevel((box:GetFrameLevel() or 1) + 3) end
+      U.forever.Border(edge, W - 16)
+      box.edge = edge
+      box.side = 8 -- (clear of the window's own bronze)
+    end
     box:Hide()
     f.rowBox = box
   end
@@ -1159,8 +1173,8 @@ function LW:Refresh()
     if lastR then lastR.sep:Hide() lastR.sepLite:Hide() end
     if y > HEAD then
       f.rowBox:ClearAllPoints()
-      f.rowBox:SetPoint("TOPLEFT", f, "TOPLEFT", 5, -(HEAD - 7))
-      f.rowBox:SetPoint("BOTTOMRIGHT", f, "TOPRIGHT", -5, -(y + 7))
+      f.rowBox:SetPoint("TOPLEFT", f, "TOPLEFT", f.rowBox.side or 5, -(HEAD - 7))
+      f.rowBox:SetPoint("BOTTOMRIGHT", f, "TOPRIGHT", -(f.rowBox.side or 5), -(y + 7))
       f.rowBox:Show()
     else f.rowBox:Hide() end
     y = y + 7

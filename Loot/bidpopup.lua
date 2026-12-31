@@ -713,8 +713,7 @@ local ROLL_BD = {
 local function sunkBox(f, top)
   local rim = CreateFrame("Frame", nil, f)
   rim.blzSkip = true
-  rim:SetBackdrop({ edgeFile = S().BLZ_BOX.edgeFile, edgeSize = S().BLZ_BOX.edgeSize, insets = S().BLZ_BOX.insets })
-  rim:SetBackdropBorderColor(S().forever.Rim(0.6, 0.6, 0.6))
+  S().forever.Border(rim, ROLL_W - 24)
   local parts = { rim }
   local function shade(layer, p1, p2, w, h)
     local t = f:CreateTexture(nil, layer)
@@ -796,7 +795,7 @@ local function rollArt(f)
     r.itemBox, r.bidBox = sunkBox(f, 20), sunkBox(f, 16)
     r.itemBox:Place(-11, -66)
     local rar = S().text(holder, "GameFontHighlightSmall", 1, 1, 1, "RIGHT")
-    rar:SetPoint("TOPRIGHT", f, "TOPRIGHT", -22, -17)
+    rar:SetPoint("TOPRIGHT", f, "TOPRIGHT", -24, -18)
     r.rarity = rar
     pl, pm, pr = r.itemBox, nil, nil
   end

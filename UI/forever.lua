@@ -150,6 +150,49 @@ F.FRAME = {
   boxLeft = { M, 218 / 1024, 268 / 1024, 27 / 512, 82 / 512, 25, 27.5 },
 }
 
+-- the same bronze, thinner, round a box inside a window: textures on `b`,
+-- its outer edge on b's own. w: about how wide the box is
+function F.Border(b, w)
+  local k = 0.65
+  local fr = F.FRAME
+  local ox, oy = fr.outX * k, fr.outY * k
+  local function piece(p, fx, fy)
+    local t = b:CreateTexture(nil, "OVERLAY")
+    t:SetTexture(p[1])
+    local l, r, u, d = p[2], p[3], p[4], p[5]
+    if fx then l, r = r, l end
+    if fy then u, d = d, u end
+    t:SetTexCoord(l, r, u, d)
+    return t
+  end
+  local cw, ch = fr.corner[6] * k, fr.corner[7] * k
+  local parts = {}
+  for _, c in ipairs({ { "TOPLEFT" }, { "TOPRIGHT", 1 }, { "BOTTOMLEFT", nil, 1 }, { "BOTTOMRIGHT", 1, 1 } }) do
+    -- (drawn as right ones: the left are mirrored)
+    local t = piece(fr.corner, not c[2], c[3])
+    t:SetWidth(cw) t:SetHeight(ch)
+    t:SetPoint(c[1], b, c[1], c[2] and ox or -ox, c[3] and -oy or oy)
+    parts[c[1]] = t
+  end
+  -- the long sides in as many pieces as keep the metal's grain, about
+  local n = math.max(1, math.floor(w / fr.line[8] + 0.5))
+  for _, side in ipairs({ "TOP", "BOTTOM" }) do
+    local y = side == "TOP" and oy or -oy
+    for i = 1, n do
+      local t = piece(fr.line, nil, side == "BOTTOM")
+      t:SetHeight(fr.line[7] * k) t:SetWidth((w + 2 * ox - 2 * cw) / n)
+      t:SetPoint(side .. "LEFT", b, side .. "LEFT", cw - ox + (i - 1) * (w + 2 * ox - 2 * cw) / n, y)
+    end
+  end
+  for _, side in ipairs({ "LEFT", "RIGHT" }) do
+    local t = piece(fr.edge, side == "LEFT")
+    t:SetWidth(fr.edge[6] * k)
+    t:SetPoint("TOP" .. side, parts["TOP" .. side], "BOTTOM" .. side, 0, 0)
+    t:SetPoint("BOTTOM" .. side, parts["BOTTOM" .. side], "TOP" .. side, 0, 0)
+  end
+  b.foreverBorder = parts
+end
+
 -- a box's border colour: the greys come out bronze, a colour stays itself
 function F.Rim(r, g, b)
   r, g, b = r or 1, g or 1, b or 1

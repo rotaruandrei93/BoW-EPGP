@@ -88,6 +88,7 @@ test("every page, the bid, roll and loot windows open in it", function()
   P.gone = nil
   ok(r.dragon.__tc[1] > r.dragon.__tc[2], "turned over, round the icon")
   ok(r.itemBox.shown and not r.rim, "the item in its box, no game bar border")
+  ok(forever(r.itemBox.rim.foreverBorder.TOPLEFT) and sepgp_lootWin.frame.rowBox.edge.foreverBorder, "in the bronze border")
   ok(not r.bidBox.shown, "no bids: no box for them")
   sepgp.bids_main = { { "Brannoc", "Warrior", 10, 5, 2 } }
   sepgp:UpdateBidPopupList()

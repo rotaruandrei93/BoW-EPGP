@@ -4,7 +4,7 @@
 
 - Soft-reserve raids, **master loot goes on before the boss is pulled**: the server doesn't allow changing the loot method in combat. The raid leader's addon now switches as soon as anyone in the raid targets the boss, or the leader points at it, not only when the leader targets it. Going back to group loot waits for the end of a fight too. If a boss was pulled on group loot, the leader is told.
 - ForeverUI look: the bid window's dragon and the countdown's art are back with the newest ForeverUI, which no longer has the two files 6.2.2 used. They are drawn from pictures ForeverUI itself uses now, and if one is ever missing, the game's own art takes its place.
-- ForeverUI look: in the bid window the item and the bidders are in two boxes of their own, dark and sunken as the loot window's list.
+- ForeverUI look: in the bid window the item and the bidders are in two boxes of their own, dark and sunken as the loot window's list; all three have ForeverUI's bronze border.
 - ForeverUI look: the loot window's "..." is a square button with an arrow, matching the close button beside it.
 
 ## 6.2.2
