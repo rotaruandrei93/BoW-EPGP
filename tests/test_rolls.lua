@@ -535,6 +535,63 @@ test("master loot when the leader targets a boss, group loot once it is looted",
   done()
 end)
 
+-- the server refuses to change the loot method in combat
+test("master loot goes on before the pull, and nothing is changed in combat", function()
+  zg()
+  local set = SetLootMethod
+  SetLootMethod = function(m, w) ok(not wow.combat.player, "not in combat") set(m, w) end
+  local okT, err = pcall(function()
+    A.seen, A.fought, A.toldFight, A.groupDue = nil, nil, nil, nil
+    wow.target = nil
+    -- the tank targets the boss
+    wow.lootMethod = "group"
+    wow.units = { raid2target = { name = "Hakkar" } }
+    A:Watch()
+    eq(wow.lootMethod, "master", "a raider's target")
+    -- put back by hand: left alone until the leader targets the boss
+    wow.lootMethod = "group"
+    A:Watch()
+    eq(wow.lootMethod, "group", "once")
+    -- the leader points at another one
+    wow.units = { mouseover = { name = "Moam" } }
+    wow.fire("UPDATE_MOUSEOVER_UNIT")
+    eq(wow.lootMethod, "master", "pointed at")
+    -- in the fight: not touched, said once; after a wipe it goes on
+    wow.lootMethod = "group"
+    wow.combat.player = true
+    wow.units = { raid2target = { name = "Hakkar" } }
+    wow.target = { name = "Hakkar" }
+    wow.chat = {}
+    A:Watch() wow.fire("PLAYER_TARGET_CHANGED") wow.fire("PLAYER_TARGET_CHANGED")
+    eq(wow.lootMethod, "group")
+    ok(wow.said("in combat"), "says why")
+    wow.combat.player = nil
+    A:Watch()
+    eq(wow.lootMethod, "master", "after the fight")
+    -- the corpse emptied during the next trash: group loot after it
+    wow.units, wow.target = {}, { name = "Hakkar", dead = 1 }
+    wow.loot = { ITEM }
+    A:OnLootOpened()
+    wow.combat.player = true
+    A:OnSlotCleared()
+    A:Watch()
+    eq(wow.lootMethod, "master", "waits")
+    wow.combat.player = nil
+    A:Watch()
+    eq(wow.lootMethod, "group", "then group loot")
+    -- not the leader, or a dead boss
+    wow.units = { raid2target = { name = "Moam", dead = 1 } }
+    A:Watch()
+    wow.units, wow.raidLeader = { raid2target = { name = "Moam" } }, nil
+    A:Watch()
+    eq(wow.lootMethod, "group")
+  end)
+  SetLootMethod = set
+  wow.units, wow.combat.player, wow.target, A.groupDue = {}, nil, nil, nil
+  done()
+  if not okT then error(err, 0) end
+end)
+
 test("the master looter tells the raid's addons about the roll", function()
   zg()
   R:Start(ITEM)

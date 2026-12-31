@@ -80,6 +80,12 @@ test("every page, the bid, roll and loot windows open in it", function()
   eq(f.mode, "roll")
   local r = f.roll
   ok(forever(r.dragon) and r.dragon.__shown ~= false, "its dragon")
+  -- a picture the ForeverUI installed doesn't have: the game's stays
+  local P = UI.forever.PIC
+  P.gone = { "hud\\gone", 0, 1, 0, 1 }
+  wow.missing["Interface\\AddOns\\ForeverUI\\art\\hud\\gone"] = true
+  ok(not UI.forever.Has("gone") and UI.forever.Has("drake"), "told apart")
+  P.gone = nil
   ok(r.dragon.__tc[1] > r.dragon.__tc[2], "turned over, round the icon")
   ok(forever(r.card) and forever(r.cardLine) and not r.rim, "the item's card, no game bar border")
   ok(f.blzMetal.__shown ~= false, "the bronze frame stays")
@@ -98,11 +104,10 @@ test("every page, the bid, roll and loot windows open in it", function()
   local full = bar.fill.__tc[2] - bar.fill.__tc[1]
   bar:SetProgress(0.5)
   ok(forever(bar.fill) and math.abs((bar.fill.__tc[2] - bar.fill.__tc[1]) / full - 0.5) < 0.01, "half of it")
-  local gold = bar.fill.__tc[3]
   bar:SetColor(1, 0.3, 0.3)
-  ok(bar.fill.__tc[3] ~= gold, "red")
+  ok(string.find(bar.fill.__tex, "interrupted"), "red")
   bar:SetColor(1, 0.82, 0)
-  eq(bar.fill.__tc[3], gold)
+  ok(string.find(bar.fill.__tex, "standard"), "gold again")
   -- the window's title on the main menu's header
   ok(forever(UI.blzPlate.foreverHead[1]) and UI.blzTitle:GetParent() == UI.blzPlate, "the header")
   local row = sepgp_lootWin.frame.rows[1]

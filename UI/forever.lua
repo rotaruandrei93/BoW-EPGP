@@ -70,14 +70,14 @@ local PIC = {
   -- its loot window's card, the card's line
   card = { "lootframe\\lootframe", 0.001953, 0.583984, 0.446289, 0.520508 },
   cardLine = { "lootframe\\lootframe", 0.001953, 0.583984, 0.598633, 0.672852 },
-  -- the bronze dragon round a boss's portrait
-  drake = { "hud\\uiunitframebossc60", 0.003906, 0.433594, 0.402344, 0.753906 },
-  -- its cast bar: the frame, the stone under it, the fills, the spark
-  castFrame = { "castingbar\\uicastingbar", 0.001953, 0.419922, 0.121094, 0.183594 },
-  castBg = { "castingbar\\uicastingbar", 0.111328, 0.519531, 0.332031, 0.375 },
-  castGold = { "castingbar\\uicastingbar", 0.523438, 0.931641, 0.484375, 0.527344 },
-  castRed = { "castingbar\\uicastingbar", 0.523438, 0.931641, 0.6875, 0.730469 },
-  castPip = { "castingbar\\uicastingbar", 0.001953, 0.013672, 0.589844, 0.707031 },
+  -- (from here on: pictures its own code draws, all in art\skin. Others of
+  -- its files come and go between its versions)
+  -- the winged dragon round an elite's square portrait
+  drake = { "skin\\compact-goldwinged", 0, 168 / 256, 0, 156 / 256 },
+  -- its cast bar: the frame, the fills
+  castFrame = { "skin\\cast", 53 / 512, 459 / 512, 49 / 128, 89 / 128 },
+  castGold = { "skin\\cast-standard", 4 / 512, 508 / 512, 0, 1 },
+  castRed = { "skin\\cast-interrupted", 0, 1, 0, 1 },
 }
 F.PIC = PIC
 F.ROCK = ART .. "framegeneral\\ui-background-rock"
@@ -95,6 +95,19 @@ function F.Set(tx, key, fx, fy)
 end
 function F.Tex(parent, layer, key, fx, fy)
   return F.Set(parent:CreateTexture(nil, layer), key, fx, fy)
+end
+-- is this picture in the ForeverUI installed? (its versions differ: a
+-- texture given a file that isn't there has none)
+local has, probe = {}, nil
+function F.Has(key)
+  if has[key] == nil then
+    probe = probe or CreateFrame("Frame", nil, UIParent)
+    local t = probe:CreateTexture(nil, "BACKGROUND")
+    t:SetTexture(ART .. PIC[key][1])
+    has[key] = t:GetTexture() and true or false
+    t:Hide()
+  end
+  return has[key]
 end
 -- parts shown and hidden as one
 function F.Group(parts)
@@ -330,24 +343,24 @@ function F.RedButton(b)
   end
 end
 
--- a countdown (UI.glowBar) as its cast bar: stone under it, the fill cut
--- off where the time is, not squeezed; red in the last seconds
+-- a countdown (UI.glowBar) as its cast bar: the fill cut off where the
+-- time is, not squeezed; red in the last seconds. Without its pictures it
+-- stays the game's status bar
 function F.CastBar(bar, track)
-  F.Set(track, "castBg")
-  local fill, spark = bar.fill, bar.spark
+  if not (F.Has("castFrame") and F.Has("castGold") and F.Has("castRed")) then return end
+  track:SetTexture(0.03, 0.025, 0.02, 0.9)
+  local fill = bar.fill
   local key = "castGold"
   F.Set(fill, key)
-  F.Set(spark, "castPip")
-  spark:SetWidth(5) spark:SetHeight((bar:GetHeight() or 10) * 2)
   local p = PIC.castFrame
-  local e = 8 / 512
+  local e = 16 / 512
   local l, m, r = F.Tex(bar, "OVERLAY", "castFrame"), F.Tex(bar, "OVERLAY", "castFrame"), F.Tex(bar, "OVERLAY", "castFrame")
   l:SetTexCoord(p[2], p[2] + e, p[4], p[5]) m:SetTexCoord(p[2] + e, p[3] - e, p[4], p[5]) r:SetTexCoord(p[3] - e, p[3], p[4], p[5])
-  l:SetWidth(8) r:SetWidth(8)
+  l:SetWidth(7) r:SetWidth(7)
   l:SetPoint("TOPLEFT", bar, "TOPLEFT", -3, 3) l:SetPoint("BOTTOMLEFT", bar, "BOTTOMLEFT", -3, -3)
   r:SetPoint("TOPRIGHT", bar, "TOPRIGHT", 3, 3) r:SetPoint("BOTTOMRIGHT", bar, "BOTTOMRIGHT", 3, -3)
   m:SetPoint("TOPLEFT", l, "TOPRIGHT", 0, 0) m:SetPoint("BOTTOMRIGHT", r, "BOTTOMLEFT", 0, 0)
-  for _, t in ipairs({ l, m, r }) do t:SetVertexColor(F.Rim(1, 1, 1)) end
+  for _, t in ipairs({ l, m, r }) do t:SetVertexColor(1, 0.8, 0.52, 1) end
   bar.castFrame = m
   local function crop()
     local c = PIC[key]

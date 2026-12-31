@@ -717,12 +717,13 @@ local function rollArt(f)
   r.holder = holder
   local FU = S().Forever() and S().forever
   local dragon = holder:CreateTexture(nil, "OVERLAY")
-  if FU then
-    -- ForeverUI's bronze dragon, turned over so it curls round the icon
+  if FU and FU.Has("drake") then
+    -- ForeverUI's winged dragon, turned over: its back along the icon's
+    -- left side, its head over it, its tail behind the first bid button
     FU.Set(dragon, "drake", true)
     dragon:SetDrawLayer("ARTWORK")
-    dragon:SetWidth(122) dragon:SetHeight(99)
-    dragon:SetPoint("CENTER", f.iconFrame, "CENTER", -9, 1)
+    dragon:SetWidth(97) dragon:SetHeight(90)
+    dragon:SetPoint("TOPLEFT", f, "TOPLEFT", -21, 6)
   else
     dragon:SetTexture("Interface\\DialogFrame\\UI-DialogBox-Gold-Dragon")
     -- (a little smaller than the game's, square as drawn: our window is
@@ -768,7 +769,7 @@ local function rollArt(f)
   r.plate = plate
   -- the countdown's frame: the game's skill bar border
   -- (ForeverUI: the bar has its cast bar's own)
-  if not FU then
+  if not f.timerFill.castFrame then
     local rim = holder:CreateTexture(nil, "OVERLAY")
     rim:SetTexture("Interface\\PaperDollInfoFrame\\UI-Character-Skills-BarBorder")
     rim:SetPoint("TOPLEFT", f.timerFill, "TOPLEFT", -5, 7)
