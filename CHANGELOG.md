@@ -1,5 +1,9 @@
 # Changelog
 
+## 6.2.4
+
+- ForeverUI look: the bid window has a close button in its corner. It only hides the window: a bid you made stands, and */bowepgp bid* brings the window back.
+
 ## 6.2.3
 
 - ForeverUI look: **all the Modern look's animations**. Windows fade and slide in, lists glide, buttons shine and flash, bars grow, the podium lives, the bid window's bronze flashes in the item's colour and pulses red in the last seconds. *Settings > Animations* is there too, to switch any of them off. The Blizzard look stays still.

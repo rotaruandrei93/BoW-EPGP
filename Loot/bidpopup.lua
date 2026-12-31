@@ -803,7 +803,7 @@ local function rollArt(f)
     r.itemBox, r.bidBox = sunkBox(f, 20), sunkBox(f, 16)
     r.itemBox:Place(-11, -66)
     local rar = S().text(holder, "GameFontHighlightSmall", 1, 1, 1, "RIGHT")
-    rar:SetPoint("TOPRIGHT", f, "TOPRIGHT", -24, -18)
+    rar:SetPoint("TOPRIGHT", f, "TOPRIGHT", -28, -18)
     r.rarity = rar
     pl, pm, pr = r.itemBox, nil, nil
   end
@@ -880,6 +880,14 @@ local function anchorRoll(f)
     f.timerText = r.secs
   end
   if f.blzBar then f.blzBar:Hide() end
+  -- (ForeverUI: its close button in the corner, as the loot window's. It
+  -- only hides the window: a bid stands)
+  if S().Forever() then
+    f.closeBtn:ClearAllPoints()
+    f.closeBtn:SetPoint("CENTER", f, "TOPRIGHT", -12, -13)
+    f.closeBtn:SetWidth(18) f.closeBtn:SetHeight(18)
+    f.closeBtn:Show()
+  end
   f.prioText:Hide() f.historyText:Hide() f.equipped:Hide() f.prText:Hide() f.standText:Hide()
   f.yourBid:Hide() f.listSep:Hide() f.statusText:Hide()
   for _, row in ipairs(f.listRows) do row:Hide() end
@@ -925,6 +933,7 @@ local function anchorRoll(f)
     r.holder:SetFrameLevel(lv)
     f.buttonBar:SetFrameLevel(lv + 1)
     for _, b in ipairs(f.bidButtons) do b:SetFrameLevel(lv + 2) end
+    f.closeBtn:SetFrameLevel(lv + 2)
   end
   f.timerFill:ClearAllPoints()
   f.timerFill:SetHeight(10)
