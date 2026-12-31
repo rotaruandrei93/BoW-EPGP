@@ -793,6 +793,9 @@ function LW:Frame()
       r.act:SetWidth(aw) r.act.fixedWidth = true
       r.take:SetWidth(aw)
     end
+    -- (ForeverUI: in its bronze rims)
+    local FU = U.Forever() and U.forever
+    if FU then FU.RedButton(r.act) FU.RedButton(r.give) FU.RedButton(r.take) end
     -- the countdown, along the bottom of the row
     local bar = r:CreateTexture(nil, "OVERLAY")
     bar:SetTexture(1, 0.82, 0, 0.85)
@@ -912,6 +915,7 @@ function LW:Frame()
   -- (Bank / D/E the rest: in "..." now; this stays for old callers)
   f.bankRest = button(f, "Bank / D/E the Rest", function() LW:BankRest() end)
   f.bankRest:Hide()
+  if U.Forever() then for _, b in ipairs({ f.more, f.take, f.callAll, f.bankRest }) do U.forever.RedButton(b) end end
   -- who gets Bank / D/E (master looter): set in "..."
   f.roles = text(f, "GameFontDisableSmall", 0.66, 0.66, 0.66, "LEFT")
   f.roles:SetWidth(W - 2 * PAD) f.roles.sepgpWidth = W - 2 * PAD

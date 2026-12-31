@@ -1,7 +1,10 @@
 # Changelog
 
 ## 6.2.2
-- **ForeverUI look**: the bid window is the game's classic roll frame again, with the dragon over its left side, in ForeverUI's bronze.
+
+- ForeverUI look: the bid window is the classic roll frame again, made of ForeverUI's own art: its bronze dragon curled round the item, the item on its loot card in the item's colour with the rarity on a tag, red buttons in a bronze rim, and its cast bar as the countdown (red in the last seconds).
+- ForeverUI look: the loot and roll windows have the same bronze-rimmed buttons, and every countdown bar is ForeverUI's cast bar.
+- ForeverUI look: the main window's title is on the same plate as the Main Menu's, with a diamond at each corner.
 
 ## 6.2.1
 - **One soft-reserve is good for one item.** When the same item drops again in a raid (from another boss, or twice from one), whoever already got theirs is out:

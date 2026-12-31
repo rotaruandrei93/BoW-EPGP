@@ -266,6 +266,7 @@ function P:Frame()
   for i = 1, 3 do
     local b = button(f, "Roll", function() P:Roll(this.key) end)
     b:SetHeight(26)
+    if U.Forever() then U.forever.RedButton(b) end
     b:Hide()
     f.buttons[i] = b
   end

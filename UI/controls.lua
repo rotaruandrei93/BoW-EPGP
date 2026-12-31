@@ -358,6 +358,7 @@ local function glowBar(parent, height)
     end
   end)
   function bar:SetUrgent(on) self.urgent = on and true or nil end
+  if UI.Forever() then UI.forever.CastBar(bar, track) end
   bar:SetColor(1, 0.82, 0)
   return bar
 end
