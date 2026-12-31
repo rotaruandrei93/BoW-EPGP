@@ -708,6 +708,8 @@ end
 -- countdown along the bottom, in the gold border with the dragon over its
 -- left side. Bidding again changes your bid; PASS closes it.
 local ROLL_W, ROLL_H = 300, 124
+-- (ForeverUI: everything this much lower, under the title bar)
+local function drop() return S().Forever() and 22 or 0 end
 -- (the game's gold border, a size smaller than its own: sharper)
 local ROLL_BD = {
   bgFile = "Interface\\DialogFrame\\UI-DialogBox-Background",
@@ -768,7 +770,7 @@ local function rollArt(f)
     FU.Set(dragon, "drake", true)
     dragon:SetDrawLayer("ARTWORK")
     dragon:SetWidth(97) dragon:SetHeight(90)
-    dragon:SetPoint("TOPLEFT", f, "TOPLEFT", -21, 6)
+    dragon:SetPoint("TOPLEFT", f, "TOPLEFT", -21, 6 - drop())
   else
     dragon:SetTexture("Interface\\DialogFrame\\UI-DialogBox-Gold-Dragon")
     -- (a little smaller than the game's, square as drawn: our window is
@@ -776,7 +778,7 @@ local function rollArt(f)
     -- (its claw clear of the bid buttons, which are drawn over it)
     dragon:SetWidth(96) dragon:SetHeight(96)
     -- (its body just outside the border's left edge, not crossed by it)
-    dragon:SetPoint("TOPLEFT", f, "TOPLEFT", -30, 14)
+    dragon:SetPoint("TOPLEFT", f, "TOPLEFT", -30, 14 - drop())
   end
   r.dragon = dragon
   local slot = holder:CreateTexture(nil, "OVERLAY")
@@ -801,9 +803,9 @@ local function rollArt(f)
   if FU then
     for _, t in ipairs({ pl, pm, pr }) do t:Hide() end
     r.itemBox, r.bidBox = sunkBox(f, 20), sunkBox(f, 16)
-    r.itemBox:Place(-11, -66)
+    r.itemBox:Place(-11 - drop(), -66 - drop())
     local rar = S().text(holder, "GameFontHighlightSmall", 1, 1, 1, "RIGHT")
-    rar:SetPoint("TOPRIGHT", f, "TOPRIGHT", -24, -18)
+    rar:SetPoint("TOPRIGHT", f, "TOPRIGHT", -24, -18 - drop())
     r.rarity = rar
     pl, pm, pr = r.itemBox, nil, nil
   end
@@ -843,11 +845,9 @@ local function rollOn(f, on)
     if r.bidBox then r.bidBox:Hide() end
     for _, row in ipairs(r.bidRows or {}) do row.l:Hide() row.r:Hide() row.bg:Hide() end
   end
-  -- (the ForeverUI look: its bronze frame and stone stay, the dragon over it)
-  if S().Forever() then
-    if f.blzBar and f.blzBar.metal then if on then f.blzBar.metal:Hide() else f.blzBar.metal:Show() end end
-    return
-  end
+  -- (the ForeverUI look: its bronze frame, title bar and stone stay, the
+  -- dragon over them)
+  if S().Forever() then return end
   f.blzStoneOff = on and true or nil
   if on then
     f:SetBackdrop(ROLL_BD)
@@ -880,12 +880,20 @@ local function anchorRoll(f)
     f.timerText = r.secs
   end
   if f.blzBar then f.blzBar:Hide() end
+  -- (ForeverUI: its title bar, the close button in the bar's end, as the
+  -- loot window's. It only hides the window: a bid stands)
+  if S().Forever() and f.blzBar then
+    f.blzBar:Show()
+    if f.blzBar.metal then f.blzBar.metal:Show() end
+    S().BlizzBarClose(f.closeBtn, f.blzBar)
+    f.closeBtn:Show()
+  end
   f.prioText:Hide() f.historyText:Hide() f.equipped:Hide() f.prText:Hide() f.standText:Hide()
   f.yourBid:Hide() f.listSep:Hide() f.statusText:Hide()
   for _, row in ipairs(f.listRows) do row:Hide() end
   f.iconFrame:SetWidth(40) f.iconFrame:SetHeight(40)
   f.iconFrame:ClearAllPoints()
-  f.iconFrame:SetPoint("TOPLEFT", f, "TOPLEFT", 20, -18)
+  f.iconFrame:SetPoint("TOPLEFT", f, "TOPLEFT", 20, -18 - drop())
   -- (the name and the line under it, together centred on the icon)
   f.itemName:ClearAllPoints()
   f.itemName:SetPoint("BOTTOMLEFT", f.iconFrame, "RIGHT", 10, 1)
@@ -904,7 +912,7 @@ local function anchorRoll(f)
   local inner, gap = ROLL_W - 40, 3
   local bw = math.floor((inner - 4 * gap) / 5)
   f.buttonBar:ClearAllPoints()
-  f.buttonBar:SetPoint("TOPLEFT", f, "TOPLEFT", 20, -70)
+  f.buttonBar:SetPoint("TOPLEFT", f, "TOPLEFT", 20, -70 - drop())
   f.buttonBar:SetWidth(inner) f.buttonBar:SetHeight(22)
   for i, b in ipairs(f.bidButtons) do
     b:SetWidth(i == 5 and (inner - 4 * (bw + gap)) or bw) b:SetHeight(22)
@@ -925,13 +933,14 @@ local function anchorRoll(f)
     r.holder:SetFrameLevel(lv)
     f.buttonBar:SetFrameLevel(lv + 1)
     for _, b in ipairs(f.bidButtons) do b:SetFrameLevel(lv + 2) end
+    f.closeBtn:SetFrameLevel(lv + 2)
   end
   f.timerFill:ClearAllPoints()
   f.timerFill:SetHeight(10)
   f.timerFill:FitTo(f, 50)
   -- (under the buttons, where it stays: the bids list grows below it)
-  f.timerFill:SetPoint("TOPLEFT", f, "TOPLEFT", 25, -98)
-  f.timerFill:SetPoint("TOPRIGHT", f, "TOPRIGHT", -25, -98)
+  f.timerFill:SetPoint("TOPLEFT", f, "TOPLEFT", 25, -98 - drop())
+  f.timerFill:SetPoint("TOPRIGHT", f, "TOPRIGHT", -25, -98 - drop())
   rollOn(f, true)
 end
 -- what the line under the name says, and the buttons: yours held down
@@ -972,10 +981,10 @@ local function layoutRoll(f)
     for _, e in ipairs(list) do table.insert(rows, { e = e, spec = g[2], pr = g[3] }) end
   end
   local n = table.getn(rows)
-  local h = ROLL_H
+  local h = ROLL_H + drop()
   local r = f.roll
   -- (the rows' top: a little lower inside the bids' box)
-  local y0 = (r and r.bidBox) and 136 or 130
+  local y0 = (r and r.bidBox) and 136 + drop() or 130
   if r then
     r.bidRows = r.bidRows or {}
     local MAXR = 8
@@ -1038,8 +1047,8 @@ local function layoutRoll(f)
       h = y0 + shown * 13 + 14
       if r.bidBox then
         h = h + 5
-        r.bids:SetPoint("TOP", f, "TOP", 0, -121)
-        r.bidBox:Place(-114, -(y0 + shown * 13 + 7))
+        r.bids:SetPoint("TOP", f, "TOP", 0, -121 - drop())
+        r.bidBox:Place(-114 - drop(), -(y0 + shown * 13 + 7))
         r.bidBox:Show()
       end
     else

@@ -79,6 +79,10 @@ test("every page, the bid, roll and loot windows open in it", function()
   local f = sepgp:CreateBidPopup()
   eq(f.mode, "roll")
   local r = f.roll
+  ok(f.blzBar:IsShown() and f.blzBar.metal:IsShown(), "its title bar")
+  ok(f.closeBtn.__shown ~= false and f.closeBtn:GetFrameLevel() ~= nil, "a close button")
+  this = f.closeBtn f.closeBtn:GetScript("OnClick")()
+  ok(not f:IsShown(), "closes it") f:Show()
   ok(forever(r.dragon) and r.dragon.__shown ~= false, "its dragon")
   -- a picture the ForeverUI installed doesn't have: the game's stays
   local P = UI.forever.PIC
